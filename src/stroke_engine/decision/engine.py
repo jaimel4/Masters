@@ -156,8 +156,9 @@ class DecisionEngine:
                 )
             )
 
-        # Blood pressure
+        # Blood pressure - SBP
         sbp_max = self.config.get_threshold("tpa_eligibility", "sbp_max_mmhg")
+        dbp_max = self.config.get_threshold("tpa_eligibility", "dbp_max_mmhg")
         if case.sbp_mmhg is not None:
             if case.sbp_mmhg <= sbp_max:
                 criteria.append(
@@ -177,7 +178,33 @@ class DecisionEngine:
                         value=case.sbp_mmhg,
                         threshold=sbp_max,
                         reason=f"SBP {case.sbp_mmhg} mmHg exceeds {sbp_max} mmHg",
-                        action_required=f"Reduce BP to <{sbp_max}/{self.config.get_threshold('tpa_eligibility', 'dbp_max_mmhg')} before tPA",
+                        action_required=f"Reduce BP to <{sbp_max}/{dbp_max} before tPA",
+                        guideline_ref="AHA/ASA 2019, Table 6",
+                    )
+                )
+                self._guidelines_referenced.append("AHA/ASA 2019 Guidelines - BP Requirements")
+
+        # Blood pressure - DBP
+        if case.dbp_mmhg is not None:
+            if case.dbp_mmhg <= dbp_max:
+                criteria.append(
+                    Criterion(
+                        name="blood_pressure_dbp",
+                        met=True,
+                        value=case.dbp_mmhg,
+                        threshold=dbp_max,
+                        guideline_ref="AHA/ASA 2019, Table 6",
+                    )
+                )
+            else:
+                criteria.append(
+                    Criterion(
+                        name="blood_pressure_dbp",
+                        met=False,
+                        value=case.dbp_mmhg,
+                        threshold=dbp_max,
+                        reason=f"DBP {case.dbp_mmhg} mmHg exceeds {dbp_max} mmHg",
+                        action_required=f"Reduce BP to <{sbp_max}/{dbp_max} before tPA",
                         guideline_ref="AHA/ASA 2019, Table 6",
                     )
                 )
@@ -233,6 +260,61 @@ class DecisionEngine:
                         guideline_ref="AHA/ASA 2019",
                     )
                 )
+
+        # Glucose level (hypoglycemia mimics stroke, hyperglycemia is relative contraindication)
+        glucose_min = self.config.get_threshold("tpa_eligibility", "glucose_min_mmol")
+        glucose_max = self.config.get_threshold("tpa_eligibility", "glucose_max_mmol")
+        if case.glucose_mmol is not None:
+            if case.glucose_mmol < glucose_min:
+                criteria.append(
+                    Criterion(
+                        name="glucose_level",
+                        met=False,
+                        value=case.glucose_mmol,
+                        threshold=glucose_min,
+                        reason=f"Glucose {case.glucose_mmol} mmol/L - hypoglycemia can mimic stroke",
+                        action_required="Correct hypoglycemia and reassess symptoms",
+                        guideline_ref="AHA/ASA 2019",
+                    )
+                )
+                self._guidelines_referenced.append("AHA/ASA 2019 Guidelines - Stroke Mimics")
+            elif case.glucose_mmol > glucose_max:
+                # Hyperglycemia is a relative (not absolute) contraindication
+                criteria.append(
+                    Criterion(
+                        name="glucose_level",
+                        met=True,  # Relative contraindication - still eligible
+                        required=False,  # Mark as warning, not absolute
+                        value=case.glucose_mmol,
+                        threshold=glucose_max,
+                        reason=f"Glucose {case.glucose_mmol} mmol/L elevated - increased hemorrhage risk",
+                        guideline_ref="AHA/ASA 2019",
+                    )
+                )
+            else:
+                criteria.append(
+                    Criterion(
+                        name="glucose_level",
+                        met=True,
+                        value=case.glucose_mmol,
+                        guideline_ref="AHA/ASA 2019",
+                    )
+                )
+
+        # Recent major surgery (relative contraindication within 14 days)
+        if case.recent_surgery_days is not None and case.recent_surgery_days <= 14:
+            criteria.append(
+                Criterion(
+                    name="recent_surgery",
+                    met=False,
+                    required=True,  # Major surgery within 14 days is contraindication
+                    value=case.recent_surgery_days,
+                    threshold=14,
+                    reason=f"Major surgery {case.recent_surgery_days} days ago - bleeding risk",
+                    guideline_ref="AHA/ASA 2019, Table 6",
+                )
+            )
+            self._guidelines_referenced.append("AHA/ASA 2019 Guidelines - Surgical History")
 
         # History of ICH
         if case.history_ich:
@@ -379,6 +461,62 @@ class DecisionEngine:
                             reason=f"Onset {time_since_onset} min exceeds extended window",
                         )
                     )
+
+        # NIHSS minimum (benefit demonstrated primarily for NIHSS >= 6)
+        nihss_min = self.config.get_threshold("evt_eligibility", "nihss_min")
+        if case.nihss is not None:
+            if case.nihss >= nihss_min:
+                criteria.append(
+                    Criterion(
+                        name="nihss_severity",
+                        met=True,
+                        value=case.nihss,
+                        threshold=nihss_min,
+                        guideline_ref="HERMES meta-analysis",
+                    )
+                )
+            else:
+                # Low NIHSS is relative contraindication (may still benefit)
+                criteria.append(
+                    Criterion(
+                        name="nihss_severity",
+                        met=True,  # Not absolute contraindication
+                        required=False,  # Relative criterion
+                        value=case.nihss,
+                        threshold=nihss_min,
+                        reason=f"NIHSS {case.nihss} below typical threshold - benefit less certain",
+                        guideline_ref="HERMES meta-analysis",
+                    )
+                )
+                self._guidelines_referenced.append("HERMES - EVT patient selection")
+
+        # Pre-stroke functional status (mRS 0-2 generally required)
+        if case.mrs_baseline is not None:
+            if case.mrs_baseline <= 2:
+                criteria.append(
+                    Criterion(
+                        name="prestroke_function",
+                        met=True,
+                        value=case.mrs_baseline,
+                        threshold=2,
+                        reason="Good pre-stroke functional status",
+                        guideline_ref="AHA/ASA 2019 EVT Guidelines",
+                    )
+                )
+            else:
+                # Pre-existing disability is relative contraindication
+                criteria.append(
+                    Criterion(
+                        name="prestroke_function",
+                        met=True,  # Not absolute contraindication
+                        required=False,  # Relative criterion
+                        value=case.mrs_baseline,
+                        threshold=2,
+                        reason=f"Pre-stroke mRS {case.mrs_baseline} - pre-existing disability",
+                        guideline_ref="AHA/ASA 2019 EVT Guidelines",
+                    )
+                )
+                self._guidelines_referenced.append("AHA/ASA 2019 - EVT patient selection")
 
         # Determine eligibility
         required_criteria = [c for c in criteria if c.required]

@@ -15,7 +15,7 @@
 | Clinical Logic | In Progress | 40% |
 | ML Pipeline | Not Started | 0% |
 | API/Web UI | Basic Structure | 30% |
-| Testing | Basic Tests | 25% |
+| Testing | 36 tests, 75% coverage | 35% |
 | Documentation | Started | 20% |
 | Thesis Writing | Not Started | 0% |
 
@@ -46,12 +46,13 @@
 
 ### Decision Engine (In Progress)
 - [x] Basic `DecisionEngine` class
-- [x] tPA eligibility evaluation
-- [x] EVT eligibility evaluation
+- [x] tPA eligibility evaluation (time, SBP, DBP, INR, platelets, glucose, surgery, ICH history)
+- [x] EVT eligibility evaluation (LVO, ASPECTS, time window, NIHSS, pre-stroke mRS)
 - [x] Benefit calculations (basic)
 - [x] Clinical step generation
 - [ ] Full uncertainty quantification
-- [ ] Complete guideline coverage
+- [ ] DOAC-specific anticoagulation handling
+- [ ] Wake-up stroke / unknown onset handling
 
 ### API Layer (Basic)
 - [x] FastAPI app with health checks
@@ -181,6 +182,13 @@ Useful files to reference:
 - Installed all dependencies (workaround for SSL cert issue)
 - Ran tests: 30 passing, 74% coverage
 - Initialized git and pushed to github.com/jaimel4/Masters
+
+### Session 4 — 2026-02-02 (Pre-commit & Decision Engine)
+- Configured pre-commit hooks (black, ruff)
+- Added missing tPA criteria: DBP, glucose, recent surgery
+- Added missing EVT criteria: NIHSS minimum, pre-stroke mRS
+- Added 6 new tests for new criteria
+- Tests: 36 passing, 75% coverage
 
 ---
 

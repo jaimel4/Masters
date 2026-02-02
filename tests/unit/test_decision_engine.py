@@ -128,6 +128,53 @@ class TestTPAEligibility:
         assert ich_criterion is not None
         assert ich_criterion.met is False
 
+    def test_ineligible_high_dbp(self, engine, tpa_eligible_case):
+        """Patient with high DBP should be ineligible."""
+        tpa_eligible_case.dbp_mmhg = 120  # Above 110 threshold
+        result = engine.evaluate(tpa_eligible_case)
+
+        dbp_criterion = next(
+            (c for c in result.tpa_eligibility.criteria if "dbp" in c.name.lower()), None
+        )
+        assert dbp_criterion is not None
+        assert dbp_criterion.met is False
+
+    def test_hypoglycemia_contraindication(self, engine, tpa_eligible_case):
+        """Hypoglycemia should be contraindication (stroke mimic)."""
+        tpa_eligible_case.glucose_mmol = 2.0  # Below 2.8 threshold
+        result = engine.evaluate(tpa_eligible_case)
+
+        glucose_criterion = next(
+            (c for c in result.tpa_eligibility.criteria if "glucose" in c.name.lower()), None
+        )
+        assert glucose_criterion is not None
+        assert glucose_criterion.met is False
+        assert "mimic" in glucose_criterion.reason.lower()
+
+    def test_hyperglycemia_warning(self, engine, tpa_eligible_case):
+        """Hyperglycemia should be flagged but not contraindicated."""
+        tpa_eligible_case.glucose_mmol = 25.0  # Above 22.2 threshold
+        result = engine.evaluate(tpa_eligible_case)
+
+        glucose_criterion = next(
+            (c for c in result.tpa_eligibility.criteria if "glucose" in c.name.lower()), None
+        )
+        assert glucose_criterion is not None
+        # Hyperglycemia is relative, not absolute contraindication
+        assert glucose_criterion.met is True
+        assert glucose_criterion.required is False
+
+    def test_recent_surgery_contraindication(self, engine, tpa_eligible_case):
+        """Recent major surgery should be contraindication."""
+        tpa_eligible_case.recent_surgery_days = 7  # Within 14 days
+        result = engine.evaluate(tpa_eligible_case)
+
+        surgery_criterion = next(
+            (c for c in result.tpa_eligibility.criteria if "surgery" in c.name.lower()), None
+        )
+        assert surgery_criterion is not None
+        assert surgery_criterion.met is False
+
 
 class TestEVTEligibility:
     """Tests for EVT eligibility evaluation."""
@@ -163,6 +210,31 @@ class TestEVTEligibility:
         )
         if aspects_criterion:
             assert aspects_criterion.met is False
+
+    def test_low_nihss_relative_contraindication(self, engine, evt_eligible_case):
+        """Low NIHSS should be flagged but not absolute contraindication."""
+        evt_eligible_case.nihss = 4  # Below 6 threshold
+        result = engine.evaluate(evt_eligible_case)
+
+        nihss_criterion = next(
+            (c for c in result.evt_eligibility.criteria if "nihss" in c.name.lower()), None
+        )
+        assert nihss_criterion is not None
+        # Low NIHSS is relative contraindication - still technically met
+        assert nihss_criterion.required is False
+
+    def test_poor_prestroke_function_warning(self, engine, evt_eligible_case):
+        """Poor pre-stroke function should generate warning."""
+        evt_eligible_case.mrs_baseline = 4  # Above 2 threshold
+        result = engine.evaluate(evt_eligible_case)
+
+        mrs_criterion = next(
+            (c for c in result.evt_eligibility.criteria if "prestroke" in c.name.lower()), None
+        )
+        assert mrs_criterion is not None
+        # Poor baseline is relative contraindication
+        assert mrs_criterion.required is False
+        assert "disability" in mrs_criterion.reason.lower()
 
 
 class TestConvenienceFunction:
