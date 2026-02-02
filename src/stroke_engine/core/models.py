@@ -89,7 +89,19 @@ class StrokeCase(BaseModel):
     # Medical history
     on_anticoagulation: bool = Field(False, description="Currently on anticoagulation therapy")
     anticoagulant_type: str | None = Field(
-        None, description="Type of anticoagulant (warfarin, apixaban, rivaroxaban, etc.)"
+        None,
+        description="Type of anticoagulant (warfarin, apixaban, rivaroxaban, dabigatran, edoxaban)",
+    )
+    last_anticoagulant_dose_hours: float | None = Field(
+        None, ge=0, description="Hours since last anticoagulant dose"
+    )
+    anticoagulant_reversal_given: bool = Field(
+        False,
+        description="Whether reversal agent was administered (e.g., idarucizumab for dabigatran)",
+    )
+    doac_level_known: bool = Field(False, description="Whether DOAC drug level was measured")
+    doac_level_subtherapeutic: bool = Field(
+        False, description="Whether measured DOAC level is below therapeutic range"
     )
     recent_surgery_days: int | None = Field(None, ge=0, description="Days since last major surgery")
     history_ich: bool = Field(False, description="History of intracranial hemorrhage")

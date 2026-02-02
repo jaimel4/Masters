@@ -66,6 +66,11 @@ async def create_and_evaluate_case(
     platelet_count: int = Form(None),
     # History
     on_anticoagulation: str = Form("false"),
+    anticoagulant_type: str = Form(None),
+    last_anticoagulant_dose_hours: float = Form(None),
+    anticoagulant_reversal_given: str = Form("false"),
+    doac_level_known: str = Form("false"),
+    doac_level_subtherapeutic: str = Form("false"),
     history_ich: str = Form("false"),
     recent_surgery_days: int = Form(None),
     # Imaging
@@ -108,6 +113,11 @@ async def create_and_evaluate_case(
         inr=inr,
         platelet_count=platelet_count,
         on_anticoagulation=on_anticoagulation.lower() == "true",
+        anticoagulant_type=anticoagulant_type if anticoagulant_type else None,
+        last_anticoagulant_dose_hours=last_anticoagulant_dose_hours,
+        anticoagulant_reversal_given=anticoagulant_reversal_given.lower() == "true",
+        doac_level_known=doac_level_known.lower() == "true",
+        doac_level_subtherapeutic=doac_level_subtherapeutic.lower() == "true",
         history_ich=history_ich.lower() == "true",
         recent_surgery_days=recent_surgery_days,
         ich_detected=parse_bool(ich_detected),

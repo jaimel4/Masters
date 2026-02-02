@@ -210,7 +210,7 @@ class DecisionEngine:
                 )
                 self._guidelines_referenced.append("AHA/ASA 2019 Guidelines - BP Requirements")
 
-        # INR (if on anticoagulation)
+        # INR (if on warfarin/VKA anticoagulation)
         inr_max = self.config.get_threshold("tpa_eligibility", "inr_max")
         if case.on_anticoagulation and case.inr is not None:
             if case.inr <= inr_max:
@@ -235,6 +235,59 @@ class DecisionEngine:
                     )
                 )
                 self._guidelines_referenced.append("AHA/ASA 2019 Guidelines - Coagulation")
+
+        # DOAC handling (apixaban, rivaroxaban, dabigatran, edoxaban)
+        doac_types = ["apixaban", "rivaroxaban", "dabigatran", "edoxaban"]
+        if case.on_anticoagulation and case.anticoagulant_type:
+            anticoag_lower = case.anticoagulant_type.lower()
+            is_doac = any(doac in anticoag_lower for doac in doac_types)
+
+            if is_doac:
+                doac_safe_hours = self.config.get_threshold("tpa_eligibility", "doac_safe_hours")
+                doac_eligible = False
+                doac_reason = ""
+
+                # Check if DOAC is safe based on various criteria
+                if case.anticoagulant_reversal_given:
+                    # Reversal agent given (e.g., idarucizumab for dabigatran)
+                    doac_eligible = True
+                    doac_reason = "Reversal agent administered"
+                    self._guidelines_referenced.append("RE-VERSE AD Trial - Dabigatran Reversal")
+                elif case.doac_level_known and case.doac_level_subtherapeutic:
+                    # DOAC level measured and below therapeutic range
+                    doac_eligible = True
+                    doac_reason = "DOAC level confirmed subtherapeutic"
+                elif case.last_anticoagulant_dose_hours is not None:
+                    if case.last_anticoagulant_dose_hours >= doac_safe_hours:
+                        # Last dose was >48 hours ago
+                        doac_eligible = True
+                        doac_reason = f"Last DOAC dose >{doac_safe_hours}h ago"
+                    else:
+                        doac_reason = (
+                            f"Last DOAC dose {case.last_anticoagulant_dose_hours}h ago "
+                            f"(need >{doac_safe_hours}h or reversal/level check)"
+                        )
+                else:
+                    doac_reason = (
+                        "DOAC timing unknown - contraindicated without reversal or level check"
+                    )
+
+                criteria.append(
+                    Criterion(
+                        name="doac_status",
+                        met=doac_eligible,
+                        value=case.anticoagulant_type,
+                        threshold=f">{doac_safe_hours}h since last dose OR reversal OR subtherapeutic level",
+                        reason=doac_reason if not doac_eligible else None,
+                        action_required=(
+                            "Consider idarucizumab if dabigatran, or check DOAC level"
+                            if not doac_eligible
+                            else None
+                        ),
+                        guideline_ref="AHA/ASA 2019 Guidelines; Seiffge et al. Stroke 2017",
+                    )
+                )
+                self._guidelines_referenced.append("AHA/ASA 2019 Guidelines - DOAC Management")
 
         # Platelet count
         plt_min = self.config.get_threshold("tpa_eligibility", "platelet_min")
@@ -847,6 +900,11 @@ class DecisionEngine:
             missing.append("Hemorrhage status not confirmed on imaging")
         if case.inr is None and case.on_anticoagulation:
             missing.append("INR not available for anticoagulated patient")
+        if case.on_anticoagulation and case.anticoagulant_type:
+            doac_types = ["apixaban", "rivaroxaban", "dabigatran", "edoxaban"]
+            is_doac = any(doac in case.anticoagulant_type.lower() for doac in doac_types)
+            if is_doac and case.last_anticoagulant_dose_hours is None:
+                missing.append("Time since last DOAC dose unknown - critical for tPA eligibility")
 
         return missing
 

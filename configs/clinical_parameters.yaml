@@ -59,6 +59,30 @@ tpa_eligibility:
     evidence_level: "Class IIb, Level C-LD"
     notes: "Relative contraindication, not absolute"
 
+  # DOAC-specific parameters
+  doac_safe_hours:
+    value: 48
+    source: "AHA/ASA 2019 Guidelines; Seiffge et al. Stroke 2017"
+    evidence_level: "Class IIb, Level C-LD"
+    notes: "tPA may be considered if last DOAC dose >48h and normal renal function"
+
+  doac_types:
+    value: ["apixaban", "rivaroxaban", "dabigatran", "edoxaban"]
+    source: "AHA/ASA 2019 Guidelines"
+    notes: "Direct oral anticoagulants (DOACs/NOACs)"
+
+  dabigatran_reversal_agent:
+    value: "idarucizumab"
+    source: "RE-VERSE AD Trial (Pollack et al. NEJM 2015)"
+    evidence_level: "Class IIb, Level B-NR"
+    notes: "Idarucizumab fully reverses dabigatran; may allow tPA after reversal"
+
+  factor_xa_reversal_agent:
+    value: "andexanet alfa"
+    source: "ANNEXA-4 Trial (Connolly et al. NEJM 2016)"
+    evidence_level: "Class IIb, Level C-LD"
+    notes: "For apixaban/rivaroxaban; limited data on tPA after reversal"
+
 evt_eligibility:
   time_window_hours_standard:
     value: 6

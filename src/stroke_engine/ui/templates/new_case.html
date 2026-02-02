@@ -110,8 +110,8 @@
                 <div class="card-body">
                     <div class="grid-2">
                         <div class="form-group">
-                            <label>Anticoagulation</label>
-                            <select name="on_anticoagulation">
+                            <label>On Anticoagulation</label>
+                            <select name="on_anticoagulation" id="on_anticoagulation" onchange="toggleAnticoagFields()">
                                 <option value="false">No</option>
                                 <option value="true">Yes</option>
                             </select>
@@ -124,7 +124,57 @@
                             </select>
                         </div>
                     </div>
-                    <div class="form-group">
+
+                    <!-- Anticoagulation Details (shown when on anticoag) -->
+                    <div id="anticoag_details" style="display: none; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #e2e8f0;">
+                        <div class="form-group">
+                            <label>Anticoagulant Type</label>
+                            <select name="anticoagulant_type" id="anticoagulant_type" onchange="toggleDOACFields()">
+                                <option value="">Select type...</option>
+                                <option value="warfarin">Warfarin (Coumadin)</option>
+                                <option value="apixaban">Apixaban (Eliquis)</option>
+                                <option value="rivaroxaban">Rivaroxaban (Xarelto)</option>
+                                <option value="dabigatran">Dabigatran (Pradaxa)</option>
+                                <option value="edoxaban">Edoxaban (Savaysa)</option>
+                                <option value="other">Other</option>
+                            </select>
+                        </div>
+
+                        <!-- DOAC-specific fields -->
+                        <div id="doac_fields" style="display: none;">
+                            <div class="grid-2">
+                                <div class="form-group">
+                                    <label>Hours Since Last Dose</label>
+                                    <input type="number" name="last_anticoagulant_dose_hours" min="0" step="0.5" placeholder="e.g., 12">
+                                </div>
+                                <div class="form-group">
+                                    <label>Reversal Agent Given</label>
+                                    <select name="anticoagulant_reversal_given">
+                                        <option value="false">No</option>
+                                        <option value="true">Yes (idarucizumab, andexanet)</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="grid-2">
+                                <div class="form-group">
+                                    <label>DOAC Level Measured</label>
+                                    <select name="doac_level_known" id="doac_level_known" onchange="toggleDOACLevel()">
+                                        <option value="false">No</option>
+                                        <option value="true">Yes</option>
+                                    </select>
+                                </div>
+                                <div class="form-group" id="doac_level_result" style="display: none;">
+                                    <label>DOAC Level Result</label>
+                                    <select name="doac_level_subtherapeutic">
+                                        <option value="false">Therapeutic</option>
+                                        <option value="true">Subtherapeutic</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-group" style="margin-top: 1rem;">
                         <label>Days Since Major Surgery</label>
                         <input type="number" name="recent_surgery_days" min="0" placeholder="Leave blank if none">
                     </div>
@@ -309,6 +359,28 @@ function displayResult(data) {
             <div style="font-size: 0.75rem; color: #64748b;">${data.model_version}</div>
         </div>
     `;
+}
+
+// Anticoagulation field toggles
+function toggleAnticoagFields() {
+    const onAnticoag = document.getElementById('on_anticoagulation').value === 'true';
+    document.getElementById('anticoag_details').style.display = onAnticoag ? 'block' : 'none';
+    if (!onAnticoag) {
+        document.getElementById('anticoagulant_type').value = '';
+        document.getElementById('doac_fields').style.display = 'none';
+    }
+}
+
+function toggleDOACFields() {
+    const type = document.getElementById('anticoagulant_type').value;
+    const doacTypes = ['apixaban', 'rivaroxaban', 'dabigatran', 'edoxaban'];
+    const isDOAC = doacTypes.includes(type);
+    document.getElementById('doac_fields').style.display = isDOAC ? 'block' : 'none';
+}
+
+function toggleDOACLevel() {
+    const levelKnown = document.getElementById('doac_level_known').value === 'true';
+    document.getElementById('doac_level_result').style.display = levelKnown ? 'block' : 'none';
 }
 </script>
 {% endblock %}
