@@ -396,6 +396,34 @@ class TestFullWorkflow:
         assert str(latest_decision["case_id"]) == case_id
 
 
+class TestReportAPI:
+    """Test report generation endpoint."""
+
+    def test_get_case_report(self, client: TestClient):
+        """Can generate and download PDF report for a case."""
+        # Create case
+        create_response = client.post(
+            "/api/v1/cases/",
+            json={"center_type": "primary", "nihss": 10},
+        )
+        case_id = create_response.json()["case_id"]
+
+        # Get report (will evaluate if no decision)
+        response = client.get(f"/api/v1/report/case/{case_id}")
+        assert response.status_code == 200
+        assert response.headers["content-type"] == "application/pdf"
+        assert "attachment" in response.headers.get("content-disposition", "")
+        # PDF magic bytes
+        assert response.content[:4] == b"%PDF"
+        assert len(response.content) > 500
+
+    def test_report_case_not_found(self, client: TestClient):
+        """Returns 404 for non-existent case."""
+        fake_id = "00000000-0000-0000-0000-000000000000"
+        response = client.get(f"/api/v1/report/case/{fake_id}")
+        assert response.status_code == 404
+
+
 class TestValidation:
     """Test input validation."""
 

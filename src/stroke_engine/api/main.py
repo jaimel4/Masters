@@ -84,12 +84,13 @@ def create_app() -> FastAPI:
     )
 
     # Include API routers
-    from stroke_engine.api.routes import cases, decisions, health, ml
+    from stroke_engine.api.routes import cases, decisions, health, ml, report
 
     app.include_router(health.router, tags=["Health"])
     app.include_router(cases.router, prefix="/api/v1/cases", tags=["Cases"])
     app.include_router(decisions.router, prefix="/api/v1/decisions", tags=["Decisions"])
     app.include_router(ml.router, prefix="/api/v1", tags=["ML"])
+    app.include_router(report.router, prefix="/api/v1", tags=["Report"])
 
     # Include Web UI router
     from stroke_engine.ui.routes import router as ui_router

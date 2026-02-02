@@ -14,8 +14,8 @@
 | Core Architecture | In Progress | 60% |
 | Clinical Logic | In Progress | 70% |
 | ML Pipeline | Integrated with API/UI | 50% |
-| API/Web UI | Full API + Web UI | 70% |
-| Testing | 129 tests, 89% coverage | 82% |
+| API/Web UI | Full API + Web UI + PDF report | 75% |
+| Testing | 131 tests, 90% coverage | 83% |
 | Documentation | README + dev guide | 50% |
 | Thesis Writing | Not Started | 0% |
 
@@ -58,9 +58,9 @@
 - [x] FastAPI app with health checks
 - [x] Cases CRUD endpoints
 - [x] Decision evaluation endpoint
+- [x] Report generation endpoint (PDF)
 - [ ] Authentication
 - [ ] Database persistence
-- [ ] Report generation endpoints
 
 ### Tests (Comprehensive)
 - [x] Test fixtures (conftest.py)
@@ -246,6 +246,14 @@ Useful files to reference:
 - Updated README: quick start, project structure, API overview, clinical logic summary
 - Added docs/DEVELOPMENT.md: environment, code quality, testing, DB, adding criteria, CI
 - Documentation progress ~50%
+
+### Session 13 — 2026-02-02 (Report Generation)
+- Added report module: generate_decision_pdf (ReportLab)
+- PDF: case summary, recommendation, eligibility, clinical steps, warnings, disclaimer
+- API: GET /api/v1/report/case/{case_id} returns PDF attachment
+- UI: Download PDF button on decision page
+- Added 2 integration tests for report endpoint
+- 131 tests total, 90% coverage
 
 ---
 
