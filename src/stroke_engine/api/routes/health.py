@@ -25,16 +25,16 @@ async def health_check() -> dict:
 async def readiness_check() -> dict:
     """
     Readiness check for Kubernetes/load balancers.
-    
+
     Checks that all dependencies are available.
     """
     checks = {
         "database": True,  # TODO: Implement actual check
         "ml_model": True,  # TODO: Implement actual check
     }
-    
+
     all_ready = all(checks.values())
-    
+
     return {
         "ready": all_ready,
         "checks": checks,

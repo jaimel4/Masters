@@ -1,7 +1,7 @@
 # Stroke Decision Engine — Progress Tracker
 
-> **Last Updated**: 2026-02-02  
-> **Current Phase**: Month 1 - Foundation & Architecture  
+> **Last Updated**: 2026-02-02
+> **Current Phase**: Month 1 - Foundation & Architecture
 > **Next Session Goal**: Complete decision engine and add database
 
 ---
@@ -90,7 +90,7 @@
 | Set up virtual environment | ✅ Done | Python 3.14.2, all deps installed |
 | Run tests to verify | ✅ Done | 30 tests passing, 74% coverage |
 | Initialize git repo | ✅ Done | Pushed to github.com/jaimel4/Masters |
-| Configure pre-commit hooks | Pending | black, ruff, mypy |
+| Configure pre-commit hooks | ✅ Done | black, ruff (mypy optional) |
 
 ---
 
@@ -127,23 +127,23 @@
 ## Architecture Decisions Record
 
 ### ADR-001: Project Structure
-**Status**: Implemented  
-**Decision**: Use `src/` layout with `stroke_engine` package  
+**Status**: Implemented
+**Decision**: Use `src/` layout with `stroke_engine` package
 **Rationale**: Modern Python best practice, avoids import issues
 
 ### ADR-002: Data Validation
-**Status**: Implemented  
-**Decision**: Pydantic v2 for all domain models  
+**Status**: Implemented
+**Decision**: Pydantic v2 for all domain models
 **Rationale**: Type safety, automatic validation, good FastAPI integration
 
 ### ADR-003: Clinical Configuration
-**Status**: Implemented  
-**Decision**: YAML config with mandatory evidence citations  
+**Status**: Implemented
+**Decision**: YAML config with mandatory evidence citations
 **Rationale**: Separates clinical values from code, enforces documentation
 
 ### ADR-004: Eligibility Tracking
-**Status**: Implemented  
-**Decision**: Track individual criteria with `Criterion` model  
+**Status**: Implemented
+**Decision**: Track individual criteria with `Criterion` model
 **Rationale**: Full audit trail, explainable decisions
 
 ---

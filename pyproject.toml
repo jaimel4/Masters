@@ -28,27 +28,27 @@ dependencies = [
     "uvicorn[standard]>=0.27.0",
     "python-multipart>=0.0.6",
     "jinja2>=3.1.0",
-    
+
     # Data validation
     "pydantic>=2.5.0",
     "pydantic-settings>=2.1.0",
-    
+
     # Database
     "sqlalchemy>=2.0.0",
     "alembic>=1.13.0",
-    
+
     # Data processing
     "numpy>=1.26.0",
     "pandas>=2.1.0",
     "scipy>=1.11.0",
-    
+
     # Configuration
     "pyyaml>=6.0.0",
-    
+
     # PDF generation
     "reportlab>=4.0.0",
     "weasyprint>=60.0",
-    
+
     # Utilities
     "httpx>=0.26.0",
     "python-dateutil>=2.8.0",
@@ -121,6 +121,8 @@ include = '\.pyi?$'
 [tool.ruff]
 line-length = 100
 target-version = "py311"
+
+[tool.ruff.lint]
 select = [
     "E",    # pycodestyle errors
     "W",    # pycodestyle warnings
@@ -136,7 +138,7 @@ ignore = [
     "B008",  # do not perform function calls in argument defaults
 ]
 
-[tool.ruff.isort]
+[tool.ruff.lint.isort]
 known-first-party = ["stroke_engine"]
 
 [tool.mypy]

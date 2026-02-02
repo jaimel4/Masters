@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from stroke_engine.core.models import StrokeCase, CenterType
+from stroke_engine.core.models import CenterType, StrokeCase
 
 
 @pytest.fixture

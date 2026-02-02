@@ -2,9 +2,9 @@
 
 ## Project Context
 
-**Student**: Working solo with AI assistance  
-**Timeline**: 6 months (due ~August 2026)  
-**Goal**: Build a clinical-grade *architecture* for stroke decision support, demonstrating FDA-readiness without actual approval  
+**Student**: Working solo with AI assistance
+**Timeline**: 6 months (due ~August 2026)
+**Goal**: Build a clinical-grade *architecture* for stroke decision support, demonstrating FDA-readiness without actual approval
 **Constraints**: No real hospital data (use public datasets + synthetic data)
 
 ---

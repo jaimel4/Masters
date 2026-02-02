@@ -4,16 +4,13 @@ FastAPI application entry point.
 This module creates and configures the FastAPI application.
 """
 
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from datetime import datetime
-from typing import AsyncGenerator
 
 import structlog
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 
 from stroke_engine.core.config import get_settings
 
@@ -49,13 +46,13 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         version=settings.app_version,
         environment=settings.environment,
     )
-    
+
     # Startup: Initialize resources
     # TODO: Initialize database connection
     # TODO: Load ML models
-    
+
     yield
-    
+
     # Shutdown: Clean up resources
     logger.info("Shutting down application")
 
@@ -63,7 +60,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 def create_app() -> FastAPI:
     """Create and configure the FastAPI application."""
     settings = get_settings()
-    
+
     app = FastAPI(
         title=settings.app_name,
         version=settings.app_version,
@@ -72,7 +69,7 @@ def create_app() -> FastAPI:
         docs_url="/docs",
         redoc_url="/redoc",
     )
-    
+
     # CORS middleware
     app.add_middleware(
         CORSMiddleware,
@@ -81,14 +78,14 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
-    
+
     # Include routers
     from stroke_engine.api.routes import cases, decisions, health
-    
+
     app.include_router(health.router, tags=["Health"])
     app.include_router(cases.router, prefix="/api/v1/cases", tags=["Cases"])
     app.include_router(decisions.router, prefix="/api/v1/decisions", tags=["Decisions"])
-    
+
     # Exception handlers
     @app.exception_handler(Exception)
     async def global_exception_handler(request: Request, exc: Exception) -> JSONResponse:
@@ -105,7 +102,7 @@ def create_app() -> FastAPI:
                 "detail": str(exc) if settings.debug else "An error occurred",
             },
         )
-    
+
     return app
 
 
