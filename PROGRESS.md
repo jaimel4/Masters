@@ -13,9 +13,9 @@
 | Project Setup | Complete | 100% |
 | Core Architecture | In Progress | 60% |
 | Clinical Logic | In Progress | 40% |
-| ML Pipeline | Not Started | 0% |
+| ML Pipeline | Basic structure + demo | 30% |
 | API/Web UI | Full API + Web UI | 70% |
-| Testing | 46 tests, 72% coverage | 40% |
+| Testing | 59 tests passing | 45% |
 | Documentation | Started | 20% |
 | Thesis Writing | Not Started | 0% |
 
