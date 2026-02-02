@@ -44,6 +44,9 @@ class CaseORM(Base):
     symptom_onset: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     arrival_time: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     imaging_time: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    onset_unknown: Mapped[bool] = mapped_column(Boolean, default=False)
+    wake_up_stroke: Mapped[bool] = mapped_column(Boolean, default=False)
+    favorable_perfusion_imaging: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
 
     # Clinical assessment
     nihss: Mapped[int | None] = mapped_column(Integer, nullable=True)

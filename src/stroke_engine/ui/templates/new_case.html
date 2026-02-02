@@ -27,6 +27,20 @@
                         <label>Hospital Arrival</label>
                         <input type="datetime-local" name="arrival_time">
                     </div>
+                    <div class="grid-2" style="margin-top: 1rem;">
+                        <div class="form-group">
+                            <label style="display: flex; align-items: center; gap: 0.5rem;">
+                                <input type="checkbox" name="onset_unknown" value="true">
+                                Onset unknown (e.g. found down)
+                            </label>
+                        </div>
+                        <div class="form-group">
+                            <label style="display: flex; align-items: center; gap: 0.5rem;">
+                                <input type="checkbox" name="wake_up_stroke" value="true">
+                                Wake-up stroke (use Last Known Well)
+                            </label>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -194,6 +208,14 @@
                                 <option value="">Not assessed</option>
                                 <option value="false">No hemorrhage</option>
                                 <option value="true">Hemorrhage present</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Favorable Perfusion (CTP/MRI)</label>
+                            <select name="favorable_perfusion_imaging">
+                                <option value="">Not assessed</option>
+                                <option value="false">No / Unfavorable</option>
+                                <option value="true">Yes (DAWN/DEFUSE criteria)</option>
                             </select>
                         </div>
                         <div class="form-group">

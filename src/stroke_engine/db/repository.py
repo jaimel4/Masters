@@ -34,6 +34,9 @@ class CaseRepository:
             symptom_onset=case.symptom_onset,
             arrival_time=case.arrival_time,
             imaging_time=case.imaging_time,
+            onset_unknown=case.onset_unknown,
+            wake_up_stroke=case.wake_up_stroke,
+            favorable_perfusion_imaging=case.favorable_perfusion_imaging,
             nihss=case.nihss,
             aspects=case.aspects,
             mrs_baseline=case.mrs_baseline,
@@ -87,6 +90,9 @@ class CaseRepository:
         db_case.symptom_onset = case.symptom_onset
         db_case.arrival_time = case.arrival_time
         db_case.imaging_time = case.imaging_time
+        db_case.onset_unknown = case.onset_unknown
+        db_case.wake_up_stroke = case.wake_up_stroke
+        db_case.favorable_perfusion_imaging = case.favorable_perfusion_imaging
         db_case.nihss = case.nihss
         db_case.aspects = case.aspects
         db_case.mrs_baseline = case.mrs_baseline
@@ -136,6 +142,9 @@ class CaseRepository:
             symptom_onset=db_case.symptom_onset,
             arrival_time=db_case.arrival_time,
             imaging_time=db_case.imaging_time,
+            onset_unknown=getattr(db_case, "onset_unknown", False),
+            wake_up_stroke=getattr(db_case, "wake_up_stroke", False),
+            favorable_perfusion_imaging=getattr(db_case, "favorable_perfusion_imaging", None),
             nihss=db_case.nihss,
             aspects=db_case.aspects,
             mrs_baseline=db_case.mrs_baseline,

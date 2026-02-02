@@ -23,6 +23,9 @@ class CaseCreateRequest(BaseModel):
     last_known_well: datetime | None = None
     symptom_onset: datetime | None = None
     arrival_time: datetime | None = None
+    onset_unknown: bool = False
+    wake_up_stroke: bool = False
+    favorable_perfusion_imaging: bool | None = None
 
     # Clinical assessment
     nihss: int | None = Field(None, ge=0, le=42)
@@ -48,6 +51,7 @@ class CaseCreateRequest(BaseModel):
     lvo_probability: float | None = Field(None, ge=0.0, le=1.0)
     lvo_detected: bool | None = None
     ich_detected: bool | None = None
+    favorable_perfusion_imaging: bool | None = None
 
     # Logistics
     transfer_time_minutes: int | None = Field(None, ge=0, le=300)
@@ -67,6 +71,9 @@ class CaseUpdateRequest(BaseModel):
     lvo_probability: float | None = Field(None, ge=0.0, le=1.0)
     lvo_detected: bool | None = None
     ich_detected: bool | None = None
+    onset_unknown: bool | None = None
+    wake_up_stroke: bool | None = None
+    favorable_perfusion_imaging: bool | None = None
 
 
 class CaseResponse(BaseModel):

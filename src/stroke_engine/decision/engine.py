@@ -124,7 +124,18 @@ class DecisionEngine:
         time_window_hours = self.config.get_threshold("tpa_eligibility", "time_window_hours")
         time_since_onset = case.time_since_onset_minutes
 
-        if time_since_onset is None:
+        # Wake-up stroke / unknown onset: tPA contraindicated (cannot confirm within 4.5h)
+        if case.onset_unknown or case.wake_up_stroke:
+            criteria.append(
+                Criterion(
+                    name="time_window",
+                    met=False,
+                    reason="Wake-up or unknown onset - tPA contraindicated (onset cannot be confirmed within 4.5h)",
+                    guideline_ref="AHA/ASA 2019, Section 3.1",
+                )
+            )
+            self._guidelines_referenced.append("AHA/ASA 2019 - Unknown Onset tPA Contraindication")
+        elif time_since_onset is None:
             criteria.append(
                 Criterion(
                     name="time_window",
@@ -471,9 +482,10 @@ class DecisionEngine:
                 )
                 self._guidelines_referenced.append("HERMES Meta-analysis - ASPECTS threshold")
 
-        # Time window
+        # Time window (for known onset use symptom_onset; for wake-up/unknown use last_known_well)
         time_window = self.config.get_threshold("evt_eligibility", "time_window_hours_standard")
         time_since_onset = case.time_since_onset_minutes
+        extended_window = self.config.get_threshold("evt_eligibility", "time_window_hours_extended")
 
         if time_since_onset is not None:
             if time_since_onset <= (time_window * 60):
@@ -486,20 +498,16 @@ class DecisionEngine:
                         guideline_ref="MR CLEAN, HERMES",
                     )
                 )
-            else:
-                # Check extended window criteria
-                extended_window = self.config.get_threshold(
-                    "evt_eligibility", "time_window_hours_extended"
-                )
-                if time_since_onset <= (extended_window * 60):
+            elif time_since_onset <= (extended_window * 60):
+                # Extended window 6-24h: DAWN/DEFUSE require favorable perfusion imaging
+                if case.favorable_perfusion_imaging is True:
                     criteria.append(
                         Criterion(
                             name="time_window_extended",
                             met=True,
                             value=time_since_onset,
                             threshold=extended_window * 60,
-                            reason="Within extended window - requires perfusion imaging",
-                            action_required="Confirm favorable perfusion mismatch",
+                            reason="Within extended window with favorable perfusion imaging",
                             guideline_ref="DAWN, DEFUSE 3 Trials",
                         )
                     )
@@ -507,13 +515,27 @@ class DecisionEngine:
                 else:
                     criteria.append(
                         Criterion(
-                            name="time_window",
+                            name="time_window_extended",
                             met=False,
+                            required=False,
                             value=time_since_onset,
                             threshold=extended_window * 60,
-                            reason=f"Onset {time_since_onset} min exceeds extended window",
+                            reason="Within extended window - obtain perfusion imaging (CTP/MRI) to confirm eligibility",
+                            action_required="CTP or MRI perfusion to assess salvageable tissue",
+                            guideline_ref="DAWN, DEFUSE 3 Trials",
                         )
                     )
+                    self._guidelines_referenced.append("DAWN/DEFUSE 3 - Extended Window EVT")
+            else:
+                criteria.append(
+                    Criterion(
+                        name="time_window",
+                        met=False,
+                        value=time_since_onset,
+                        threshold=extended_window * 60,
+                        reason=f"Onset {time_since_onset} min exceeds extended window",
+                    )
+                )
 
         # NIHSS minimum (benefit demonstrated primarily for NIHSS >= 6)
         nihss_min = self.config.get_threshold("evt_eligibility", "nihss_min")
@@ -905,6 +927,17 @@ class DecisionEngine:
             is_doac = any(doac in case.anticoagulant_type.lower() for doac in doac_types)
             if is_doac and case.last_anticoagulant_dose_hours is None:
                 missing.append("Time since last DOAC dose unknown - critical for tPA eligibility")
+        ext_win_min = 6 * 60
+        ext_win_max = 24 * 60
+        if (
+            (case.onset_unknown or case.wake_up_stroke)
+            and case.time_since_onset_minutes is not None
+            and ext_win_min < case.time_since_onset_minutes <= ext_win_max
+            and case.favorable_perfusion_imaging is None
+        ):
+            missing.append(
+                "Perfusion imaging not yet assessed - required for extended-window EVT (DAWN/DEFUSE)"
+            )
 
         return missing
 

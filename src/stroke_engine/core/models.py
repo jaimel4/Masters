@@ -61,6 +61,18 @@ class StrokeCase(BaseModel):
     )
     arrival_time: datetime | None = Field(None, description="Time of arrival at hospital")
     imaging_time: datetime | None = Field(None, description="Time NCCT was acquired")
+    onset_unknown: bool = Field(
+        False,
+        description="True if symptom onset time is unknown (wake-up, found down, etc.)",
+    )
+    wake_up_stroke: bool = Field(
+        False,
+        description="True if patient woke with symptoms (last_known_well = when went to sleep)",
+    )
+    favorable_perfusion_imaging: bool | None = Field(
+        None,
+        description="For extended-window EVT: CTP/MRI shows salvageable tissue (DAWN/DEFUSE criteria)",
+    )
 
     # Clinical assessment
     nihss: int | None = Field(None, ge=0, le=42, description="NIH Stroke Scale score (0-42)")
