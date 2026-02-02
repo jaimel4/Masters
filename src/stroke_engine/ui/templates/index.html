@@ -1,81 +1,78 @@
 {% extends "base.html" %}
 
-{% block title %}Home - Stroke Decision Engine{% endblock %}
+{% block title %}Dashboard - Stroke Decision Support{% endblock %}
 
 {% block content %}
-<div style="text-align: center; padding: 3rem 0;">
-    <h1 style="font-size: 2.5rem; margin-bottom: 1rem;">Stroke Decision Support System</h1>
-    <p style="font-size: 1.1rem; color: var(--gray-600); max-width: 600px; margin: 0 auto 2rem;">
-        Evidence-based clinical decision support for acute ischemic stroke treatment.
-        Evaluates eligibility for IV tPA and endovascular thrombectomy.
-    </p>
-    <a href="/new-case" class="btn btn-primary" style="font-size: 1.1rem; padding: 0.75rem 2rem;">
-        Start New Case Evaluation
-    </a>
-</div>
-
-<div class="form-row" style="margin-top: 2rem;">
+<div class="grid-2" style="margin-bottom: 1.5rem;">
     <div class="card">
-        <div class="card-header">
-            <h3 class="card-title">🩺 Clinical Assessment</h3>
+        <div class="card-body" style="text-align: center; padding: 2rem;">
+            <h2 style="margin-bottom: 0.5rem;">New Case Evaluation</h2>
+            <p class="text-muted text-sm" style="margin-bottom: 1rem;">
+                Enter patient data to evaluate treatment eligibility
+            </p>
+            <a href="/new-case" class="btn btn-primary">Start Evaluation</a>
         </div>
-        <p style="color: var(--gray-600);">
-            Enter patient clinical data including NIHSS, ASPECTS, vitals, and laboratory values.
-            The system validates eligibility against AHA/ASA 2019 guidelines.
-        </p>
     </div>
-
     <div class="card">
-        <div class="card-header">
-            <h3 class="card-title">⚡ Real-time Decision</h3>
+        <div class="card-body" style="padding: 1.25rem;">
+            <h3>Quick Reference</h3>
+            <table style="margin-top: 0.5rem;">
+                <tr>
+                    <td class="text-muted">tPA Window</td>
+                    <td>≤4.5 hours from onset</td>
+                </tr>
+                <tr>
+                    <td class="text-muted">EVT Window</td>
+                    <td>≤6h standard, ≤24h extended</td>
+                </tr>
+                <tr>
+                    <td class="text-muted">BP Threshold</td>
+                    <td>&lt;185/110 mmHg for tPA</td>
+                </tr>
+                <tr>
+                    <td class="text-muted">ASPECTS</td>
+                    <td>≥6 for EVT</td>
+                </tr>
+            </table>
         </div>
-        <p style="color: var(--gray-600);">
-            Get instant treatment recommendations with confidence scores,
-            eligibility criteria breakdown, and clinical workflow steps.
-        </p>
-    </div>
-
-    <div class="card">
-        <div class="card-header">
-            <h3 class="card-title">📋 Full Audit Trail</h3>
-        </div>
-        <p style="color: var(--gray-600);">
-            Every decision includes references to clinical guidelines,
-            individual criteria evaluation, and explanation of key factors.
-        </p>
     </div>
 </div>
 
-{% if recent_cases %}
-<div class="card" style="margin-top: 2rem;">
+<div class="card">
     <div class="card-header">
-        <h3 class="card-title">Recent Cases</h3>
+        <h2 style="margin: 0;">Recent Cases</h2>
     </div>
-    <table style="width: 100%; border-collapse: collapse;">
-        <thead>
-            <tr style="border-bottom: 2px solid var(--gray-200);">
-                <th style="text-align: left; padding: 0.75rem;">Case ID</th>
-                <th style="text-align: left; padding: 0.75rem;">Created</th>
-                <th style="text-align: left; padding: 0.75rem;">NIHSS</th>
-                <th style="text-align: left; padding: 0.75rem;">Actions</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for case in recent_cases %}
-            <tr style="border-bottom: 1px solid var(--gray-100);">
-                <td style="padding: 0.75rem; font-family: monospace; font-size: 0.85rem;">
-                    {{ case.id[:8] }}...
-                </td>
-                <td style="padding: 0.75rem;">{{ case.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
-                <td style="padding: 0.75rem;">{{ case.nihss or '-' }}</td>
-                <td style="padding: 0.75rem;">
-                    <a href="/case/{{ case.id }}" class="btn btn-secondary" style="padding: 0.25rem 0.5rem; font-size: 0.8rem;">View</a>
-                    <a href="/evaluate/{{ case.id }}" class="btn btn-primary" style="padding: 0.25rem 0.5rem; font-size: 0.8rem;">Evaluate</a>
-                </td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+    <div class="card-body" style="padding: 0;">
+        {% if recent_cases %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Case ID</th>
+                    <th>Created</th>
+                    <th>NIHSS</th>
+                    <th>ASPECTS</th>
+                    <th>Age</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for case in recent_cases %}
+                <tr>
+                    <td class="mono">{{ case.id[:8] }}</td>
+                    <td>{{ case.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                    <td>{{ case.nihss if case.nihss is not none else '—' }}</td>
+                    <td>{{ case.aspects if case.aspects is not none else '—' }}</td>
+                    <td>{{ case.age if case.age is not none else '—' }}</td>
+                    <td style="text-align: right;">
+                        <a href="/evaluate/{{ case.id }}" class="btn btn-secondary" style="padding: 0.25rem 0.5rem; font-size: 0.75rem;">Evaluate</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p class="text-muted" style="padding: 2rem; text-align: center;">No cases yet. Create your first case to begin.</p>
+        {% endif %}
+    </div>
 </div>
-{% endif %}
 {% endblock %}
