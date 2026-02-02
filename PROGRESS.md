@@ -2,7 +2,7 @@
 
 > **Last Updated**: 2026-02-02  
 > **Current Phase**: Month 1 - Foundation & Architecture  
-> **Next Session Goal**: Install dependencies and run tests
+> **Next Session Goal**: Complete decision engine and add database
 
 ---
 
@@ -87,9 +87,9 @@
 **Remaining Tasks**:
 | Task | Status | Notes |
 |------|--------|-------|
-| Set up virtual environment | Pending | Run `pip install -e ".[dev]"` |
-| Run tests to verify | Pending | Run `pytest` |
-| Initialize git repo | Pending | |
+| Set up virtual environment | ✅ Done | Python 3.14.2, all deps installed |
+| Run tests to verify | ✅ Done | 30 tests passing, 74% coverage |
+| Initialize git repo | ✅ Done | Pushed to github.com/jaimel4/Masters |
 | Configure pre-commit hooks | Pending | black, ruff, mypy |
 
 ---
@@ -176,17 +176,25 @@ Useful files to reference:
 - Set up FastAPI and tests
 - Duration: ~45 min
 
+### Session 3 — 2026-02-02 (Setup & Git)
+- Set up virtual environment with Python 3.14.2
+- Installed all dependencies (workaround for SSL cert issue)
+- Ran tests: 30 passing, 74% coverage
+- Initialized git and pushed to github.com/jaimel4/Masters
+
 ---
 
 ## Notes for Next Session
 
-**To verify setup works:**
+**To activate the environment:**
 ```bash
 cd /Users/jaimekruger/Desktop/Learning/stroke-decision-engine
-python -m venv .venv
 source .venv/bin/activate
-pip install -e ".[dev]"
-pytest
+```
+
+**To run tests:**
+```bash
+pytest -v
 ```
 
 **To start the server:**
@@ -194,4 +202,6 @@ pytest
 uvicorn stroke_engine.api.main:app --reload
 ```
 
-**Priority**: Get tests passing, then initialize git
+**GitHub Repo**: https://github.com/jaimel4/Masters
+
+**Priority**: Complete decision engine eligibility criteria, then add SQLite database
