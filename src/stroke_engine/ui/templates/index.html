@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+
+{% block title %}Home - Stroke Decision Engine{% endblock %}
+
+{% block content %}
+<div style="text-align: center; padding: 3rem 0;">
+    <h1 style="font-size: 2.5rem; margin-bottom: 1rem;">Stroke Decision Support System</h1>
+    <p style="font-size: 1.1rem; color: var(--gray-600); max-width: 600px; margin: 0 auto 2rem;">
+        Evidence-based clinical decision support for acute ischemic stroke treatment.
+        Evaluates eligibility for IV tPA and endovascular thrombectomy.
+    </p>
+    <a href="/new-case" class="btn btn-primary" style="font-size: 1.1rem; padding: 0.75rem 2rem;">
+        Start New Case Evaluation
+    </a>
+</div>
+
+<div class="form-row" style="margin-top: 2rem;">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">🩺 Clinical Assessment</h3>
+        </div>
+        <p style="color: var(--gray-600);">
+            Enter patient clinical data including NIHSS, ASPECTS, vitals, and laboratory values.
+            The system validates eligibility against AHA/ASA 2019 guidelines.
+        </p>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">⚡ Real-time Decision</h3>
+        </div>
+        <p style="color: var(--gray-600);">
+            Get instant treatment recommendations with confidence scores,
+            eligibility criteria breakdown, and clinical workflow steps.
+        </p>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">📋 Full Audit Trail</h3>
+        </div>
+        <p style="color: var(--gray-600);">
+            Every decision includes references to clinical guidelines,
+            individual criteria evaluation, and explanation of key factors.
+        </p>
+    </div>
+</div>
+
+{% if recent_cases %}
+<div class="card" style="margin-top: 2rem;">
+    <div class="card-header">
+        <h3 class="card-title">Recent Cases</h3>
+    </div>
+    <table style="width: 100%; border-collapse: collapse;">
+        <thead>
+            <tr style="border-bottom: 2px solid var(--gray-200);">
+                <th style="text-align: left; padding: 0.75rem;">Case ID</th>
+                <th style="text-align: left; padding: 0.75rem;">Created</th>
+                <th style="text-align: left; padding: 0.75rem;">NIHSS</th>
+                <th style="text-align: left; padding: 0.75rem;">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for case in recent_cases %}
+            <tr style="border-bottom: 1px solid var(--gray-100);">
+                <td style="padding: 0.75rem; font-family: monospace; font-size: 0.85rem;">
+                    {{ case.id[:8] }}...
+                </td>
+                <td style="padding: 0.75rem;">{{ case.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                <td style="padding: 0.75rem;">{{ case.nihss or '-' }}</td>
+                <td style="padding: 0.75rem;">
+                    <a href="/case/{{ case.id }}" class="btn btn-secondary" style="padding: 0.25rem 0.5rem; font-size: 0.8rem;">View</a>
+                    <a href="/evaluate/{{ case.id }}" class="btn btn-primary" style="padding: 0.25rem 0.5rem; font-size: 0.8rem;">Evaluate</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+{% endblock %}

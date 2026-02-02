@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+
+{% block title %}New Case - Stroke Decision Engine{% endblock %}
+
+{% block content %}
+<h2 style="margin-bottom: 1.5rem;">New Case Evaluation</h2>
+
+<form action="/new-case" method="POST">
+    <!-- Timing -->
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">⏱️ Timing Information</h3>
+        </div>
+        <div class="form-row">
+            <div class="form-group">
+                <label for="symptom_onset">Symptom Onset</label>
+                <input type="datetime-local" id="symptom_onset" name="symptom_onset">
+            </div>
+            <div class="form-group">
+                <label for="last_known_well">Last Known Well</label>
+                <input type="datetime-local" id="last_known_well" name="last_known_well">
+            </div>
+            <div class="form-group">
+                <label for="arrival_time">Hospital Arrival</label>
+                <input type="datetime-local" id="arrival_time" name="arrival_time">
+            </div>
+        </div>
+    </div>
+
+    <!-- Clinical Assessment -->
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">🩺 Clinical Assessment</h3>
+        </div>
+        <div class="form-row">
+            <div class="form-group">
+                <label for="nihss">NIHSS Score (0-42)</label>
+                <input type="number" id="nihss" name="nihss" min="0" max="42" placeholder="e.g., 12">
+            </div>
+            <div class="form-group">
+                <label for="aspects">ASPECTS Score (0-10)</label>
+                <input type="number" id="aspects" name="aspects" min="0" max="10" placeholder="e.g., 8">
+            </div>
+            <div class="form-group">
+                <label for="mrs_baseline">Pre-stroke mRS (0-5)</label>
+                <input type="number" id="mrs_baseline" name="mrs_baseline" min="0" max="5" placeholder="e.g., 0">
+            </div>
+            <div class="form-group">
+                <label for="age">Age (years)</label>
+                <input type="number" id="age" name="age" min="18" max="120" placeholder="e.g., 68">
+            </div>
+        </div>
+    </div>
+
+    <!-- Vitals -->
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">❤️ Vital Signs</h3>
+        </div>
+        <div class="form-row">
+            <div class="form-group">
+                <label for="sbp_mmhg">Systolic BP (mmHg)</label>
+                <input type="number" id="sbp_mmhg" name="sbp_mmhg" min="50" max="300" placeholder="e.g., 165">
+            </div>
+            <div class="form-group">
+                <label for="dbp_mmhg">Diastolic BP (mmHg)</label>
+                <input type="number" id="dbp_mmhg" name="dbp_mmhg" min="30" max="200" placeholder="e.g., 90">
+            </div>
+            <div class="form-group">
+                <label for="glucose_mmol">Glucose (mmol/L)</label>
+                <input type="number" id="glucose_mmol" name="glucose_mmol" min="1" max="50" step="0.1" placeholder="e.g., 6.5">
+            </div>
+        </div>
+    </div>
+
+    <!-- Laboratory Values -->
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">🧪 Laboratory Values</h3>
+        </div>
+        <div class="form-row">
+            <div class="form-group">
+                <label for="inr">INR</label>
+                <input type="number" id="inr" name="inr" min="0.5" max="10" step="0.1" placeholder="e.g., 1.1">
+            </div>
+            <div class="form-group">
+                <label for="platelet_count">Platelet Count (×10⁹/L)</label>
+                <input type="number" id="platelet_count" name="platelet_count" min="0" max="1000" placeholder="e.g., 220">
+            </div>
+        </div>
+    </div>
+
+    <!-- Medical History -->
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">📜 Medical History</h3>
+        </div>
+        <div class="form-row">
+            <div class="form-group">
+                <label for="on_anticoagulation">On Anticoagulation?</label>
+                <select id="on_anticoagulation" name="on_anticoagulation">
+                    <option value="false">No</option>
+                    <option value="true">Yes</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="history_ich">History of ICH?</label>
+                <select id="history_ich" name="history_ich">
+                    <option value="false">No</option>
+                    <option value="true">Yes</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="recent_surgery_days">Days Since Major Surgery</label>
+                <input type="number" id="recent_surgery_days" name="recent_surgery_days" min="0" placeholder="Leave blank if none">
+            </div>
+        </div>
+    </div>
+
+    <!-- Imaging Results -->
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">🔬 Imaging Results</h3>
+        </div>
+        <div class="form-row">
+            <div class="form-group">
+                <label for="ich_detected">ICH Detected on CT?</label>
+                <select id="ich_detected" name="ich_detected">
+                    <option value="">Not assessed</option>
+                    <option value="false">No hemorrhage</option>
+                    <option value="true">Hemorrhage detected</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="lvo_detected">LVO Detected on CTA?</label>
+                <select id="lvo_detected" name="lvo_detected">
+                    <option value="">Not assessed</option>
+                    <option value="true">LVO present</option>
+                    <option value="false">No LVO</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="lvo_probability">LVO Probability (if AI)</label>
+                <input type="number" id="lvo_probability" name="lvo_probability" min="0" max="1" step="0.01" placeholder="e.g., 0.85">
+            </div>
+        </div>
+    </div>
+
+    <!-- Logistics -->
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">🏥 Logistics</h3>
+        </div>
+        <div class="form-row">
+            <div class="form-group">
+                <label for="center_type">Center Type</label>
+                <select id="center_type" name="center_type" required>
+                    <option value="primary">Primary Stroke Center</option>
+                    <option value="thrombectomy">Thrombectomy-Capable</option>
+                    <option value="comprehensive">Comprehensive Stroke Center</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="transfer_time_minutes">Transfer Time to EVT Center (min)</label>
+                <input type="number" id="transfer_time_minutes" name="transfer_time_minutes" min="0" max="300" placeholder="e.g., 45">
+            </div>
+        </div>
+    </div>
+
+    <div style="margin-top: 1.5rem; display: flex; gap: 1rem;">
+        <button type="submit" class="btn btn-primary">Create Case & Evaluate</button>
+        <a href="/" class="btn btn-secondary">Cancel</a>
+    </div>
+</form>
+{% endblock %}

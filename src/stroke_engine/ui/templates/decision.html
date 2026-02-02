@@ -1,0 +1,228 @@
+{% extends "base.html" %}
+
+{% block title %}Decision Result - Stroke Decision Engine{% endblock %}
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+    <h2>Decision Result</h2>
+    <a href="/new-case" class="btn btn-primary">New Case</a>
+</div>
+
+<!-- Recommendation Banner -->
+<div class="recommendation-card {{ decision.recommendation.value }}">
+    <div class="recommendation-title">
+        {% if decision.recommendation.value == 'tpa_only' %}
+            💉 IV tPA Recommended
+        {% elif decision.recommendation.value == 'evt_only' %}
+            🔧 EVT Recommended
+        {% elif decision.recommendation.value == 'bridging' %}
+            ⚡ Bridging Therapy (tPA + EVT)
+        {% elif decision.recommendation.value == 'conservative' %}
+            ⚠️ Conservative Management
+        {% else %}
+            🤔 Defer to Clinician
+        {% endif %}
+    </div>
+    <p style="margin-bottom: 0.5rem;">Confidence: {{ (decision.confidence * 100)|round(1) }}%</p>
+    <div class="confidence-bar" style="max-width: 300px; margin: 0 auto;">
+        <div class="confidence-fill" style="width: {{ decision.confidence * 100 }}%;"></div>
+    </div>
+</div>
+
+{% if decision.time_critical %}
+<div class="alert alert-warning">
+    <strong>⏰ Time Critical:</strong> {{ decision.urgency_message }}
+</div>
+{% endif %}
+
+{% if decision.warnings %}
+<div class="alert alert-danger">
+    <strong>⚠️ Warnings:</strong>
+    <ul style="margin: 0.5rem 0 0 1.5rem;">
+        {% for warning in decision.warnings %}
+        <li>{{ warning }}</li>
+        {% endfor %}
+    </ul>
+</div>
+{% endif %}
+
+<div class="form-row">
+    <!-- tPA Eligibility -->
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">
+                💉 tPA Eligibility:
+                {% if decision.tpa_eligibility.eligible %}
+                <span class="badge badge-success">Eligible</span>
+                {% else %}
+                <span class="badge badge-danger">Not Eligible</span>
+                {% endif %}
+            </h3>
+        </div>
+        <ul class="criteria-list">
+            {% for criterion in decision.tpa_eligibility.criteria %}
+            <li class="criteria-item">
+                <div class="criteria-icon {% if criterion.met %}met{% else %}not-met{% endif %}">
+                    {% if criterion.met %}✓{% else %}✗{% endif %}
+                </div>
+                <div style="flex: 1;">
+                    <strong>{{ criterion.name|replace('_', ' ')|title }}</strong>
+                    {% if criterion.value is not none %}
+                    <span class="badge badge-primary">{{ criterion.value }}</span>
+                    {% endif %}
+                    {% if criterion.threshold is not none %}
+                    <span style="color: var(--gray-600); font-size: 0.85rem;">
+                        (threshold: {{ criterion.threshold }})
+                    </span>
+                    {% endif %}
+                    {% if criterion.reason %}
+                    <p style="font-size: 0.85rem; color: var(--gray-600); margin-top: 0.25rem;">
+                        {{ criterion.reason }}
+                    </p>
+                    {% endif %}
+                    {% if criterion.action_required %}
+                    <p style="font-size: 0.85rem; color: var(--warning); margin-top: 0.25rem;">
+                        <strong>Action:</strong> {{ criterion.action_required }}
+                    </p>
+                    {% endif %}
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+
+    <!-- EVT Eligibility -->
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">
+                🔧 EVT Eligibility:
+                {% if decision.evt_eligibility.eligible %}
+                <span class="badge badge-success">Eligible</span>
+                {% else %}
+                <span class="badge badge-danger">Not Eligible</span>
+                {% endif %}
+            </h3>
+        </div>
+        <ul class="criteria-list">
+            {% for criterion in decision.evt_eligibility.criteria %}
+            <li class="criteria-item">
+                <div class="criteria-icon {% if criterion.met %}met{% else %}not-met{% endif %}">
+                    {% if criterion.met %}✓{% else %}✗{% endif %}
+                </div>
+                <div style="flex: 1;">
+                    <strong>{{ criterion.name|replace('_', ' ')|title }}</strong>
+                    {% if criterion.value is not none %}
+                    <span class="badge badge-primary">{{ criterion.value }}</span>
+                    {% endif %}
+                    {% if criterion.threshold is not none %}
+                    <span style="color: var(--gray-600); font-size: 0.85rem;">
+                        (threshold: {{ criterion.threshold }})
+                    </span>
+                    {% endif %}
+                    {% if criterion.reason %}
+                    <p style="font-size: 0.85rem; color: var(--gray-600); margin-top: 0.25rem;">
+                        {{ criterion.reason }}
+                    </p>
+                    {% endif %}
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+</div>
+
+<!-- Clinical Workflow -->
+{% if decision.clinical_steps %}
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">📋 Clinical Workflow</h3>
+    </div>
+    <div class="step-list">
+        {% for step in decision.clinical_steps %}
+        <div class="step-item">
+            <div class="step-number">{{ step.step_number }}</div>
+            <div class="step-content">
+                <div class="step-title">{{ step.name }}</div>
+                {% if step.details %}
+                <div class="step-details">{{ step.details }}</div>
+                {% endif %}
+                {% if step.time_target_minutes %}
+                <span class="badge badge-warning" style="margin-top: 0.25rem;">
+                    Target: {{ step.time_target_minutes }} min
+                </span>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+<!-- Key Factors & Explanation -->
+<div class="form-row">
+    {% if decision.key_factors %}
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">🎯 Key Factors</h3>
+        </div>
+        <ul style="margin-left: 1.5rem;">
+            {% for factor in decision.key_factors %}
+            <li style="margin-bottom: 0.5rem;">{{ factor }}</li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+
+    {% if decision.missing_data %}
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">❓ Missing Data</h3>
+        </div>
+        <ul style="margin-left: 1.5rem;">
+            {% for item in decision.missing_data %}
+            <li style="margin-bottom: 0.5rem; color: var(--gray-600);">{{ item }}</li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Guidelines Referenced -->
+{% if decision.guidelines_referenced %}
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">📚 Guidelines Referenced</h3>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 0.5rem;">
+        {% for guideline in decision.guidelines_referenced %}
+        <span class="badge badge-primary">{{ guideline }}</span>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+<!-- Case Summary -->
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">📄 Case Summary</h3>
+    </div>
+    <div class="form-row">
+        <div>
+            <p><strong>Case ID:</strong> <code>{{ case.case_id }}</code></p>
+            <p><strong>Created:</strong> {{ case.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</p>
+            <p><strong>NIHSS:</strong> {{ case.nihss or 'Not recorded' }}</p>
+            <p><strong>ASPECTS:</strong> {{ case.aspects or 'Not recorded' }}</p>
+        </div>
+        <div>
+            <p><strong>Age:</strong> {{ case.age or 'Not recorded' }}</p>
+            <p><strong>SBP/DBP:</strong> {{ case.sbp_mmhg or '-' }}/{{ case.dbp_mmhg or '-' }} mmHg</p>
+            <p><strong>LVO Detected:</strong> {{ 'Yes' if case.lvo_detected else ('No' if case.lvo_detected == false else 'Not assessed') }}</p>
+            <p><strong>ICH Detected:</strong> {{ 'Yes' if case.ich_detected else ('No' if case.ich_detected == false else 'Not assessed') }}</p>
+        </div>
+    </div>
+</div>
+
+<div style="margin-top: 1.5rem; text-align: center; color: var(--gray-600); font-size: 0.85rem;">
+    <p>Processing time: {{ decision.processing_time_ms }}ms</p>
+</div>
+{% endblock %}

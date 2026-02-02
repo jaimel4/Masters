@@ -14,12 +14,12 @@
 | Core Architecture | In Progress | 60% |
 | Clinical Logic | In Progress | 40% |
 | ML Pipeline | Not Started | 0% |
-| API/Web UI | API with DB persistence | 50% |
+| API/Web UI | Full API + Web UI | 70% |
 | Testing | 46 tests, 72% coverage | 40% |
 | Documentation | Started | 20% |
 | Thesis Writing | Not Started | 0% |
 
-**Overall Progress**: ~25%
+**Overall Progress**: ~35%
 
 ---
 
@@ -197,6 +197,13 @@ Useful files to reference:
 - Updated API routes to use database persistence
 - Added 10 database tests
 - Tests: 46 passing, 72% coverage
+
+### Session 6 — 2026-02-02 (Web UI)
+- Built Jinja2 templates with modern CSS styling
+- Created case entry form with all clinical fields
+- Created decision results page with eligibility breakdown
+- Added clinical workflow steps display
+- Full demo UI at http://127.0.0.1:8000/
 
 ---
 

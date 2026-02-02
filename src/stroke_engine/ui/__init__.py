@@ -1,7 +1,5 @@
-"""Web UI module - to be implemented."""
+"""Web UI module for the Stroke Decision Engine."""
 
-# Placeholder for web UI functionality
-# Will include:
-# - Jinja2 templates
-# - Static assets
-# - Form handling
+from stroke_engine.ui.routes import router
+
+__all__ = ["router"]
