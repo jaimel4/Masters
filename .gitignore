@@ -125,3 +125,7 @@ test_outputs/
 # Generated reports
 reports/*.pdf
 exports/
+
+# SQLite database
+*.db
+stroke_engine.db
