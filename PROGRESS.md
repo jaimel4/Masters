@@ -16,7 +16,7 @@
 | ML Pipeline | Integrated with API/UI | 50% |
 | API/Web UI | Full API + Web UI | 70% |
 | Testing | 129 tests, 89% coverage | 82% |
-| Documentation | Started | 20% |
+| Documentation | README + dev guide | 50% |
 | Thesis Writing | Not Started | 0% |
 
 **Overall Progress**: ~58%
@@ -241,6 +241,11 @@ Useful files to reference:
 - API/DB/UI: new fields and form controls
 - Added 6 clinical tests
 - 129 tests total, 89% coverage
+
+### Session 12 — 2026-02-02 (Documentation)
+- Updated README: quick start, project structure, API overview, clinical logic summary
+- Added docs/DEVELOPMENT.md: environment, code quality, testing, DB, adding criteria, CI
+- Documentation progress ~50%
 
 ---
 

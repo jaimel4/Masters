@@ -1,136 +1,119 @@
 # Stroke Decision Engine
 
-A clinical-grade decision support system for acute ischemic stroke management.
+Clinical decision support for acute ischemic stroke: treatment eligibility (tPA, EVT), LVO detection, and guideline-based workflow. Built for a Masters thesis; research/educational use only.
 
-## Overview
+## Features
 
-This system integrates deep learning image analysis with evidence-based clinical decision logic to assist healthcare professionals in evaluating treatment options for stroke patients. It provides:
-
-- **LVO Detection**: AI-powered large vessel occlusion detection from NCCT scans
-- **Treatment Recommendations**: Evidence-based recommendations for tPA, EVT, or combined therapy
-- **Risk-Benefit Analysis**: Transparent utility calculations with uncertainty quantification
-- **Clinical Workflow**: Step-by-step guidance aligned with AHA/ASA guidelines
-- **Audit Trail**: Full traceability for every decision
-
-## Architecture
-
-```
-NCCT Image → Preprocessing → ML Inference → Decision Engine → Recommendation
-                                                    ↓
-                                            Safety Controls
-                                                    ↓
-                                         Clinical Steps (BT)
-                                                    ↓
-                                          Report Generation
-```
+- **Decision engine** — tPA and EVT eligibility from AHA/ASA 2019 (time, BP, labs, hemorrhage, DOAC, wake-up stroke)
+- **LVO detection** — ResNet-based model (transfer learning); optional image upload in UI
+- **Web UI** — Case entry, AI analysis, evaluation, and decision view
+- **API** — REST API for cases, decisions, and ML inference
+- **Persistence** — SQLite; cases and decisions stored with full audit trail
+- **Evidence-based** — Thresholds and logic referenced to guidelines (see `configs/clinical_parameters.yaml`)
 
 ## Quick Start
 
 ### Prerequisites
 
 - Python 3.11+
-- pip or uv package manager
+- pip
 
-### Installation
+### Install and run
 
 ```bash
-# Clone the repository
-git clone https://github.com/yourusername/stroke-decision-engine.git
+# Clone and enter project
 cd stroke-decision-engine
 
-# Create virtual environment
-python -m venv .venv
-source .venv/bin/activate  # On Windows: .venv\Scripts\activate
+# Create virtual environment (use python3 if python is not 3.11+)
+python3 -m venv .venv
+source .venv/bin/activate   # Windows: .venv\Scripts\activate
 
-# Install dependencies
+# Install package with dev tools
 pip install -e ".[dev]"
 
-# For ML capabilities
-pip install -e ".[all]"
+# Optional: ML (PyTorch) for LVO inference
+pip install torch torchvision
+
+# Start server
+uvicorn stroke_engine.api.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-### Running the Application
+- **Web UI:** http://localhost:8000
+- **API docs:** http://localhost:8000/docs
+- **Health:** http://localhost:8000/health
+
+### Tests
 
 ```bash
-# Start the web server
-uvicorn stroke_engine.api.main:app --reload --port 8000
+# All tests
+pytest -v
 
-# Visit http://localhost:8000
-```
-
-### Running Tests
-
-```bash
-# Run all tests
-pytest
-
-# Run with coverage
+# With coverage
 pytest --cov=src/stroke_engine --cov-report=html
+
+# Unit only
+pytest tests/unit -v
+
+# Integration
+pytest tests/integration -v
+
+# Clinical validation
+pytest tests/clinical -v
 ```
+
+Pre-commit (format + lint): `pre-commit run --all-files`
 
 ## Project Structure
 
 ```
 stroke-decision-engine/
-├── src/stroke_engine/       # Main package
-│   ├── api/                 # FastAPI routes
-│   ├── core/                # Domain models, config
-│   ├── decision/            # Decision engine logic
-│   ├── ml/                  # ML inference
-│   ├── db/                  # Database models
-│   └── ui/                  # Web templates
-├── tests/                   # Test suite
-├── configs/                 # Configuration files
-├── docs/                    # Documentation
-├── data/                    # Data files
-├── models/                  # Trained ML models
-└── notebooks/               # Jupyter notebooks
+├── src/stroke_engine/
+│   ├── api/           # FastAPI app, routes (cases, decisions, health, ml)
+│   ├── core/          # Pydantic models (StrokeCase, DecisionResult), config
+│   ├── decision/      # DecisionEngine (tPA/EVT eligibility, steps)
+│   ├── ml/            # LVO detector (ResNet), preprocessing, inference
+│   ├── db/            # SQLAlchemy ORM, session, repositories
+│   └── ui/            # Jinja2 templates, form routes
+├── configs/
+│   └── clinical_parameters.yaml   # Thresholds and citations
+├── tests/
+│   ├── unit/          # Models, engine, ML, DB
+│   ├── integration/   # API (cases, decisions, ML, workflow)
+│   └── clinical/      # Guideline validation, DOAC, wake-up stroke
+├── PROGRESS.md        # Status and session log
+└── MASTERS_THESIS_PLAN.md
 ```
+
+## API Overview
+
+| Area        | Endpoints |
+|------------|-----------|
+| Health     | `GET /health` |
+| Cases      | `POST/GET/PUT/DELETE /api/v1/cases/`, `GET /api/v1/cases/{id}` |
+| Decisions  | `POST /api/v1/decisions/evaluate` (body: `{"case_id": "..."}`), `GET /api/v1/decisions/case/{id}/latest` |
+| ML         | `GET /api/v1/ml/status`, `POST /api/v1/ml/predict` (file), `POST /api/v1/ml/demo` (body: `{"simulate_lvo": true/false}`) |
+
+Web UI: `/` (home), `/new-case`, `/evaluate/{case_id}`, `/cases`.
+
+## Clinical Logic (summary)
+
+- **tPA:** Time window 4.5 h (ECASS III), BP &lt;185/110, INR, platelets, glucose, no ICH, DOAC handling (48 h rule / reversal / level), wake-up/unknown onset → contraindicated.
+- **EVT:** LVO, ASPECTS ≥6, NIHSS, time window 6 h standard / 6–24 h extended (DAWN/DEFUSE) with favorable perfusion imaging when onset unknown or wake-up.
+- **References:** AHA/ASA 2019, ECASS III, HERMES, DAWN, DEFUSE 3, RE-VERSE AD, ANNEXA-4. See `configs/clinical_parameters.yaml` for values and citations.
 
 ## Documentation
 
-- [Masters Thesis Plan](MASTERS_THESIS_PLAN.md) - Project timeline and scope
-- [Progress Tracker](PROGRESS.md) - Current status and next steps
-- [Clinical Evidence](docs/clinical_evidence.yaml) - Sources for clinical parameters
-- [API Documentation](http://localhost:8000/docs) - Interactive API docs (when running)
-
-## Clinical Basis
-
-All clinical thresholds and decision logic are based on published guidelines and evidence:
-
-- AHA/ASA Guidelines for Early Management of Acute Ischemic Stroke (2019)
-- ESO Guidelines on Intravenous Thrombolysis (2021)
-- DAWN and DEFUSE 3 Trials (extended window EVT)
-- Emberson et al. meta-analysis (tPA time-benefit)
-- Saver et al. (EVT time-benefit)
-
-See `docs/clinical_evidence.yaml` for complete citations.
+- [PROGRESS.md](PROGRESS.md) — Current status, sprint, session log
+- [MASTERS_THESIS_PLAN.md](MASTERS_THESIS_PLAN.md) — Thesis timeline and scope
+- API docs when running: http://localhost:8000/docs
 
 ## Development
 
-### Code Style
+- **Format:** `black src/ tests/`
+- **Lint:** `ruff check src/ tests/`
+- **Pre-commit:** `pre-commit install` then hooks run on commit
+- **DB:** SQLite by default; delete `stroke_engine.db` to recreate schema after model changes
 
-```bash
-# Format code
-black src/ tests/
+## License and disclaimer
 
-# Lint
-ruff check src/ tests/
-
-# Type check
-mypy src/
-```
-
-### Pre-commit Hooks
-
-```bash
-pre-commit install
-```
-
-## License
-
-MIT License - See [LICENSE](LICENSE) for details.
-
-## Disclaimer
-
-This software is for research and educational purposes only. It is not FDA-cleared and should not be used for clinical decision-making without appropriate regulatory approval and clinical validation.
+MIT. This software is for research and education only. It is not FDA-cleared and must not be used for clinical decision-making without appropriate regulatory approval and validation.
