@@ -13,7 +13,7 @@
 | Project Setup | Complete | 100% |
 | Core Architecture | In Progress | 60% |
 | Clinical Logic | In Progress | 40% |
-| ML Pipeline | Basic structure + demo | 30% |
+| ML Pipeline | Integrated with API/UI | 50% |
 | API/Web UI | Full API + Web UI | 70% |
 | Testing | 59 tests passing | 45% |
 | Documentation | Started | 20% |
@@ -204,6 +204,14 @@ Useful files to reference:
 - Created decision results page with eligibility breakdown
 - Added clinical workflow steps display
 - Full demo UI at http://127.0.0.1:8000/
+
+### Session 7 — 2026-02-02 (ML Pipeline + Integration)
+- Created LVO detector models (ResNet18/50)
+- Built preprocessing pipeline for CT images
+- Created inference service with demo support
+- Added ML API endpoints (/api/v1/ml/predict, /demo, /status)
+- Integrated image upload + AI analysis into UI
+- 59 tests passing
 
 ---
 
