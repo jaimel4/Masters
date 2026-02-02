@@ -47,8 +47,12 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         environment=settings.environment,
     )
 
-    # Startup: Initialize resources
-    # TODO: Initialize database connection
+    # Startup: Initialize database
+    from stroke_engine.db import create_tables
+
+    create_tables()
+    logger.info("Database tables created/verified")
+
     # TODO: Load ML models
 
     yield

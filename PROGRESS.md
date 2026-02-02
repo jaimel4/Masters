@@ -2,7 +2,7 @@
 
 > **Last Updated**: 2026-02-02
 > **Current Phase**: Month 1 - Foundation & Architecture
-> **Next Session Goal**: Complete decision engine and add database
+> **Next Session Goal**: Build basic web UI for demo
 
 ---
 
@@ -14,8 +14,8 @@
 | Core Architecture | In Progress | 60% |
 | Clinical Logic | In Progress | 40% |
 | ML Pipeline | Not Started | 0% |
-| API/Web UI | Basic Structure | 30% |
-| Testing | 36 tests, 75% coverage | 35% |
+| API/Web UI | API with DB persistence | 50% |
+| Testing | 46 tests, 72% coverage | 40% |
 | Documentation | Started | 20% |
 | Thesis Writing | Not Started | 0% |
 
@@ -189,6 +189,14 @@ Useful files to reference:
 - Added missing EVT criteria: NIHSS minimum, pre-stroke mRS
 - Added 6 new tests for new criteria
 - Tests: 36 passing, 75% coverage
+
+### Session 5 — 2026-02-02 (Database Layer)
+- Created SQLAlchemy ORM models (CaseORM, DecisionORM)
+- Implemented database session management
+- Created repository pattern for data access
+- Updated API routes to use database persistence
+- Added 10 database tests
+- Tests: 46 passing, 72% coverage
 
 ---
 

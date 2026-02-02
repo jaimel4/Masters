@@ -2,11 +2,13 @@
 
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
+from sqlalchemy.orm import Session
 
-from stroke_engine.api.routes.cases import _cases
 from stroke_engine.core.models import DecisionResult
+from stroke_engine.db import CaseRepository, DecisionRepository, get_db
+from stroke_engine.decision import evaluate_case
 
 router = APIRouter()
 
@@ -24,7 +26,10 @@ class DecisionResponse(BaseModel):
 
 
 @router.post("/evaluate", response_model=DecisionResponse)
-async def evaluate_decision(request: DecisionRequest) -> DecisionResponse:
+async def evaluate_decision(
+    request: DecisionRequest,
+    db: Session = Depends(get_db),
+) -> DecisionResponse:
     """
     Evaluate treatment options for a stroke case.
 
@@ -34,22 +39,60 @@ async def evaluate_decision(request: DecisionRequest) -> DecisionResponse:
     3. Generates recommendation
     4. Creates clinical workflow steps
     """
-    if request.case_id not in _cases:
+    # Get case from database
+    case_repo = CaseRepository(db)
+    db_case = case_repo.get(request.case_id)
+
+    if db_case is None:
         raise HTTPException(status_code=404, detail="Case not found")
 
-    case = _cases[request.case_id]
+    case = case_repo.to_domain(db_case)
 
-    # TODO: Replace with actual decision engine call
-    # For now, return a placeholder decision
-    from stroke_engine.decision import evaluate_case
-
+    # Run decision engine
     decision = evaluate_case(case)
+
+    # Persist decision
+    decision_repo = DecisionRepository(db)
+    decision_repo.create(decision)
 
     return DecisionResponse(decision=decision)
 
 
 @router.get("/{decision_id}", response_model=DecisionResponse)
-async def get_decision(decision_id: UUID) -> DecisionResponse:
+async def get_decision(decision_id: UUID, db: Session = Depends(get_db)) -> DecisionResponse:
     """Get a previously computed decision by ID."""
-    # TODO: Implement decision storage and retrieval
-    raise HTTPException(status_code=501, detail="Not implemented yet")
+    decision_repo = DecisionRepository(db)
+    db_decision = decision_repo.get(decision_id)
+
+    if db_decision is None:
+        raise HTTPException(status_code=404, detail="Decision not found")
+
+    # Note: Full reconstruction from ORM would require more work
+    # For now, return a simplified response
+    raise HTTPException(status_code=501, detail="Full decision retrieval not yet implemented")
+
+
+@router.get("/case/{case_id}/latest", response_model=DecisionResponse)
+async def get_latest_decision_for_case(
+    case_id: UUID,
+    db: Session = Depends(get_db),
+) -> DecisionResponse:
+    """Get the most recent decision for a case."""
+    # Verify case exists
+    case_repo = CaseRepository(db)
+    if case_repo.get(case_id) is None:
+        raise HTTPException(status_code=404, detail="Case not found")
+
+    # Get latest decision
+    decision_repo = DecisionRepository(db)
+    db_decision = decision_repo.get_latest_for_case(case_id)
+
+    if db_decision is None:
+        raise HTTPException(status_code=404, detail="No decision found for this case")
+
+    # For now, re-evaluate to get full decision object
+    # In production, would reconstruct from stored data
+    case = case_repo.to_domain(case_repo.get(case_id))  # type: ignore
+    decision = evaluate_case(case)
+
+    return DecisionResponse(decision=decision)
