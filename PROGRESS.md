@@ -15,11 +15,11 @@
 | Clinical Logic | In Progress | 40% |
 | ML Pipeline | Integrated with API/UI | 50% |
 | API/Web UI | Full API + Web UI | 70% |
-| Testing | 59 tests passing | 45% |
+| Testing | 81 tests, 88% coverage | 60% |
 | Documentation | Started | 20% |
 | Thesis Writing | Not Started | 0% |
 
-**Overall Progress**: ~35%
+**Overall Progress**: ~45%
 
 ---
 
@@ -66,7 +66,7 @@
 - [x] Test fixtures (conftest.py)
 - [x] Model validation tests
 - [x] Decision engine tests
-- [ ] API integration tests
+- [x] API integration tests (22 tests)
 - [ ] Clinical validation tests
 
 ---
@@ -212,6 +212,12 @@ Useful files to reference:
 - Added ML API endpoints (/api/v1/ml/predict, /demo, /status)
 - Integrated image upload + AI analysis into UI
 - 59 tests passing
+
+### Session 8 — 2026-02-02 (API Integration Tests)
+- Added 22 API integration tests
+- Tests cover: health, cases CRUD, decisions, ML, validation
+- Full end-to-end workflow test
+- 81 tests total, 88% coverage
 
 ---
 
