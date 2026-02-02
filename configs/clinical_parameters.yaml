@@ -1,0 +1,107 @@
+# Clinical Parameters Configuration
+# 
+# IMPORTANT: Every value must have documented evidence source.
+# Do not modify thresholds without updating the source citation.
+#
+# Evidence Levels (AHA/ASA Classification):
+#   Class I:   Benefit >>> Risk (should be performed)
+#   Class IIa: Benefit >> Risk (reasonable to perform)
+#   Class IIb: Benefit ≥ Risk (may be considered)
+#   Class III: No benefit or harmful
+#
+#   Level A:   Multiple RCTs or meta-analyses
+#   Level B-R: Single RCT or non-randomized studies
+#   Level B-NR: Non-randomized studies
+#   Level C-LD: Limited data
+#   Level C-EO: Expert opinion
+
+tpa_eligibility:
+  time_window_hours:
+    value: 4.5
+    source: "ECASS III Trial (Hacke et al. NEJM 2008); AHA/ASA 2019 Guidelines"
+    evidence_level: "Class I, Level B-R"
+    notes: "Extended from 3h based on ECASS III"
+  
+  sbp_max_mmhg:
+    value: 185
+    source: "AHA/ASA 2019 Guidelines, Table 6"
+    evidence_level: "Class I, Level B-NR"
+    notes: "Must be <185 before and during tPA infusion"
+  
+  dbp_max_mmhg:
+    value: 110
+    source: "AHA/ASA 2019 Guidelines, Table 6"
+    evidence_level: "Class I, Level B-NR"
+    notes: "Must be <110 before and during tPA infusion"
+  
+  inr_max:
+    value: 1.7
+    source: "AHA/ASA 2019 Guidelines, Table 6"
+    evidence_level: "Class III, Level C-EO"
+    notes: "For patients on warfarin"
+  
+  platelet_min:
+    value: 100
+    unit: "×10^9/L"
+    source: "AHA/ASA 2019 Guidelines"
+    evidence_level: "Class III, Level C-EO"
+    notes: "Thrombocytopenia is contraindication"
+  
+  glucose_min_mmol:
+    value: 2.8
+    source: "AHA/ASA 2019 Guidelines"
+    evidence_level: "Class III, Level C-EO"
+    notes: "Hypoglycemia can mimic stroke"
+  
+  glucose_max_mmol:
+    value: 22.2
+    source: "AHA/ASA 2019 Guidelines"
+    evidence_level: "Class IIb, Level C-LD"
+    notes: "Relative contraindication, not absolute"
+
+evt_eligibility:
+  time_window_hours_standard:
+    value: 6
+    source: "MR CLEAN (Berkhemer et al. NEJM 2015); HERMES meta-analysis"
+    evidence_level: "Class I, Level A"
+    notes: "Original EVT trials"
+  
+  time_window_hours_extended:
+    value: 24
+    source: "DAWN Trial (Nogueira et al. NEJM 2018); DEFUSE 3 (Albers et al. NEJM 2018)"
+    evidence_level: "Class I, Level A"
+    notes: "Requires favorable perfusion imaging (mismatch)"
+  
+  aspects_min:
+    value: 6
+    source: "HERMES meta-analysis (Goyal et al. Lancet 2016)"
+    evidence_level: "Class I, Level A"
+    notes: "Benefit demonstrated primarily for ASPECTS ≥6"
+  
+  nihss_min:
+    value: 6
+    source: "HERMES meta-analysis"
+    evidence_level: "Class IIa, Level B-R"
+    notes: "Benefit demonstrated for NIHSS ≥6"
+
+risk_calculations:
+  sich_base_rate:
+    value: 0.062
+    source: "NINDS tPA Trial (1995); SITS-MOST Registry (Wahlgren et al. Lancet 2007)"
+    notes: "~6.2% symptomatic ICH rate with IV tPA"
+  
+  benefit_decay_half_life_minutes:
+    value: 90
+    source: "Emberson et al. Lancet 2014 meta-analysis"
+    notes: "OR for good outcome decreases by half every ~90 min"
+  
+  evt_benefit_loss_per_minute:
+    value: 0.01
+    source: "Saver et al. JAMA 2016"
+    notes: "~1% relative reduction in good outcome per minute delay"
+
+utility_weights:
+  good_outcome: 1.0
+  poor_outcome: 0.0
+  sich_penalty: 0.5
+  time_penalty_per_minute: 0.005

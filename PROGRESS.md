@@ -1,0 +1,197 @@
+# Stroke Decision Engine — Progress Tracker
+
+> **Last Updated**: 2026-02-02  
+> **Current Phase**: Month 1 - Foundation & Architecture  
+> **Next Session Goal**: Install dependencies and run tests
+
+---
+
+## Quick Status
+
+| Area | Status | Progress |
+|------|--------|----------|
+| Project Setup | Complete | 100% |
+| Core Architecture | In Progress | 60% |
+| Clinical Logic | In Progress | 40% |
+| ML Pipeline | Not Started | 0% |
+| API/Web UI | Basic Structure | 30% |
+| Testing | Basic Tests | 25% |
+| Documentation | Started | 20% |
+| Thesis Writing | Not Started | 0% |
+
+**Overall Progress**: ~25%
+
+---
+
+## What's Been Built
+
+### Project Structure (Complete)
+- [x] `src/` layout with `pyproject.toml`
+- [x] Package structure: `core/`, `api/`, `decision/`, `ml/`, `db/`, `ui/`
+- [x] `.gitignore` configured
+- [x] GitHub Actions CI workflow
+- [x] Test directory structure
+
+### Core Models (Complete)
+- [x] `StrokeCase` - Full patient data model with validation
+- [x] `DecisionResult` - Complete decision output with audit trail
+- [x] `EligibilityResult`, `Criterion` - Eligibility tracking
+- [x] `ClinicalStep` - Behaviour tree steps
+- [x] `BenefitEstimate` - Utility calculations
+
+### Configuration (Complete)
+- [x] `Settings` - Pydantic settings for environment
+- [x] `ClinicalConfig` - Evidence-based clinical parameters
+- [x] `clinical_parameters.yaml` - With AHA/ASA citations
+
+### Decision Engine (In Progress)
+- [x] Basic `DecisionEngine` class
+- [x] tPA eligibility evaluation
+- [x] EVT eligibility evaluation
+- [x] Benefit calculations (basic)
+- [x] Clinical step generation
+- [ ] Full uncertainty quantification
+- [ ] Complete guideline coverage
+
+### API Layer (Basic)
+- [x] FastAPI app with health checks
+- [x] Cases CRUD endpoints
+- [x] Decision evaluation endpoint
+- [ ] Authentication
+- [ ] Database persistence
+- [ ] Report generation endpoints
+
+### Tests (Basic)
+- [x] Test fixtures (conftest.py)
+- [x] Model validation tests
+- [x] Decision engine tests
+- [ ] API integration tests
+- [ ] Clinical validation tests
+
+---
+
+## Current Sprint
+
+### Sprint 1: Foundation (Target: Week 1-2) — IN PROGRESS
+
+**Completed Tasks**:
+| Task | Status | Notes |
+|------|--------|-------|
+| Create src/ layout with pyproject.toml | ✅ Done | Modern Python packaging |
+| Create Pydantic models | ✅ Done | Full validation |
+| Set up basic FastAPI | ✅ Done | Health + CRUD endpoints |
+| Create decision engine skeleton | ✅ Done | Basic eligibility logic |
+| Create test structure | ✅ Done | pytest configured |
+| Clinical parameters with citations | ✅ Done | AHA/ASA sources |
+
+**Remaining Tasks**:
+| Task | Status | Notes |
+|------|--------|-------|
+| Set up virtual environment | Pending | Run `pip install -e ".[dev]"` |
+| Run tests to verify | Pending | Run `pytest` |
+| Initialize git repo | Pending | |
+| Configure pre-commit hooks | Pending | black, ruff, mypy |
+
+---
+
+## Next Steps (Priority Order)
+
+1. **Verify Installation**: Set up venv, install deps, run tests
+2. **Initialize Git**: First commit with working foundation
+3. **Complete Decision Engine**: Add remaining eligibility criteria
+4. **Add Database**: SQLite for persistence
+5. **Build UI**: Basic web interface for demo
+
+---
+
+## Completed Work Log
+
+### 2026-02-02 — Project Setup Session
+- [x] Created new project at `/Users/jaimekruger/Desktop/Learning/stroke-decision-engine/`
+- [x] Archived old prototype to `_reference_prototype/`
+- [x] Created complete project structure
+- [x] Implemented core Pydantic models with validation
+- [x] Created FastAPI application with routes
+- [x] Built decision engine with eligibility logic
+- [x] Added unit tests for models and engine
+- [x] Created clinical parameters config with citations
+
+**Key Decisions Made**:
+1. Fresh start in new directory (cleaner than refactoring)
+2. Pydantic v2 for all data validation
+3. Evidence-based config with explicit citations
+4. Criterion-based eligibility tracking for auditability
+
+---
+
+## Architecture Decisions Record
+
+### ADR-001: Project Structure
+**Status**: Implemented  
+**Decision**: Use `src/` layout with `stroke_engine` package  
+**Rationale**: Modern Python best practice, avoids import issues
+
+### ADR-002: Data Validation
+**Status**: Implemented  
+**Decision**: Pydantic v2 for all domain models  
+**Rationale**: Type safety, automatic validation, good FastAPI integration
+
+### ADR-003: Clinical Configuration
+**Status**: Implemented  
+**Decision**: YAML config with mandatory evidence citations  
+**Rationale**: Separates clinical values from code, enforces documentation
+
+### ADR-004: Eligibility Tracking
+**Status**: Implemented  
+**Decision**: Track individual criteria with `Criterion` model  
+**Rationale**: Full audit trail, explainable decisions
+
+---
+
+## Reference: Old Prototype Location
+
+The original prototype is preserved at:
+```
+/Users/jaimekruger/Desktop/Learning/_reference_prototype/Stroke Decision Engine/
+```
+
+Useful files to reference:
+- `Model_Pipeline.ipynb` — Training code for ML models
+- `stroke_dn/` — Original decision network logic
+- `figs/` — Demo images (Grad-CAM, LIME overlays)
+- `cases/` — Demo case JSON files
+
+---
+
+## Session Log
+
+### Session 1 — 2026-02-02 (Planning)
+- Read and understood entire codebase
+- Created planning documents
+- Identified improvements needed
+
+### Session 2 — 2026-02-02 (Implementation)
+- Created new project structure
+- Implemented core models and decision engine
+- Set up FastAPI and tests
+- Duration: ~45 min
+
+---
+
+## Notes for Next Session
+
+**To verify setup works:**
+```bash
+cd /Users/jaimekruger/Desktop/Learning/stroke-decision-engine
+python -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"
+pytest
+```
+
+**To start the server:**
+```bash
+uvicorn stroke_engine.api.main:app --reload
+```
+
+**Priority**: Get tests passing, then initialize git

@@ -1,0 +1,745 @@
+"""
+Core decision engine for stroke treatment recommendations.
+
+This module implements the main decision logic, combining:
+- Eligibility evaluation (tPA, EVT)
+- Benefit-risk calculations
+- Treatment recommendation
+- Clinical workflow generation
+
+All thresholds reference evidence-based guidelines.
+"""
+
+import math
+from datetime import datetime
+from typing import Optional
+
+import structlog
+
+from stroke_engine.core.config import get_clinical_config
+from stroke_engine.core.models import (
+    BenefitEstimate,
+    ClinicalStep,
+    Criterion,
+    DecisionResult,
+    EligibilityResult,
+    StrokeCase,
+    TreatmentRecommendation,
+)
+
+logger = structlog.get_logger()
+
+
+class DecisionEngine:
+    """
+    Main decision engine for stroke treatment recommendations.
+    
+    This class encapsulates all decision logic with full audit trails.
+    """
+    
+    def __init__(self):
+        self.config = get_clinical_config()
+        self._guidelines_referenced: list[str] = []
+    
+    def evaluate(self, case: StrokeCase) -> DecisionResult:
+        """
+        Evaluate treatment options for a stroke case.
+        
+        Args:
+            case: The stroke case to evaluate
+            
+        Returns:
+            DecisionResult with recommendation and full audit trail
+        """
+        start_time = datetime.now()
+        self._guidelines_referenced = []
+        
+        # Step 1: Check for absolute contraindications
+        if case.ich_detected:
+            return self._create_conservative_decision(
+                case,
+                reason="Intracranial hemorrhage detected - contraindication to reperfusion therapy",
+                start_time=start_time,
+            )
+        
+        # Step 2: Evaluate eligibility
+        tpa_eligibility = self._evaluate_tpa_eligibility(case)
+        evt_eligibility = self._evaluate_evt_eligibility(case)
+        
+        # Step 3: Calculate benefits for eligible treatments
+        benefits = {}
+        if tpa_eligibility.eligible:
+            benefits["tpa"] = self._calculate_tpa_benefit(case)
+        if evt_eligibility.eligible:
+            benefits["evt"] = self._calculate_evt_benefit(case)
+        if tpa_eligibility.eligible and evt_eligibility.eligible:
+            benefits["bridging"] = self._calculate_bridging_benefit(case)
+        
+        # Step 4: Generate recommendation
+        recommendation = self._select_recommendation(
+            case, tpa_eligibility, evt_eligibility, benefits
+        )
+        
+        # Step 5: Calculate confidence
+        confidence = self._calculate_confidence(case, recommendation, benefits)
+        
+        # Step 6: Generate clinical steps
+        clinical_steps = self._generate_clinical_steps(case, recommendation)
+        
+        # Step 7: Check time criticality
+        time_critical, urgency_message = self._check_time_criticality(case)
+        
+        # Step 8: Identify missing data
+        missing_data = self._identify_missing_data(case)
+        
+        # Step 9: Generate explanation
+        explanation, key_factors = self._generate_explanation(
+            case, recommendation, tpa_eligibility, evt_eligibility, benefits
+        )
+        
+        processing_time = int((datetime.now() - start_time).total_seconds() * 1000)
+        
+        return DecisionResult(
+            case_id=case.case_id,
+            recommendation=recommendation,
+            confidence=confidence,
+            tpa_eligibility=tpa_eligibility,
+            evt_eligibility=evt_eligibility,
+            benefits=benefits,
+            clinical_steps=clinical_steps,
+            time_critical=time_critical,
+            urgency_message=urgency_message,
+            warnings=self._collect_warnings(case, tpa_eligibility, evt_eligibility),
+            missing_data=missing_data,
+            guidelines_referenced=list(set(self._guidelines_referenced)),
+            processing_time_ms=processing_time,
+            explanation=explanation,
+            key_factors=key_factors,
+        )
+    
+    def _evaluate_tpa_eligibility(self, case: StrokeCase) -> EligibilityResult:
+        """Evaluate eligibility for IV tPA per AHA/ASA guidelines."""
+        criteria: list[Criterion] = []
+        
+        # Time window
+        time_window_hours = self.config.get_threshold("tpa_eligibility", "time_window_hours")
+        time_since_onset = case.time_since_onset_minutes
+        
+        if time_since_onset is None:
+            criteria.append(Criterion(
+                name="time_window",
+                met=False,
+                reason="Onset time unknown - cannot confirm treatment window",
+                guideline_ref="AHA/ASA 2019, Section 3.1",
+            ))
+        elif time_since_onset <= (time_window_hours * 60):
+            criteria.append(Criterion(
+                name="time_window",
+                met=True,
+                value=time_since_onset,
+                threshold=time_window_hours * 60,
+                guideline_ref="AHA/ASA 2019, Section 3.1",
+            ))
+            self._guidelines_referenced.append("AHA/ASA 2019 Guidelines - tPA Time Window")
+        else:
+            criteria.append(Criterion(
+                name="time_window",
+                met=False,
+                value=time_since_onset,
+                threshold=time_window_hours * 60,
+                reason=f"Onset {time_since_onset} min ago exceeds {time_window_hours}h window",
+                guideline_ref="AHA/ASA 2019, Section 3.1",
+            ))
+        
+        # Blood pressure
+        sbp_max = self.config.get_threshold("tpa_eligibility", "sbp_max_mmhg")
+        if case.sbp_mmhg is not None:
+            if case.sbp_mmhg <= sbp_max:
+                criteria.append(Criterion(
+                    name="blood_pressure_sbp",
+                    met=True,
+                    value=case.sbp_mmhg,
+                    threshold=sbp_max,
+                    guideline_ref="AHA/ASA 2019, Table 6",
+                ))
+            else:
+                criteria.append(Criterion(
+                    name="blood_pressure_sbp",
+                    met=False,
+                    value=case.sbp_mmhg,
+                    threshold=sbp_max,
+                    reason=f"SBP {case.sbp_mmhg} mmHg exceeds {sbp_max} mmHg",
+                    action_required=f"Reduce BP to <{sbp_max}/{self.config.get_threshold('tpa_eligibility', 'dbp_max_mmhg')} before tPA",
+                    guideline_ref="AHA/ASA 2019, Table 6",
+                ))
+                self._guidelines_referenced.append("AHA/ASA 2019 Guidelines - BP Requirements")
+        
+        # INR (if on anticoagulation)
+        inr_max = self.config.get_threshold("tpa_eligibility", "inr_max")
+        if case.on_anticoagulation and case.inr is not None:
+            if case.inr <= inr_max:
+                criteria.append(Criterion(
+                    name="coagulation_inr",
+                    met=True,
+                    value=case.inr,
+                    threshold=inr_max,
+                    guideline_ref="AHA/ASA 2019, Table 6",
+                ))
+            else:
+                criteria.append(Criterion(
+                    name="coagulation_inr",
+                    met=False,
+                    value=case.inr,
+                    threshold=inr_max,
+                    reason=f"INR {case.inr} exceeds {inr_max}",
+                    guideline_ref="AHA/ASA 2019, Table 6",
+                ))
+                self._guidelines_referenced.append("AHA/ASA 2019 Guidelines - Coagulation")
+        
+        # Platelet count
+        plt_min = self.config.get_threshold("tpa_eligibility", "platelet_min")
+        if case.platelet_count is not None:
+            if case.platelet_count >= plt_min:
+                criteria.append(Criterion(
+                    name="platelet_count",
+                    met=True,
+                    value=case.platelet_count,
+                    threshold=plt_min,
+                    guideline_ref="AHA/ASA 2019",
+                ))
+            else:
+                criteria.append(Criterion(
+                    name="platelet_count",
+                    met=False,
+                    value=case.platelet_count,
+                    threshold=plt_min,
+                    reason=f"Platelet count {case.platelet_count} below {plt_min}",
+                    guideline_ref="AHA/ASA 2019",
+                ))
+        
+        # History of ICH
+        if case.history_ich:
+            criteria.append(Criterion(
+                name="history_ich",
+                met=False,
+                reason="History of intracranial hemorrhage is contraindication",
+                guideline_ref="AHA/ASA 2019, Table 6",
+            ))
+        
+        # Determine overall eligibility
+        required_criteria = [c for c in criteria if c.required]
+        eligible = all(c.met for c in required_criteria) if required_criteria else False
+        
+        return EligibilityResult(
+            treatment="tpa",
+            eligible=eligible,
+            criteria=criteria,
+        )
+    
+    def _evaluate_evt_eligibility(self, case: StrokeCase) -> EligibilityResult:
+        """Evaluate eligibility for EVT per AHA/ASA guidelines."""
+        criteria: list[Criterion] = []
+        
+        # LVO presence
+        if case.lvo_detected is not None:
+            if case.lvo_detected:
+                criteria.append(Criterion(
+                    name="lvo_present",
+                    met=True,
+                    value=case.lvo_probability,
+                    guideline_ref="AHA/ASA 2019 - EVT requires LVO",
+                ))
+            else:
+                criteria.append(Criterion(
+                    name="lvo_present",
+                    met=False,
+                    reason="No large vessel occlusion detected",
+                    guideline_ref="AHA/ASA 2019 - EVT requires LVO",
+                ))
+        elif case.lvo_probability is not None:
+            if case.lvo_probability >= 0.5:
+                criteria.append(Criterion(
+                    name="lvo_probability",
+                    met=True,
+                    value=case.lvo_probability,
+                    threshold=0.5,
+                    guideline_ref="Model-based LVO detection",
+                ))
+            else:
+                criteria.append(Criterion(
+                    name="lvo_probability",
+                    met=False,
+                    value=case.lvo_probability,
+                    threshold=0.5,
+                    reason=f"LVO probability {case.lvo_probability:.2f} below threshold",
+                ))
+        else:
+            criteria.append(Criterion(
+                name="lvo_assessment",
+                met=False,
+                reason="LVO status not assessed - CTA recommended",
+                action_required="Obtain CT angiography to evaluate for LVO",
+            ))
+        
+        # ASPECTS score
+        aspects_min = self.config.get_threshold("evt_eligibility", "aspects_min")
+        if case.aspects is not None:
+            if case.aspects >= aspects_min:
+                criteria.append(Criterion(
+                    name="aspects",
+                    met=True,
+                    value=case.aspects,
+                    threshold=aspects_min,
+                    guideline_ref="HERMES meta-analysis",
+                ))
+            else:
+                criteria.append(Criterion(
+                    name="aspects",
+                    met=False,
+                    value=case.aspects,
+                    threshold=aspects_min,
+                    reason=f"ASPECTS {case.aspects} below {aspects_min}",
+                    guideline_ref="HERMES meta-analysis",
+                ))
+                self._guidelines_referenced.append("HERMES Meta-analysis - ASPECTS threshold")
+        
+        # Time window
+        time_window = self.config.get_threshold("evt_eligibility", "time_window_hours_standard")
+        time_since_onset = case.time_since_onset_minutes
+        
+        if time_since_onset is not None:
+            if time_since_onset <= (time_window * 60):
+                criteria.append(Criterion(
+                    name="time_window",
+                    met=True,
+                    value=time_since_onset,
+                    threshold=time_window * 60,
+                    guideline_ref="MR CLEAN, HERMES",
+                ))
+            else:
+                # Check extended window criteria
+                extended_window = self.config.get_threshold(
+                    "evt_eligibility", "time_window_hours_extended"
+                )
+                if time_since_onset <= (extended_window * 60):
+                    criteria.append(Criterion(
+                        name="time_window_extended",
+                        met=True,
+                        value=time_since_onset,
+                        threshold=extended_window * 60,
+                        reason="Within extended window - requires perfusion imaging",
+                        action_required="Confirm favorable perfusion mismatch",
+                        guideline_ref="DAWN, DEFUSE 3 Trials",
+                    ))
+                    self._guidelines_referenced.append("DAWN/DEFUSE 3 - Extended Window EVT")
+                else:
+                    criteria.append(Criterion(
+                        name="time_window",
+                        met=False,
+                        value=time_since_onset,
+                        threshold=extended_window * 60,
+                        reason=f"Onset {time_since_onset} min exceeds extended window",
+                    ))
+        
+        # Determine eligibility
+        required_criteria = [c for c in criteria if c.required]
+        eligible = all(c.met for c in required_criteria) if required_criteria else False
+        
+        return EligibilityResult(
+            treatment="evt",
+            eligible=eligible,
+            criteria=criteria,
+        )
+    
+    def _calculate_tpa_benefit(self, case: StrokeCase) -> BenefitEstimate:
+        """Calculate expected benefit from tPA."""
+        # Base probability of good outcome with tPA
+        # From Emberson et al. meta-analysis: OR ~1.75 at 0-90 min
+        base_p_good = 0.35  # Baseline without treatment ~0.25, with tPA ~0.35
+        
+        # Time decay
+        time_since_onset = case.time_since_onset_minutes or 120
+        half_life = self.config.get_threshold(
+            "risk_calculations", "benefit_decay_half_life_minutes"
+        ) or 90
+        time_factor = math.exp(-0.693 * time_since_onset / half_life)
+        
+        p_good = base_p_good * time_factor
+        
+        # SICH risk
+        sich_base = self.config.get_threshold("risk_calculations", "sich_base_rate") or 0.062
+        p_sich = sich_base
+        
+        # Age modifier
+        if case.age and case.age > 80:
+            p_sich *= 1.5  # Increased risk in elderly
+        
+        # Calculate utility
+        sich_penalty = self.config.get("utility_weights.sich_penalty") or 0.5
+        expected_utility = max(0, min(1, p_good - (sich_penalty * p_sich)))
+        
+        return BenefitEstimate(
+            treatment=TreatmentRecommendation.TPA_ONLY,
+            expected_utility=expected_utility,
+            probability_good_outcome=p_good,
+            probability_sich=p_sich,
+            time_penalty=1 - time_factor,
+            confidence_interval=(max(0, expected_utility - 0.1), min(1, expected_utility + 0.1)),
+        )
+    
+    def _calculate_evt_benefit(self, case: StrokeCase) -> BenefitEstimate:
+        """Calculate expected benefit from EVT."""
+        # Base benefit from HERMES: ~46% functional independence with EVT vs ~27% control
+        base_p_good = 0.46
+        
+        # LVO probability modifier
+        lvo_prob = case.lvo_probability or 0.5
+        p_good = base_p_good * lvo_prob
+        
+        # Time decay (Saver et al.)
+        time_since_onset = case.time_since_onset_minutes or 120
+        time_penalty_rate = self.config.get_threshold(
+            "risk_calculations", "evt_benefit_loss_per_minute"
+        ) or 0.01
+        time_penalty = min(0.5, time_penalty_rate * time_since_onset)
+        p_good *= (1 - time_penalty)
+        
+        # ASPECTS modifier
+        if case.aspects is not None and case.aspects < 6:
+            p_good *= 0.7  # Reduced benefit with low ASPECTS
+        
+        # Procedural risk (~5% SICH with EVT)
+        p_sich = 0.05
+        
+        # Calculate utility
+        sich_penalty = self.config.get("utility_weights.sich_penalty") or 0.5
+        expected_utility = max(0, min(1, p_good - (sich_penalty * p_sich)))
+        
+        return BenefitEstimate(
+            treatment=TreatmentRecommendation.EVT_ONLY,
+            expected_utility=expected_utility,
+            probability_good_outcome=p_good,
+            probability_sich=p_sich,
+            time_penalty=time_penalty,
+            confidence_interval=(max(0, expected_utility - 0.1), min(1, expected_utility + 0.1)),
+        )
+    
+    def _calculate_bridging_benefit(self, case: StrokeCase) -> BenefitEstimate:
+        """Calculate expected benefit from bridging therapy (tPA + EVT)."""
+        tpa_benefit = self._calculate_tpa_benefit(case)
+        evt_benefit = self._calculate_evt_benefit(case)
+        
+        # Combined benefit (not simply additive)
+        # Meta-analyses suggest bridging is slightly better than EVT alone
+        p_good = evt_benefit.probability_good_outcome * 1.05  # ~5% additional benefit
+        
+        # Combined risk
+        p_sich = min(0.15, tpa_benefit.probability_sich + evt_benefit.probability_sich * 0.5)
+        
+        sich_penalty = self.config.get("utility_weights.sich_penalty") or 0.5
+        expected_utility = max(0, min(1, p_good - (sich_penalty * p_sich)))
+        
+        return BenefitEstimate(
+            treatment=TreatmentRecommendation.BRIDGING,
+            expected_utility=expected_utility,
+            probability_good_outcome=p_good,
+            probability_sich=p_sich,
+            time_penalty=evt_benefit.time_penalty,
+            confidence_interval=(max(0, expected_utility - 0.12), min(1, expected_utility + 0.12)),
+        )
+    
+    def _select_recommendation(
+        self,
+        case: StrokeCase,
+        tpa_elig: EligibilityResult,
+        evt_elig: EligibilityResult,
+        benefits: dict[str, BenefitEstimate],
+    ) -> TreatmentRecommendation:
+        """Select the best treatment recommendation."""
+        
+        if not benefits:
+            return TreatmentRecommendation.CONSERVATIVE
+        
+        # Find highest utility
+        best_treatment = max(benefits.items(), key=lambda x: x[1].expected_utility)
+        
+        # Map to recommendation
+        treatment_map = {
+            "tpa": TreatmentRecommendation.TPA_ONLY,
+            "evt": TreatmentRecommendation.EVT_ONLY,
+            "bridging": TreatmentRecommendation.BRIDGING,
+        }
+        
+        recommendation = treatment_map.get(best_treatment[0], TreatmentRecommendation.CONSERVATIVE)
+        
+        # Check if benefit is meaningful
+        if best_treatment[1].expected_utility < 0.1:
+            return TreatmentRecommendation.CONSERVATIVE
+        
+        return recommendation
+    
+    def _calculate_confidence(
+        self,
+        case: StrokeCase,
+        recommendation: TreatmentRecommendation,
+        benefits: dict[str, BenefitEstimate],
+    ) -> float:
+        """Calculate confidence in the recommendation."""
+        base_confidence = 0.7
+        
+        # Increase confidence with more complete data
+        data_completeness = 0
+        critical_fields = ['nihss', 'aspects', 'sbp_mmhg', 'lvo_probability', 'inr']
+        for field in critical_fields:
+            if getattr(case, field, None) is not None:
+                data_completeness += 0.05
+        
+        # Increase confidence if clear winner
+        if benefits:
+            utilities = [b.expected_utility for b in benefits.values()]
+            if len(utilities) > 1:
+                sorted_utils = sorted(utilities, reverse=True)
+                margin = sorted_utils[0] - sorted_utils[1]
+                base_confidence += min(0.15, margin)
+        
+        return min(0.95, base_confidence + data_completeness)
+    
+    def _generate_clinical_steps(
+        self,
+        case: StrokeCase,
+        recommendation: TreatmentRecommendation,
+    ) -> list[ClinicalStep]:
+        """Generate ordered clinical workflow steps."""
+        steps: list[ClinicalStep] = []
+        step_num = 1
+        
+        # Safety checks first
+        if case.sbp_mmhg and case.sbp_mmhg >= 185:
+            steps.append(ClinicalStep(
+                step_number=step_num,
+                name="Control Blood Pressure",
+                description=f"SBP {case.sbp_mmhg} mmHg - reduce to <185/110 before thrombolysis",
+                category="warning",
+                urgency="urgent",
+                guideline_ref="AHA/ASA 2019, Table 6",
+            ))
+            step_num += 1
+        
+        if case.ich_detected is None:
+            steps.append(ClinicalStep(
+                step_number=step_num,
+                name="Exclude Hemorrhage",
+                description="Confirm no intracranial hemorrhage on CT",
+                category="check",
+                urgency="critical",
+            ))
+            step_num += 1
+        
+        # Treatment-specific steps
+        if recommendation == TreatmentRecommendation.TPA_ONLY:
+            steps.extend([
+                ClinicalStep(
+                    step_number=step_num,
+                    name="Check Contraindications",
+                    description="Review tPA contraindications checklist",
+                    category="check",
+                ),
+                ClinicalStep(
+                    step_number=step_num + 1,
+                    name="Calculate tPA Dose",
+                    description=f"0.9 mg/kg (max 90mg), 10% bolus, 90% infusion over 60min",
+                    category="action",
+                ),
+                ClinicalStep(
+                    step_number=step_num + 2,
+                    name="Administer IV tPA",
+                    description="Begin infusion, monitor BP and neuro status",
+                    category="action",
+                    urgency="urgent",
+                ),
+            ])
+        
+        elif recommendation == TreatmentRecommendation.EVT_ONLY:
+            steps.extend([
+                ClinicalStep(
+                    step_number=step_num,
+                    name="Activate Stroke Team",
+                    description="Notify interventional team for thrombectomy",
+                    category="action",
+                    urgency="critical",
+                ),
+                ClinicalStep(
+                    step_number=step_num + 1,
+                    name="Confirm LVO on CTA",
+                    description="Verify large vessel occlusion if not already done",
+                    category="check",
+                ),
+                ClinicalStep(
+                    step_number=step_num + 2,
+                    name="Proceed to Angio Suite",
+                    description="Transfer for mechanical thrombectomy",
+                    category="action",
+                    urgency="urgent",
+                ),
+            ])
+        
+        elif recommendation == TreatmentRecommendation.BRIDGING:
+            steps.extend([
+                ClinicalStep(
+                    step_number=step_num,
+                    name="Begin IV tPA",
+                    description="Start thrombolysis while preparing for EVT",
+                    category="action",
+                    urgency="critical",
+                ),
+                ClinicalStep(
+                    step_number=step_num + 1,
+                    name="Activate Stroke Team",
+                    description="Notify interventional team",
+                    category="action",
+                    urgency="critical",
+                ),
+                ClinicalStep(
+                    step_number=step_num + 2,
+                    name="Transfer for EVT",
+                    description="Continue tPA infusion during transfer",
+                    category="action",
+                ),
+            ])
+        
+        else:  # Conservative
+            steps.extend([
+                ClinicalStep(
+                    step_number=step_num,
+                    name="Supportive Care",
+                    description="Admit to stroke unit, monitor neuro status",
+                    category="action",
+                ),
+                ClinicalStep(
+                    step_number=step_num + 1,
+                    name="Secondary Prevention",
+                    description="Initiate antiplatelet therapy, risk factor management",
+                    category="action",
+                ),
+            ])
+        
+        return steps
+    
+    def _check_time_criticality(self, case: StrokeCase) -> tuple[bool, Optional[str]]:
+        """Check if case is time-critical."""
+        time_since_onset = case.time_since_onset_minutes
+        
+        if time_since_onset is None:
+            return False, None
+        
+        if time_since_onset > 180:  # > 3 hours
+            return True, f"TIME CRITICAL: {time_since_onset} minutes since onset. Every minute counts."
+        elif time_since_onset > 240:  # > 4 hours
+            return True, f"URGENT: Approaching tPA window limit ({time_since_onset} min)"
+        
+        return False, None
+    
+    def _identify_missing_data(self, case: StrokeCase) -> list[str]:
+        """Identify critical missing data."""
+        missing = []
+        
+        if case.time_since_onset_minutes is None:
+            missing.append("Onset time unknown - critical for treatment decisions")
+        if case.nihss is None:
+            missing.append("NIHSS score not recorded")
+        if case.aspects is None:
+            missing.append("ASPECTS score not available")
+        if case.lvo_probability is None and case.lvo_detected is None:
+            missing.append("LVO status not assessed - consider CTA")
+        if case.ich_detected is None:
+            missing.append("Hemorrhage status not confirmed on imaging")
+        if case.inr is None and case.on_anticoagulation:
+            missing.append("INR not available for anticoagulated patient")
+        
+        return missing
+    
+    def _collect_warnings(
+        self,
+        case: StrokeCase,
+        tpa_elig: EligibilityResult,
+        evt_elig: EligibilityResult,
+    ) -> list[str]:
+        """Collect all warnings for the case."""
+        warnings = []
+        
+        for criterion in tpa_elig.criteria + evt_elig.criteria:
+            if not criterion.met and criterion.reason:
+                warnings.append(criterion.reason)
+        
+        if case.age and case.age > 80:
+            warnings.append("Age >80: Increased bleeding risk with thrombolysis")
+        
+        if case.aspects and case.aspects < 6:
+            warnings.append("Low ASPECTS: Reduced benefit from EVT expected")
+        
+        return warnings
+    
+    def _generate_explanation(
+        self,
+        case: StrokeCase,
+        recommendation: TreatmentRecommendation,
+        tpa_elig: EligibilityResult,
+        evt_elig: EligibilityResult,
+        benefits: dict[str, BenefitEstimate],
+    ) -> tuple[str, list[str]]:
+        """Generate human-readable explanation."""
+        key_factors = []
+        
+        if case.lvo_probability and case.lvo_probability > 0.6:
+            key_factors.append("High probability of large vessel occlusion")
+        
+        time_onset = case.time_since_onset_minutes
+        if time_onset and time_onset <= 270:
+            key_factors.append("Within IV tPA treatment window")
+        
+        if tpa_elig.eligible:
+            key_factors.append("Eligible for IV thrombolysis")
+        if evt_elig.eligible:
+            key_factors.append("Eligible for mechanical thrombectomy")
+        
+        explanation = f"Recommendation: {recommendation.value}. "
+        if benefits:
+            best = max(benefits.values(), key=lambda x: x.expected_utility)
+            explanation += f"Expected utility: {best.expected_utility:.2f}. "
+        explanation += f"Key factors: {', '.join(key_factors)}."
+        
+        return explanation, key_factors
+    
+    def _create_conservative_decision(
+        self,
+        case: StrokeCase,
+        reason: str,
+        start_time: datetime,
+    ) -> DecisionResult:
+        """Create a conservative decision result."""
+        processing_time = int((datetime.now() - start_time).total_seconds() * 1000)
+        
+        return DecisionResult(
+            case_id=case.case_id,
+            recommendation=TreatmentRecommendation.CONSERVATIVE,
+            confidence=0.95,
+            clinical_steps=[
+                ClinicalStep(
+                    step_number=1,
+                    name="Conservative Management",
+                    description=reason,
+                    category="info",
+                ),
+            ],
+            warnings=[reason],
+            processing_time_ms=processing_time,
+            explanation=reason,
+            key_factors=[reason],
+        )
+
+
+# Convenience function
+def evaluate_case(case: StrokeCase) -> DecisionResult:
+    """Evaluate a stroke case and return decision result."""
+    engine = DecisionEngine()
+    return engine.evaluate(case)
