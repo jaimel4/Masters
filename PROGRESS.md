@@ -12,14 +12,14 @@
 |------|--------|----------|
 | Project Setup | Complete | 100% |
 | Core Architecture | In Progress | 60% |
-| Clinical Logic | In Progress | 60% |
+| Clinical Logic | In Progress | 70% |
 | ML Pipeline | Integrated with API/UI | 50% |
 | API/Web UI | Full API + Web UI | 70% |
-| Testing | 123 tests, 89% coverage | 80% |
+| Testing | 129 tests, 89% coverage | 82% |
 | Documentation | Started | 20% |
 | Thesis Writing | Not Started | 0% |
 
-**Overall Progress**: ~55%
+**Overall Progress**: ~58%
 
 ---
 
@@ -51,8 +51,8 @@
 - [x] Benefit calculations (basic)
 - [x] Clinical step generation
 - [x] DOAC-specific anticoagulation handling
+- [x] Wake-up stroke / unknown onset handling
 - [ ] Full uncertainty quantification
-- [ ] Wake-up stroke / unknown onset handling
 
 ### API Layer (Basic)
 - [x] FastAPI app with health checks
@@ -233,6 +233,14 @@ Useful files to reference:
 - Updated UI with DOAC-specific form fields
 - Added 13 DOAC tests
 - 123 tests total, 89% coverage
+
+### Session 11 — 2026-02-02 (Wake-up Stroke / Unknown Onset)
+- Added onset_unknown, wake_up_stroke, favorable_perfusion_imaging to model
+- tPA: wake-up/unknown onset contraindicated (AHA/ASA 2019)
+- EVT: time from last_known_well; extended 6-24h requires favorable perfusion (DAWN/DEFUSE)
+- API/DB/UI: new fields and form controls
+- Added 6 clinical tests
+- 129 tests total, 89% coverage
 
 ---
 
