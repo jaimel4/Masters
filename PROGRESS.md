@@ -12,14 +12,14 @@
 |------|--------|----------|
 | Project Setup | Complete | 100% |
 | Core Architecture | In Progress | 60% |
-| Clinical Logic | In Progress | 40% |
+| Clinical Logic | In Progress | 60% |
 | ML Pipeline | Integrated with API/UI | 50% |
 | API/Web UI | Full API + Web UI | 70% |
-| Testing | 110 tests, 89% coverage | 75% |
+| Testing | 123 tests, 89% coverage | 80% |
 | Documentation | Started | 20% |
 | Thesis Writing | Not Started | 0% |
 
-**Overall Progress**: ~50%
+**Overall Progress**: ~55%
 
 ---
 
@@ -50,8 +50,8 @@
 - [x] EVT eligibility evaluation (LVO, ASPECTS, time window, NIHSS, pre-stroke mRS)
 - [x] Benefit calculations (basic)
 - [x] Clinical step generation
+- [x] DOAC-specific anticoagulation handling
 - [ ] Full uncertainty quantification
-- [ ] DOAC-specific anticoagulation handling
 - [ ] Wake-up stroke / unknown onset handling
 
 ### API Layer (Basic)
@@ -225,6 +225,14 @@ Useful files to reference:
 - References: ECASS III, HERMES, DAWN, DEFUSE 3
 - Covers tPA criteria, EVT criteria, combined scenarios
 - 110 tests total, 89% coverage
+
+### Session 10 — 2026-02-02 (DOAC Handling)
+- Added DOAC fields to StrokeCase model
+- Implemented DOAC eligibility logic (48h rule, reversal, level check)
+- Added clinical config with DOAC thresholds
+- Updated UI with DOAC-specific form fields
+- Added 13 DOAC tests
+- 123 tests total, 89% coverage
 
 ---
 
