@@ -136,7 +136,7 @@ See `docs/THESIS_PROPOSAL.md` for full proposal.
 | Synthetic case generation (200+ cases) | ✅ Done | 208 cases: 123 decision, 60 triage, 25 transfer |
 | Ablation studies | ✅ Done | 148 cases, 3 ablations: ML 81% impact, DOAC 0%, wake-up 3.4% |
 | Sensitivity analysis | ✅ Done | 8 sweeps, 195 data points across 3 engines |
-| Triage vs. full engine agreement | ⬜ Pending | Simplified vs. complete input |
+| Triage vs. full engine agreement | ✅ Done | 35 pairs: 75% sensitivity, 47% specificity, 60% accuracy |
 | Offline PWA testing on devices | ⬜ Pending | Low-end Android, mid-range |
 
 ### Phase 4: Thesis Writing (Weeks 19–24) — NOT STARTED
