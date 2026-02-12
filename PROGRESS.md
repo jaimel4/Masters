@@ -129,13 +129,13 @@ See `docs/THESIS_PROPOSAL.md` for full proposal.
 | Database persistence and sync | ✅ Done | TriageCaseORM/TriageResultORM, batch /sync endpoint, persist flag on /evaluate, service worker batch sync |
 | Integration tests + clinical validation | ✅ Done | 336 tests passing, 87% coverage |
 
-### Phase 3: Evaluation (Weeks 15–18) — NOT STARTED
+### Phase 3: Evaluation (Weeks 15–18) — IN PROGRESS
 
 | Task | Status | Notes |
 |------|--------|-------|
 | Synthetic case generation (200+ cases) | ✅ Done | 208 cases: 123 decision, 60 triage, 25 transfer |
-| Ablation studies | ⬜ Pending | Component removal impact |
-| Sensitivity analysis | ⬜ Pending | Transfer time, scale cutoffs, time |
+| Ablation studies | ✅ Done | 148 cases, 3 ablations: ML 81% impact, DOAC 0%, wake-up 3.4% |
+| Sensitivity analysis | ✅ Done | 8 sweeps, 195 data points across 3 engines |
 | Triage vs. full engine agreement | ⬜ Pending | Simplified vs. complete input |
 | Offline PWA testing on devices | ⬜ Pending | Low-end Android, mid-range |
 
@@ -514,6 +514,16 @@ Useful files to reference:
 - **Finding**: Engine utility model structurally favours EVT over bridging (SICH penalty of combined therapy outweighs 5% benefit boost). Bridging candidates always dual-eligible but recommendation resolves to tPA or EVT. Documented in test.
 - **354 total tests passing**, 87% coverage, ruff clean
 - Updated experiments/cases/__init__.py exports, experiments/README.md, PROGRESS.md
+
+### Session 30 — 2026-02-12 (Phase 3: Ablation + Sensitivity Analysis)
+- **Ablation script update** (run_ablations.py): Added `--full` flag, labels, confidence, recommendation distribution, change details
+- **Ablation results**: 148 cases × 3 ablations — ML/LVO 81.1% impact (dominant driver), DOAC 0%, wake-up 3.4%
+- **Sensitivity analysis** (run_sensitivity.py): 8 parameter sweeps, 195 data points across 3 engines:
+  - Decision engine (5 sweeps): time 0.5–30h (tPA→EVT at ~1.5h, EVT→conservative at 24.5h), NIHSS 0–42 (EVT throughout — LVO dominates), SBP 120–230 (tPA lost at 190, EVT unaffected), LVO 0–1.0 (tPA→EVT crossover at 0.6), ASPECTS 0–10 (EVT at ASPECTS≥6)
+  - Transfer engine (1 sweep): 0–300 min (treat-and-transfer only at ≤30 min, benefit decays ~1%/min)
+  - Triage engine (2 sweeps): RACE 0–9 (LVO suspected at ≥5, emergent), LAMS 0–5 (LVO suspected at ≥4)
+- CSV results in experiments/results/
+- 354 tests passing, lint clean
 
 ---
 
