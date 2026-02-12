@@ -582,7 +582,7 @@ cd docs && pandoc THESIS_PROPOSAL.md -o THESIS_PROPOSAL.pdf --pdf-engine=tectoni
 
 **GitHub Repo**: https://github.com/jaimel4/Masters
 
-**Priority**: Phase 4 — Thesis writing. Next chapters: 6 (Discussion), 7 (Conclusion), then 1 (Introduction), 3 (System Design), 4 (Implementation)
+**Priority**: Phase 4 — Thesis writing. Next chapters: 3 (System Design), 4 (Implementation), 6 (Discussion), 7 (Conclusion), 1 (Introduction)
 
 **Remaining implementation tasks:**
 - Offline PWA testing on physical devices — noted as pending in Chapter 5 §5.5
