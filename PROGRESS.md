@@ -1,8 +1,8 @@
 # Stroke Decision Engine — Progress Tracker
 
 > **Last Updated**: 2026-02-12
-> **Current Phase**: Phase 2 — Core Development (complete)
-> **Next Session Goal**: Phase 3 — Evaluation (synthetic cases, ablation studies)
+> **Current Phase**: Phase 3 — Evaluation (in progress)
+> **Next Session Goal**: Phase 3 continued — ablation studies, sensitivity analysis
 
 ---
 
@@ -31,12 +31,12 @@ See `docs/THESIS_PROPOSAL.md` for full proposal.
 | Mobile PWA (offline) | Complete | 95% |
 | Pre-trained ICH Model Integration | Complete | 95% |
 | API/Web UI (Standard mode) | Complete | 80% |
-| Testing | 336 tests, 87% coverage | 80% |
+| Testing | 354 tests, 87% coverage | 85% |
 | Literature Review | Publication-quality draft complete | 85% |
 | Thesis Writing | Not Started | 0% |
 | Documentation | SRS + risk + architecture + model card | 60% |
 
-**Overall Progress**: ~72% (Phase 2 complete, 336 tests passing, all 3 modes functional)
+**Overall Progress**: ~75% (Phase 3 started, 354 tests passing, 208 synthetic cases generated)
 
 ---
 
@@ -133,7 +133,7 @@ See `docs/THESIS_PROPOSAL.md` for full proposal.
 
 | Task | Status | Notes |
 |------|--------|-------|
-| Synthetic case generation (200+ cases) | ⬜ Pending | Span clinical spectrum |
+| Synthetic case generation (200+ cases) | ✅ Done | 208 cases: 123 decision, 60 triage, 25 transfer |
 | Ablation studies | ⬜ Pending | Component removal impact |
 | Sensitivity analysis | ⬜ Pending | Transfer time, scale cutoffs, time |
 | Triage vs. full engine agreement | ⬜ Pending | Simplified vs. complete input |
@@ -500,6 +500,21 @@ Useful files to reference:
   - tests/integration/test_triage_sync_api.py (15 tests): batch sync, validation (empty/over limit), case retrieval, persist flag, offline flag
 - Phase 2 "Database persistence and sync" marked complete
 
+### Session 29 — 2026-02-12 (Phase 3: Synthetic Case Generation)
+- **Builder helpers** (experiments/cases/builders.py): `time_ago()`, `stroke_case()`, `triage_case()`, `race_scores()`, `lams_scores()`, `fast_assessment()` — deterministic, relative-time construction
+- **Scenarios package** (experiments/cases/scenarios/): Three generator modules with labelled `(label, case)` tuples for thesis cross-referencing
+- **Decision cases** (scenarios/decision_cases.py): 123 cases across 10 generators:
+  - time_window (15), contraindication (15), doac (12), wake_up (8), lvo (15), severity_spectrum (10), borderline (12), missing_data (8), demographics (13), target_recommendation (15)
+- **Triage cases** (scenarios/triage_cases.py): 60 cases across 7 generators:
+  - race_score_spectrum (10), lams_score_spectrum (6), fast_combinations (8), degraded_input (10), sa_facility (12), prehospital_timing (8), multi_scale (6)
+- **Transfer cases** (scenarios/transfer_cases.py): 25 cases across 5 generators:
+  - short_transfer (6), medium_transfer (6), long_transfer (5), at_evt_centre (4), time_pressure (4)
+- **Total**: 208 synthetic cases, all deterministic, unique labels within each set
+- **Tests** (tests/unit/test_synthetic_cases.py): 18 new tests — case counts, label uniqueness, Pydantic validation, engine evaluation, case_id uniqueness, target recommendation validation, existing 8 cases backwards compatibility
+- **Finding**: Engine utility model structurally favours EVT over bridging (SICH penalty of combined therapy outweighs 5% benefit boost). Bridging candidates always dual-eligible but recommendation resolves to tPA or EVT. Documented in test.
+- **354 total tests passing**, 87% coverage, ruff clean
+- Updated experiments/cases/__init__.py exports, experiments/README.md, PROGRESS.md
+
 ---
 
 ## Notes for Next Session
@@ -527,4 +542,4 @@ cd docs && pandoc THESIS_PROPOSAL.md -o THESIS_PROPOSAL.pdf --pdf-engine=tectoni
 
 **GitHub Repo**: https://github.com/jaimel4/Masters
 
-**Priority**: Phase 3 — Evaluation (synthetic case generation, ablation studies, sensitivity analysis)
+**Priority**: Phase 3 continued — ablation studies on 208 cases, sensitivity analysis, triage-vs-engine agreement
