@@ -1,8 +1,8 @@
 # Stroke Decision Engine — Progress Tracker
 
 > **Last Updated**: 2026-02-12
-> **Current Phase**: Phase 3 — Evaluation (in progress)
-> **Next Session Goal**: Phase 3 continued — ablation studies, sensitivity analysis
+> **Current Phase**: Phase 4 — Thesis Writing (in progress)
+> **Next Session Goal**: Chapter 6 (Discussion) and Chapter 7 (Conclusion)
 
 ---
 
@@ -24,19 +24,20 @@ See `docs/THESIS_PROPOSAL.md` for full proposal.
 | Area | Status | Progress |
 |------|--------|----------|
 | Project Setup | Complete | 100% |
-| Core Decision Engine (Standard mode) | Complete | 90% |
-| Triage Engine (Mobile mode) | Complete | 90% |
-| Transfer Logic | Complete | 90% |
+| Core Decision Engine (Standard mode) | Complete | 95% |
+| Triage Engine (Mobile mode) | Complete | 95% |
+| Transfer Logic | Complete | 95% |
 | Telestroke Module | Complete | 90% |
 | Mobile PWA (offline) | Complete | 95% |
 | Pre-trained ICH Model Integration | Complete | 95% |
 | API/Web UI (Standard mode) | Complete | 80% |
 | Testing | 354 tests, 87% coverage | 85% |
-| Literature Review | Publication-quality draft complete | 85% |
-| Thesis Writing | Not Started | 0% |
+| Phase 3 Evaluation | Complete | 100% |
+| Literature Review (Chapter 2) | Publication-quality draft complete | 95% |
+| Thesis Writing | Chapter 2 + 5 drafted; 1, 3, 4, 6, 7 pending | 30% |
 | Documentation | SRS + risk + architecture + model card | 60% |
 
-**Overall Progress**: ~75% (Phase 3 started, 354 tests passing, 208 synthetic cases generated)
+**Overall Progress**: ~80% (Phase 3 complete, Phase 4 in progress — 2 of 7 chapters drafted)
 
 ---
 
@@ -129,7 +130,7 @@ See `docs/THESIS_PROPOSAL.md` for full proposal.
 | Database persistence and sync | ✅ Done | TriageCaseORM/TriageResultORM, batch /sync endpoint, persist flag on /evaluate, service worker batch sync |
 | Integration tests + clinical validation | ✅ Done | 336 tests passing, 87% coverage |
 
-### Phase 3: Evaluation (Weeks 15–18) — IN PROGRESS
+### Phase 3: Evaluation (Weeks 15–18) — COMPLETE
 
 | Task | Status | Notes |
 |------|--------|-------|
@@ -137,18 +138,20 @@ See `docs/THESIS_PROPOSAL.md` for full proposal.
 | Ablation studies | ✅ Done | 148 cases, 3 ablations: ML 81% impact, DOAC 0%, wake-up 3.4% |
 | Sensitivity analysis | ✅ Done | 8 sweeps, 195 data points across 3 engines |
 | Triage vs. full engine agreement | ✅ Done | 35 pairs: 75% sensitivity, 47% specificity, 60% accuracy |
-| Offline PWA testing on devices | ⬜ Pending | Low-end Android, mid-range |
+| Publication-quality figures | ✅ Done | 7 PDFs: ablation (2), sensitivity (3), agreement (2) |
+| Offline PWA testing on devices | ⬜ Pending | Requires physical device testing (noted in Chapter 5) |
 
-### Phase 4: Thesis Writing (Weeks 19–24) — NOT STARTED
+### Phase 4: Thesis Writing (Weeks 19–24) — IN PROGRESS
 
 | Task | Status | Notes |
 |------|--------|-------|
 | Chapter 1: Introduction | ⬜ Pending | Problem statement, RQs |
-| Chapter 2: Literature review | ⬜ Pending | From Phase 1 research |
+| Chapter 2: Literature review | ✅ Done | docs/LITERATURE_REVIEW.md (~10,450 words, 48 references) |
 | Chapter 3: System design | ⬜ Pending | Architecture, three modes |
 | Chapter 4: Implementation | ⬜ Pending | Code walkthrough |
-| Chapter 5: Evaluation | ⬜ Pending | From Phase 3 results |
-| Chapters 6–7: Discussion & conclusion | ⬜ Pending | Findings, limitations, future |
+| Chapter 5: Evaluation | ✅ Done | docs/CHAPTER_5_EVALUATION.md (~5,000 words, 6 sections, 5 tables) |
+| Chapter 6: Discussion | ⬜ Pending | Key findings, clinical implications, limitations |
+| Chapter 7: Conclusion | ⬜ Pending | Summary, contributions, future work |
 | Demo video and deployment | ⬜ Pending | Deliverables |
 
 ---
@@ -525,6 +528,33 @@ Useful files to reference:
 - CSV results in experiments/results/
 - 354 tests passing, lint clean
 
+### Session 31 — 2026-02-12 (Phase 3: Triage vs Engine Agreement)
+- **Agreement script** (run_agreement.py): 35 paired cases (TriageCase + StrokeCase for same patient)
+- Confusion matrix: TP=12, FP=10, FN=4, TN=9
+- Metrics: sensitivity 0.75, specificity 0.47, PPV 0.55, NPV 0.69, accuracy 0.60
+- Over-triage (10 cases): high RACE without LVO on imaging, ICH invisible to triage, low ASPECTS, late presentation
+- Under-triage (4 cases): low RACE (2–4) with confirmed LVO — clinically most concerning
+- Results saved to experiments/results/agreement.csv
+
+### Session 32 — 2026-02-12 (Phase 3: Publication-Quality Figures)
+- **Plot generation** (generate_plots.py): 7 publication-quality PDF figures using matplotlib
+- Ablation: ablation_agreement.pdf (grouped bar chart), ablation_recommendation_shift.pdf (distribution comparison)
+- Sensitivity: sensitivity_time.pdf (time-dependent transitions), sensitivity_lvo.pdf (LVO probability sweep), sensitivity_transfer.pdf (transfer benefit decay)
+- Agreement: agreement_confusion.pdf (confusion matrix heatmap), agreement_by_race.pdf (stratified by RACE score)
+- All figures saved to experiments/figures/
+- Phase 3 evaluation complete
+
+### Session 33 — 2026-02-12 (Chapter 5: Evaluation)
+- **Full chapter draft** (docs/CHAPTER_5_EVALUATION.md): ~5,000 words across 6 sections
+- 5.1 Synthetic Case Set: 208-case design rationale, composition, category table
+- 5.2 Ablation Studies: 3 ablations with detailed analysis — ML/LVO dominant driver (81.1%)
+- 5.3 Sensitivity Analysis: 8 sweeps with transition points, comparison to published thresholds
+- 5.4 Triage Accuracy: confusion matrix, over/under-triage analysis, comparison to RACE validation
+- 5.5 Offline Capability: planned methodology (pending physical testing)
+- 5.6 Comparison with Existing Systems: feature table vs e-Stroke, Viz.ai, manual workflow
+- All quantitative claims verified against CSV data; citation style matches literature review
+- Phase 4 thesis writing begun
+
 ---
 
 ## Notes for Next Session
@@ -552,4 +582,8 @@ cd docs && pandoc THESIS_PROPOSAL.md -o THESIS_PROPOSAL.pdf --pdf-engine=tectoni
 
 **GitHub Repo**: https://github.com/jaimel4/Masters
 
-**Priority**: Phase 3 continued — ablation studies on 208 cases, sensitivity analysis, triage-vs-engine agreement
+**Priority**: Phase 4 — Thesis writing. Next chapters: 6 (Discussion), 7 (Conclusion), then 1 (Introduction), 3 (System Design), 4 (Implementation)
+
+**Remaining implementation tasks:**
+- Telestroke session DB persistence (currently in-memory) — noted in CLAUDE.md as priority
+- Offline PWA testing on physical devices — noted as pending in Chapter 5 §5.5
