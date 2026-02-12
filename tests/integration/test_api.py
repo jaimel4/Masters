@@ -40,6 +40,18 @@ class TestHealthEndpoints:
         assert "version" in data
         assert "timestamp" in data
 
+    def test_readiness_includes_database_and_ml_checks(self, client: TestClient):
+        """Readiness endpoint returns real dependency checks."""
+        response = client.get("/health/ready")
+        assert response.status_code == 200
+        data = response.json()
+        assert "ready" in data
+        assert "checks" in data
+        assert "database" in data["checks"]
+        assert "ml_model" in data["checks"]
+        # Database should be up (we created tables in fixture)
+        assert data["checks"]["database"] is True
+
     def test_root_redirects_to_ui(self, client: TestClient):
         """Root path serves the UI."""
         response = client.get("/", follow_redirects=False)
@@ -286,18 +298,40 @@ class TestDecisionAPI:
         decision = response.json()["decision"]
         assert str(decision["case_id"]) == case_id
 
+    def test_get_decision_by_id(self, client: TestClient):
+        """Can retrieve a stored decision by decision_id."""
+        create_response = client.post(
+            "/api/v1/cases/",
+            json={"nihss": 10, "center_type": "primary"},
+        )
+        case_id = create_response.json()["case_id"]
+        eval_response = client.post("/api/v1/decisions/evaluate", json={"case_id": case_id})
+        assert eval_response.status_code == 200
+        decision_id = eval_response.json()["decision"]["decision_id"]
+
+        response = client.get(f"/api/v1/decisions/{decision_id}")
+        assert response.status_code == 200
+        data = response.json()["decision"]
+        assert data["decision_id"] == decision_id
+        assert data["case_id"] == case_id
+        assert "recommendation" in data
+        assert "confidence" in data
+
 
 class TestMLAPI:
     """Test ML inference endpoints."""
 
     def test_ml_status(self, client: TestClient):
-        """ML status endpoint returns model info."""
+        """ML status endpoint returns model info for LVO and ICH."""
         response = client.get("/api/v1/ml/status")
         assert response.status_code == 200
         data = response.json()
-        assert data["ready"] is True
-        assert "model_version" in data
-        assert "device" in data
+        # Status is now nested under 'lvo' and 'ich'
+        assert data["lvo"]["ready"] is True
+        assert "model_version" in data["lvo"]
+        assert "device" in data["lvo"]
+        assert data["ich"]["ready"] is True
+        assert "model_version" in data["ich"]
 
     def test_ml_demo_prediction(self, client: TestClient):
         """Demo endpoint returns valid prediction."""
@@ -458,3 +492,27 @@ class TestValidation:
             json={"center_type": "invalid_center"},
         )
         assert response.status_code == 422
+
+    def test_validation_error_has_structured_response(self, client: TestClient):
+        """422 responses use structured error shape (error, detail, code, errors)."""
+        response = client.post(
+            "/api/v1/cases/",
+            json={"center_type": "invalid_center"},
+        )
+        assert response.status_code == 422
+        data = response.json()
+        assert "error" in data
+        assert "detail" in data
+        assert data.get("code") == "VALIDATION_ERROR"
+        assert "errors" in data and isinstance(data["errors"], list)
+
+    def test_not_found_has_structured_response(self, client: TestClient):
+        """404 responses use structured error shape (error, detail, code)."""
+        response = client.get(
+            "/api/v1/cases/00000000-0000-0000-0000-000000000000",
+        )
+        assert response.status_code == 404
+        data = response.json()
+        assert "error" in data
+        assert "detail" in data
+        assert data.get("code") == "NOT_FOUND"

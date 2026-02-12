@@ -2,15 +2,23 @@
 
 from datetime import datetime
 from pathlib import Path
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Form, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
-from stroke_engine.core.models import CenterType, StrokeCase
-from stroke_engine.db import CaseRepository, DecisionRepository, get_db
+from stroke_engine.api.routes.telestroke import _transfer_engine
+from stroke_engine.core.models import (
+    CenterType,
+    FacilityTier,
+    StrokeCase,
+    TelestrokeSession,
+    TelestrokeSessionStatus,
+    TreatmentRecommendation,
+)
+from stroke_engine.db import CaseRepository, DecisionRepository, TelestrokeSessionRepository, get_db
 from stroke_engine.decision import evaluate_case
 
 # Set up templates
@@ -18,6 +26,382 @@ templates_dir = Path(__file__).parent / "templates"
 templates = Jinja2Templates(directory=str(templates_dir))
 
 router = APIRouter()
+
+
+# --------------------------------------------------------------------------
+# Triage PWA (standalone page — not wrapped in base.html for PWA reasons)
+# --------------------------------------------------------------------------
+
+
+@router.get("/sw.js")
+async def service_worker():
+    """Serve service worker from root scope (required for PWA scope coverage).
+
+    Service workers can only control pages within their scope. Serving
+    from /static/sw.js would limit scope to /static/. By serving from
+    root, the SW covers all pages including /triage.
+    """
+    sw_path = Path(__file__).parent / "static" / "sw.js"
+    return FileResponse(
+        str(sw_path),
+        media_type="application/javascript",
+        headers={"Service-Worker-Allowed": "/"},
+    )
+
+
+@router.get("/triage", response_class=HTMLResponse)
+async def triage_page(request: Request):
+    """Render the mobile triage PWA page.
+
+    This is a standalone HTML page (not extending base.html) so that it
+    can function as an installable PWA with its own service worker scope.
+    """
+    return templates.TemplateResponse("triage.html", {"request": request})
+
+
+# --------------------------------------------------------------------------
+# Telestroke UI — Dashboard, session detail, form handlers
+# --------------------------------------------------------------------------
+
+
+@router.get("/telestroke", response_class=HTMLResponse)
+async def telestroke_dashboard(request: Request, db: Session = Depends(get_db)):
+    """Render the telestroke dashboard with session overview."""
+    repo = TelestrokeSessionRepository(db)
+    all_sessions_orm = repo.get_all(limit=1000)
+    all_sessions = [repo.to_domain(s) for s in all_sessions_orm]
+
+    active_statuses = {
+        TelestrokeSessionStatus.INITIATED,
+        TelestrokeSessionStatus.CONNECTED,
+        TelestrokeSessionStatus.ASSESSING,
+        TelestrokeSessionStatus.DECISION_MADE,
+    }
+    active = [s for s in all_sessions if s.status in active_statuses]
+    completed = [
+        s
+        for s in all_sessions
+        if s.status in (TelestrokeSessionStatus.COMPLETED, TelestrokeSessionStatus.ABANDONED)
+    ]
+
+    today = datetime.now().date()
+    completed_today = sum(1 for s in completed if s.completed_at and s.completed_at.date() == today)
+
+    return templates.TemplateResponse(
+        "telestroke_dashboard.html",
+        {
+            "request": request,
+            "active_sessions": active,
+            "completed_sessions": completed[:20],
+            "active_count": len(active),
+            "completed_today": completed_today,
+            "total_count": len(all_sessions),
+        },
+    )
+
+
+@router.get("/telestroke/new", response_class=HTMLResponse)
+async def telestroke_new_form(request: Request):
+    """Render the new session form (spoke clinician initiates)."""
+    return templates.TemplateResponse("telestroke_new.html", {"request": request})
+
+
+@router.post("/telestroke/new", response_class=HTMLResponse)
+async def telestroke_create_session(
+    request: Request,
+    db: Session = Depends(get_db),
+    spoke_facility_name: str = Form(...),
+    spoke_facility_tier: str = Form("district"),
+    spoke_clinician_name: str = Form(None),
+    spoke_clinician_role: str = Form(None),
+    ct_available: str = Form("false"),
+    ct_transmitted: str = Form("false"),
+    patient_age: int = Form(None),
+    initial_nihss: int = Form(None),
+    onset_description: str = Form(None),
+):
+    """Handle new session form submission."""
+    case_id = uuid4()
+
+    session = TelestrokeSession(
+        case_id=case_id,
+        status=TelestrokeSessionStatus.INITIATED,
+        spoke_facility_name=spoke_facility_name,
+        spoke_facility_tier=FacilityTier(spoke_facility_tier),
+        spoke_clinician_name=spoke_clinician_name or None,
+        spoke_clinician_role=spoke_clinician_role or None,
+        ct_available=ct_available.lower() == "true",
+        ct_transmitted=ct_transmitted.lower() == "true",
+        nihss_score=initial_nihss,
+    )
+
+    repo = TelestrokeSessionRepository(db)
+    repo.create(session)
+    return RedirectResponse(url=f"/telestroke/session/{session.session_id}", status_code=303)
+
+
+@router.get("/telestroke/session/{session_id}", response_class=HTMLResponse)
+async def telestroke_session_detail(
+    request: Request, session_id: UUID, db: Session = Depends(get_db)
+):
+    """Render the session detail / workflow page."""
+    repo = TelestrokeSessionRepository(db)
+    db_session = repo.get(session_id)
+    if db_session is None:
+        return templates.TemplateResponse(
+            "base.html",
+            {"request": request, "error": "Session not found"},
+            status_code=404,
+        )
+    session = repo.to_domain(db_session)
+    return templates.TemplateResponse(
+        "telestroke_session.html",
+        {"request": request, "session": session},
+    )
+
+
+@router.post("/telestroke/session/{session_id}/connect", response_class=HTMLResponse)
+async def telestroke_connect(
+    session_id: UUID,
+    db: Session = Depends(get_db),
+    hub_facility_name: str = Form(...),
+    hub_specialist_name: str = Form(...),
+):
+    """Hub specialist connects to the session."""
+    repo = TelestrokeSessionRepository(db)
+    db_session = repo.get(session_id)
+    if db_session is None:
+        return RedirectResponse(url="/telestroke", status_code=303)
+
+    session = repo.to_domain(db_session)
+    updated = session.model_copy(
+        update={
+            "status": TelestrokeSessionStatus.CONNECTED,
+            "connected_at": datetime.now(),
+            "hub_facility_name": hub_facility_name,
+            "hub_specialist_name": hub_specialist_name,
+        }
+    )
+    repo.update(session_id, updated)
+    return RedirectResponse(url=f"/telestroke/session/{session_id}", status_code=303)
+
+
+@router.get("/telestroke/session/{session_id}/clinical", response_class=HTMLResponse)
+async def telestroke_clinical_form(
+    request: Request, session_id: UUID, db: Session = Depends(get_db)
+):
+    """Render the clinical data update form."""
+    repo = TelestrokeSessionRepository(db)
+    db_session = repo.get(session_id)
+    if db_session is None:
+        return RedirectResponse(url="/telestroke", status_code=303)
+    session = repo.to_domain(db_session)
+    return templates.TemplateResponse(
+        "telestroke_clinical.html",
+        {"request": request, "session": session},
+    )
+
+
+@router.post("/telestroke/session/{session_id}/clinical", response_class=HTMLResponse)
+async def telestroke_update_clinical(
+    session_id: UUID,
+    db: Session = Depends(get_db),
+    nihss_score: int = Form(None),
+    nihss_assessed_by: str = Form(None),
+    ct_available: str = Form(None),
+    ct_transmitted: str = Form(None),
+    ai_ich_detected: str = Form(None),
+    ai_ich_confidence: float = Form(None),
+    ai_ich_volume_ml: float = Form(None),
+):
+    """Handle clinical data update form submission."""
+    repo = TelestrokeSessionRepository(db)
+    db_session = repo.get(session_id)
+    if db_session is None:
+        return RedirectResponse(url="/telestroke", status_code=303)
+
+    session = repo.to_domain(db_session)
+    updates: dict = {}
+    if nihss_score is not None:
+        updates["nihss_score"] = nihss_score
+    if nihss_assessed_by and nihss_assessed_by != "":
+        updates["nihss_assessed_by"] = nihss_assessed_by
+    if ct_available and ct_available != "":
+        updates["ct_available"] = ct_available.lower() == "true"
+    if ct_transmitted and ct_transmitted != "":
+        updates["ct_transmitted"] = ct_transmitted.lower() == "true"
+    if ai_ich_detected and ai_ich_detected != "":
+        updates["ai_ich_detected"] = ai_ich_detected.lower() == "true"
+    if ai_ich_confidence is not None:
+        updates["ai_ich_confidence"] = ai_ich_confidence
+    if ai_ich_volume_ml is not None:
+        updates["ai_ich_volume_ml"] = ai_ich_volume_ml
+
+    if session.status == TelestrokeSessionStatus.CONNECTED:
+        updates["status"] = TelestrokeSessionStatus.ASSESSING
+
+    updated = session.model_copy(update=updates)
+    repo.update(session_id, updated)
+
+    return RedirectResponse(url=f"/telestroke/session/{session_id}", status_code=303)
+
+
+@router.post("/telestroke/session/{session_id}/run-engine", response_class=HTMLResponse)
+async def telestroke_run_engine(session_id: UUID, db: Session = Depends(get_db)):
+    """Run the decision engine on the session's case data."""
+    repo = TelestrokeSessionRepository(db)
+    db_session = repo.get(session_id)
+    if db_session is None:
+        return RedirectResponse(url="/telestroke", status_code=303)
+
+    session = repo.to_domain(db_session)
+    try:
+        case = StrokeCase(
+            case_id=session.case_id,
+            center_type="primary",
+            nihss=session.nihss_score,
+            ich_detected=session.ai_ich_detected,
+        )
+        decision = evaluate_case(case)
+        updated = session.model_copy(
+            update={
+                "engine_recommendation": decision.recommendation,
+                "engine_confidence": decision.confidence,
+            }
+        )
+        repo.update(session_id, updated)
+    except Exception:
+        pass  # Silently fail — user will see "not yet generated"
+
+    return RedirectResponse(url=f"/telestroke/session/{session_id}", status_code=303)
+
+
+@router.post(
+    "/telestroke/session/{session_id}/specialist-decision",
+    response_class=HTMLResponse,
+)
+async def telestroke_specialist_decision(
+    session_id: UUID,
+    db: Session = Depends(get_db),
+    recommendation: str = Form(...),
+    agrees_with_engine: str = Form(None),
+    override_rationale: str = Form(None),
+    specialist_notes: str = Form(None),
+    thrombolysis_administered: str = Form(None),
+    thrombolytic_agent: str = Form(None),
+    transfer_initiated: str = Form(None),
+    transfer_destination: str = Form(None),
+):
+    """Handle specialist decision form submission."""
+    repo = TelestrokeSessionRepository(db)
+    db_session = repo.get(session_id)
+    if db_session is None:
+        return RedirectResponse(url="/telestroke", status_code=303)
+
+    session = repo.to_domain(db_session)
+    updates: dict = {
+        "status": TelestrokeSessionStatus.DECISION_MADE,
+        "decision_at": datetime.now(),
+        "specialist_recommendation": TreatmentRecommendation(recommendation),
+        "specialist_agrees_with_engine": (
+            agrees_with_engine == "true" if agrees_with_engine else None
+        ),
+        "override_rationale": override_rationale or None,
+        "specialist_notes": specialist_notes or None,
+        "thrombolysis_administered": (
+            thrombolysis_administered == "true" if thrombolysis_administered else None
+        ),
+        "thrombolytic_agent": thrombolytic_agent or None,
+        "transfer_initiated": transfer_initiated == "true" if transfer_initiated else None,
+        "transfer_destination": transfer_destination or None,
+    }
+
+    updated = session.model_copy(update=updates)
+    repo.update(session_id, updated)
+
+    return RedirectResponse(url=f"/telestroke/session/{session_id}", status_code=303)
+
+
+@router.post(
+    "/telestroke/session/{session_id}/evaluate-transfer",
+    response_class=HTMLResponse,
+)
+async def telestroke_eval_transfer(
+    session_id: UUID,
+    db: Session = Depends(get_db),
+    transfer_minutes: int = Form(None),
+):
+    """Run the transfer evaluation engine."""
+    repo = TelestrokeSessionRepository(db)
+    db_session = repo.get(session_id)
+    if db_session is None:
+        return RedirectResponse(url="/telestroke", status_code=303)
+
+    session = repo.to_domain(db_session)
+    try:
+        case = StrokeCase(
+            case_id=session.case_id,
+            center_type="primary",
+            nihss=session.nihss_score,
+            ich_detected=session.ai_ich_detected,
+        )
+        decision = _transfer_engine.evaluate(
+            case=case,
+            transfer_minutes=transfer_minutes,
+            origin_facility=session.spoke_facility_tier,
+        )
+        updated = session.model_copy(update={"transfer_decision": decision})
+        repo.update(session_id, updated)
+    except Exception:
+        pass
+
+    return RedirectResponse(url=f"/telestroke/session/{session_id}", status_code=303)
+
+
+@router.post("/telestroke/session/{session_id}/complete", response_class=HTMLResponse)
+async def telestroke_complete(session_id: UUID, db: Session = Depends(get_db)):
+    """Complete the telestroke session."""
+    repo = TelestrokeSessionRepository(db)
+    db_session = repo.get(session_id)
+    if db_session is None:
+        return RedirectResponse(url="/telestroke", status_code=303)
+
+    session = repo.to_domain(db_session)
+    now = datetime.now()
+    duration = int((now - session.initiated_at).total_seconds() / 60)
+    updated = session.model_copy(
+        update={
+            "status": TelestrokeSessionStatus.COMPLETED,
+            "completed_at": now,
+            "session_duration_minutes": duration,
+        }
+    )
+    repo.update(session_id, updated)
+
+    return RedirectResponse(url=f"/telestroke/session/{session_id}", status_code=303)
+
+
+@router.post("/telestroke/session/{session_id}/abandon", response_class=HTMLResponse)
+async def telestroke_abandon(session_id: UUID, db: Session = Depends(get_db)):
+    """Abandon the telestroke session."""
+    repo = TelestrokeSessionRepository(db)
+    db_session = repo.get(session_id)
+    if db_session is None:
+        return RedirectResponse(url="/telestroke", status_code=303)
+
+    session = repo.to_domain(db_session)
+    now = datetime.now()
+    duration = int((now - session.initiated_at).total_seconds() / 60)
+    updated = session.model_copy(
+        update={
+            "status": TelestrokeSessionStatus.ABANDONED,
+            "completed_at": now,
+            "session_duration_minutes": duration,
+        }
+    )
+    repo.update(session_id, updated)
+
+    return RedirectResponse(url="/telestroke", status_code=303)
 
 
 @router.get("/", response_class=HTMLResponse)

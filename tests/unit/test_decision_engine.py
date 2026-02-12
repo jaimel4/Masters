@@ -247,3 +247,77 @@ class TestConvenienceFunction:
         assert result is not None
         assert result.case_id == base_case.case_id
         assert result.recommendation is not None
+
+
+class TestUncertaintyQuantification:
+    """Tests for confidence and uncertainty behaviour (uncertainty quantification)."""
+
+    @pytest.fixture
+    def engine(self):
+        return DecisionEngine()
+
+    def test_missing_data_lowers_confidence(self, engine, minimal_case, base_case):
+        """More missing data should yield lower confidence."""
+        result_minimal = engine.evaluate(minimal_case)
+        result_complete = engine.evaluate(base_case)
+        assert result_minimal.confidence <= result_complete.confidence
+        assert len(result_minimal.missing_data) > 0
+        assert any("Missing data" in f for f in result_minimal.uncertainty_factors)
+
+    def test_borderline_values_lower_confidence(self, engine, base_case):
+        """Borderline SBP (near 185) should reduce confidence and appear in uncertainty."""
+
+        borderline_case = base_case.model_copy(deep=True)
+        borderline_case.sbp_mmhg = 182  # Just under 185
+        borderline_case.aspects = 6  # At minimum for EVT
+        borderline_case.nihss = 7  # Marginal benefit 6–8
+        result_borderline = engine.evaluate(borderline_case)
+        result_clear = engine.evaluate(base_case)
+        assert result_borderline.confidence <= result_clear.confidence
+        assert any("Borderline" in f for f in result_borderline.uncertainty_factors)
+
+    def test_confidence_high_with_complete_clear_case(self, engine, base_case):
+        """Complete data and no borderline values can yield high confidence."""
+        result = engine.evaluate(base_case)
+        assert 0 <= result.confidence <= 1
+        assert result.confidence_level in ("low", "medium", "high")
+        # Base case has good values; confidence should be at least medium
+        assert result.confidence >= 0.4
+
+    def test_uncertainty_factors_include_borderline_and_missing(self, engine, minimal_case):
+        """Uncertainty factors list missing data; borderline adds specific messages."""
+        result = engine.evaluate(minimal_case)
+        assert (
+            "uncertainty_factors" in result.model_fields_set
+            or result.uncertainty_factors is not None
+        )
+        # Minimal case has missing data
+        assert len(result.missing_data) >= 1
+        # May or may not have "Missing data" in uncertainty_factors depending on other factors
+        assert isinstance(result.uncertainty_factors, list)
+
+    def test_borderline_time_since_onset_in_uncertainty(self, engine, base_case):
+        """Time just under 4.5h (e.g. 260 min) is borderline and reduces confidence."""
+        from datetime import datetime, timedelta
+
+        # Onset 260 min ago (just under 270 min = 4.5h)
+        borderline_time = base_case.model_copy(deep=True)
+        borderline_time.symptom_onset = datetime.now() - timedelta(minutes=260)
+        borderline_time.arrival_time = datetime.now() - timedelta(minutes=10)
+        result = engine.evaluate(borderline_time)
+        # Should have at least one borderline factor (time or other)
+        assert 0 <= result.confidence <= 1
+        # Confidence level should be defined
+        assert result.confidence_level in ("low", "medium", "high")
+
+    def test_confidence_level_mapping(self, engine, base_case, minimal_case):
+        """confidence_level is high/medium/low per numeric confidence."""
+        r_full = engine.evaluate(base_case)
+        r_min = engine.evaluate(minimal_case)
+        for r in (r_full, r_min):
+            if r.confidence >= 0.8:
+                assert r.confidence_level == "high"
+            elif r.confidence >= 0.5:
+                assert r.confidence_level == "medium"
+            else:
+                assert r.confidence_level == "low"

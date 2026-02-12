@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Stroke Triage</title>
+    <link rel="manifest" href="/static/manifest.json">
+    <meta name="theme-color" content="#1e40af">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <style>
+        :root {
+            --primary: #1e40af;
+            --primary-light: #3b82f6;
+            --success: #047857;
+            --success-bg: #d1fae5;
+            --warning: #b45309;
+            --warning-bg: #fef3c7;
+            --danger: #b91c1c;
+            --danger-bg: #fee2e2;
+            --neutral: #64748b;
+            --border: #e2e8f0;
+            --bg: #f8fafc;
+            --white: #ffffff;
+            --text: #1e293b;
+            --text-muted: #64748b;
+            --radius: 8px;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            font-size: 16px;
+            line-height: 1.5;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* --- Top bar --- */
+        .top-bar {
+            background: var(--primary);
+            color: var(--white);
+            padding: 12px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        .top-bar h1 {
+            font-size: 1.1rem;
+            font-weight: 600;
+        }
+        .top-bar a {
+            color: rgba(255,255,255,0.8);
+            text-decoration: none;
+            font-size: 0.85rem;
+        }
+        .status-badge {
+            font-size: 0.7rem;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        .status-online { background: #d1fae5; color: #047857; }
+        .status-offline { background: #fee2e2; color: #b91c1c; }
+
+        /* --- Main container --- */
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 12px;
+        }
+
+        /* --- Section cards --- */
+        .section {
+            background: var(--white);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            margin-bottom: 12px;
+            overflow: hidden;
+        }
+        .section-header {
+            padding: 12px 16px;
+            background: var(--bg);
+            border-bottom: 1px solid var(--border);
+            font-weight: 600;
+            font-size: 0.95rem;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .section-header .chevron {
+            transition: transform 0.2s;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+        .section-header.collapsed .chevron {
+            transform: rotate(-90deg);
+        }
+        .section-body {
+            padding: 16px;
+        }
+        .section-body.collapsed {
+            display: none;
+        }
+
+        /* --- Form elements (large touch targets) --- */
+        .field {
+            margin-bottom: 16px;
+        }
+        .field label {
+            display: block;
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+        }
+        .field input, .field select {
+            width: 100%;
+            padding: 12px 14px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            font-size: 1rem;
+            background: var(--white);
+            -webkit-appearance: none;
+            appearance: none;
+        }
+        .field input:focus, .field select:focus {
+            outline: none;
+            border-color: var(--primary-light);
+            box-shadow: 0 0 0 3px rgba(59,130,246,0.15);
+        }
+        .field select {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%2364748b' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 14px center;
+            padding-right: 36px;
+        }
+        .field-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        /* --- Radio buttons (large touch) --- */
+        .radio-group {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .radio-group label {
+            display: flex;
+            align-items: center;
+            padding: 10px 16px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: 400;
+            color: var(--text);
+            flex: 1;
+            min-width: 0;
+            justify-content: center;
+            transition: all 0.15s;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .radio-group input[type="radio"] {
+            display: none;
+        }
+        .radio-group input[type="radio"]:checked + label,
+        .radio-group label.selected {
+            background: var(--primary);
+            color: var(--white);
+            border-color: var(--primary);
+        }
+
+        /* --- Score selectors (large buttons for clinical scores) --- */
+        .score-selector {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .score-btn {
+            min-width: 52px;
+            min-height: 48px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid var(--border);
+            border-radius: var(--radius);
+            background: var(--white);
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s;
+            -webkit-tap-highlight-color: transparent;
+            flex: 1;
+        }
+        .score-btn:active { transform: scale(0.95); }
+        .score-btn.selected {
+            background: var(--primary);
+            color: var(--white);
+            border-color: var(--primary);
+        }
+        .score-desc {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+
+        /* --- Toggle switches --- */
+        .toggle-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid var(--border);
+        }
+        .toggle-row:last-child { border-bottom: none; }
+        .toggle-label {
+            font-size: 0.9rem;
+            flex: 1;
+        }
+        .toggle-switch {
+            position: relative;
+            width: 52px;
+            height: 28px;
+            flex-shrink: 0;
+        }
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        .toggle-slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: #cbd5e1;
+            border-radius: 28px;
+            transition: 0.2s;
+        }
+        .toggle-slider:before {
+            content: "";
+            position: absolute;
+            height: 22px;
+            width: 22px;
+            left: 3px;
+            bottom: 3px;
+            background: white;
+            border-radius: 50%;
+            transition: 0.2s;
+        }
+        .toggle-switch input:checked + .toggle-slider {
+            background: var(--primary);
+        }
+        .toggle-switch input:checked + .toggle-slider:before {
+            transform: translateX(24px);
+        }
+
+        /* --- Buttons --- */
+        .btn-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin: 16px 0;
+        }
+        .btn {
+            padding: 14px 20px;
+            border: none;
+            border-radius: var(--radius);
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.15s;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .btn-evaluate {
+            background: var(--danger);
+            color: var(--white);
+            grid-column: 1 / -1;
+            font-size: 1.1rem;
+            padding: 16px;
+        }
+        .btn-evaluate:active { background: #991b1b; transform: scale(0.98); }
+        .btn-reset {
+            background: var(--white);
+            color: var(--text);
+            border: 1px solid var(--border);
+        }
+
+        /* --- Results panel --- */
+        #result-panel {
+            display: none;
+            margin-bottom: 24px;
+        }
+        .result-urgency {
+            padding: 20px 16px;
+            border-radius: var(--radius) var(--radius) 0 0;
+            text-align: center;
+        }
+        .urgency-label {
+            font-size: 1.8rem;
+            font-weight: 800;
+            letter-spacing: 0.05em;
+        }
+        .urgency-detail {
+            font-size: 0.95rem;
+            margin-top: 4px;
+            opacity: 0.9;
+        }
+        .result-section {
+            background: var(--white);
+            border: 1px solid var(--border);
+            border-top: none;
+            padding: 16px;
+        }
+        .result-section h3 {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+            margin-bottom: 10px;
+        }
+        .result-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+        .result-item {
+            display: flex;
+            flex-direction: column;
+        }
+        .result-label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+        }
+        .result-value {
+            font-size: 1rem;
+            font-weight: 600;
+        }
+        .result-destination {
+            font-size: 1rem;
+            font-weight: 600;
+            padding: 12px;
+            background: var(--bg);
+            border-radius: var(--radius);
+            margin-bottom: 8px;
+        }
+        .result-thrombolytic {
+            font-size: 0.9rem;
+            padding: 10px 12px;
+            background: var(--warning-bg);
+            color: var(--warning);
+            border-radius: var(--radius);
+            border: 1px solid #fcd34d;
+        }
+        .action-list {
+            list-style: none;
+            padding: 0;
+        }
+        .action-list li {
+            padding: 8px 12px;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.9rem;
+        }
+        .action-list li:last-child { border-bottom: none; }
+        .action-critical {
+            background: var(--danger-bg);
+            color: var(--danger);
+            font-weight: 600;
+            border-radius: var(--radius);
+            margin-bottom: 4px;
+        }
+        .action-warning {
+            background: var(--warning-bg);
+            color: var(--warning);
+            border-radius: var(--radius);
+            margin-bottom: 4px;
+        }
+        .pre-notification {
+            font-family: 'SF Mono', Monaco, 'Courier New', monospace;
+            font-size: 0.85rem;
+            padding: 12px;
+            background: #1e293b;
+            color: #e2e8f0;
+            border-radius: var(--radius);
+            word-break: break-word;
+            margin-bottom: 8px;
+        }
+        .btn-copy {
+            font-size: 0.8rem;
+            padding: 8px 16px;
+            background: var(--white);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            cursor: pointer;
+        }
+        .warning-list, .missing-list {
+            list-style: none;
+            padding: 0;
+        }
+        .warning-list li {
+            padding: 6px 10px;
+            background: var(--warning-bg);
+            color: var(--warning);
+            border-radius: 4px;
+            margin-bottom: 4px;
+            font-size: 0.85rem;
+        }
+        .missing-list li {
+            padding: 6px 10px;
+            background: #f1f5f9;
+            color: var(--neutral);
+            border-radius: 4px;
+            margin-bottom: 4px;
+            font-size: 0.85rem;
+        }
+        .result-meta {
+            padding: 10px 16px;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-top: none;
+            border-radius: 0 0 var(--radius) var(--radius);
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            text-align: center;
+        }
+
+        /* --- History --- */
+        .history-item {
+            display: flex;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid var(--border);
+        }
+        .history-item:last-child { border-bottom: none; }
+        .history-icon { font-size: 1.2rem; margin-right: 10px; }
+        .history-detail { display: flex; flex-direction: column; }
+        .history-main { font-size: 0.9rem; font-weight: 500; }
+        .history-time { font-size: 0.75rem; color: var(--text-muted); }
+
+        /* --- Sync info --- */
+        .sync-info {
+            font-size: 0.75rem;
+            padding: 2px 8px;
+            border-radius: 4px;
+        }
+        .sync-pending { color: var(--warning); }
+        .sync-ok { color: var(--success); }
+
+        /* --- Disclaimer --- */
+        .disclaimer {
+            text-align: center;
+            padding: 16px;
+            color: var(--text-muted);
+            font-size: 0.7rem;
+            border-top: 1px solid var(--border);
+            margin-top: 24px;
+        }
+
+        /* --- Score total display --- */
+        .scale-total {
+            text-align: center;
+            padding: 8px;
+            margin-top: 8px;
+            background: var(--bg);
+            border-radius: var(--radius);
+            font-weight: 600;
+            font-size: 1.1rem;
+        }
+    </style>
+</head>
+<body>
+    <!-- Top bar -->
+    <div class="top-bar">
+        <h1>Stroke Triage</h1>
+        <div>
+            <span id="connectivity-status" class="status-badge status-online">Online</span>
+            <a href="/" style="margin-left:8px">Dashboard</a>
+        </div>
+    </div>
+
+    <div class="container">
+        <div id="sync-status" class="sync-info"></div>
+
+        <!-- Results panel (hidden until evaluation) -->
+        <div id="result-panel"></div>
+
+        <form id="triage-form" autocomplete="off">
+
+            <!-- FAST Assessment (simplest — shown first for quick screening) -->
+            <div class="section">
+                <div class="section-header" onclick="toggleSection(this)">
+                    FAST Screening <span class="chevron">▼</span>
+                </div>
+                <div class="section-body">
+                    <div class="toggle-row">
+                        <span class="toggle-label"><strong>F</strong>ace drooping?</span>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="fast-face-droop">
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                    <div class="toggle-row">
+                        <span class="toggle-label"><strong>A</strong>rm weakness?</span>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="fast-arm-weakness">
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                    <div class="toggle-row">
+                        <span class="toggle-label"><strong>S</strong>peech difficulty?</span>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="fast-speech-difficulty">
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RACE Scale -->
+            <div class="section">
+                <div class="section-header" onclick="toggleSection(this)">
+                    RACE Scale (LVO Detection) <span class="chevron">▼</span>
+                </div>
+                <div class="section-body">
+                    <div class="field">
+                        <label>Facial palsy</label>
+                        <div class="score-selector" data-target="race-facial-palsy">
+                            <button type="button" class="score-btn" data-value="0">0</button>
+                            <button type="button" class="score-btn" data-value="1">1</button>
+                            <button type="button" class="score-btn" data-value="2">2</button>
+                        </div>
+                        <div class="score-desc">0 = absent, 1 = mild, 2 = moderate-severe</div>
+                        <input type="hidden" id="race-facial-palsy">
+                    </div>
+                    <div class="field">
+                        <label>Arm motor deficit</label>
+                        <div class="score-selector" data-target="race-arm-motor">
+                            <button type="button" class="score-btn" data-value="0">0</button>
+                            <button type="button" class="score-btn" data-value="1">1</button>
+                            <button type="button" class="score-btn" data-value="2">2</button>
+                        </div>
+                        <div class="score-desc">0 = normal, 1 = moderate, 2 = severe</div>
+                        <input type="hidden" id="race-arm-motor">
+                    </div>
+                    <div class="field">
+                        <label>Leg motor deficit</label>
+                        <div class="score-selector" data-target="race-leg-motor">
+                            <button type="button" class="score-btn" data-value="0">0</button>
+                            <button type="button" class="score-btn" data-value="1">1</button>
+                            <button type="button" class="score-btn" data-value="2">2</button>
+                        </div>
+                        <div class="score-desc">0 = normal, 1 = moderate, 2 = severe</div>
+                        <input type="hidden" id="race-leg-motor">
+                    </div>
+                    <div class="field">
+                        <label>Head / gaze deviation</label>
+                        <div class="score-selector" data-target="race-gaze-deviation">
+                            <button type="button" class="score-btn" data-value="0">0</button>
+                            <button type="button" class="score-btn" data-value="1">1</button>
+                        </div>
+                        <div class="score-desc">0 = absent, 1 = present</div>
+                        <input type="hidden" id="race-gaze-deviation">
+                    </div>
+                    <div class="field">
+                        <label>Aphasia / agnosia</label>
+                        <div class="score-selector" data-target="race-aphasia-agnosia">
+                            <button type="button" class="score-btn" data-value="0">0</button>
+                            <button type="button" class="score-btn" data-value="1">1</button>
+                            <button type="button" class="score-btn" data-value="2">2</button>
+                        </div>
+                        <div class="score-desc">0 = absent, 1 = one present, 2 = both</div>
+                        <input type="hidden" id="race-aphasia-agnosia">
+                    </div>
+                    <div class="scale-total" id="race-total">RACE Total: —</div>
+                </div>
+            </div>
+
+            <!-- LAMS Scale -->
+            <div class="section">
+                <div class="section-header collapsed" onclick="toggleSection(this)">
+                    LAMS Scale (Alternative) <span class="chevron">▼</span>
+                </div>
+                <div class="section-body collapsed">
+                    <div class="field">
+                        <label>Facial droop</label>
+                        <div class="score-selector" data-target="lams-facial-droop">
+                            <button type="button" class="score-btn" data-value="0">0</button>
+                            <button type="button" class="score-btn" data-value="1">1</button>
+                        </div>
+                        <div class="score-desc">0 = absent, 1 = present</div>
+                        <input type="hidden" id="lams-facial-droop">
+                    </div>
+                    <div class="field">
+                        <label>Arm drift</label>
+                        <div class="score-selector" data-target="lams-arm-drift">
+                            <button type="button" class="score-btn" data-value="0">0</button>
+                            <button type="button" class="score-btn" data-value="1">1</button>
+                            <button type="button" class="score-btn" data-value="2">2</button>
+                        </div>
+                        <div class="score-desc">0 = absent, 1 = drifts, 2 = falls rapidly</div>
+                        <input type="hidden" id="lams-arm-drift">
+                    </div>
+                    <div class="field">
+                        <label>Grip strength</label>
+                        <div class="score-selector" data-target="lams-grip-strength">
+                            <button type="button" class="score-btn" data-value="0">0</button>
+                            <button type="button" class="score-btn" data-value="1">1</button>
+                            <button type="button" class="score-btn" data-value="2">2</button>
+                        </div>
+                        <div class="score-desc">0 = normal, 1 = weak, 2 = no grip</div>
+                        <input type="hidden" id="lams-grip-strength">
+                    </div>
+                    <div class="scale-total" id="lams-total">LAMS Total: —</div>
+                </div>
+            </div>
+
+            <!-- Onset Time -->
+            <div class="section">
+                <div class="section-header" onclick="toggleSection(this)">
+                    Symptom Onset <span class="chevron">▼</span>
+                </div>
+                <div class="section-body">
+                    <div class="field">
+                        <label>When did symptoms start?</label>
+                        <div class="radio-group">
+                            <input type="radio" name="onset-type" id="onset-known" value="known">
+                            <label for="onset-known">Known time</label>
+                            <input type="radio" name="onset-type" id="onset-unknown" value="unknown">
+                            <label for="onset-unknown">Unknown</label>
+                            <input type="radio" name="onset-type" id="onset-wakeup" value="wake-up">
+                            <label for="onset-wakeup">Wake-up stroke</label>
+                        </div>
+                    </div>
+                    <div class="field" id="onset-time-field" style="display:none">
+                        <label>Onset date & time</label>
+                        <input type="datetime-local" id="symptom-onset">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Patient & Vitals -->
+            <div class="section">
+                <div class="section-header" onclick="toggleSection(this)">
+                    Patient & Vitals <span class="chevron">▼</span>
+                </div>
+                <div class="section-body">
+                    <div class="field-row">
+                        <div class="field">
+                            <label>Age</label>
+                            <input type="number" id="patient-age" min="0" max="120" inputmode="numeric" placeholder="e.g. 65">
+                        </div>
+                        <div class="field">
+                            <label>Sex</label>
+                            <select id="patient-sex">
+                                <option value="unknown">—</option>
+                                <option value="male">Male</option>
+                                <option value="female">Female</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="field-row">
+                        <div class="field">
+                            <label>SBP (mmHg)</label>
+                            <input type="number" id="sbp" min="50" max="300" inputmode="numeric" placeholder="e.g. 160">
+                        </div>
+                        <div class="field">
+                            <label>DBP (mmHg)</label>
+                            <input type="number" id="dbp" min="30" max="200" inputmode="numeric" placeholder="e.g. 90">
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label>Heart rate (bpm)</label>
+                        <input type="number" id="heart-rate" min="30" max="250" inputmode="numeric" placeholder="e.g. 82">
+                    </div>
+                </div>
+            </div>
+
+            <!-- History -->
+            <div class="section">
+                <div class="section-header collapsed" onclick="toggleSection(this)">
+                    History <span class="chevron">▼</span>
+                </div>
+                <div class="section-body collapsed">
+                    <div class="toggle-row">
+                        <span class="toggle-label">On blood thinners?</span>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="on-blood-thinners">
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                    <div class="toggle-row">
+                        <span class="toggle-label">Previous stroke?</span>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="history-stroke">
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Location & Transfer -->
+            <div class="section">
+                <div class="section-header collapsed" onclick="toggleSection(this)">
+                    Location & Transfer <span class="chevron">▼</span>
+                </div>
+                <div class="section-body collapsed">
+                    <div class="field">
+                        <label>Current facility type</label>
+                        <select id="facility-tier">
+                            <option value="">—</option>
+                            <option value="phc">Primary Health Care</option>
+                            <option value="district">District Hospital</option>
+                            <option value="regional">Regional Hospital</option>
+                            <option value="tertiary">Tertiary Hospital</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>Province</label>
+                        <select id="province">
+                            <option value="">—</option>
+                            <option value="Eastern Cape">Eastern Cape</option>
+                            <option value="Free State">Free State</option>
+                            <option value="Gauteng">Gauteng</option>
+                            <option value="KwaZulu-Natal">KwaZulu-Natal</option>
+                            <option value="Limpopo">Limpopo</option>
+                            <option value="Mpumalanga">Mpumalanga</option>
+                            <option value="North West">North West</option>
+                            <option value="Northern Cape">Northern Cape</option>
+                            <option value="Western Cape">Western Cape</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>Est. transfer to nearest stroke centre (minutes)</label>
+                        <input type="number" id="transfer-time" min="0" max="600" inputmode="numeric" placeholder="e.g. 120">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action buttons -->
+            <div class="btn-row">
+                <button type="button" class="btn btn-evaluate" id="btn-evaluate">
+                    EVALUATE TRIAGE
+                </button>
+            </div>
+            <div class="btn-row">
+                <button type="button" class="btn btn-reset" id="btn-reset">Reset Form</button>
+                <button type="button" class="btn btn-reset" onclick="TriageApp.triggerSync()">Sync Now</button>
+            </div>
+        </form>
+
+        <!-- History -->
+        <div class="section">
+            <div class="section-header" onclick="toggleSection(this)">
+                Recent Cases <span class="chevron">▼</span>
+            </div>
+            <div class="section-body" id="history-list">
+                <p class="text-muted" style="color:var(--text-muted);font-size:0.85rem">Loading...</p>
+            </div>
+        </div>
+
+        <div class="disclaimer">
+            <strong>Research tool only — not for clinical use without validation.</strong><br>
+            Stroke Decision Engine v0.1.0
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="/static/js/triage-engine.js"></script>
+    <script src="/static/js/db.js"></script>
+    <script src="/static/js/app.js"></script>
+    <script>
+        // Section collapse/expand
+        function toggleSection(header) {
+            header.classList.toggle('collapsed');
+            const body = header.nextElementSibling;
+            body.classList.toggle('collapsed');
+        }
+
+        // Score selector buttons
+        document.querySelectorAll('.score-selector').forEach(selector => {
+            const target = selector.dataset.target;
+            const hidden = document.getElementById(target);
+
+            selector.querySelectorAll('.score-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    // Deselect siblings
+                    selector.querySelectorAll('.score-btn').forEach(b => b.classList.remove('selected'));
+                    // Select this
+                    btn.classList.add('selected');
+                    // Set hidden value
+                    if (hidden) hidden.value = btn.dataset.value;
+                    // Update totals
+                    updateScaleTotals();
+                });
+            });
+        });
+
+        // Update RACE and LAMS totals
+        function updateScaleTotals() {
+            // RACE
+            const raceFields = ['race-facial-palsy', 'race-arm-motor', 'race-leg-motor',
+                                'race-gaze-deviation', 'race-aphasia-agnosia'];
+            let raceTotal = 0;
+            let raceCount = 0;
+            raceFields.forEach(id => {
+                const v = document.getElementById(id).value;
+                if (v !== '') { raceTotal += parseInt(v); raceCount++; }
+            });
+            const raceEl = document.getElementById('race-total');
+            if (raceEl) {
+                raceEl.textContent = raceCount > 0
+                    ? `RACE Total: ${raceTotal}${raceCount < 5 ? ` (${raceCount}/5 items)` : ''}`
+                    : 'RACE Total: —';
+                // Color based on LVO cutoff
+                if (raceCount > 0 && raceTotal >= 5) {
+                    raceEl.style.background = '#fee2e2';
+                    raceEl.style.color = '#b91c1c';
+                } else {
+                    raceEl.style.background = '';
+                    raceEl.style.color = '';
+                }
+            }
+
+            // LAMS
+            const lamsFields = ['lams-facial-droop', 'lams-arm-drift', 'lams-grip-strength'];
+            let lamsTotal = 0;
+            let lamsCount = 0;
+            lamsFields.forEach(id => {
+                const v = document.getElementById(id).value;
+                if (v !== '') { lamsTotal += parseInt(v); lamsCount++; }
+            });
+            const lamsEl = document.getElementById('lams-total');
+            if (lamsEl) {
+                lamsEl.textContent = lamsCount > 0
+                    ? `LAMS Total: ${lamsTotal}${lamsCount < 3 ? ` (${lamsCount}/3 items)` : ''}`
+                    : 'LAMS Total: —';
+                if (lamsCount > 0 && lamsTotal >= 4) {
+                    lamsEl.style.background = '#fee2e2';
+                    lamsEl.style.color = '#b91c1c';
+                } else {
+                    lamsEl.style.background = '';
+                    lamsEl.style.color = '';
+                }
+            }
+        }
+
+        // Onset type radio — show/hide datetime picker
+        document.querySelectorAll('input[name="onset-type"]').forEach(radio => {
+            radio.addEventListener('change', () => {
+                const field = document.getElementById('onset-time-field');
+                if (field) {
+                    field.style.display = radio.value === 'known' ? 'block' : 'none';
+                }
+            });
+        });
+    </script>
+</body>
+</html>

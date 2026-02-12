@@ -6,11 +6,12 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from stroke_engine.api.dependencies import verify_api_key
 from stroke_engine.core.models import DecisionResult
 from stroke_engine.db import CaseRepository, DecisionRepository, get_db
 from stroke_engine.decision import evaluate_case
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(verify_api_key)])
 
 
 class DecisionRequest(BaseModel):
@@ -25,20 +26,17 @@ class DecisionResponse(BaseModel):
     decision: DecisionResult
 
 
-@router.post("/evaluate", response_model=DecisionResponse)
+@router.post(
+    "/evaluate",
+    response_model=DecisionResponse,
+    summary="Evaluate decision",
+    description="Run the full decision engine for a case: tPA/EVT eligibility, benefit estimates, recommendation (tPA only, EVT only, bridging, conservative), confidence, clinical steps. Case must exist. Decision is persisted.",
+    response_description="Decision result with recommendation, eligibility, confidence, steps",
+)
 async def evaluate_decision(
     request: DecisionRequest,
     db: Session = Depends(get_db),
 ) -> DecisionResponse:
-    """
-    Evaluate treatment options for a stroke case.
-
-    This endpoint runs the full decision engine pipeline:
-    1. Validates eligibility for tPA and EVT
-    2. Calculates expected benefits
-    3. Generates recommendation
-    4. Creates clinical workflow steps
-    """
     # Get case from database
     case_repo = CaseRepository(db)
     db_case = case_repo.get(request.case_id)
@@ -58,26 +56,35 @@ async def evaluate_decision(
     return DecisionResponse(decision=decision)
 
 
-@router.get("/{decision_id}", response_model=DecisionResponse)
+@router.get(
+    "/{decision_id}",
+    response_model=DecisionResponse,
+    summary="Get decision by ID",
+    description="Retrieve a stored decision by UUID. Reconstructs full DecisionResult from database.",
+    response_description="Stored decision with recommendation, eligibility, steps",
+)
 async def get_decision(decision_id: UUID, db: Session = Depends(get_db)) -> DecisionResponse:
-    """Get a previously computed decision by ID."""
     decision_repo = DecisionRepository(db)
     db_decision = decision_repo.get(decision_id)
 
     if db_decision is None:
         raise HTTPException(status_code=404, detail="Decision not found")
 
-    # Note: Full reconstruction from ORM would require more work
-    # For now, return a simplified response
-    raise HTTPException(status_code=501, detail="Full decision retrieval not yet implemented")
+    decision = decision_repo.to_domain(db_decision)
+    return DecisionResponse(decision=decision)
 
 
-@router.get("/case/{case_id}/latest", response_model=DecisionResponse)
+@router.get(
+    "/case/{case_id}/latest",
+    response_model=DecisionResponse,
+    summary="Get latest decision for case",
+    description="Return the most recent decision for a case. Re-evaluates to return full DecisionResult. Returns 404 if case or decision not found.",
+    response_description="Latest decision for the case",
+)
 async def get_latest_decision_for_case(
     case_id: UUID,
     db: Session = Depends(get_db),
 ) -> DecisionResponse:
-    """Get the most recent decision for a case."""
     # Verify case exists
     case_repo = CaseRepository(db)
     if case_repo.get(case_id) is None:

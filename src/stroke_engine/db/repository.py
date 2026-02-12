@@ -4,18 +4,40 @@ Repository pattern for database operations.
 Provides a clean interface for CRUD operations on cases and decisions.
 """
 
+import contextlib
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from stroke_engine.core.models import (
+    BenefitEstimate,
     CenterType,
+    ClinicalStep,
+    Criterion,
     DecisionResult,
+    EligibilityResult,
+    FacilityTier,
+    FASTAssessment,
+    LAMSAssessment,
+    RACEAssessment,
     StrokeCase,
+    TelestrokeSession,
+    TelestrokeSessionStatus,
+    TransferDecision,
+    TreatmentRecommendation,
+    TriageCase,
+    TriageResult,
+    TriageUrgency,
 )
-from stroke_engine.db.models import CaseORM, DecisionORM
+from stroke_engine.db.models import (
+    CaseORM,
+    DecisionORM,
+    TelestrokeSessionORM,
+    TriageCaseORM,
+    TriageResultORM,
+)
 
 
 class CaseRepository:
@@ -201,9 +223,12 @@ class DecisionRepository:
             steps_list = [s.model_dump() for s in decision.clinical_steps]
 
         db_decision = DecisionORM(
+            id=str(decision.decision_id),
             case_id=str(decision.case_id),
             recommendation=decision.recommendation.value,
             confidence=decision.confidence,
+            confidence_level=decision.confidence_level,
+            uncertainty_factors=decision.uncertainty_factors,
             tpa_eligible=decision.tpa_eligibility.eligible if decision.tpa_eligibility else None,
             evt_eligible=decision.evt_eligibility.eligible if decision.evt_eligibility else None,
             tpa_criteria=tpa_criteria,
@@ -246,3 +271,428 @@ class DecisionRepository:
             .limit(1)
         )
         return self.db.scalars(stmt).first()
+
+    def to_domain(self, orm: DecisionORM) -> DecisionResult:
+        """Reconstruct DecisionResult from DecisionORM for API responses."""
+        tpa_eligibility = None
+        if orm.tpa_criteria is not None:
+            criteria = [Criterion.model_validate(c) for c in orm.tpa_criteria]
+            tpa_eligibility = EligibilityResult(
+                treatment="tpa", eligible=orm.tpa_eligible or False, criteria=criteria
+            )
+        elif orm.tpa_eligible is not None:
+            tpa_eligibility = EligibilityResult(
+                treatment="tpa", eligible=orm.tpa_eligible, criteria=[]
+            )
+
+        evt_eligibility = None
+        if orm.evt_criteria is not None:
+            criteria = [Criterion.model_validate(c) for c in orm.evt_criteria]
+            evt_eligibility = EligibilityResult(
+                treatment="evt", eligible=orm.evt_eligible or False, criteria=criteria
+            )
+        elif orm.evt_eligible is not None:
+            evt_eligibility = EligibilityResult(
+                treatment="evt", eligible=orm.evt_eligible, criteria=[]
+            )
+
+        benefits = {}
+        if orm.benefits:
+            for k, v in orm.benefits.items():
+                with contextlib.suppress(Exception):
+                    benefits[k] = BenefitEstimate.model_validate(v)
+
+        clinical_steps = []
+        if orm.clinical_steps:
+            clinical_steps = [ClinicalStep.model_validate(s) for s in orm.clinical_steps]
+
+        confidence_level = orm.confidence_level or (
+            "high" if orm.confidence >= 0.8 else "medium" if orm.confidence >= 0.5 else "low"
+        )
+
+        return DecisionResult(
+            decision_id=UUID(orm.id),
+            case_id=UUID(orm.case_id),
+            timestamp=orm.created_at,
+            recommendation=TreatmentRecommendation(orm.recommendation),
+            confidence=orm.confidence,
+            confidence_level=confidence_level,
+            uncertainty_factors=orm.uncertainty_factors or [],
+            tpa_eligibility=tpa_eligibility,
+            evt_eligibility=evt_eligibility,
+            benefits=benefits,
+            clinical_steps=clinical_steps,
+            time_critical=orm.time_critical,
+            urgency_message=orm.urgency_message,
+            warnings=orm.warnings or [],
+            missing_data=orm.missing_data or [],
+            guidelines_referenced=orm.guidelines_referenced or [],
+            processing_time_ms=orm.processing_time_ms,
+            explanation=orm.explanation,
+            key_factors=orm.key_factors or [],
+        )
+
+
+class TelestrokeSessionRepository:
+    """Repository for telestroke session operations."""
+
+    def __init__(self, db: Session):
+        self.db = db
+
+    def create(self, session: TelestrokeSession) -> TelestrokeSessionORM:
+        """Create a new telestroke session in the database."""
+        db_session = TelestrokeSessionORM(
+            id=str(session.session_id),
+            case_id=str(session.case_id),
+            status=session.status.value,
+            initiated_at=session.initiated_at,
+            connected_at=session.connected_at,
+            decision_at=session.decision_at,
+            completed_at=session.completed_at,
+            spoke_facility_name=session.spoke_facility_name,
+            spoke_facility_tier=(
+                session.spoke_facility_tier.value if session.spoke_facility_tier else None
+            ),
+            spoke_clinician_name=session.spoke_clinician_name,
+            spoke_clinician_role=session.spoke_clinician_role,
+            hub_facility_name=session.hub_facility_name,
+            hub_specialist_name=session.hub_specialist_name,
+            ct_available=session.ct_available,
+            ct_transmitted=session.ct_transmitted,
+            nihss_score=session.nihss_score,
+            nihss_assessed_by=session.nihss_assessed_by,
+            ai_ich_detected=session.ai_ich_detected,
+            ai_ich_volume_ml=session.ai_ich_volume_ml,
+            ai_ich_confidence=session.ai_ich_confidence,
+            engine_recommendation=(
+                session.engine_recommendation.value if session.engine_recommendation else None
+            ),
+            engine_confidence=session.engine_confidence,
+            transfer_decision=(
+                session.transfer_decision.model_dump(mode="json")
+                if session.transfer_decision
+                else None
+            ),
+            specialist_recommendation=(
+                session.specialist_recommendation.value
+                if session.specialist_recommendation
+                else None
+            ),
+            specialist_agrees_with_engine=session.specialist_agrees_with_engine,
+            override_rationale=session.override_rationale,
+            specialist_notes=session.specialist_notes,
+            thrombolysis_administered=session.thrombolysis_administered,
+            thrombolytic_agent=session.thrombolytic_agent,
+            transfer_initiated=session.transfer_initiated,
+            transfer_destination=session.transfer_destination,
+            session_duration_minutes=session.session_duration_minutes,
+        )
+        self.db.add(db_session)
+        self.db.commit()
+        self.db.refresh(db_session)
+        return db_session
+
+    def get(self, session_id: UUID) -> TelestrokeSessionORM | None:
+        """Get a telestroke session by ID."""
+        return self.db.get(TelestrokeSessionORM, str(session_id))
+
+    def get_all(
+        self,
+        status: TelestrokeSessionStatus | None = None,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> list[TelestrokeSessionORM]:
+        """Get all sessions with optional status filter and pagination."""
+        stmt = select(TelestrokeSessionORM)
+        if status is not None:
+            stmt = stmt.where(TelestrokeSessionORM.status == status.value)
+        stmt = stmt.order_by(TelestrokeSessionORM.initiated_at.desc()).offset(offset).limit(limit)
+        return list(self.db.scalars(stmt).all())
+
+    def count(self, status: TelestrokeSessionStatus | None = None) -> int:
+        """Count sessions, optionally filtered by status."""
+        stmt = select(func.count()).select_from(TelestrokeSessionORM)
+        if status is not None:
+            stmt = stmt.where(TelestrokeSessionORM.status == status.value)
+        return self.db.scalar(stmt) or 0
+
+    def update(self, session_id: UUID, session: TelestrokeSession) -> TelestrokeSessionORM | None:
+        """Update an existing telestroke session."""
+        db_session = self.get(session_id)
+        if db_session is None:
+            return None
+
+        db_session.case_id = str(session.case_id)
+        db_session.status = session.status.value
+        db_session.initiated_at = session.initiated_at
+        db_session.connected_at = session.connected_at
+        db_session.decision_at = session.decision_at
+        db_session.completed_at = session.completed_at
+        db_session.spoke_facility_name = session.spoke_facility_name
+        db_session.spoke_facility_tier = (
+            session.spoke_facility_tier.value if session.spoke_facility_tier else None
+        )
+        db_session.spoke_clinician_name = session.spoke_clinician_name
+        db_session.spoke_clinician_role = session.spoke_clinician_role
+        db_session.hub_facility_name = session.hub_facility_name
+        db_session.hub_specialist_name = session.hub_specialist_name
+        db_session.ct_available = session.ct_available
+        db_session.ct_transmitted = session.ct_transmitted
+        db_session.nihss_score = session.nihss_score
+        db_session.nihss_assessed_by = session.nihss_assessed_by
+        db_session.ai_ich_detected = session.ai_ich_detected
+        db_session.ai_ich_volume_ml = session.ai_ich_volume_ml
+        db_session.ai_ich_confidence = session.ai_ich_confidence
+        db_session.engine_recommendation = (
+            session.engine_recommendation.value if session.engine_recommendation else None
+        )
+        db_session.engine_confidence = session.engine_confidence
+        db_session.transfer_decision = (
+            session.transfer_decision.model_dump(mode="json") if session.transfer_decision else None
+        )
+        db_session.specialist_recommendation = (
+            session.specialist_recommendation.value if session.specialist_recommendation else None
+        )
+        db_session.specialist_agrees_with_engine = session.specialist_agrees_with_engine
+        db_session.override_rationale = session.override_rationale
+        db_session.specialist_notes = session.specialist_notes
+        db_session.thrombolysis_administered = session.thrombolysis_administered
+        db_session.thrombolytic_agent = session.thrombolytic_agent
+        db_session.transfer_initiated = session.transfer_initiated
+        db_session.transfer_destination = session.transfer_destination
+        db_session.session_duration_minutes = session.session_duration_minutes
+
+        self.db.commit()
+        self.db.refresh(db_session)
+        return db_session
+
+    def delete(self, session_id: UUID) -> bool:
+        """Delete a session by ID."""
+        db_session = self.get(session_id)
+        if db_session is None:
+            return False
+        self.db.delete(db_session)
+        self.db.commit()
+        return True
+
+    def to_domain(self, orm: TelestrokeSessionORM) -> TelestrokeSession:
+        """Convert ORM model to domain model."""
+        transfer_decision = None
+        if orm.transfer_decision is not None:
+            transfer_decision = TransferDecision.model_validate(orm.transfer_decision)
+
+        return TelestrokeSession(
+            session_id=UUID(orm.id),
+            case_id=UUID(orm.case_id),
+            status=TelestrokeSessionStatus(orm.status),
+            initiated_at=orm.initiated_at,
+            connected_at=orm.connected_at,
+            decision_at=orm.decision_at,
+            completed_at=orm.completed_at,
+            spoke_facility_name=orm.spoke_facility_name,
+            spoke_facility_tier=(
+                FacilityTier(orm.spoke_facility_tier) if orm.spoke_facility_tier else None
+            ),
+            spoke_clinician_name=orm.spoke_clinician_name,
+            spoke_clinician_role=orm.spoke_clinician_role,
+            hub_facility_name=orm.hub_facility_name,
+            hub_specialist_name=orm.hub_specialist_name,
+            ct_available=orm.ct_available,
+            ct_transmitted=orm.ct_transmitted,
+            nihss_score=orm.nihss_score,
+            nihss_assessed_by=orm.nihss_assessed_by,
+            ai_ich_detected=orm.ai_ich_detected,
+            ai_ich_volume_ml=orm.ai_ich_volume_ml,
+            ai_ich_confidence=orm.ai_ich_confidence,
+            engine_recommendation=(
+                TreatmentRecommendation(orm.engine_recommendation)
+                if orm.engine_recommendation
+                else None
+            ),
+            engine_confidence=orm.engine_confidence,
+            transfer_decision=transfer_decision,
+            specialist_recommendation=(
+                TreatmentRecommendation(orm.specialist_recommendation)
+                if orm.specialist_recommendation
+                else None
+            ),
+            specialist_agrees_with_engine=orm.specialist_agrees_with_engine,
+            override_rationale=orm.override_rationale,
+            specialist_notes=orm.specialist_notes,
+            thrombolysis_administered=orm.thrombolysis_administered,
+            thrombolytic_agent=orm.thrombolytic_agent,
+            transfer_initiated=orm.transfer_initiated,
+            transfer_destination=orm.transfer_destination,
+            session_duration_minutes=orm.session_duration_minutes,
+        )
+
+
+class TriageCaseRepository:
+    """Repository for prehospital triage case operations."""
+
+    def __init__(self, db: Session):
+        self.db = db
+
+    def create(self, case: TriageCase) -> TriageCaseORM:
+        """Create a new triage case in the database."""
+        db_case = TriageCaseORM(
+            id=str(case.case_id),
+            created_at=case.created_at,
+            synced_at=case.synced_at,
+            created_offline=case.created_offline,
+            age=case.age,
+            sex=case.sex,
+            symptom_onset=case.symptom_onset,
+            last_known_well=case.last_known_well,
+            onset_unknown=case.onset_unknown,
+            wake_up_stroke=case.wake_up_stroke,
+            race_assessment=case.race.model_dump() if case.race else None,
+            lams_assessment=case.lams.model_dump() if case.lams else None,
+            fast_assessment=case.fast.model_dump() if case.fast else None,
+            sbp_mmhg=case.sbp_mmhg,
+            dbp_mmhg=case.dbp_mmhg,
+            heart_rate=case.heart_rate,
+            glucose_mmol=case.glucose_mmol,
+            on_blood_thinners=case.on_blood_thinners,
+            history_of_stroke=case.history_of_stroke,
+            facility_tier=case.facility_tier.value if case.facility_tier else None,
+            province=case.province,
+            gps_latitude=case.gps_latitude,
+            gps_longitude=case.gps_longitude,
+            estimated_transfer_minutes=case.estimated_transfer_minutes,
+        )
+        self.db.add(db_case)
+        self.db.commit()
+        self.db.refresh(db_case)
+        return db_case
+
+    def get(self, case_id: UUID) -> TriageCaseORM | None:
+        """Get a triage case by ID."""
+        return self.db.get(TriageCaseORM, str(case_id))
+
+    def get_all(self, limit: int = 100, offset: int = 0) -> list[TriageCaseORM]:
+        """Get all triage cases with pagination."""
+        stmt = (
+            select(TriageCaseORM)
+            .order_by(TriageCaseORM.created_at.desc())
+            .offset(offset)
+            .limit(limit)
+        )
+        return list(self.db.scalars(stmt).all())
+
+    def count(self) -> int:
+        """Count total triage cases."""
+        stmt = select(func.count()).select_from(TriageCaseORM)
+        return self.db.scalar(stmt) or 0
+
+    def to_domain(self, orm: TriageCaseORM) -> TriageCase:
+        """Convert ORM model to domain model."""
+        race = RACEAssessment.model_validate(orm.race_assessment) if orm.race_assessment else None
+        lams = LAMSAssessment.model_validate(orm.lams_assessment) if orm.lams_assessment else None
+        fast = FASTAssessment.model_validate(orm.fast_assessment) if orm.fast_assessment else None
+
+        return TriageCase(
+            case_id=UUID(orm.id),
+            created_at=orm.created_at,
+            synced_at=orm.synced_at,
+            created_offline=orm.created_offline,
+            age=orm.age,
+            sex=orm.sex,
+            symptom_onset=orm.symptom_onset,
+            last_known_well=orm.last_known_well,
+            onset_unknown=orm.onset_unknown,
+            wake_up_stroke=orm.wake_up_stroke,
+            race=race,
+            lams=lams,
+            fast=fast,
+            sbp_mmhg=orm.sbp_mmhg,
+            dbp_mmhg=orm.dbp_mmhg,
+            heart_rate=orm.heart_rate,
+            glucose_mmol=orm.glucose_mmol,
+            on_blood_thinners=orm.on_blood_thinners,
+            history_of_stroke=orm.history_of_stroke,
+            facility_tier=FacilityTier(orm.facility_tier) if orm.facility_tier else None,
+            province=orm.province,
+            gps_latitude=orm.gps_latitude,
+            gps_longitude=orm.gps_longitude,
+            estimated_transfer_minutes=orm.estimated_transfer_minutes,
+        )
+
+
+class TriageResultRepository:
+    """Repository for triage result operations."""
+
+    def __init__(self, db: Session):
+        self.db = db
+
+    def create(self, result: TriageResult) -> TriageResultORM:
+        """Create a new triage result record."""
+        db_result = TriageResultORM(
+            id=str(result.triage_id),
+            case_id=str(result.case_id),
+            timestamp=result.timestamp,
+            stroke_suspected=result.stroke_suspected,
+            lvo_suspected=result.lvo_suspected,
+            lvo_probability=result.lvo_probability,
+            urgency=result.urgency.value,
+            recommended_destination=result.recommended_destination,
+            transfer_recommended=result.transfer_recommended,
+            thrombolytic_recommendation=result.thrombolytic_recommendation,
+            scale_used=result.scale_used,
+            scale_score=result.scale_score,
+            scale_cutoff=result.scale_cutoff,
+            within_treatment_window=result.within_treatment_window,
+            time_since_onset_minutes=result.time_since_onset_minutes,
+            confidence=result.confidence,
+            confidence_level=result.confidence_level,
+            warnings=result.warnings,
+            missing_data=result.missing_data,
+            immediate_actions=result.immediate_actions,
+            pre_notification=result.pre_notification,
+            engine_version=result.engine_version,
+        )
+        self.db.add(db_result)
+        self.db.commit()
+        self.db.refresh(db_result)
+        return db_result
+
+    def get(self, triage_id: UUID) -> TriageResultORM | None:
+        """Get a triage result by ID."""
+        return self.db.get(TriageResultORM, str(triage_id))
+
+    def get_by_case(self, case_id: UUID) -> TriageResultORM | None:
+        """Get the triage result for a specific case."""
+        stmt = (
+            select(TriageResultORM)
+            .where(TriageResultORM.case_id == str(case_id))
+            .order_by(TriageResultORM.timestamp.desc())
+            .limit(1)
+        )
+        return self.db.scalars(stmt).first()
+
+    def to_domain(self, orm: TriageResultORM) -> TriageResult:
+        """Convert ORM model to domain model."""
+        return TriageResult(
+            triage_id=UUID(orm.id),
+            case_id=UUID(orm.case_id),
+            timestamp=orm.timestamp,
+            stroke_suspected=orm.stroke_suspected,
+            lvo_suspected=orm.lvo_suspected,
+            lvo_probability=orm.lvo_probability,
+            urgency=TriageUrgency(orm.urgency),
+            recommended_destination=orm.recommended_destination,
+            transfer_recommended=orm.transfer_recommended,
+            thrombolytic_recommendation=orm.thrombolytic_recommendation,
+            scale_used=orm.scale_used,
+            scale_score=orm.scale_score,
+            scale_cutoff=orm.scale_cutoff,
+            within_treatment_window=orm.within_treatment_window,
+            time_since_onset_minutes=orm.time_since_onset_minutes,
+            confidence=orm.confidence,
+            confidence_level=orm.confidence_level,
+            warnings=orm.warnings or [],
+            missing_data=orm.missing_data or [],
+            immediate_actions=orm.immediate_actions or [],
+            pre_notification=orm.pre_notification,
+            engine_version=orm.engine_version,
+        )

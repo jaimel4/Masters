@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+
+{% block title %}Update Clinical Data — Telestroke{% endblock %}
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+    <h1 style="margin: 0;">Update Clinical Data</h1>
+    <a href="/telestroke/session/{{ session.session_id }}" class="btn btn-secondary">Back to Session</a>
+</div>
+
+<div class="alert alert-warning">
+    <strong>Session:</strong> {{ session.spoke_facility_name or 'Unknown' }} →
+    {{ session.hub_facility_name or 'Hub' }} |
+    Status: {{ session.status.value|title }}
+</div>
+
+<form method="POST" action="/telestroke/session/{{ session.session_id }}/clinical">
+    <div class="grid-2">
+        <div class="card">
+            <div class="card-header"><h3 style="margin:0;">NIHSS Assessment</h3></div>
+            <div class="card-body">
+                <div class="form-group">
+                    <label for="nihss_score">NIHSS Score (0-42)</label>
+                    <input type="number" id="nihss_score" name="nihss_score" min="0" max="42"
+                        value="{{ session.nihss_score if session.nihss_score is not none else '' }}"
+                        placeholder="e.g., 14">
+                </div>
+                <div class="form-group">
+                    <label for="nihss_assessed_by">Assessed By</label>
+                    <select id="nihss_assessed_by" name="nihss_assessed_by">
+                        <option value="">—</option>
+                        <option value="spoke" {% if session.nihss_assessed_by == 'spoke' %}selected{% endif %}>Spoke Clinician</option>
+                        <option value="hub" {% if session.nihss_assessed_by == 'hub' %}selected{% endif %}>Hub Specialist (remote)</option>
+                        <option value="joint" {% if session.nihss_assessed_by == 'joint' %}selected{% endif %}>Joint Assessment</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header"><h3 style="margin:0;">Imaging & AI</h3></div>
+            <div class="card-body">
+                <div class="form-group">
+                    <label for="ct_available">CT Status</label>
+                    <select id="ct_available" name="ct_available">
+                        <option value="">No change</option>
+                        <option value="true" {% if session.ct_available %}selected{% endif %}>CT Performed</option>
+                        <option value="false" {% if not session.ct_available %}selected{% endif %}>No CT</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="ct_transmitted">CT Transmitted?</label>
+                    <select id="ct_transmitted" name="ct_transmitted">
+                        <option value="">No change</option>
+                        <option value="true" {% if session.ct_transmitted %}selected{% endif %}>Yes</option>
+                        <option value="false" {% if not session.ct_transmitted %}selected{% endif %}>No</option>
+                    </select>
+                </div>
+                <hr style="margin: 1rem 0; border: none; border-top: 1px solid var(--border);">
+                <div class="form-group">
+                    <label for="ai_ich_detected">AI ICH Detection</label>
+                    <select id="ai_ich_detected" name="ai_ich_detected">
+                        <option value="">Not run</option>
+                        <option value="false" {% if session.ai_ich_detected == false %}selected{% endif %}>No ICH Detected</option>
+                        <option value="true" {% if session.ai_ich_detected == true %}selected{% endif %}>ICH Detected</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="ai_ich_confidence">AI Confidence (0-1)</label>
+                    <input type="number" id="ai_ich_confidence" name="ai_ich_confidence" min="0" max="1" step="0.01"
+                        value="{{ session.ai_ich_confidence if session.ai_ich_confidence is not none else '' }}"
+                        placeholder="e.g., 0.95">
+                </div>
+                <div class="form-group">
+                    <label for="ai_ich_volume_ml">ICH Volume (mL)</label>
+                    <input type="number" id="ai_ich_volume_ml" name="ai_ich_volume_ml" min="0" step="0.1"
+                        value="{{ session.ai_ich_volume_ml if session.ai_ich_volume_ml is not none else '' }}"
+                        placeholder="e.g., 12.5">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div style="text-align: center; margin-top: 1rem;">
+        <button type="submit" class="btn btn-primary" style="padding: 0.75rem 2rem;">Save Clinical Data</button>
+    </div>
+</form>
+{% endblock %}

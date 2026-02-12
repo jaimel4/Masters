@@ -8,10 +8,12 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 import structlog
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from stroke_engine.api.schemas import ERROR_CODES, ErrorResponse
 from stroke_engine.core.config import get_settings
 
 # Configure structured logging
@@ -84,11 +86,13 @@ def create_app() -> FastAPI:
     )
 
     # Include API routers
-    from stroke_engine.api.routes import cases, decisions, health, ml, report
+    from stroke_engine.api.routes import cases, decisions, health, ml, report, telestroke, triage
 
     app.include_router(health.router, tags=["Health"])
     app.include_router(cases.router, prefix="/api/v1/cases", tags=["Cases"])
     app.include_router(decisions.router, prefix="/api/v1/decisions", tags=["Decisions"])
+    app.include_router(triage.router, prefix="/api/v1/triage", tags=["Triage"])
+    app.include_router(telestroke.router, prefix="/api/v1/telestroke", tags=["Telestroke"])
     app.include_router(ml.router, prefix="/api/v1", tags=["ML"])
     app.include_router(report.router, prefix="/api/v1", tags=["Report"])
 
@@ -97,7 +101,36 @@ def create_app() -> FastAPI:
 
     app.include_router(ui_router, tags=["Web UI"])
 
-    # Exception handlers
+    # Mount static files for PWA (manifest, service worker, JS, icons)
+    from pathlib import Path
+
+    from fastapi.staticfiles import StaticFiles
+
+    static_dir = Path(__file__).parent.parent / "ui" / "static"
+    app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
+
+    # Structured error handlers (same ErrorResponse shape for all 4xx/5xx)
+    @app.exception_handler(HTTPException)
+    async def http_exception_handler(request: Request, exc: HTTPException) -> JSONResponse:
+        code = ERROR_CODES.get(exc.status_code, "ERROR")
+        detail = exc.detail if isinstance(exc.detail, str) else str(exc.detail)
+        body = ErrorResponse(error=detail, detail=detail, code=code)
+        return JSONResponse(status_code=exc.status_code, content=body.model_dump())
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_exception_handler(
+        request: Request, exc: RequestValidationError
+    ) -> JSONResponse:
+        errors = exc.errors()
+        code = ERROR_CODES.get(422, "VALIDATION_ERROR")
+        body = ErrorResponse(
+            error="Validation Error",
+            detail="Request body or query parameters are invalid",
+            code=code,
+            errors=errors,
+        )
+        return JSONResponse(status_code=422, content=body.model_dump())
+
     @app.exception_handler(Exception)
     async def global_exception_handler(request: Request, exc: Exception) -> JSONResponse:
         logger.error(
@@ -106,13 +139,12 @@ def create_app() -> FastAPI:
             path=request.url.path,
             method=request.method,
         )
-        return JSONResponse(
-            status_code=500,
-            content={
-                "error": "Internal server error",
-                "detail": str(exc) if settings.debug else "An error occurred",
-            },
+        body = ErrorResponse(
+            error="Internal server error",
+            detail=str(exc) if settings.debug else "An error occurred",
+            code=ERROR_CODES.get(500, "INTERNAL_ERROR"),
         )
+        return JSONResponse(status_code=500, content=body.model_dump())
 
     return app
 

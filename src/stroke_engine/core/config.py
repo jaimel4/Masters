@@ -57,6 +57,10 @@ class Settings(BaseSettings):
     # Security
     secret_key: str = "change-me-in-production"
     api_key_enabled: bool = False
+    api_key: str | None = Field(
+        default=None,
+        description="Expected X-API-Key header when api_key_enabled=True; else secret_key is used",
+    )
 
 
 class ClinicalConfig:

@@ -9,9 +9,23 @@ from stroke_engine.core.config import get_settings
 router = APIRouter()
 
 
-@router.get("/health")
+def _check_ml_ready() -> bool:
+    """Verify ML inference service can be used (for readiness)."""
+    try:
+        from stroke_engine.ml.inference import get_inference_service
+
+        get_inference_service()
+        return True
+    except Exception:
+        return False
+
+
+@router.get(
+    "/health",
+    summary="Liveness check",
+    description="Returns app status, version, and timestamp. Use for liveness probes.",
+)
 async def health_check() -> dict:
-    """Basic health check endpoint."""
     settings = get_settings()
     return {
         "status": "healthy",
@@ -21,19 +35,24 @@ async def health_check() -> dict:
     }
 
 
-@router.get("/health/ready")
+@router.get(
+    "/health/ready",
+    summary="Readiness check",
+    description="Checks database and optional ML service. Returns ready=true when database is reachable; ML is optional for core decision support.",
+)
 async def readiness_check() -> dict:
-    """
-    Readiness check for Kubernetes/load balancers.
+    from stroke_engine.db.session import check_db_connectivity
 
-    Checks that all dependencies are available.
-    """
+    db_ok = check_db_connectivity()
+    ml_ok = _check_ml_ready()
+
     checks = {
-        "database": True,  # TODO: Implement actual check
-        "ml_model": True,  # TODO: Implement actual check
+        "database": db_ok,
+        "ml_model": ml_ok,
     }
 
-    all_ready = all(checks.values())
+    # Ready if database is up (ML optional for core decision support)
+    all_ready = db_ok
 
     return {
         "ready": all_ready,

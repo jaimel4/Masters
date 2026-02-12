@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+
+{% block title %}Telestroke — Stroke Decision Support{% endblock %}
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+    <h1 style="margin: 0;">Telestroke Console</h1>
+    <a href="/telestroke/new" class="btn btn-primary">New Session</a>
+</div>
+
+<!-- Status overview -->
+<div class="grid-3" style="margin-bottom: 1rem;">
+    <div class="card">
+        <div class="card-body" style="text-align: center; padding: 1.25rem;">
+            <p class="text-muted text-sm">Active Sessions</p>
+            <p style="font-size: 1.75rem; font-weight: 700; color: var(--warning);">{{ active_count }}</p>
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-body" style="text-align: center; padding: 1.25rem;">
+            <p class="text-muted text-sm">Completed Today</p>
+            <p style="font-size: 1.75rem; font-weight: 700; color: var(--success);">{{ completed_today }}</p>
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-body" style="text-align: center; padding: 1.25rem;">
+            <p class="text-muted text-sm">Total Sessions</p>
+            <p style="font-size: 1.75rem; font-weight: 700; color: var(--primary);">{{ total_count }}</p>
+        </div>
+    </div>
+</div>
+
+<!-- Active sessions -->
+{% if active_sessions %}
+<div class="card" style="border-left: 4px solid var(--warning);">
+    <div class="card-header">
+        <h2 style="margin: 0;">Active Sessions</h2>
+    </div>
+    <div class="card-body" style="padding: 0;">
+        <table>
+            <thead>
+                <tr>
+                    <th>Status</th>
+                    <th>Spoke</th>
+                    <th>Initiated</th>
+                    <th>Hub Specialist</th>
+                    <th>NIHSS</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for session in active_sessions %}
+                <tr>
+                    <td>
+                        {% if session.status.value == 'initiated' %}
+                        <span class="tag tag-warning">Waiting</span>
+                        {% elif session.status.value == 'connected' %}
+                        <span class="tag" style="background:#dbeafe;color:#1e40af;">Connected</span>
+                        {% elif session.status.value == 'assessing' %}
+                        <span class="tag" style="background:#fef3c7;color:#b45309;">Assessing</span>
+                        {% elif session.status.value == 'decision_made' %}
+                        <span class="tag tag-success">Decision Made</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <strong>{{ session.spoke_facility_name or '—' }}</strong>
+                        {% if session.spoke_facility_tier %}
+                        <br><span class="text-muted text-sm">{{ session.spoke_facility_tier.value|title }}</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-sm">{{ session.initiated_at.strftime('%H:%M') }}</td>
+                    <td>{{ session.hub_specialist_name or '<span class="text-muted">Awaiting...</span>' }}</td>
+                    <td>{{ session.nihss_score if session.nihss_score is not none else '—' }}</td>
+                    <td style="text-align: right;">
+                        <a href="/telestroke/session/{{ session.session_id }}" class="btn btn-primary" style="padding: 0.25rem 0.75rem; font-size: 0.8rem;">
+                            {% if session.status.value == 'initiated' %}Join{% else %}View{% endif %}
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<!-- Completed sessions -->
+<div class="card">
+    <div class="card-header">
+        <h2 style="margin: 0;">Recent Completed</h2>
+    </div>
+    <div class="card-body" style="padding: 0;">
+        {% if completed_sessions %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Spoke</th>
+                    <th>Date</th>
+                    <th>Duration</th>
+                    <th>Recommendation</th>
+                    <th>Override</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for session in completed_sessions %}
+                <tr>
+                    <td>{{ session.spoke_facility_name or '—' }}</td>
+                    <td class="text-sm">{{ session.initiated_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                    <td>{{ session.session_duration_minutes or '—' }} min</td>
+                    <td>
+                        {% if session.specialist_recommendation %}
+                        <span class="tag {% if session.specialist_recommendation.value == 'bridging' %}tag-success{% elif session.specialist_recommendation.value == 'conservative' %}tag-neutral{% else %}tag-warning{% endif %}">
+                            {{ session.specialist_recommendation.value|replace('_', ' ')|title }}
+                        </span>
+                        {% else %}
+                        <span class="text-muted">—</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if session.was_overridden %}
+                        <span class="tag tag-danger">Overridden</span>
+                        {% elif session.specialist_agrees_with_engine %}
+                        <span class="tag tag-success">Agreed</span>
+                        {% else %}
+                        <span class="text-muted">—</span>
+                        {% endif %}
+                    </td>
+                    <td style="text-align: right;">
+                        <a href="/telestroke/session/{{ session.session_id }}" class="btn btn-secondary" style="padding: 0.25rem 0.5rem; font-size: 0.75rem;">Review</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p class="text-muted" style="padding: 2rem; text-align: center;">No completed sessions yet.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

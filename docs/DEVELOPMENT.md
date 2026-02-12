@@ -37,19 +37,34 @@ pip install -e ".[dev]" --trusted-host pypi.org --trusted-host pypi.python.org -
 
 ML tests use PyTorch; first run may download weights. If tests fail with permission errors on `~/.cache/torch`, run with `pytest ...` outside a restricted sandbox or ensure the cache directory is writable.
 
+## Health & Readiness
+
+- **GET /health** — Liveness: app is running; returns status, version, timestamp.
+- **GET /health/ready** — Readiness: checks database (required) and ML service (optional). `ready` is true when the database is reachable; ML can be down and the app is still considered ready for core decision support.
+
+## API Authentication
+
+- By default, API key is **disabled** (`API_KEY_ENABLED=false`). All `/api/v1/*` routes (cases, decisions, ML, report) are then unauthenticated.
+- To require an API key: set `API_KEY_ENABLED=true` and either `API_KEY=your-secret` or use `SECRET_KEY` as the expected key. Clients must send **X-API-Key: your-secret** on every request to protected routes. Health and Web UI routes are not protected.
+
+## Error Responses
+
+- All 4xx/5xx responses use the same JSON shape: `{ "error": "...", "detail": "...", "code": "NOT_FOUND" | "VALIDATION_ERROR" | "UNAUTHORIZED" | ... }`. Validation errors (422) also include `"errors": [ { "loc": [...], "msg": "...", "type": "..." } ]`. See `src/stroke_engine/api/schemas.py` (ErrorResponse).
+
 ## Database
 
 - Default: SQLite file `stroke_engine.db` (created in project root or as configured).
 - Schema is created on app startup via `create_tables()`.
-- After adding or changing ORM columns in `src/stroke_engine/db/models.py`, delete `stroke_engine.db` and restart the app to recreate tables (no migrations yet).
+- **Schema changes / migrations:** There is no migration framework (e.g. Alembic) yet. After adding or changing ORM columns in `src/stroke_engine/db/models.py`, **delete `stroke_engine.db`** and restart the app so `create_tables()` recreates tables with the new schema. Back up any data you need before deleting.
 
 ## Key Files
 
 - **Clinical thresholds:** `configs/clinical_parameters.yaml` — all values and citations.
-- **Decision logic:** `src/stroke_engine/decision/engine.py` — tPA/EVT eligibility, steps.
+- **Decision logic:** `src/stroke_engine/decision/engine.py` — tPA/EVT eligibility, benefit formulas, steps.
 - **Domain models:** `src/stroke_engine/core/models.py` — StrokeCase, DecisionResult, etc.
-- **API:** `src/stroke_engine/api/routes/` — cases, decisions, health, ml.
+- **API:** `src/stroke_engine/api/routes/` — cases, decisions, health, ml, report.
 - **UI:** `src/stroke_engine/ui/templates/` — Jinja2 HTML; routes in `ui/routes.py`.
+- **Architecture and model:** `docs/ARCHITECTURE.md`, `docs/MODEL_CARD.md`.
 
 ## Adding a New Clinical Criterion
 

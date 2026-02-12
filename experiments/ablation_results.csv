@@ -1,0 +1,9 @@
+case_idx,rec_full,rec_no_doac,rec_no_wake_up,rec_no_ml,agree_no_doac,agree_no_wake_up,agree_no_ml
+0,evt_only,evt_only,evt_only,tpa_only,True,True,False
+1,evt_only,evt_only,evt_only,conservative,True,True,False
+2,evt_only,evt_only,evt_only,conservative,True,True,False
+3,conservative,conservative,conservative,conservative,True,True,True
+4,evt_only,evt_only,evt_only,conservative,True,True,False
+5,evt_only,evt_only,evt_only,conservative,True,True,False
+6,conservative,conservative,tpa_only,conservative,True,False,True
+7,tpa_only,tpa_only,tpa_only,tpa_only,True,True,True

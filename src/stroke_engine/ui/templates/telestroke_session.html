@@ -1,0 +1,410 @@
+{% extends "base.html" %}
+
+{% block title %}Session {{ session.session_id|string|truncate(8, True, '') }} — Telestroke{% endblock %}
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+    <div>
+        <h1 style="margin: 0;">Telestroke Session</h1>
+        <p class="text-muted text-sm mono">{{ session.session_id }}</p>
+    </div>
+    <div style="display: flex; gap: 0.5rem; align-items: center;">
+        {% if session.status.value == 'initiated' %}
+        <span class="tag tag-warning" style="font-size: 0.9rem; padding: 0.25rem 0.75rem;">Waiting for Specialist</span>
+        {% elif session.status.value == 'connected' %}
+        <span class="tag" style="background:#dbeafe;color:#1e40af;font-size: 0.9rem; padding: 0.25rem 0.75rem;">Specialist Connected</span>
+        {% elif session.status.value == 'assessing' %}
+        <span class="tag" style="background:#fef3c7;color:#b45309;font-size: 0.9rem; padding: 0.25rem 0.75rem;">Assessment In Progress</span>
+        {% elif session.status.value == 'decision_made' %}
+        <span class="tag tag-success" style="font-size: 0.9rem; padding: 0.25rem 0.75rem;">Decision Made</span>
+        {% elif session.status.value == 'completed' %}
+        <span class="tag tag-success" style="font-size: 0.9rem; padding: 0.25rem 0.75rem;">Completed</span>
+        {% elif session.status.value == 'abandoned' %}
+        <span class="tag tag-danger" style="font-size: 0.9rem; padding: 0.25rem 0.75rem;">Abandoned</span>
+        {% endif %}
+        <a href="/telestroke" class="btn btn-secondary">Back</a>
+    </div>
+</div>
+
+<!-- Workflow Progress -->
+<div class="card" style="margin-bottom: 1rem;">
+    <div class="card-body" style="padding: 1rem 1.5rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
+            {% set steps = ['Initiated', 'Connected', 'Assessing', 'Decision', 'Complete'] %}
+            {% set step_status = {'initiated': 1, 'connected': 2, 'assessing': 3, 'decision_made': 4, 'completed': 5, 'abandoned': 0} %}
+            {% set current_step = step_status.get(session.status.value, 0) %}
+            {% for step in steps %}
+            <div style="flex: 1; text-align: center;">
+                <div style="width: 28px; height: 28px; border-radius: 50%; margin: 0 auto 4px;
+                    {% if loop.index <= current_step %}
+                    background: var(--success); color: var(--white);
+                    {% else %}
+                    background: var(--border); color: var(--text-muted);
+                    {% endif %}
+                    display: flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 600;">
+                    {% if loop.index <= current_step %}✓{% else %}{{ loop.index }}{% endif %}
+                </div>
+                <div class="text-sm {% if loop.index > current_step %}text-muted{% endif %}" style="font-size: 0.7rem;">{{ step }}</div>
+            </div>
+            {% if not loop.last %}
+            <div style="flex: 0.5; height: 2px; background: {% if loop.index < current_step %}var(--success){% else %}var(--border){% endif %}; margin-bottom: 18px;"></div>
+            {% endif %}
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<div class="grid-2">
+    <!-- Left: Session info + Clinical data -->
+    <div>
+        <!-- Spoke & Hub Info -->
+        <div class="card">
+            <div class="card-header"><h3 style="margin:0;">Facilities & Clinicians</h3></div>
+            <div class="card-body">
+                <table>
+                    <tr>
+                        <td class="text-muted" style="width: 120px;">Spoke</td>
+                        <td><strong>{{ session.spoke_facility_name or '—' }}</strong>
+                            {% if session.spoke_facility_tier %}({{ session.spoke_facility_tier.value|title }}){% endif %}
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="text-muted">Spoke Clinician</td>
+                        <td>{{ session.spoke_clinician_name or '—' }}
+                            {% if session.spoke_clinician_role %}<span class="text-muted text-sm"> — {{ session.spoke_clinician_role }}</span>{% endif %}
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="text-muted">Hub</td>
+                        <td>{{ session.hub_facility_name or '<span class="text-muted">Awaiting connection</span>' }}</td>
+                    </tr>
+                    <tr>
+                        <td class="text-muted">Specialist</td>
+                        <td>{{ session.hub_specialist_name or '<span class="text-muted">Awaiting connection</span>' }}</td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+
+        <!-- Timestamps -->
+        <div class="card">
+            <div class="card-header"><h3 style="margin:0;">Timeline</h3></div>
+            <div class="card-body" style="padding: 0;">
+                <table>
+                    <tr>
+                        <td class="text-muted" style="width: 140px;">Initiated</td>
+                        <td>{{ session.initiated_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+                    </tr>
+                    <tr>
+                        <td class="text-muted">Connected</td>
+                        <td>{{ session.connected_at.strftime('%H:%M:%S') if session.connected_at else '—' }}</td>
+                    </tr>
+                    <tr>
+                        <td class="text-muted">Decision</td>
+                        <td>{{ session.decision_at.strftime('%H:%M:%S') if session.decision_at else '—' }}</td>
+                    </tr>
+                    <tr>
+                        <td class="text-muted">Completed</td>
+                        <td>{{ session.completed_at.strftime('%H:%M:%S') if session.completed_at else '—' }}</td>
+                    </tr>
+                    {% if session.session_duration_minutes is not none %}
+                    <tr>
+                        <td class="text-muted">Duration</td>
+                        <td><strong>{{ session.session_duration_minutes }} minutes</strong></td>
+                    </tr>
+                    {% endif %}
+                </table>
+            </div>
+        </div>
+
+        <!-- Clinical data -->
+        <div class="card">
+            <div class="card-header">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <h3 style="margin:0;">Clinical Data</h3>
+                    {% if session.status.value in ['connected', 'assessing', 'initiated'] %}
+                    <a href="/telestroke/session/{{ session.session_id }}/clinical" class="btn btn-secondary" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;">Update</a>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="grid-2">
+                    <div>
+                        <p class="text-muted text-sm">NIHSS</p>
+                        <p style="font-size: 1.25rem; font-weight: 600;">{{ session.nihss_score if session.nihss_score is not none else '—' }}</p>
+                        {% if session.nihss_assessed_by %}
+                        <p class="text-muted text-sm">Assessed by: {{ session.nihss_assessed_by }}</p>
+                        {% endif %}
+                    </div>
+                    <div>
+                        <p class="text-muted text-sm">CT Status</p>
+                        <p>
+                            {% if session.ct_transmitted %}
+                            <span class="tag tag-success">CT Transmitted</span>
+                            {% elif session.ct_available %}
+                            <span class="tag tag-warning">CT Done — Not Sent</span>
+                            {% else %}
+                            <span class="tag tag-neutral">No CT</span>
+                            {% endif %}
+                        </p>
+                    </div>
+                </div>
+
+                {% if session.ai_ich_detected is not none %}
+                <hr style="margin: 0.75rem 0; border: none; border-top: 1px solid var(--border);">
+                <h3 style="margin-top: 0.5rem;">AI Analysis</h3>
+                <div class="grid-2">
+                    <div>
+                        <p class="text-muted text-sm">ICH Detection</p>
+                        <p>
+                            {% if session.ai_ich_detected %}
+                            <span class="tag tag-danger">ICH Detected</span>
+                            {% else %}
+                            <span class="tag tag-success">No ICH</span>
+                            {% endif %}
+                        </p>
+                    </div>
+                    <div>
+                        <p class="text-muted text-sm">Confidence</p>
+                        <p>{{ (session.ai_ich_confidence * 100)|round(0)|int if session.ai_ich_confidence else '—' }}%</p>
+                    </div>
+                </div>
+                {% if session.ai_ich_volume_ml %}
+                <p class="text-muted text-sm">Volume: {{ session.ai_ich_volume_ml }} mL</p>
+                {% endif %}
+                <div class="alert alert-warning" style="margin-top: 0.5rem; margin-bottom: 0;">
+                    AI outputs are advisory only — always require human verification.
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Right: Actions & Decisions -->
+    <div>
+        <!-- Hub connection (if not connected yet) -->
+        {% if session.status.value == 'initiated' %}
+        <div class="card" style="border-left: 4px solid var(--warning);">
+            <div class="card-header"><h3 style="margin:0;">Hub Specialist — Connect</h3></div>
+            <div class="card-body">
+                <form method="POST" action="/telestroke/session/{{ session.session_id }}/connect">
+                    <div class="form-group">
+                        <label for="hub_facility_name">Hub Hospital *</label>
+                        <input type="text" id="hub_facility_name" name="hub_facility_name" required placeholder="e.g., Groote Schuur Hospital">
+                    </div>
+                    <div class="form-group">
+                        <label for="hub_specialist_name">Your Name *</label>
+                        <input type="text" id="hub_specialist_name" name="hub_specialist_name" required placeholder="e.g., Prof. van Niekerk">
+                    </div>
+                    <button type="submit" class="btn btn-primary" style="width: 100%;">Connect to Session</button>
+                </form>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Engine Recommendation -->
+        {% if session.engine_recommendation %}
+        <div class="card" style="border-left: 4px solid var(--primary);">
+            <div class="card-header"><h3 style="margin:0;">Engine Recommendation</h3></div>
+            <div class="card-body">
+                <p style="font-size: 1.1rem; font-weight: 600;">
+                    {% if session.engine_recommendation.value == 'tpa_only' %}IV tPA
+                    {% elif session.engine_recommendation.value == 'evt_only' %}Endovascular Thrombectomy
+                    {% elif session.engine_recommendation.value == 'bridging' %}Bridging Therapy (tPA + EVT)
+                    {% elif session.engine_recommendation.value == 'conservative' %}Conservative Management
+                    {% else %}Defer to Clinician{% endif %}
+                </p>
+                {% if session.engine_confidence %}
+                <p class="text-muted text-sm">Confidence: {{ (session.engine_confidence * 100)|round(0)|int }}%</p>
+                {% endif %}
+                <p class="text-muted text-sm" style="margin-top: 0.5rem;">
+                    This is an automated recommendation. The hub specialist makes the final decision.
+                </p>
+            </div>
+        </div>
+        {% elif session.status.value in ['connected', 'assessing'] %}
+        <div class="card">
+            <div class="card-body" style="text-align: center; padding: 1.5rem;">
+                <p class="text-muted">Engine recommendation not yet generated.</p>
+                <form method="POST" action="/telestroke/session/{{ session.session_id }}/run-engine" style="margin-top: 0.5rem;">
+                    <button type="submit" class="btn btn-secondary">Run Decision Engine</button>
+                </form>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Transfer Decision -->
+        {% if session.transfer_decision %}
+        <div class="card" style="border-left: 4px solid {% if session.transfer_decision.recommendation.value == 'treat_and_transfer' or session.transfer_decision.recommendation.value == 'transfer_for_evt' %}var(--success){% elif session.transfer_decision.recommendation.value == 'treat_in_place' %}var(--primary){% else %}var(--neutral){% endif %};">
+            <div class="card-header"><h3 style="margin:0;">Transfer Analysis</h3></div>
+            <div class="card-body">
+                <p style="font-size: 1rem; font-weight: 600;">
+                    {{ session.transfer_decision.recommendation.value|replace('_', ' ')|title }}
+                </p>
+                <p class="text-sm" style="margin: 0.5rem 0;">{{ session.transfer_decision.rationale }}</p>
+                <div class="grid-2" style="margin-top: 0.5rem;">
+                    <div>
+                        <p class="text-muted text-sm">EVT Benefit Now</p>
+                        <p>{{ (session.transfer_decision.evt_benefit_at_origin * 100)|round(1) }}%</p>
+                    </div>
+                    <div>
+                        <p class="text-muted text-sm">EVT Benefit After Transfer</p>
+                        <p>{{ (session.transfer_decision.evt_benefit_after_transfer * 100)|round(1) }}%</p>
+                    </div>
+                </div>
+                {% if session.transfer_decision.warnings %}
+                {% for w in session.transfer_decision.warnings %}
+                <div class="alert alert-warning" style="margin-top: 0.5rem; margin-bottom: 0;">{{ w }}</div>
+                {% endfor %}
+                {% endif %}
+            </div>
+        </div>
+        {% elif session.status.value in ['connected', 'assessing', 'decision_made'] %}
+        <div class="card">
+            <div class="card-body" style="text-align: center; padding: 1.25rem;">
+                <p class="text-muted text-sm">Transfer analysis not yet run.</p>
+                <form method="POST" action="/telestroke/session/{{ session.session_id }}/evaluate-transfer" style="display: inline;">
+                    <div class="form-group" style="display: inline-block; margin: 0.5rem 0;">
+                        <input type="number" name="transfer_minutes" min="0" max="600" placeholder="Transfer time (min)" style="width: 180px; display: inline; padding: 0.375rem 0.5rem;">
+                    </div>
+                    <button type="submit" class="btn btn-secondary" style="padding: 0.375rem 0.75rem;">Evaluate Transfer</button>
+                </form>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Specialist Decision Form -->
+        {% if session.status.value in ['connected', 'assessing'] %}
+        <div class="card" style="border-left: 4px solid var(--success);">
+            <div class="card-header"><h3 style="margin:0;">Specialist Decision</h3></div>
+            <div class="card-body">
+                <form method="POST" action="/telestroke/session/{{ session.session_id }}/specialist-decision">
+                    <div class="form-group">
+                        <label for="recommendation">Your Recommendation *</label>
+                        <select id="recommendation" name="recommendation" required>
+                            <option value="">— Select —</option>
+                            <option value="tpa_only">IV tPA Only</option>
+                            <option value="evt_only">EVT Only</option>
+                            <option value="bridging">Bridging (tPA + EVT)</option>
+                            <option value="conservative">Conservative Management</option>
+                            <option value="defer">Defer — Insufficient Data</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>
+                            <input type="checkbox" id="agrees_with_engine" name="agrees_with_engine" value="true" style="width: auto; margin-right: 0.25rem;">
+                            I agree with the engine recommendation
+                        </label>
+                    </div>
+                    <div class="form-group">
+                        <label for="override_rationale">Override Rationale (required if disagreeing)</label>
+                        <input type="text" id="override_rationale" name="override_rationale" placeholder="e.g., CT shows established infarct">
+                    </div>
+                    <div class="form-group">
+                        <label for="specialist_notes">Clinical Notes</label>
+                        <input type="text" id="specialist_notes" name="specialist_notes" placeholder="Free-text notes...">
+                    </div>
+
+                    <hr style="margin: 1rem 0; border: none; border-top: 1px solid var(--border);">
+                    <h3>Treatment Actions</h3>
+
+                    <div class="form-group">
+                        <label>
+                            <input type="checkbox" id="thrombolysis" name="thrombolysis_administered" value="true" style="width: auto; margin-right: 0.25rem;">
+                            Thrombolysis administered
+                        </label>
+                    </div>
+                    <div class="form-group">
+                        <label for="thrombolytic_agent">Agent Used</label>
+                        <select id="thrombolytic_agent" name="thrombolytic_agent">
+                            <option value="">—</option>
+                            <option value="tenecteplase">Tenecteplase (preferred)</option>
+                            <option value="alteplase">Alteplase</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>
+                            <input type="checkbox" id="transfer_initiated" name="transfer_initiated" value="true" style="width: auto; margin-right: 0.25rem;">
+                            Transfer to EVT centre initiated
+                        </label>
+                    </div>
+                    <div class="form-group">
+                        <label for="transfer_destination">Transfer Destination</label>
+                        <input type="text" id="transfer_destination" name="transfer_destination" placeholder="e.g., Groote Schuur Hospital">
+                    </div>
+
+                    <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 0.5rem;">Submit Decision</button>
+                </form>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Display specialist decision (after submitted) -->
+        {% if session.specialist_recommendation %}
+        <div class="card" style="border-left: 4px solid {% if session.was_overridden %}var(--danger){% else %}var(--success){% endif %};">
+            <div class="card-header">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <h3 style="margin:0;">Specialist Decision</h3>
+                    {% if session.was_overridden %}
+                    <span class="tag tag-danger">Engine Overridden</span>
+                    {% else %}
+                    <span class="tag tag-success">Agreed with Engine</span>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="card-body">
+                <p style="font-size: 1.1rem; font-weight: 600;">
+                    {{ session.specialist_recommendation.value|replace('_', ' ')|title }}
+                </p>
+                {% if session.override_rationale %}
+                <div class="alert alert-danger" style="margin-top: 0.5rem;">
+                    <strong>Override rationale:</strong> {{ session.override_rationale }}
+                </div>
+                {% endif %}
+                {% if session.specialist_notes %}
+                <p class="text-muted text-sm" style="margin-top: 0.5rem;">Notes: {{ session.specialist_notes }}</p>
+                {% endif %}
+
+                <hr style="margin: 0.75rem 0; border: none; border-top: 1px solid var(--border);">
+                <div class="grid-2">
+                    <div>
+                        <p class="text-muted text-sm">Thrombolysis</p>
+                        <p>{% if session.thrombolysis_administered %}
+                            <span class="tag tag-success">Given</span>
+                            {% if session.thrombolytic_agent %}({{ session.thrombolytic_agent }}){% endif %}
+                        {% else %}<span class="tag tag-neutral">Not given</span>{% endif %}</p>
+                    </div>
+                    <div>
+                        <p class="text-muted text-sm">Transfer</p>
+                        <p>{% if session.transfer_initiated %}
+                            <span class="tag tag-success">Initiated</span>
+                            {% if session.transfer_destination %}<br><span class="text-sm">→ {{ session.transfer_destination }}</span>{% endif %}
+                        {% else %}<span class="tag tag-neutral">Not initiated</span>{% endif %}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Session controls -->
+        {% if session.status.value not in ['completed', 'abandoned'] %}
+        <div class="card">
+            <div class="card-body" style="display: flex; gap: 0.5rem; justify-content: center;">
+                {% if session.status.value == 'decision_made' %}
+                <form method="POST" action="/telestroke/session/{{ session.session_id }}/complete" style="display: inline;">
+                    <button type="submit" class="btn btn-primary">Complete Session</button>
+                </form>
+                {% endif %}
+                <form method="POST" action="/telestroke/session/{{ session.session_id }}/abandon" style="display: inline;">
+                    <button type="submit" class="btn btn-secondary" style="color: var(--danger);" onclick="return confirm('Abandon this session?')">Abandon</button>
+                </form>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<p class="text-muted text-sm" style="text-align: center; margin-top: 1rem;">
+    Session {{ session.session_id|string|truncate(8, True, '') }} | Case {{ session.case_id|string|truncate(8, True, '') }}
+</p>
+{% endblock %}

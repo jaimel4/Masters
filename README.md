@@ -105,6 +105,13 @@ Web UI: `/` (home), `/new-case`, `/evaluate/{case_id}`, `/cases`.
 
 - [PROGRESS.md](PROGRESS.md) — Current status, sprint, session log
 - [MASTERS_THESIS_PLAN.md](MASTERS_THESIS_PLAN.md) — Thesis timeline and scope
+- [docs/THESIS_EXPANSION_PLAN.md](docs/THESIS_EXPANSION_PLAN.md) — **Masters-level expansion:** ablation studies, sensitivity analysis, validation (research plan + experiments)
+- [docs/SRS.md](docs/SRS.md) — Software Requirements Specification
+- [docs/RISK_ANALYSIS.md](docs/RISK_ANALYSIS.md) — Risk analysis (intended use, misuse, mitigations)
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Architecture overview and benefit/calibration notes
+- [docs/MODEL_CARD.md](docs/MODEL_CARD.md) — LVO detector model card
+- [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) — Development and testing guide
+- [experiments/README.md](experiments/README.md) — Ablation runner and case set
 - API docs when running: http://localhost:8000/docs
 
 ## Development

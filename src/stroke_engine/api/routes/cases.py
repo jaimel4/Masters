@@ -7,10 +7,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from stroke_engine.api.dependencies import verify_api_key
 from stroke_engine.core.models import CenterType, StrokeCase
 from stroke_engine.db import CaseRepository, get_db
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(verify_api_key)])
 
 
 class CaseCreateRequest(BaseModel):
@@ -92,14 +93,15 @@ class CaseListResponse(BaseModel):
     cases: list[CaseResponse]
 
 
-@router.post("", response_model=CaseResponse, status_code=201)
+@router.post(
+    "",
+    response_model=CaseResponse,
+    status_code=201,
+    summary="Create case",
+    description="Create a new stroke case with clinical data (center type required; NIHSS, ASPECTS, BP, labs, onset, etc. optional). Returns case_id and full case.",
+    response_description="Created case with case_id and case payload",
+)
 async def create_case(request: CaseCreateRequest, db: Session = Depends(get_db)) -> CaseResponse:
-    """
-    Create a new stroke case for evaluation.
-
-    This endpoint accepts patient data and creates a case record
-    for decision support evaluation.
-    """
     # Create the domain model
     case = StrokeCase(
         arrival_time=request.arrival_time or datetime.now(),
@@ -118,9 +120,14 @@ async def create_case(request: CaseCreateRequest, db: Session = Depends(get_db))
     )
 
 
-@router.get("/{case_id}", response_model=CaseResponse)
+@router.get(
+    "/{case_id}",
+    response_model=CaseResponse,
+    summary="Get case by ID",
+    description="Retrieve a stroke case by UUID. Returns 404 if not found.",
+    response_description="Case with full clinical data",
+)
 async def get_case(case_id: UUID, db: Session = Depends(get_db)) -> CaseResponse:
-    """Get a case by ID."""
     repo = CaseRepository(db)
     db_case = repo.get(case_id)
 
@@ -136,13 +143,18 @@ async def get_case(case_id: UUID, db: Session = Depends(get_db)) -> CaseResponse
     )
 
 
-@router.get("", response_model=CaseListResponse)
+@router.get(
+    "",
+    response_model=CaseListResponse,
+    summary="List cases",
+    description="List all cases with pagination (limit, offset). Returns total count and case list.",
+    response_description="Paginated list of cases",
+)
 async def list_cases(
     db: Session = Depends(get_db),
-    limit: int = Query(20, ge=1, le=100),
-    offset: int = Query(0, ge=0),
+    limit: int = Query(20, ge=1, le=100, description="Max cases to return"),
+    offset: int = Query(0, ge=0, description="Number of cases to skip"),
 ) -> CaseListResponse:
-    """List all cases with pagination."""
     repo = CaseRepository(db)
     db_cases = repo.get_all(limit=limit, offset=offset)
 
@@ -164,13 +176,18 @@ async def list_cases(
     )
 
 
-@router.put("/{case_id}", response_model=CaseResponse)
+@router.put(
+    "/{case_id}",
+    response_model=CaseResponse,
+    summary="Update case",
+    description="Update an existing case with partial or full data. Returns 404 if case not found.",
+    response_description="Updated case",
+)
 async def update_case(
     case_id: UUID,
     request: CaseUpdateRequest,
     db: Session = Depends(get_db),
 ) -> CaseResponse:
-    """Update a case with new data."""
     repo = CaseRepository(db)
     db_case = repo.get(case_id)
 
@@ -197,7 +214,12 @@ async def update_case(
     )
 
 
-@router.delete("/{case_id}", status_code=204)
+@router.delete(
+    "/{case_id}",
+    status_code=204,
+    summary="Delete case",
+    description="Delete a case by UUID. Returns 204 on success, 404 if not found.",
+)
 async def delete_case(case_id: UUID, db: Session = Depends(get_db)) -> None:
     """Delete a case."""
     repo = CaseRepository(db)

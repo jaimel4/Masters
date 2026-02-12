@@ -1,0 +1,397 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[margin=2.5cm]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{enumitem}
+\usepackage{parskip}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{xcolor}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue!60!black,
+    urlcolor=blue!60!black,
+    citecolor=blue!60!black
+}
+
+\titleformat{\section}{\Large\bfseries}{\thesection}{1em}{}
+\titleformat{\subsection}{\large\bfseries}{\thesubsection}{1em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries}{\thesubsubsection}{1em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{\small Thesis Proposal --- J.\ Kruger}
+\lhead{\small Stroke Decision Engine}
+\cfoot{\thepage}
+
+\title{
+    \vspace{-2cm}
+    {\LARGE\bfseries Masters Thesis Proposal}\\[0.8em]
+    {\Large Bridging the Gap: A Telestroke Decision Support System\\with Offline-Capable Mobile Triage for\\Resource-Constrained Settings in South Africa}
+}
+\author{
+    Jaime Kruger\\[0.3em]
+    \normalsize Masters in Computer Science\\
+    \normalsize Expected Submission: August 2026
+}
+\date{}
+
+\begin{document}
+\maketitle
+\thispagestyle{fancy}
+
+\tableofcontents
+\newpage
+
+%----------------------------------------------------------------------
+\section{Problem Statement}
+%----------------------------------------------------------------------
+
+Stroke is a leading cause of death and disability worldwide, and South Africa faces a particularly acute crisis. The crude stroke incidence in rural South Africa is 244 per 100,000 person-years, with an estimated 33,500 strokes annually in rural populations alone \cite{maredza2015}. Stroke mortality in rural areas reaches 114 per 100,000 person-years, with years of life lost comprising 91\% of the disease burden. Treatment is profoundly time-sensitive: every 15-minute delay in reperfusion costs approximately 1.8 million neurons \cite{saver2006}.
+
+Two proven interventions exist---IV thrombolysis (tPA, within 4.5 hours) and endovascular thrombectomy (EVT, within 6--24 hours for selected patients)---but in South Africa, access to these treatments is catastrophically limited.
+
+\textbf{The core problem is not the treatments; it is access to them.}
+
+\subsection{The South African Context}
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Near-zero thrombolysis rates:} In a study of 232 stroke patients at a Johannesburg tertiary hospital, \textbf{0\% received thrombolysis}. 81.3\% of patients presented beyond the 4.5-hour treatment window, with a median time to ED presentation of \textbf{33 hours} \cite{sajr2014}. Only 3.9\% of patients received a CT scan within one hour of arrival.
+
+    \item \textbf{Rural areas carry a disproportionate burden:} With just 20\% of the national population, rural South Africa carries \textbf{at least half} of the country's stroke burden \cite{ghn2022}. Most rural and district hospitals \textbf{lack CT scanners entirely}, preventing timely diagnosis and ruling out any possibility of thrombolysis.
+
+    \item \textbf{No established telestroke networks:} A 2024 global survey identified 254 telestroke networks across 67 countries, but high-income countries concentrate 69\% of them. South Africa lacks a formalised national telestroke network \cite{pmc2024telestroke}.
+
+    \item \textbf{Delayed presentation and fragmented pathways:} In one district hospital study, \textbf{80\% of stroke patients presented late}, with a median delay of 24 hours from onset to arrival \cite{uct2023}. Complex referral pathways, ambulance shortages (competing with trauma and obstetric emergencies), and low health literacy on stroke symptoms all contribute.
+
+    \item \textbf{Specialist scarcity:} Neurologists are concentrated in major urban centres (Cape Town, Johannesburg, Bloemfontein, Gqeberha). Community hospitals rely on general practitioners and medical officers who may see stroke infrequently.
+\end{itemize}
+
+\subsection{The Opportunity}
+
+Despite these challenges, South Africa has a strong mobile infrastructure foundation:
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{82.5\% smartphone penetration} nationally \cite{ubuy2024}, with Samsung (48\% market share) and Huawei (22\%) dominating---both Android-based, PWA-compatible.
+    \item \textbf{99.5\% 3G coverage} and \textbf{78\% 4G coverage} nationally \cite{digdev2024}, though rural and informal settlement coverage is patchy.
+    \item Growing adoption of mobile health tools, though barriers remain: unreliable connectivity, erratic power supply, high data costs, and digital literacy gaps \cite{plosone2023,jmir2024}.
+\end{itemize}
+
+\textbf{No existing system addresses the full pathway}---from prehospital triage with minimal inputs and intermittent connectivity, through community hospital decision-making with remote specialist support, to transfer optimisation that accounts for South Africa's long transport distances. This thesis proposes to build one.
+
+\subsection{Broader Applicability}
+
+While grounded in the South African context, the system architecture addresses challenges common to resource-constrained settings globally---rural areas in Sub-Saharan Africa, South and Southeast Asia, Latin America, and underserved rural regions in high-income countries. The design principles (offline-first, degraded-input triage, transfer-aware decisions) are transferable.
+
+%----------------------------------------------------------------------
+\section{Research Questions}
+%----------------------------------------------------------------------
+
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{RQ1:} How can a clinical decision support system be designed to operate across the stroke care continuum---from prehospital triage with degraded inputs to in-hospital telestroke decision-making---while maintaining evidence-based recommendations appropriate to the South African healthcare context?
+
+    \item \textbf{RQ2:} What is the impact of incorporating transfer time into treatment benefit calculations on the recommended treatment pathway for patients presenting at district and regional hospitals in South Africa, where transfer distances to tertiary centres can exceed 200\,km?
+
+    \item \textbf{RQ3:} Can a Progressive Web Application (PWA) with offline-first architecture provide reliable stroke triage on devices and connectivity profiles typical of South African healthcare workers (Android smartphones, intermittent 3G/4G, data cost constraints)?
+
+    \item \textbf{RQ4:} How do simplified prehospital stroke scales (LAMS, RACE) compare in their downstream effect on triage disposition when integrated into an automated decision system, and which is most practical for South African emergency medical services?
+\end{enumerate}
+
+%----------------------------------------------------------------------
+\section{Literature Review (Required Research Areas)}
+%----------------------------------------------------------------------
+
+The following areas require systematic review before and during implementation.
+
+\subsection{Stroke Treatment Guidelines and Decision Logic}
+
+Key questions: current AHA/ASA (2019), ESO (2021), and emerging guidelines for tPA and EVT eligibility; DAWN and DEFUSE-3 criteria for extended-window EVT; evidence for bridging therapy vs.\ direct EVT; Tenecteplase (TNK) as a tPA alternative.
+
+Starting references: AHA/ASA 2019 Guidelines \cite{powers2019}; ECASS III \cite{hacke2008}; DAWN Trial \cite{nogueira2018}; DEFUSE-3 \cite{albers2018}; EXTEND-IA TNK \cite{campbell2018}.
+
+\subsection{Telestroke Systems and Remote Consultation}
+
+Key questions: telestroke architectures (hub-and-spoke, network, ambulance-based); documented outcomes; structured data exchange between spoke and hub; failure modes and quality gaps; \textbf{current state of telestroke in South Africa}; LMIC telestroke implementations (India, Brazil, Nigeria).
+
+Starting references: global telestroke network survey \cite{pmc2024telestroke}; ambulance-based telestroke systematic review (2023); e-Stroke AI in NHS \cite{estroke2024}; SA stroke scoping review \cite{wasserman2021}.
+
+\subsection{Prehospital Stroke Scales}
+
+Key data found: \textbf{LAMS ($\geq$4):} Sensitivity 0.65, Specificity 0.83, AUC 0.83 (meta-analysis, 2023); earlier studies reported sensitivity 0.81, specificity 0.89, AUC 0.854 \cite{nazliel2008}. \textbf{RACE ($\geq$5):} Sensitivity 0.85, Specificity 0.68, NPV 0.94, AUC 0.82 \cite{perezdelaossa2014}.
+
+\subsection{Mobile Health and Offline-First Architecture in South Africa}
+
+Key findings: SA has 82.5\% smartphone penetration (Samsung/Huawei dominant); 99.5\% 3G, 78\% 4G. But 47.9\% of Soweto trial participants were ``hard to reach'' by phone. Barriers: high data costs, erratic power, digital literacy gaps. Precedent: PWA with offline ML inference deployed for pneumonia triage in The Gambia \cite{gambiapwa2021}. Community Health Toolkit (CHT): open-source offline-first PWA platform.
+
+Design implications: app must work on mid-range Android, minimise data usage, handle intermittent connectivity, be usable with basic digital literacy.
+
+\subsection{Pre-Trained Medical Imaging Models}
+
+Models identified: \textbf{DeepBleed} \cite{deepbleed}---3D ICH segmentation, externally validated; \textbf{RSNA\_ICH\_DL}---multi-class ICH classification, 92.1\% sensitivity; \textbf{ICHdetection}---ResNet-based with published validation. For LVO, no single off-the-shelf model with open weights exists; LVO suspicion from clinical scales (LAMS/RACE) is the primary approach.
+
+\subsection{Stroke Care in South Africa}
+
+Key questions: stroke burden by province and urban/rural; hospital tiers (PHC, district, regional, tertiary); thrombolysis and thrombectomy availability; SASS guidelines; role of CHWs and EMS; NHI implications.
+
+Starting references: Maredza et al.\ \cite{maredza2015}; BMJ Open scoping review \cite{wasserman2021}; Global Health Now \cite{ghn2022}; SAJR Johannesburg study \cite{sajr2014}; SAMJ stroke guideline \cite{bryer2011}.
+
+\subsection{Regulatory and Safety Framework}
+
+Key questions: SaMD classification (FDA, EU MDR, IMDRF); IEC 62304 requirements; risk classification for triage/recommendation tools; SAHPRA requirements.
+
+Starting references: IMDRF SaMD WG/N81 (2024); IEC 62304:2006+A1:2015; EU MDCG 2019-11; FDA CDS guidance (2022).
+
+\subsection{Transfer Decision-Making in Stroke Networks}
+
+Key questions: drip-and-ship vs.\ mothership evidence; benefit decay with transfer time; transfer time thresholds; \textbf{typical SA transfer distances and times} (often 2--4 hours by road ambulance).
+
+Starting references: Holodinsky et al.\ \cite{holodinsky2018}; RACECAT trial; Milne et al.\ \cite{milne2020}.
+
+%----------------------------------------------------------------------
+\section{Proposed System Architecture}
+%----------------------------------------------------------------------
+
+The system operates in three modes:
+
+\begin{table}[h!]
+\centering
+\small
+\begin{tabular}{@{}p{2.2cm}p{2.8cm}p{3.5cm}p{2cm}p{3cm}@{}}
+\toprule
+\textbf{Mode} & \textbf{User} & \textbf{SA Setting} & \textbf{Connectivity} & \textbf{Output} \\
+\midrule
+Mobile Triage & EMS paramedic, PHC nurse & Ambulance in Limpopo, PHC in Eastern Cape & Offline / 3G & Triage disposition \\
+Telestroke & District hospital MO + remote neurologist & District hospital consulting Groote Schuur & Online & Recommendation + transfer decision \\
+Standard & Stroke team & Tertiary hospital & Online & Full recommendation \\
+\bottomrule
+\end{tabular}
+\caption{Three modes of operation with South African examples.}
+\end{table}
+
+Key technical components:
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Triage engine} (Python + mirrored in JS for offline): simplified decision logic using prehospital scales.
+    \item \textbf{Transfer logic}: adjusts EVT benefit based on transport time; determines drip-and-ship vs.\ direct transfer.
+    \item \textbf{Pre-trained ICH model integration}: DeepBleed or RSNA\_ICH\_DL for hemorrhage detection (inference only, no training).
+    \item \textbf{Progressive Web App}: service worker, manifest, IndexedDB for offline case queue.
+    \item \textbf{Telestroke session management}: spoke creates session, hub reviews, approves/overrides, finalises.
+\end{itemize}
+
+%----------------------------------------------------------------------
+\section{Methodology}
+%----------------------------------------------------------------------
+
+\subsection{Software Engineering}
+Layered architecture (API / decision / data) following IEC 62304 principles. Iterative, test-driven development. All clinical parameters in YAML with evidence citations.
+
+\subsection{Clinical Logic Validation}
+Unit tests for every criterion and calculation. Scenario-based validation on 50--200 synthetic cases. Ablation studies: systematically remove components and measure impact. Sensitivity analysis on key inputs.
+
+\subsection{Triage Validation}
+Compare LAMS vs.\ RACE vs.\ FAST for triage disposition agreement with full engine. Measure data quality impact.
+
+\subsection{Transfer Logic Validation}
+Simulate primary-centre cases with varying transfer times (15--120\,min). Compare against published models \cite{holodinsky2018}.
+
+\subsection{Offline Capability Evaluation}
+Test PWA offline reliability on representative devices. Measure sync correctness.
+
+%----------------------------------------------------------------------
+\section{Pre-Trained Model Integration Strategy}
+%----------------------------------------------------------------------
+
+Rather than training models from scratch (which requires large, curated clinical cohorts), this project integrates \textbf{existing, validated, open-source models} for inference only.
+
+\textbf{Hemorrhage detection:} DeepBleed (3D ICH segmentation, externally validated) or RSNA\_ICH\_DL (multi-class, 92.1\% sensitivity). If ICH detected, contraindicate thrombolysis.
+
+\textbf{LVO detection:} No off-the-shelf model with open weights exists. Primary approach: clinical scales (LAMS/RACE). Architecture supports plugging in an LVO model when available.
+
+All model outputs are treated as \textbf{advisory inputs}, not autonomous decisions.
+
+%----------------------------------------------------------------------
+\section{Timeline}
+%----------------------------------------------------------------------
+
+\begin{table}[h!]
+\centering
+\small
+\begin{tabular}{@{}llp{7cm}@{}}
+\toprule
+\textbf{Phase} & \textbf{Weeks} & \textbf{Key Tasks} \\
+\midrule
+Literature Review \& Design & 1--4 & Guidelines review, telestroke review, prehospital scales, mobile health/PWA, transfer models, pre-trained model survey, SA context, regulatory \\
+Core Development & 5--14 & Data models, triage engine, transfer logic, ICH model integration, triage API + PWA, telestroke API + UI, database, tests \\
+Evaluation & 15--18 & Synthetic cases (200+), ablation studies, sensitivity analysis, triage validation, offline testing \\
+Writing \& Defence & 19--24 & Chapters 1--7, demo video, deployment, defence preparation \\
+\bottomrule
+\end{tabular}
+\caption{Six-month project timeline.}
+\end{table}
+
+%----------------------------------------------------------------------
+\section{Proposed Thesis Structure}
+%----------------------------------------------------------------------
+
+\begin{enumerate}
+    \item \textbf{Introduction}---Motivation, problem statement, research questions, scope, contributions
+    \item \textbf{Literature Review}
+    \begin{enumerate}[label=2.\arabic*]
+        \item Stroke pathophysiology and treatment (tPA, EVT, bridging, TNK)
+        \item Clinical guidelines (AHA/ASA, ESO, SA Stroke Guidelines, DAWN/DEFUSE)
+        \item Stroke care in South Africa (burden, infrastructure, barriers)
+        \item Telestroke systems (architectures, outcomes, LMIC experience)
+        \item Prehospital stroke scales (LAMS, RACE, FAST---validation, comparison)
+        \item Transfer decision-making (drip-and-ship, time-benefit models, SA distances)
+        \item Mobile health in resource-constrained settings (PWA, offline-first, SA devices)
+        \item Pre-trained models for stroke imaging (ICH, LVO, generalisability)
+        \item Clinical decision support software regulation (IEC 62304, SaMD, SAHPRA)
+    \end{enumerate}
+    \item \textbf{System Design and Architecture}
+    \item \textbf{Implementation}
+    \item \textbf{Evaluation}
+    \item \textbf{Discussion}
+    \item \textbf{Conclusion}
+    \item \textbf{References}
+    \item \textbf{Appendices}---SRS, risk analysis, model card, clinical parameters, API documentation
+\end{enumerate}
+
+%----------------------------------------------------------------------
+\section{Expected Contributions}
+%----------------------------------------------------------------------
+
+\begin{enumerate}[leftmargin=*]
+    \item A multi-modal clinical decision support system designed for the South African stroke care context---operating across the care continuum from prehospital triage through district hospital telestroke to tertiary centre.
+
+    \item Transfer-aware decision logic for South African distances---incorporating realistic transport times (often 2--4+ hours) into treatment benefit calculations.
+
+    \item An offline-capable mobile triage tool (PWA) designed for the South African device landscape (mid-range Android, intermittent 3G, data cost sensitivity).
+
+    \item Integration of pre-trained open-source models (ICH detection) into a clinical decision pipeline without requiring model training or large curated datasets.
+
+    \item A telestroke session workflow structuring the remote consultation process---relevant to building a future SA telestroke network.
+
+    \item Regulatory-style documentation (SRS, risk analysis, model card) demonstrating FDA/SAHPRA-ready software engineering practices per IEC 62304.
+
+    \item A contextualised analysis of stroke care technology for resource-constrained settings---grounded in SA epidemiology, infrastructure, and health system realities.
+\end{enumerate}
+
+%----------------------------------------------------------------------
+\section{Limitations and Scope}
+%----------------------------------------------------------------------
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{No real patient data:} All validation uses synthetic cases and published statistics. No IRB/ethics approval is sought.
+    \item \textbf{No clinical deployment:} The system is for research and education. It is not SAHPRA-registered or FDA-cleared.
+    \item \textbf{No user study:} Expert clinician evaluation is out of scope (strong candidate for future work).
+    \item \textbf{Pre-trained models used as-is:} No retraining. Performance may not generalise to South African populations.
+    \item \textbf{Simplified triage:} The mobile triage mode intentionally trades completeness for accessibility.
+    \item \textbf{Connectivity assumptions:} Initial installation and periodic sync require some connectivity.
+\end{itemize}
+
+%----------------------------------------------------------------------
+\section{Tools and Technologies}
+%----------------------------------------------------------------------
+
+\begin{table}[h!]
+\centering
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Component} & \textbf{Technology} & \textbf{Rationale} \\
+\midrule
+Language & Python 3.11+ & Ecosystem (FastAPI, PyTorch, MONAI) \\
+Web framework & FastAPI & Async, auto-docs, Pydantic \\
+Frontend & Jinja2 + vanilla JS & Lightweight, offline-capable \\
+PWA & Service Worker, IndexedDB & Offline-first; no app store \\
+Database & SQLite / PostgreSQL & Simple, portable \\
+ML inference & PyTorch + MONAI & Pre-trained model compatibility \\
+Testing & pytest, Hypothesis & Clinical logic verification \\
+CI/CD & GitHub Actions & Automated tests, linting \\
+\bottomrule
+\end{tabular}
+\caption{Technology stack.}
+\end{table}
+
+%----------------------------------------------------------------------
+\section{Risk Assessment}
+%----------------------------------------------------------------------
+
+\begin{table}[h!]
+\centering
+\small
+\begin{tabular}{@{}p{4.5cm}ccp{4.5cm}@{}}
+\toprule
+\textbf{Risk} & \textbf{Likelihood} & \textbf{Impact} & \textbf{Mitigation} \\
+\midrule
+ICH model integration issues & Medium & Medium & Fallback model (RSNA\_ICH\_DL); advisory only \\
+JS/Python triage divergence & Medium & High & Automated cross-validation tests \\
+Transfer model lacks parameters & Low & Medium & Derive from published curves; document assumptions \\
+Scope creep & High & High & Strict priority; MVP first \\
+Device testing insufficient & Medium & Low & Test on 2--3 representative devices \\
+\bottomrule
+\end{tabular}
+\caption{Project risk assessment.}
+\end{table}
+
+%----------------------------------------------------------------------
+\begin{thebibliography}{99}
+%----------------------------------------------------------------------
+
+\bibitem{powers2019} Powers WJ, et al. ``Guidelines for the Early Management of Patients With Acute Ischemic Stroke.'' \textit{Stroke}. 2019;50:e344--e418.
+
+\bibitem{hacke2008} Hacke W, et al. ``Thrombolysis with alteplase 3 to 4.5 hours after acute ischemic stroke (ECASS III).'' \textit{NEJM}. 2008;359:1317--1329.
+
+\bibitem{nogueira2018} Nogueira RG, et al. ``Thrombectomy 6 to 24 hours after stroke with a mismatch between deficit and infarct (DAWN).'' \textit{NEJM}. 2018;378:11--21.
+
+\bibitem{albers2018} Albers GW, et al. ``Thrombectomy for stroke at 6 to 16 hours with selection by perfusion imaging (DEFUSE-3).'' \textit{NEJM}. 2018;378:708--718.
+
+\bibitem{saver2006} Saver JL. ``Time is brain---quantified.'' \textit{Stroke}. 2006;37:263--266.
+
+\bibitem{campbell2018} Campbell BCV, et al. ``Tenecteplase versus alteplase before thrombectomy for ischemic stroke (EXTEND-IA TNK).'' \textit{NEJM}. 2018;378:1573--1582.
+
+\bibitem{maredza2015} Maredza M, et al. ``Disease burden of stroke in rural South Africa: an estimate of incidence, mortality and disability adjusted life years.'' \textit{BMC Neurology}. 2015;15:311.
+
+\bibitem{sajr2014} Johannesburg tertiary hospital stroke study. 0\% thrombolysis rate; 81.3\% beyond 4.5h window. \textit{SAJR}. 2014.
+
+\bibitem{ghn2022} ``Strapped for Time and Resources: Fighting Stroke in Rural South Africa.'' \textit{Global Health Now}. 2022.
+
+\bibitem{uct2023} Joubert J, et al. ``Access to acute stroke care: stroke patients' journey to a district hospital.'' UCT Open Access. 2023.
+
+\bibitem{pmc2024telestroke} Telemedicine networks for acute stroke: global coverage, gaps, opportunities. \textit{PMC}. 2024.
+
+\bibitem{estroke2024} e-Stroke AI decision support in NHS acute stroke centres. \textit{Frontiers in Neurology}. 2024.
+
+\bibitem{wasserman2021} Wasserman S, et al. ``Towards universal health coverage for people with stroke in South Africa: a scoping review.'' \textit{BMJ Open}. 2021;11:e049988.
+
+\bibitem{bryer2011} Bryer A, et al. ``South African ischaemic stroke guideline, 2010.'' \textit{SAMJ}. 2011;101(1).
+
+\bibitem{nazliel2008} Nazliel B, et al. ``A brief prehospital stroke severity scale identifies ischemic stroke patients harboring persisting large arterial occlusions.'' \textit{Stroke}. 2008;39:2264--2267.
+
+\bibitem{perezdelaossa2014} Perez de la Ossa N, et al. ``Design and validation of a prehospital stroke scale to predict large arterial occlusion: the RACE scale.'' \textit{Stroke}. 2014;45:87--91.
+
+\bibitem{holodinsky2018} Holodinsky JK, et al. ``Drip and ship versus direct to comprehensive stroke centre.'' \textit{Stroke}. 2018.
+
+\bibitem{milne2020} Milne MSW, et al. ``Optimal stroke patient routing decision models.'' \textit{Stroke}. 2020.
+
+\bibitem{ubuy2024} Smartphone Penetration Statistics for South Africa. \textit{Ubuy Research}. 2024.
+
+\bibitem{digdev2024} South Africa digital development indicators. \textit{Digital Development}. 2024.
+
+\bibitem{plosone2023} Healthcare workers' perspectives on mHealth in Ghana. \textit{PLOS ONE}. 2023.
+
+\bibitem{jmir2024} Mobile technology use in clinical research in South Africa. \textit{JMIR Formative Research}. 2024.
+
+\bibitem{gambiapwa2021} PWA for pneumonia mortality prediction in The Gambia. \textit{Frontiers in Public Health}. 2021.
+
+\bibitem{deepbleed} DeepBleed: 3D Volumetric Intracranial Hemorrhage Segmentation. github.com/msharrock/deepbleed. External validation: medRxiv 2023.
+
+\end{thebibliography}
+
+\end{document}

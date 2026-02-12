@@ -79,19 +79,32 @@ class DecisionEngine:
             case, tpa_eligibility, evt_eligibility, benefits
         )
 
-        # Step 5: Calculate confidence
-        confidence = self._calculate_confidence(case, recommendation, benefits)
+        # Step 5: Identify missing data and borderline criteria (for confidence)
+        missing_data = self._identify_missing_data(case)
+        borderline_factors = self._identify_borderline_criteria(case)
 
-        # Step 6: Generate clinical steps
+        # Step 6: Calculate confidence (missing data, borderline values, recommendation clarity)
+        confidence = self._calculate_confidence(
+            case, recommendation, benefits, missing_data, borderline_factors
+        )
+
+        # Step 7: Derive confidence level and uncertainty factors
+        confidence_level = self._confidence_to_level(confidence)
+        uncertainty_factors = self._build_uncertainty_factors(
+            missing_data,
+            borderline_factors,
+            self._collect_warnings(case, tpa_eligibility, evt_eligibility),
+            tpa_eligibility,
+            evt_eligibility,
+        )
+
+        # Step 8: Generate clinical steps
         clinical_steps = self._generate_clinical_steps(case, recommendation)
 
-        # Step 7: Check time criticality
+        # Step 9: Check time criticality
         time_critical, urgency_message = self._check_time_criticality(case)
 
-        # Step 8: Identify missing data
-        missing_data = self._identify_missing_data(case)
-
-        # Step 9: Generate explanation
+        # Step 10: Generate explanation
         explanation, key_factors = self._generate_explanation(
             case, recommendation, tpa_eligibility, evt_eligibility, benefits
         )
@@ -102,6 +115,8 @@ class DecisionEngine:
             case_id=case.case_id,
             recommendation=recommendation,
             confidence=confidence,
+            confidence_level=confidence_level,
+            uncertainty_factors=uncertainty_factors,
             tpa_eligibility=tpa_eligibility,
             evt_eligibility=evt_eligibility,
             benefits=benefits,
@@ -609,12 +624,13 @@ class DecisionEngine:
         # From Emberson et al. meta-analysis: OR ~1.75 at 0-90 min
         base_p_good = 0.35  # Baseline without treatment ~0.25, with tPA ~0.35
 
-        # Time decay
-        time_since_onset = case.time_since_onset_minutes or 120
+        # Time decay (clamp time >= 0 to handle bad input e.g. onset in future)
+        time_since_onset = max(0, case.time_since_onset_minutes or 120)
         half_life = (
             self.config.get_threshold("risk_calculations", "benefit_decay_half_life_minutes") or 90
         )
         time_factor = math.exp(-0.693 * time_since_onset / half_life)
+        time_penalty = max(0.0, 1 - time_factor)
 
         p_good = base_p_good * time_factor
 
@@ -635,7 +651,7 @@ class DecisionEngine:
             expected_utility=expected_utility,
             probability_good_outcome=p_good,
             probability_sich=p_sich,
-            time_penalty=1 - time_factor,
+            time_penalty=time_penalty,
             confidence_interval=(max(0, expected_utility - 0.1), min(1, expected_utility + 0.1)),
         )
 
@@ -648,12 +664,12 @@ class DecisionEngine:
         lvo_prob = case.lvo_probability or 0.5
         p_good = base_p_good * lvo_prob
 
-        # Time decay (Saver et al.)
-        time_since_onset = case.time_since_onset_minutes or 120
+        # Time decay (Saver et al.); clamp time >= 0 to handle bad input
+        time_since_onset = max(0, case.time_since_onset_minutes or 120)
         time_penalty_rate = (
             self.config.get_threshold("risk_calculations", "evt_benefit_loss_per_minute") or 0.01
         )
-        time_penalty = min(0.5, time_penalty_rate * time_since_onset)
+        time_penalty = min(0.5, max(0.0, time_penalty_rate * time_since_onset))
         p_good *= 1 - time_penalty
 
         # ASPECTS modifier
@@ -696,7 +712,7 @@ class DecisionEngine:
             expected_utility=expected_utility,
             probability_good_outcome=p_good,
             probability_sich=p_sich,
-            time_penalty=evt_benefit.time_penalty,
+            time_penalty=max(0.0, evt_benefit.time_penalty),
             confidence_interval=(max(0, expected_utility - 0.12), min(1, expected_utility + 0.12)),
         )
 
@@ -735,8 +751,10 @@ class DecisionEngine:
         case: StrokeCase,
         recommendation: TreatmentRecommendation,
         benefits: dict[str, BenefitEstimate],
+        missing_data: list[str],
+        borderline_factors: list[str],
     ) -> float:
-        """Calculate confidence in the recommendation."""
+        """Calculate confidence in the recommendation (uncertainty quantification)."""
         base_confidence = 0.7
 
         # Increase confidence with more complete data
@@ -746,6 +764,14 @@ class DecisionEngine:
             if getattr(case, field, None) is not None:
                 data_completeness += 0.05
 
+        # Penalty for missing critical data
+        missing_penalty = min(0.25, len(missing_data) * 0.05)
+        base_confidence -= missing_penalty
+
+        # Penalty for borderline values (near thresholds)
+        borderline_penalty = min(0.15, len(borderline_factors) * 0.04)
+        base_confidence -= borderline_penalty
+
         # Increase confidence if clear winner
         if benefits:
             utilities = [b.expected_utility for b in benefits.values()]
@@ -754,7 +780,42 @@ class DecisionEngine:
                 margin = sorted_utils[0] - sorted_utils[1]
                 base_confidence += min(0.15, margin)
 
-        return min(0.95, base_confidence + data_completeness)
+        return max(0.2, min(0.95, base_confidence + data_completeness))
+
+    def _confidence_to_level(self, confidence: float) -> str:
+        """Map numeric confidence to qualitative level (for uncertainty quantification)."""
+        if confidence >= 0.8:
+            return "high"
+        if confidence >= 0.5:
+            return "medium"
+        return "low"
+
+    def _build_uncertainty_factors(
+        self,
+        missing_data: list[str],
+        borderline_factors: list[str],
+        warnings: list[str],
+        tpa_eligibility: EligibilityResult,
+        evt_eligibility: EligibilityResult,
+    ) -> list[str]:
+        """Build list of factors that contribute to uncertainty."""
+        factors: list[str] = []
+        if missing_data:
+            factors.append(f"Missing data: {len(missing_data)} item(s)")
+        for b in borderline_factors[:4]:  # Cap borderline-specific factors
+            factors.append(f"Borderline: {b}")
+        for w in warnings[:3]:  # Cap at 3 warning-based factors
+            if "relative" in w.lower() or "borderline" in w.lower() or "consider" in w.lower():
+                factors.append(w)
+        # Unmet optional criteria add uncertainty
+        for elig in (tpa_eligibility, evt_eligibility):
+            if elig is None:
+                continue
+            unmet_optional = [c for c in elig.criteria if not c.met and not c.required]
+            if unmet_optional and "Relative contraindication" not in str(factors):
+                factors.append("Relative contraindication(s) present")
+                break
+        return factors[:7]  # Cap total factors (allow more for borderline + missing)
 
     def _generate_clinical_steps(
         self,
@@ -940,6 +1001,64 @@ class DecisionEngine:
             )
 
         return missing
+
+    def _identify_borderline_criteria(self, case: StrokeCase) -> list[str]:
+        """Identify values close to eligibility limits (increase uncertainty)."""
+        factors: list[str] = []
+        # SBP: borderline if 175–184 (limit 185)
+        sbp_max = self.config.get_threshold("tpa_eligibility", "sbp_max_mmhg")
+        if (
+            sbp_max is not None
+            and case.sbp_mmhg is not None
+            and 175 <= case.sbp_mmhg < (sbp_max or 185)
+        ):
+            factors.append(f"SBP {case.sbp_mmhg} mmHg (limit {sbp_max or 185})")
+        # DBP: borderline if 100–109 (limit 110)
+        dbp_max = self.config.get_threshold("tpa_eligibility", "dbp_max_mmhg")
+        if (
+            dbp_max is not None
+            and case.dbp_mmhg is not None
+            and 100 <= case.dbp_mmhg < (dbp_max or 110)
+        ):
+            factors.append(f"DBP {case.dbp_mmhg} mmHg (limit {dbp_max or 110})")
+        # Time since onset: borderline if 240–270 min for tPA (4.5h = 270)
+        time_window_h = self.config.get_threshold("tpa_eligibility", "time_window_hours")
+        limit_min = int((time_window_h or 4.5) * 60)
+        if (
+            case.time_since_onset_minutes is not None
+            and not (case.onset_unknown or case.wake_up_stroke)
+            and (limit_min - 30) <= case.time_since_onset_minutes < limit_min
+        ):
+            factors.append(
+                f"Time since onset {case.time_since_onset_minutes} min (tPA limit {limit_min} min)"
+            )
+        # Glucose: high end relative contraindication zone (18–22.2 mmol)
+        glucose_max = self.config.get_threshold("tpa_eligibility", "glucose_max_mmol")
+        if (
+            glucose_max is not None
+            and case.glucose_mmol is not None
+            and 18.0 <= case.glucose_mmol < (glucose_max or 22.2)
+        ):
+            factors.append(
+                f"Glucose {case.glucose_mmol:.1f} mmol/L (relative contraindication above ~18)"
+            )
+        # INR: borderline if 1.5–1.7 (limit 1.7)
+        inr_max = self.config.get_threshold("tpa_eligibility", "inr_max")
+        if inr_max is not None and case.inr is not None and 1.5 <= case.inr < (inr_max or 1.7):
+            factors.append(f"INR {case.inr} (limit {inr_max or 1.7})")
+        # NIHSS: just above minimum 6 (borderline benefit 6–8)
+        nihss_min = self.config.get_threshold("evt_eligibility", "nihss_min")
+        if nihss_min is not None and case.nihss is not None and (nihss_min or 6) <= case.nihss <= 8:
+            factors.append(f"NIHSS {case.nihss} (minimum {nihss_min or 6}, marginal benefit 6–8)")
+        # ASPECTS: at minimum 6–7 (borderline)
+        aspects_min = self.config.get_threshold("evt_eligibility", "aspects_min")
+        if (
+            aspects_min is not None
+            and case.aspects is not None
+            and (aspects_min or 6) <= case.aspects <= 7
+        ):
+            factors.append(f"ASPECTS {case.aspects} (minimum {aspects_min or 6})")
+        return factors
 
     def _collect_warnings(
         self,

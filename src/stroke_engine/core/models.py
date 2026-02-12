@@ -3,13 +3,23 @@ Core domain models for the Stroke Decision Engine.
 
 All models use Pydantic v2 for validation and serialization.
 Clinical parameters are validated against evidence-based ranges.
+
+Models cover three operating modes:
+  - Standard: Full decision engine for tertiary hospitals
+  - Triage: Simplified mobile/prehospital triage (LAMS/RACE/FAST)
+  - Telestroke: Hub-and-spoke remote consultation with specialist override
 """
 
 from datetime import datetime
 from enum import Enum
+from typing import Literal
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, Field, field_validator, model_validator
+
+# ---------------------------------------------------------------------------
+# Enums
+# ---------------------------------------------------------------------------
 
 
 class StrokeSeverity(str, Enum):
@@ -29,6 +39,18 @@ class CenterType(str, Enum):
     COMPREHENSIVE = "comprehensive"  # Full stroke center
 
 
+class FacilityTier(str, Enum):
+    """South African public health facility tier.
+
+    Maps to the four-tier system described in the literature review (Section 2.2.4).
+    """
+
+    PHC = "phc"  # Primary Health Clinic — no imaging, no thrombolysis
+    DISTRICT = "district"  # District hospital — may lack CT, medical officers
+    REGIONAL = "regional"  # Regional hospital — CT available, limited specialist
+    TERTIARY = "tertiary"  # Tertiary / academic — full stroke capability
+
+
 class TreatmentRecommendation(str, Enum):
     """Possible treatment recommendations."""
 
@@ -37,6 +59,35 @@ class TreatmentRecommendation(str, Enum):
     BRIDGING = "bridging"  # tPA then EVT
     CONSERVATIVE = "conservative"
     DEFER = "defer"  # Insufficient confidence, defer to clinician
+
+
+class TriageUrgency(str, Enum):
+    """Urgency level for triage destination recommendation."""
+
+    EMERGENT = "emergent"  # Immediate transfer to EVT-capable centre
+    URGENT = "urgent"  # Urgent transfer to nearest stroke centre
+    ROUTINE = "routine"  # Standard referral pathway
+    OBSERVE = "observe"  # Observe at current facility
+
+
+class TelestrokeSessionStatus(str, Enum):
+    """Status of a telestroke consultation session."""
+
+    INITIATED = "initiated"  # Spoke has requested consultation
+    CONNECTED = "connected"  # Hub specialist has joined
+    ASSESSING = "assessing"  # Active assessment in progress
+    DECISION_MADE = "decision_made"  # Specialist has given recommendation
+    COMPLETED = "completed"  # Session formally closed
+    ABANDONED = "abandoned"  # Session ended without completion
+
+
+class TransferRecommendation(str, Enum):
+    """Transfer decision outcomes."""
+
+    TRANSFER_FOR_EVT = "transfer_for_evt"  # Transfer to EVT centre
+    TREAT_AND_TRANSFER = "treat_and_transfer"  # tPA here, then transfer
+    TREAT_IN_PLACE = "treat_in_place"  # Treat at current facility, no transfer
+    NOT_INDICATED = "not_indicated"  # Transfer not beneficial given time/distance
 
 
 class StrokeCase(BaseModel):
@@ -250,6 +301,14 @@ class DecisionResult(BaseModel):
     # Primary recommendation
     recommendation: TreatmentRecommendation
     confidence: float = Field(ge=0.0, le=1.0)
+    confidence_level: Literal["low", "medium", "high"] = Field(
+        default="medium",
+        description="Qualitative confidence: high = confident, medium = some uncertainty, low = defer",
+    )
+    uncertainty_factors: list[str] = Field(
+        default_factory=list,
+        description="Factors that reduce confidence (missing data, borderline values, relative contraindications)",
+    )
 
     # Eligibility details
     tpa_eligibility: EligibilityResult | None = None
@@ -304,3 +363,421 @@ class InferenceResult(BaseModel):
     # Audit
     inference_time_ms: int
     input_hash: str | None = None
+
+
+# ---------------------------------------------------------------------------
+# Triage Models (Mode 1: Mobile / Prehospital)
+# ---------------------------------------------------------------------------
+
+
+class FASTAssessment(BaseModel):
+    """FAST stroke identification (screening, not LVO-specific).
+
+    Source: Face Arm Speech Time — public-facing stroke awareness tool.
+    Used as first-line screening where clinical workforce has minimal training.
+    """
+
+    face_droop: bool | None = Field(None, description="Facial droop observed")
+    arm_weakness: bool | None = Field(None, description="Arm drift / weakness")
+    speech_difficulty: bool | None = Field(None, description="Slurred or absent speech")
+
+    @property
+    def positive(self) -> bool:
+        """FAST is positive if any component is present."""
+        return any(v is True for v in [self.face_droop, self.arm_weakness, self.speech_difficulty])
+
+    @property
+    def components_assessed(self) -> int:
+        """Count of components that were actually assessed (not None)."""
+        return sum(
+            1 for v in [self.face_droop, self.arm_weakness, self.speech_difficulty] if v is not None
+        )
+
+
+class RACEAssessment(BaseModel):
+    """Rapid Arterial oCclusion Evaluation scale (0-9).
+
+    Source: Perez de la Ossa et al. (2014). Stroke 45(1):87-91.
+    AUROC 0.81 for anterior-circulation LVO (Kerkhoff & Daems, 2024).
+    Cutoff >= 5: sensitivity 0.85, specificity 0.68, NPV 0.94.
+    """
+
+    facial_palsy: int | None = Field(
+        None, ge=0, le=2, description="0=absent, 1=mild, 2=moderate-severe"
+    )
+    arm_motor: int | None = Field(
+        None, ge=0, le=2, description="0=normal/mild, 1=moderate, 2=severe"
+    )
+    leg_motor: int | None = Field(
+        None, ge=0, le=2, description="0=normal/mild, 1=moderate, 2=severe"
+    )
+    gaze_deviation: int | None = Field(None, ge=0, le=1, description="0=absent, 1=present")
+    aphasia_agnosia: int | None = Field(
+        None, ge=0, le=2, description="0=absent, 1=aphasia OR agnosia, 2=both"
+    )
+
+    @property
+    def total_score(self) -> int | None:
+        """Sum of all RACE components. None if any component missing."""
+        components = [
+            self.facial_palsy,
+            self.arm_motor,
+            self.leg_motor,
+            self.gaze_deviation,
+            self.aphasia_agnosia,
+        ]
+        if any(c is None for c in components):
+            return None
+        return sum(components)  # type: ignore[arg-type]
+
+    @property
+    def components_assessed(self) -> int:
+        """Count of components that were actually assessed."""
+        return sum(
+            1
+            for v in [
+                self.facial_palsy,
+                self.arm_motor,
+                self.leg_motor,
+                self.gaze_deviation,
+                self.aphasia_agnosia,
+            ]
+            if v is not None
+        )
+
+    @property
+    def partial_score(self) -> int:
+        """Sum of assessed components only (for degraded-input handling)."""
+        return sum(
+            v
+            for v in [
+                self.facial_palsy,
+                self.arm_motor,
+                self.leg_motor,
+                self.gaze_deviation,
+                self.aphasia_agnosia,
+            ]
+            if v is not None
+        )
+
+
+class LAMSAssessment(BaseModel):
+    """Los Angeles Motor Scale (0-5).
+
+    Source: Nazliel et al. (2008). Stroke 39(8):2264-2267.
+    AUROC 0.80 for LVO detection (Kerkhoff & Daems, 2024).
+    Cutoff >= 4: sensitivity 0.65-0.81, specificity 0.83-0.89.
+    """
+
+    facial_droop: int | None = Field(None, ge=0, le=1, description="0=absent, 1=present")
+    arm_drift: int | None = Field(
+        None, ge=0, le=2, description="0=absent, 1=drifts down, 2=falls rapidly"
+    )
+    grip_strength: int | None = Field(None, ge=0, le=2, description="0=normal, 1=weak, 2=no grip")
+
+    @property
+    def total_score(self) -> int | None:
+        """Sum of all LAMS components. None if any missing."""
+        components = [self.facial_droop, self.arm_drift, self.grip_strength]
+        if any(c is None for c in components):
+            return None
+        return sum(components)  # type: ignore[arg-type]
+
+    @property
+    def components_assessed(self) -> int:
+        """Count of components actually assessed."""
+        return sum(
+            1 for v in [self.facial_droop, self.arm_drift, self.grip_strength] if v is not None
+        )
+
+
+class TriageCase(BaseModel):
+    """Simplified stroke case for mobile/prehospital triage.
+
+    Designed for EMS personnel, PHC nurses, and community health workers.
+    Captures only the data obtainable in prehospital settings without labs or imaging.
+    Supports degraded input (not all fields required).
+    """
+
+    # Identifiers
+    case_id: UUID = Field(default_factory=uuid4)
+    created_at: datetime = Field(default_factory=datetime.now)
+    created_offline: bool = Field(
+        False, description="Whether case was created without connectivity"
+    )
+    synced_at: datetime | None = Field(None, description="When case was synced to server")
+
+    # Patient demographics
+    age: int | None = Field(None, ge=0, le=120, description="Patient age (estimate acceptable)")
+    sex: Literal["male", "female", "unknown"] = Field("unknown")
+
+    # Timing
+    symptom_onset: datetime | None = Field(None, description="When symptoms were first noticed")
+    onset_unknown: bool = Field(False, description="True if onset time is unknown")
+    wake_up_stroke: bool = Field(False, description="Woke with symptoms")
+    last_known_well: datetime | None = Field(None, description="Last known neurologically normal")
+
+    # Assessment scales (at least one should be completed)
+    fast: FASTAssessment | None = Field(None, description="FAST screening")
+    race: RACEAssessment | None = Field(None, description="RACE scale for LVO detection")
+    lams: LAMSAssessment | None = Field(None, description="LAMS scale for LVO detection")
+
+    # Basic vitals (if obtainable)
+    sbp_mmhg: int | None = Field(None, ge=50, le=300, description="Systolic BP")
+    dbp_mmhg: int | None = Field(None, ge=30, le=200, description="Diastolic BP")
+    heart_rate: int | None = Field(None, ge=30, le=250, description="Heart rate")
+    glucose_mmol: float | None = Field(
+        None, ge=1.0, le=50.0, description="Blood glucose if POC available"
+    )
+
+    # History (quick yes/no from patient/family)
+    on_blood_thinners: bool | None = Field(None, description="Simplified anticoagulation question")
+    history_of_stroke: bool | None = Field(None, description="Prior stroke history")
+
+    # Location context
+    facility_tier: FacilityTier | None = Field(None, description="Current facility type")
+    gps_latitude: float | None = Field(None, ge=-90, le=90)
+    gps_longitude: float | None = Field(None, ge=-180, le=180)
+    province: str | None = Field(None, description="SA province (e.g., 'Western Cape', 'Limpopo')")
+    estimated_transfer_minutes: int | None = Field(
+        None, ge=0, le=600, description="Estimated road transfer to nearest stroke centre"
+    )
+
+    @property
+    def has_any_scale(self) -> bool:
+        """Check whether at least one assessment scale was completed."""
+        return any([self.fast, self.race, self.lams])
+
+    @property
+    def best_lvo_score(self) -> tuple[str, int | None]:
+        """Return the most informative LVO score available.
+
+        Priority: RACE (most accurate) > LAMS > FAST.
+        Returns (scale_name, score).
+        """
+        if self.race and self.race.total_score is not None:
+            return ("race", self.race.total_score)
+        if self.lams and self.lams.total_score is not None:
+            return ("lams", self.lams.total_score)
+        if self.fast and self.fast.positive:
+            return ("fast", 1)
+        return ("none", None)
+
+
+class TriageResult(BaseModel):
+    """Output of the triage engine for a TriageCase.
+
+    Provides a simplified recommendation suitable for prehospital decision-making.
+    """
+
+    # Identifiers
+    triage_id: UUID = Field(default_factory=uuid4)
+    case_id: UUID
+    timestamp: datetime = Field(default_factory=datetime.now)
+
+    # Primary outputs
+    stroke_suspected: bool = Field(description="Whether stroke is suspected based on scales")
+    lvo_suspected: bool = Field(description="Whether LVO is suspected (RACE>=5 or LAMS>=4)")
+    lvo_probability: float = Field(
+        ge=0.0, le=1.0, description="Estimated probability of LVO from scale score"
+    )
+    urgency: TriageUrgency = Field(description="Recommended urgency level")
+
+    # Destination recommendation
+    recommended_destination: str = Field(
+        description="Recommended facility type (e.g., 'EVT-capable centre', 'nearest stroke centre')"
+    )
+    transfer_recommended: bool = Field(
+        description="Whether transfer to higher-level facility is recommended"
+    )
+    thrombolytic_recommendation: str | None = Field(
+        None,
+        description="If applicable: 'tenecteplase 0.25 mg/kg IV bolus' or 'alteplase 0.9 mg/kg'",
+    )
+
+    # Scale scores used
+    scale_used: str = Field(description="Primary scale used for decision (race, lams, fast)")
+    scale_score: int | None = Field(None, description="Score from the primary scale")
+    scale_cutoff: int | None = Field(None, description="Cutoff used for LVO determination")
+
+    # Time assessment
+    within_treatment_window: bool | None = Field(
+        None, description="Whether patient is within thrombolysis window (if onset known)"
+    )
+    time_since_onset_minutes: int | None = Field(None, description="Minutes since symptom onset")
+
+    # Confidence and caveats
+    confidence: float = Field(ge=0.0, le=1.0, description="Overall confidence in triage")
+    confidence_level: Literal["low", "medium", "high"] = "medium"
+    warnings: list[str] = Field(default_factory=list)
+    missing_data: list[str] = Field(default_factory=list)
+
+    # Clinical guidance
+    immediate_actions: list[str] = Field(
+        default_factory=list, description="Steps to take now (e.g., 'Maintain NPO', 'Record BP')"
+    )
+    pre_notification: str | None = Field(
+        None, description="Pre-notification message for receiving hospital"
+    )
+
+    # Audit
+    engine_version: str = "0.1.0"
+
+
+# ---------------------------------------------------------------------------
+# Transfer Decision Models
+# ---------------------------------------------------------------------------
+
+
+class TransferDecision(BaseModel):
+    """Output of transfer decision logic.
+
+    Incorporates time-dependent EVT benefit decay based on estimated transport duration.
+    Source: Holodinsky et al. (2018) JAMA Neurology; Saver et al. (2016) JAMA.
+    """
+
+    transfer_id: UUID = Field(default_factory=uuid4)
+    case_id: UUID
+    timestamp: datetime = Field(default_factory=datetime.now)
+
+    # Decision
+    recommendation: TransferRecommendation
+    rationale: str = Field(description="Human-readable explanation of the transfer decision")
+
+    # Benefit analysis
+    evt_benefit_at_origin: float = Field(
+        ge=0.0, le=1.0, description="Expected EVT utility if patient were already at EVT centre"
+    )
+    evt_benefit_after_transfer: float = Field(
+        ge=0.0, le=1.0, description="Expected EVT utility accounting for transfer time"
+    )
+    benefit_reduction_pct: float = Field(
+        ge=0.0, le=100.0, description="Percentage of EVT benefit lost due to transfer delay"
+    )
+
+    # Time estimates
+    estimated_transfer_minutes: int = Field(ge=0, description="Estimated transport duration")
+    estimated_onset_to_puncture_minutes: int | None = Field(
+        None, description="Total estimated onset-to-groin-puncture time"
+    )
+    time_since_onset_minutes: int | None = Field(None, description="Current time from onset")
+
+    # Thresholds
+    transfer_benefit_threshold: float = Field(
+        default=0.1, description="Minimum EVT benefit required to justify transfer"
+    )
+    max_useful_transfer_minutes: int = Field(
+        default=180, description="Transfer time beyond which EVT is generally not beneficial"
+    )
+
+    # Context
+    origin_facility: FacilityTier | None = None
+    destination_facility: str | None = Field(None, description="Name or type of destination")
+
+    # Warnings
+    warnings: list[str] = Field(default_factory=list)
+
+    # Pre-transfer checklist (generated)
+    pre_transfer_checklist: list[str] = Field(
+        default_factory=list,
+        description="Actions before transfer (e.g., 'Administer tenecteplase', 'Secure airway')",
+    )
+
+
+# ---------------------------------------------------------------------------
+# Telestroke Models (Mode 2: Hub-and-Spoke)
+# ---------------------------------------------------------------------------
+
+
+class TelestrokeSession(BaseModel):
+    """A telestroke consultation session between spoke and hub.
+
+    Models the full consultation lifecycle from initiation through
+    specialist decision and session closure.
+    """
+
+    # Identifiers
+    session_id: UUID = Field(default_factory=uuid4)
+    case_id: UUID = Field(description="Links to the StrokeCase being evaluated")
+
+    # Status
+    status: TelestrokeSessionStatus = Field(default=TelestrokeSessionStatus.INITIATED)
+
+    # Timestamps
+    initiated_at: datetime = Field(default_factory=datetime.now)
+    connected_at: datetime | None = Field(None, description="When hub specialist joined")
+    decision_at: datetime | None = Field(None, description="When treatment decision was made")
+    completed_at: datetime | None = Field(None, description="When session was formally closed")
+
+    # Spoke information
+    spoke_facility_name: str | None = Field(None, description="Name of the spoke hospital")
+    spoke_facility_tier: FacilityTier | None = Field(None, description="Facility tier")
+    spoke_clinician_name: str | None = Field(None, description="Name of the spoke clinician")
+    spoke_clinician_role: str | None = Field(
+        None, description="Role (e.g., 'medical officer', 'registrar', 'nurse')"
+    )
+
+    # Hub information
+    hub_facility_name: str | None = Field(None, description="Name of the hub centre")
+    hub_specialist_name: str | None = Field(None, description="Name of the consulting neurologist")
+
+    # Clinical data shared
+    ct_available: bool = Field(False, description="Whether CT was available at spoke")
+    ct_transmitted: bool = Field(False, description="Whether CT images were shared with hub")
+    nihss_score: int | None = Field(None, ge=0, le=42, description="NIHSS assessed during session")
+    nihss_assessed_by: Literal["spoke", "hub", "joint"] | None = Field(
+        None, description="Who performed the NIHSS"
+    )
+
+    # AI analysis (if available)
+    ai_ich_detected: bool | None = Field(None, description="DeepBleed ICH detection result")
+    ai_ich_volume_ml: float | None = Field(None, ge=0, description="Estimated ICH volume")
+    ai_ich_confidence: float | None = Field(None, ge=0, le=1)
+
+    # Engine recommendation (auto-generated)
+    engine_recommendation: TreatmentRecommendation | None = Field(
+        None, description="Decision engine's automated recommendation"
+    )
+    engine_confidence: float | None = Field(None, ge=0, le=1)
+
+    # Transfer decision
+    transfer_decision: TransferDecision | None = Field(None, description="Transfer logic output")
+
+    # Specialist decision (may differ from engine)
+    specialist_recommendation: TreatmentRecommendation | None = Field(
+        None, description="Hub specialist's final recommendation"
+    )
+    specialist_agrees_with_engine: bool | None = Field(
+        None, description="Whether specialist agrees with engine recommendation"
+    )
+    override_rationale: str | None = Field(
+        None, description="Reason for overriding engine recommendation (if applicable)"
+    )
+    specialist_notes: str | None = Field(None, description="Free-text clinical notes")
+
+    # Final actions
+    thrombolysis_administered: bool | None = Field(None, description="Whether tPA/TNK was given")
+    thrombolytic_agent: Literal["alteplase", "tenecteplase"] | None = None
+    transfer_initiated: bool | None = Field(None, description="Whether patient transfer started")
+    transfer_destination: str | None = Field(None, description="Where patient is being transferred")
+
+    # Audit
+    session_duration_minutes: int | None = Field(None, ge=0)
+
+    @property
+    def was_overridden(self) -> bool:
+        """Check if the specialist overrode the engine recommendation."""
+        if self.engine_recommendation is None or self.specialist_recommendation is None:
+            return False
+        return self.engine_recommendation != self.specialist_recommendation
+
+    @model_validator(mode="after")
+    def validate_session_timestamps(self) -> "TelestrokeSession":
+        """Ensure session timestamps are chronologically consistent."""
+        if self.connected_at and self.connected_at < self.initiated_at:
+            raise ValueError("connected_at cannot be before initiated_at")
+        if self.decision_at and self.connected_at and self.decision_at < self.connected_at:
+            raise ValueError("decision_at cannot be before connected_at")
+        if self.completed_at and self.initiated_at and self.completed_at < self.initiated_at:
+            raise ValueError("completed_at cannot be before initiated_at")
+        return self

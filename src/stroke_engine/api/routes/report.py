@@ -6,23 +6,25 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
+from stroke_engine.api.dependencies import verify_api_key
 from stroke_engine.db import CaseRepository, DecisionRepository, get_db
 from stroke_engine.decision import evaluate_case
 from stroke_engine.report import generate_decision_pdf
 
-router = APIRouter(prefix="/report", tags=["report"])
+router = APIRouter(prefix="/report", tags=["report"], dependencies=[Depends(verify_api_key)])
 
 
-@router.get("/case/{case_id}", response_class=Response)
+@router.get(
+    "/case/{case_id}",
+    response_class=Response,
+    summary="Download PDF report",
+    description="Generate and download a PDF report for a case (summary, recommendation, eligibility, steps, warnings). If no decision exists, case is evaluated first.",
+    response_description="PDF file attachment",
+)
 async def get_case_report(
     case_id: UUID,
     db: Session = Depends(get_db),
 ) -> Response:
-    """
-    Generate and download a PDF report for a case and its latest decision.
-
-    If no decision exists, the case is evaluated first, then the report is generated.
-    """
     case_repo = CaseRepository(db)
     db_case = case_repo.get(case_id)
 

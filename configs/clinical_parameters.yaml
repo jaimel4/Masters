@@ -129,3 +129,129 @@ utility_weights:
   poor_outcome: 0.0
   sich_penalty: 0.5
   time_penalty_per_minute: 0.005
+
+# --- Triage Parameters (Mode 1: Mobile / Prehospital) ---
+
+triage_scales:
+  race:
+    lvo_cutoff:
+      value: 5
+      source: "Perez de la Ossa et al. Stroke 2014; Kerkhoff & Daems 2024"
+      evidence_level: "Class IIa, Level B-R"
+      notes: "AUROC 0.81 (95% CI 0.78-0.84); sens 0.85, spec 0.68, NPV 0.94 at cutoff ≥5"
+    max_score:
+      value: 9
+    lvo_probability_curve:
+      # Maps RACE score ranges to estimated LVO probability
+      # Based on Perez de la Ossa et al. 2014 and Kerkhoff & Daems 2024
+      0_2: 0.05
+      3_4: 0.20
+      5_6: 0.55
+      7_9: 0.80
+
+  lams:
+    lvo_cutoff:
+      value: 4
+      source: "Nazliel et al. Stroke 2008; Gheshlaghi et al. IJEM 2023"
+      evidence_level: "Class IIa, Level B-R"
+      notes: "AUROC 0.80 (0.77-0.83); sens 0.65, spec 0.83 at cutoff ≥4"
+    max_score:
+      value: 5
+    lvo_probability_curve:
+      0_1: 0.05
+      2_3: 0.25
+      4_5: 0.70
+
+  fast:
+    notes: "Screening tool only. High sensitivity for any stroke, poor LVO discrimination."
+    source: "Literature consensus; not validated for LVO routing"
+    stroke_probability_if_positive: 0.72
+
+# --- Transfer Decision Parameters ---
+
+transfer_logic:
+  evt_benefit_decay_per_minute:
+    value: 0.005
+    source: "Saver et al. JAMA 2016 (HERMES time-to-treatment analysis)"
+    evidence_level: "Class I, Level A"
+    notes: "Exponential decay constant calibrated to HERMES data: benefit persists up to ~7.3h, NNT 2.6 at baseline"
+
+  max_useful_transfer_minutes:
+    value: 180
+    source: "HERMES meta-analysis; Holodinsky et al. JAMA Neurology 2018"
+    notes: "Beyond ~3h transfer, EVT benefit may fall below clinically meaningful thresholds"
+
+  min_evt_benefit_for_transfer:
+    value: 0.10
+    source: "Clinical consensus; Holodinsky et al. 2018"
+    notes: "Minimum expected EVT utility to justify inter-hospital transfer"
+
+  drip_and_ship_door_overhead_minutes:
+    value: 60
+    source: "Holodinsky et al. 2018; Psychogios et al. JNIS 2025"
+    notes: "Estimated door-in-door-out time at spoke before transfer"
+
+  sa_transfer_estimates:
+    # Rough estimates for South African inter-hospital transfer times by route type
+    # These should be overridden with actual facility-pair data when available
+    urban_to_tertiary_minutes: 30
+    peri_urban_to_tertiary_minutes: 90
+    rural_to_tertiary_minutes: 240
+    remote_to_tertiary_minutes: 480
+    source: "Estimated from Global Health Now 2022; Joubert et al. UCT 2023; SA geographic data"
+    notes: "Highly variable by province, road conditions, ambulance availability"
+
+# --- Telestroke Parameters (Mode 2: Hub-and-Spoke) ---
+
+telestroke:
+  nihss_reliability:
+    source: "AHA/ASA 2019 Guidelines"
+    evidence_level: "Class I, Level A"
+    notes: "Remote NIHSS via telemedicine is reliable and equivalent to bedside assessment"
+
+  recommended_thrombolytic:
+    value: "tenecteplase"
+    dose: "0.25 mg/kg IV bolus (max 25 mg)"
+    source: "AHA/ASA 2026 Guidelines; AcT (Menon et al. Lancet 2023)"
+    notes: "Single bolus preferred in resource-constrained and drip-and-ship settings"
+
+  alteplase_dose:
+    value: "0.9 mg/kg IV (10% bolus, 90% over 60 min, max 90 mg)"
+    source: "AHA/ASA 2019 Guidelines; NINDS 1995"
+
+  ai_outputs_advisory:
+    value: true
+    source: "IEC 62304; FDA CDS Guidance 2022"
+    notes: "All AI model outputs must be treated as advisory; human verification required"
+
+# --- 2026 AHA/ASA Guideline Updates ---
+
+aha_asa_2026:
+  aspects_min_standard_window:
+    value: 3
+    source: "AHA/ASA 2026 Guidelines"
+    evidence_level: "Class I"
+    notes: "Expanded from 6 to 3 for EVT within 6 hours"
+
+  aspects_min_extended_window:
+    value: 3
+    source: "AHA/ASA 2026 Guidelines"
+    evidence_level: "Class IIa"
+    notes: "ASPECTS 3-5 now eligible in 6-24h window with imaging selection"
+
+  basilar_evt_nihss_min:
+    value: 10
+    source: "AHA/ASA 2026 Guidelines"
+    evidence_level: "Class I"
+    notes: "Basilar artery EVT within 24h for NIHSS ≥10"
+
+  extended_thrombolysis_window_hours:
+    value: 9
+    source: "AHA/ASA 2026 Guidelines; WAKE-UP Trial"
+    evidence_level: "Class IIa"
+    notes: "4.5-9h with DWI-FLAIR mismatch or perfusion mismatch"
+
+  tenecteplase_endorsed:
+    value: true
+    source: "AHA/ASA 2026; AcT, TASTE, ATTEST-2 trials"
+    notes: "Tenecteplase now endorsed alongside alteplase for IV thrombolysis"

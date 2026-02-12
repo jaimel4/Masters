@@ -4,6 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Stroke Decision Engine{% endblock %}</title>
+    <link rel="manifest" href="/static/manifest.json">
+    <meta name="theme-color" content="#1e40af">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <style>
         :root {
             --primary: #1e40af;
@@ -287,7 +291,8 @@
         <nav>
             <a href="/">Dashboard</a>
             <a href="/new-case">New Case</a>
-            <a href="/cases">Case List</a>
+            <a href="/triage">Triage</a>
+            <a href="/telestroke">Telestroke</a>
             <a href="/docs" target="_blank">API</a>
         </nav>
     </header>
