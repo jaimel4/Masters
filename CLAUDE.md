@@ -46,5 +46,5 @@ uvicorn src.stroke_engine.api.main:app --reload
 - **UI**: Jinja2 templates + PWA (offline triage via service worker + IndexedDB)
 
 ## Current Priority (as of Feb 2026)
-- Telestroke session DB persistence (currently in-memory)
+- Phase 4 — Thesis writing (Chapters 1, 3, 4, 6, 7 pending)
 - See `PROGRESS.md` for full status and session logs

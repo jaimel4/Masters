@@ -27,7 +27,7 @@ See `docs/THESIS_PROPOSAL.md` for full proposal.
 | Core Decision Engine (Standard mode) | Complete | 95% |
 | Triage Engine (Mobile mode) | Complete | 95% |
 | Transfer Logic | Complete | 95% |
-| Telestroke Module | Complete | 90% |
+| Telestroke Module | Complete | 95% |
 | Mobile PWA (offline) | Complete | 95% |
 | Pre-trained ICH Model Integration | Complete | 95% |
 | API/Web UI (Standard mode) | Complete | 80% |
@@ -585,5 +585,4 @@ cd docs && pandoc THESIS_PROPOSAL.md -o THESIS_PROPOSAL.pdf --pdf-engine=tectoni
 **Priority**: Phase 4 — Thesis writing. Next chapters: 6 (Discussion), 7 (Conclusion), then 1 (Introduction), 3 (System Design), 4 (Implementation)
 
 **Remaining implementation tasks:**
-- Telestroke session DB persistence (currently in-memory) — noted in CLAUDE.md as priority
 - Offline PWA testing on physical devices — noted as pending in Chapter 5 §5.5
