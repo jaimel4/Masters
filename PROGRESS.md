@@ -1,8 +1,8 @@
 # Stroke Decision Engine — Progress Tracker
 
-> **Last Updated**: 2026-02-12
+> **Last Updated**: 2026-02-13
 > **Current Phase**: Phase 4 — Thesis Writing (in progress)
-> **Next Session Goal**: Chapter 6 (Discussion), Chapter 7 (Conclusion), Chapter 1 (Introduction)
+> **Next Session Goal**: Chapter 7 (Conclusion), Chapter 1 (Introduction)
 
 ---
 
@@ -34,10 +34,10 @@ See `docs/THESIS_PROPOSAL.md` for full proposal.
 | Testing | 354 tests, 87% coverage | 85% |
 | Phase 3 Evaluation | Complete | 100% |
 | Literature Review (Chapter 2) | Publication-quality draft complete | 95% |
-| Thesis Writing | Chapters 2, 3, 4, 5 drafted; 1, 6, 7 pending | 55% |
+| Thesis Writing | Chapters 2, 3, 4, 5, 6 drafted; 1, 7 pending | 70% |
 | Documentation | SRS + risk + architecture + model card | 60% |
 
-**Overall Progress**: ~85% (Phase 3 complete, Phase 4 in progress — 4 of 7 chapters drafted)
+**Overall Progress**: ~87% (Phase 3 complete, Phase 4 in progress — 5 of 7 chapters drafted)
 
 ---
 
@@ -150,7 +150,7 @@ See `docs/THESIS_PROPOSAL.md` for full proposal.
 | Chapter 3: System design | ✅ Done | docs/CHAPTER_3_SYSTEM_DESIGN.md (~8,000 words, 13 sections, 8 tables) |
 | Chapter 4: Implementation | ✅ Done | docs/CHAPTER_4_IMPLEMENTATION.md (~6,100 words, 9 sections, 8 tables) |
 | Chapter 5: Evaluation | ✅ Done | docs/CHAPTER_5_EVALUATION.md (~5,000 words, 6 sections, 5 tables) |
-| Chapter 6: Discussion | ⬜ Pending | Key findings, clinical implications, limitations |
+| Chapter 6: Discussion | ✅ Done | docs/CHAPTER_6_DISCUSSION.md (~5,100 words, 6 sections) |
 | Chapter 7: Conclusion | ⬜ Pending | Summary, contributions, future work |
 | Demo video and deployment | ⬜ Pending | Deliverables |
 
@@ -582,7 +582,18 @@ cd docs && pandoc THESIS_PROPOSAL.md -o THESIS_PROPOSAL.pdf --pdf-engine=tectoni
 
 **GitHub Repo**: https://github.com/jaimel4/Masters
 
-**Priority**: Phase 4 — Thesis writing. Next chapters: 6 (Discussion), 7 (Conclusion), 1 (Introduction)
+**Priority**: Phase 4 — Thesis writing. Next chapters: 7 (Conclusion), 1 (Introduction)
 
 **Remaining implementation tasks:**
 - Offline PWA testing on physical devices — noted as pending in Chapter 5 §5.5
+
+### Session 34 — 2026-02-13 (Chapter 6: Discussion)
+- **Full chapter draft** (docs/CHAPTER_6_DISCUSSION.md): ~5,100 words across 6 sections
+- 6.1 Summary of Key Findings: three principal result categories (LVO dominance, calibrated transitions, moderate triage accuracy)
+- 6.2 Interpretation of Results: centrality of LVO assessment (81.1%), utility model calibration to AHA/ASA thresholds, triage-to-engine discordance analysis with three explanatory factors
+- 6.3 Clinical Implications for South Africa: decision support without CTA, transfer threshold at 45 min (105 min with DIDO), over/under-triage trade-offs in resource-constrained EMS, bridging the 15-year guideline gap
+- 6.4 Relationship to Existing Literature: comparison with published RACE/LAMS validation, time-benefit alignment with HERMES/Holodinsky, complementary positioning vs commercial systems
+- 6.5 Limitations: synthetic case evaluation, utility model simplifications, absence of clinical validation, untested offline capability, scope constraints (single developer, English-only, unvalidated AI models on SA populations)
+- 6.6 Summary: bridges to Chapter 7
+- All quantitative claims verified against Chapter 5 results; citation style matches existing chapters
+- Phase 4: 5 of 7 chapters drafted
