@@ -957,13 +957,13 @@ class DecisionEngine:
         if time_since_onset is None:
             return False, None
 
-        if time_since_onset > 180:  # > 3 hours
+        if time_since_onset > 240:  # > 4 hours
+            return True, f"URGENT: Approaching tPA window limit ({time_since_onset} min)"
+        elif time_since_onset > 180:  # > 3 hours
             return (
                 True,
                 f"TIME CRITICAL: {time_since_onset} minutes since onset. Every minute counts.",
             )
-        elif time_since_onset > 240:  # > 4 hours
-            return True, f"URGENT: Approaching tPA window limit ({time_since_onset} min)"
 
         return False, None
 

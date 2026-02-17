@@ -33,7 +33,7 @@ See `docs/THESIS_PROPOSAL.md` for full proposal.
 | API/Web UI (Standard mode) | Complete | 80% |
 | Testing | 354 tests, 87% coverage | 85% |
 | Phase 3 Evaluation | Complete | 100% |
-| Literature Review (Chapter 2) | Publication-quality draft complete | 95% |
+| Literature Review (Chapter 2) | Examiner critique complete; 19/20 items resolved | 97% |
 | Thesis Writing | All 7 chapters drafted | 95% |
 | Documentation | SRS + risk + architecture + model card | 60% |
 
@@ -145,13 +145,13 @@ See `docs/THESIS_PROPOSAL.md` for full proposal.
 
 | Task | Status | Notes |
 |------|--------|-------|
-| Chapter 1: Introduction | ✅ Done | docs/CHAPTER_1_INTRODUCTION.md (~2,100 words, 7 sections) |
+| Chapter 1: Introduction | ✅ Done | docs/CHAPTER_1_INTRODUCTION.md (~2,100 words, 7 sections). Examiner critique complete (10/11 items). |
 | Chapter 2: Literature review | ✅ Done | docs/LITERATURE_REVIEW.md (~10,450 words, 48 references) |
-| Chapter 3: System design | ✅ Done | docs/CHAPTER_3_SYSTEM_DESIGN.md (~8,000 words, 13 sections, 8 tables) |
-| Chapter 4: Implementation | ✅ Done | docs/CHAPTER_4_IMPLEMENTATION.md (~6,100 words, 9 sections, 8 tables) |
-| Chapter 5: Evaluation | ✅ Done | docs/CHAPTER_5_EVALUATION.md (~5,000 words, 6 sections, 5 tables) |
-| Chapter 6: Discussion | ✅ Done | docs/CHAPTER_6_DISCUSSION.md (~5,100 words, 6 sections) |
-| Chapter 7: Conclusion | ✅ Done | docs/CHAPTER_7_CONCLUSION.md (~2,150 words, 4 sections) |
+| Chapter 3: System design | ✅ Done | docs/CHAPTER_3_SYSTEM_DESIGN.md (~8,000 words, 13 sections, 8 tables). Examiner critique complete (10/11 items). |
+| Chapter 4: Implementation | ✅ Done | docs/CHAPTER_4_IMPLEMENTATION.md (~6,100 words, 9 sections, 8 tables). Examiner critique complete (7/7 items + code fix). |
+| Chapter 5: Evaluation | ✅ Done | docs/CHAPTER_5_EVALUATION.md (~5,000 words, 6 sections, 5 tables). Examiner critique complete (7/7 items). |
+| Chapter 6: Discussion | ✅ Done | docs/CHAPTER_6_DISCUSSION.md (~5,100 words, 6 sections). Examiner critique complete (6/6 items). |
+| Chapter 7: Conclusion | ✅ Done | docs/CHAPTER_7_CONCLUSION.md (~2,800 words, 4 sections). Examiner critique complete (3/3 items). |
 | Demo video and deployment | ⬜ Pending | Deliverables |
 
 ---
@@ -582,10 +582,18 @@ cd docs && pandoc THESIS_PROPOSAL.md -o THESIS_PROPOSAL.pdf --pdf-engine=tectoni
 
 **GitHub Repo**: https://github.com/jaimel4/Masters
 
-**Priority**: Phase 4 — All chapters drafted. Remaining: final review, demo video, deployment, offline PWA testing
+**Priority**: Phase 4 — **All chapters (1–7) examiner critiques complete.** Remaining user tasks: verify Dyers (2014), Wasserman (2009), 14 unconfirmed Ch2 references, and Table 5.5 "1,700+ hospitals" deployment numbers.
 
 **Remaining implementation tasks:**
 - Offline PWA testing on physical devices — noted as pending in Chapter 5 §5.5
+
+**Chapter 1 status:** 10 of 11 critique items resolved. Item #8 (verify Dyers 2014) is a user task. See docs/CHAPTER_1_CRITIQUE.md.
+**Chapter 2 status:** 19 of 20 automated critique items resolved. Item #14 (verify 14 references) is a user task. See docs/CHAPTER_2_CRITIQUE.md.
+**Chapter 3 status:** 10 of 11 critique items resolved. Item #5 (verify Wasserman 2009) is a user task. See docs/CHAPTER_3_CRITIQUE.md.
+**Chapter 4 status:** All 7 critique items resolved (including code bug fix). See docs/CHAPTER_4_CRITIQUE.md.
+**Chapter 5 status:** All 7 critique items resolved (including Ch3 cross-reference correction). See docs/CHAPTER_5_CRITIQUE.md.
+**Chapter 6 status:** All 6 critique items resolved (including factual error in utility model description). See docs/CHAPTER_6_CRITIQUE.md.
+**Chapter 7 status:** All 3 critique items resolved. See docs/CHAPTER_7_CRITIQUE.md.
 
 ### Session 34 — 2026-02-13 (Chapter 6: Discussion)
 - **Full chapter draft** (docs/CHAPTER_6_DISCUSSION.md): ~5,100 words across 6 sections
@@ -616,3 +624,166 @@ cd docs && pandoc THESIS_PROPOSAL.md -o THESIS_PROPOSAL.pdf --pdf-engine=tectoni
 - 1.6 Contributions: seven contributions listed
 - 1.7 Thesis Structure: chapter-by-chapter roadmap
 - **All 7 chapters now drafted** — thesis writing phase near completion
+
+### Session 37 — 2026-02-16 (Chapter 2 Examiner Critique & Reference Corrections)
+- **Produced full examiner-level critique** (docs/CHAPTER_2_CRITIQUE.md): 9 sections covering reference audit, AI detection flags, structural critique, critical engagement, missing coverage, language/style, line-by-line annotations, cross-reference checks
+- **20 action items** prioritised as must-fix (6), should-fix (8), recommended (6)
+- **Completed must-fix items 1–3** (reference corrections):
+  - **7 references corrected** with web-verified authorship/journal/year:
+    - Bladin → Tunkl et al. (2025), *Int J Stroke* 20(3):297–309
+    - Bouslama → Mallon et al. (2024), *SVN* 9(5):497–504
+    - Wasserman → van Niekerk et al. (2021), *BMJ Open* (same doi)
+    - Kharsa → van Zyl, B.C. et al. (2021), *BMC Health Services Research* 21(1):991
+    - Bronkhorst → Smit, S. et al. (2023), *SA Family Practice* 65(1):a5608
+    - Milne (2022) *Eur Stroke J* → Milne et al. (2017) *Stroke* 48(3):791–794
+    - Osei (2023) *PLOS ONE* → Osei & Mashamba-Thompson (2021) *Heliyon* 7(3)
+  - **3 missing references added**:
+    - TASTE: Parsons et al. (2024) *Lancet Neurology* 23(8):775–786
+    - ATTEST-2: Muir et al. (2024) *Lancet Neurology* 23(11):1087–1096
+    - German study: Lieschke et al. (2025) *Frontiers in Neurology* 16:1708262
+  - All in-text citations updated (replace_all), reference list entries corrected and re-alphabetised
+  - Unnamed "2025 German study" on line 111 now attributed to Lieschke et al. (2025)
+- **Critique document updated** with progress tracker at top; stale annotations corrected
+- **Completed must-fix items 4–6:**
+  - **Item 4**: New Section 2.8.5 "Evaluation Methodology for CDS Systems" (~450 words): Kawamoto (2005), Sim (2001), Meyes (2019), Briggs (2006); 4 new references
+  - **Item 5**: Section 2.1.6 restructured into thrombolysis/EVT paragraphs; Section 2.9.2 restructured into 3 thematic categories (infrastructure, validation, integration)
+  - **Item 6**: Chapter opening rewritten from template to direct 5-domain argument
+- **Completed should-fix items 7–13:**
+  - **Item 7**: TAM, UTAUT, RE-AIM discussed in Section 2.3.6; Davis (1989), Venkatesh (2003), Glasgow (1999) added
+  - **Item 8**: Table 2.1 (8 EVT RCTs) in Section 2.1.4; Table 2.2 (4 prehospital scales) in Section 2.4.2
+  - **Item 9**: Critical analysis added to HERMES (NNT generalisability), RACE (specificity in SA EMS), DeepBleed (sensitivity = clinical safety), Brainomix (23% error rate)
+  - **Item 10**: Tenecteplase dosing debate (0.25 vs 0.40 mg/kg) in 2.1.3; ASPECTS limitations (inter-rater reliability, posterior insensitivity) before 2.1.6
+  - **Item 11**: Section 2.9.1 rewritten as synthesis of three converging evidence lines with explicit thesis tension
+  - **Item 12**: New Section 2.8.6 on ethical considerations (algorithmic bias, equity, consent, liability, transparency)
+  - **Item 13**: POPIA paragraph added to Section 2.8.3 (special personal information, Section 26)
+- **Completed recommended items 15–20:**
+  - **Item 15**: EVT sections condensed (trial prose → table reference); interoperability and domain adaptation expanded 2.6/2.7
+  - **Item 16**: First-person voice added in 3 places ("I adopt", "I propose", "my implementation")
+  - **Item 17**: Cost-effectiveness paragraph in 2.5.4; HL7 FHIR/DICOM interoperability in 2.6
+  - **Item 18**: Domain adaptation literature (fine-tuning, adversarial, test-time adaptation) in Section 2.7.7
+  - **Item 19**: ASPECTS expanded as "Alberta Stroke Program Early CT Score" at first use
+  - **Item 20**: Brainomix and caching strategy paragraphs split
+- **Reference count**: ~60 (up from 48), 7 new references added (Kawamoto, Sim, Meyes, Briggs, Davis, Venkatesh, Glasgow)
+- **Only remaining item**: #14 — user to verify 14 unconfirmed references against original PDFs
+
+### Session 38 — 2026-02-17 (Chapter 1 Examiner Critique & Fixes)
+- **Produced examiner-level critique** (docs/CHAPTER_1_CRITIQUE.md): executive summary, progress tracker, reference audit, AI detection flags, cross-reference checks, structural assessment, line-by-line annotations
+- **11 action items** prioritised as must-fix (5), should-fix (3), recommended (3)
+- **Completed must-fix items 1–5:**
+  - **Items 1–3**: 3 stale references corrected (Wasserman→van Niekerk, Kharsa→van Zyl ×2, Bladin→Tunkl) — same corrections as Ch2
+  - **Item 4**: "six critical research gaps" → three thematic gap categories (matching Ch2 Section 2.9.2)
+  - **Item 5**: Section 1.7 Ch2 description updated to include evaluation methodology, ethical considerations, implementation science frameworks
+- **Completed should-fix items 6–7:**
+  - **Item 6**: "convergence of" AI phrase rephrased
+  - **Item 7**: First-person voice added in 2 places ("I present" in 1.3, "I developed" in 1.5)
+  - **Item 8**: Dyers (2014) flagged for user verification (same as Ch2 item #14)
+- **Completed recommended items 9–11:**
+  - **Item 9**: Ethics sentence added to Section 1.5 (algorithmic bias, equity, transparency)
+  - **Item 10**: POPIA mentioned in Section 1.5 (compliance not triggered but architectural provisions noted)
+  - **Item 11**: Section 1.1 dense paragraph split into two (evidence base + guideline evolution)
+- **Cross-chapter stale reference cleanup**: Fixed Bladin→Tunkl in Ch3 (×2) and Kharsa→van Zyl in Ch6 (×3)
+- **Verification**: Grep confirmed no remaining stale Wasserman/Kharsa/Bladin references in any chapter file
+- **Only remaining item**: #8 — user to verify Dyers (2014) against original PDF
+
+### Session 38 continued — 2026-02-17 (Chapter 3 Examiner Critique & Fixes)
+- **Produced examiner-level critique** (docs/CHAPTER_3_CRITIQUE.md): executive summary, progress tracker, reference audit, numerical verification of Table 3.4, internal consistency checks, cross-reference checks, structural assessment, line-by-line annotations
+- **11 action items** prioritised as must-fix (4), should-fix (4), recommended (3)
+- **Completed must-fix items 1–4:**
+  - **Item 1**: Bryer et al. (2010) → Bryer et al. (2011) — year inconsistency with Ch1/Ch2
+  - **Item 2**: Table 3.4 corrected — 3 cells showed "Treat and transfer" but post-transfer benefit was below 0.10 threshold per the formula in §3.6.1. Verified against transfer engine code. Caption expanded with calculation explanation.
+  - **Item 3**: "three time components" → "four" in Section 3.6.2
+  - **Item 4**: Section 3.8.3 rewritten to distinguish integrated 2026 updates (ASPECTS 3+, tenecteplase) from those documented for future work (basilar EVT, extended thrombolysis)
+- **Completed should-fix items 6–8:**
+  - **Item 5**: Wasserman et al. (2009) flagged for user verification (not in Ch2 reference list; claims attributed to different sources in Ch1)
+  - **Item 6**: First-person voice added in 2 places ("I derived" in 3.1, "In my design" in 3.13)
+  - **Item 7**: "Powers et al., 2019" → "AHA/ASA, 2019" for consistency with other chapters
+  - **Item 8**: New Section 3.12.3 on ethical and data protection considerations (algorithmic bias, specialist override rationale, POPIA awareness)
+- **Completed recommended items 9–11:**
+  - **Item 9**: Chapter opening road-map sentence split into grouped shorter sentences
+  - **Item 10**: Table 3.4 caption expanded with calculation formula and worked example
+  - **Item 11**: "near-complete absence" not actually present in Ch3 (uses "near-zero" instead — no change needed)
+- **Note**: "Powers et al., 2019" remains in Ch5 and Ch6 — to be addressed in future chapter critiques
+- **Only remaining item**: #5 — user to verify Wasserman et al. (2009) against original PDF
+
+### Session 38 continued — 2026-02-17 (Chapter 4 Examiner Critique & Fixes)
+- **Produced examiner-level critique** (docs/CHAPTER_4_CRITIQUE.md): executive summary, progress tracker, **full formula verification** (all tPA/EVT/bridging formulas checked against engine.py), code bug identification, cross-reference checks, structural assessment, line-by-line annotations
+- **7 action items** prioritised as must-fix (1), should-fix (4), recommended (2)
+- **Formula verification**: All benefit calculation formulas in Section 4.3.3 verified against `src/stroke_engine/decision/engine.py` — all match exactly
+- **Completed must-fix item 1:**
+  - **Code bug fixed**: `_check_time_criticality` in engine.py had unreachable `elif time_since_onset > 240` branch (caught by preceding `if > 180`). Reversed condition order. All 354 tests pass.
+- **Completed should-fix items 2–5:**
+  - **Item 2**: First-person voice added in 2 places ("I made" in 4.1, "In my implementation" in 4.9)
+  - **Item 3**: Table 4.3 — three "Clinical calibration" / "Safety calibration" entries relabelled as "Modelling assumption" with † markers and explanatory footnote
+  - **Item 4**: Road-map sentence split into grouped shorter sentences
+  - **Item 5**: CI version gap acknowledged — development on 3.14, CI targets 3.11/3.12, no 3.14-specific features used
+- **Completed recommended items 6–7:**
+  - **Item 6**: Testing section linked to Ch3 Section 3.12 safety controls (confidence scoring, specialist override, input validation, ICH early-exit)
+  - **Item 7**: PyPA (2024) noted for thesis reference list expansion (minor, not chapter-level)
+- **All 7 automated items resolved. No remaining user tasks for Ch4.**
+
+### Session 38 continued — 2026-02-17 (Chapter 5 Examiner Critique & Fixes)
+- **Produced examiner-level critique** (docs/CHAPTER_5_CRITIQUE.md): executive summary, **full numerical verification** (transfer sensitivity values, triage diagnostic metrics, percentage-preserved calculations), cross-reference checks (found Ch3 error), structural assessment, line-by-line annotations
+- **7 action items** prioritised as must-fix (3), should-fix (2), recommended (2)
+- **Numerical verification**: All transfer sensitivity values (0.123, 0.106, 0.099, 0.028) and triage diagnostic metrics (sensitivity 0.75, specificity 0.47, PPV 0.55, NPV 0.69, accuracy 0.60) verified against formulas. All correct.
+- **Completed must-fix items 1–3:**
+  - **Item 1**: **Critical cross-reference fix** — Ch3 Section 3.8.3 (my earlier revision) incorrectly claimed ASPECTS 3+ was "already integrated." Verified config (`aspects_min: 6`) and code (`get_threshold("evt_eligibility", "aspects_min")`). Ch5 Section 5.3.6 was correct all along. Fixed Ch3 to state ASPECTS 6 is used, ASPECTS 3 is documented for future integration.
+  - **Item 2**: "Powers et al., 2019" → "AHA/ASA, 2019" (last remaining chapter instance besides Ch6)
+  - **Item 3**: "SA guidelines from 2010" → "2011" in Table 5.5 (same Bryer year error)
+- **Completed should-fix items 4–5:**
+  - **Item 4**: First-person voice added in 2 places ("I constructed" in 5.1.1, "I conceived" in 5.6.4)
+  - **Item 5**: Opening sentence rephrased — Section 5.5 now framed as "planned methodology" rather than completed assessment
+- **Completed recommended items 6–7:**
+  - **Item 6**: Construct validity note added to Section 5.1.1 — acknowledges synthetic-only limitation and distinguishes internal from external validity
+  - **Item 7**: Table 5.5 "1,700+ hospitals" flagged for user verification (same number for both Brainomix and Viz.ai)
+- **"Powers et al., 2019" now only remains in Ch6** — to be addressed in Ch6 critique
+- **All 7 automated items resolved.** One minor user verification task (Table 5.5 deployment numbers).
+
+### Session 38 continued — 2026-02-17 (Chapter 6 Examiner Critique & Fixes)
+- **Produced examiner-level critique** (docs/CHAPTER_6_CRITIQUE.md): executive summary, reference audit, **factual error identification** in utility model constants, cross-reference checks, structural assessment, line-by-line annotations
+- **6 action items** prioritised as must-fix (3), should-fix (2), recommended (1)
+- **Completed must-fix items 1–3:**
+  - **Item 1**: Last remaining "Kharsa et al. (2021)" (different citation format — period-parenthetical — missed by earlier replace_all) → "van Zyl et al. (2021)"
+  - **Item 2**: Last "Powers et al., 2019" instances → "AHA/ASA, 2019". All chapter files now harmonised.
+  - **Item 3**: **Significant factual error corrected** in Section 6.5.2 — "baseline EVT benefit of 0.35 (HERMES NNT 2.6)" was actually tPA benefit from Emberson et al.; "tPA benefit of 0.062 (ECASS III)" was actually SICH base rate from Wahlgren et al. Both parameter labels and evidence attributions were wrong. Corrected to include tPA 0.35 (Emberson), EVT 0.46 (HERMES/Goyal), SICH 0.062 (Wahlgren/SITS-MOST).
+- **Completed should-fix items 4–5:**
+  - **Item 4**: First-person voice added in 2 places ("I argue" in 6.3.1, "I have interpreted" in 6.6)
+  - **Item 5**: Ethics paragraph added to Section 6.5.5 — links to Ch3 Section 3.12.3, notes untested algorithmic bias, mentions design mitigations
+- **Cross-chapter verification**: Grep confirmed zero remaining "Kharsa" or "Powers et al., 2019" in any chapter body file. All instances now only in critique documents (expected).
+- **All 6 automated items resolved. No remaining user tasks for Ch6.**
+
+### Session 38 continued — 2026-02-17 (Chapter 7 Examiner Critique & Fixes)
+- **Produced examiner-level critique** (docs/CHAPTER_7_CRITIQUE.md): executive summary, reference audit (all clean), contribution and RQ cross-reference verification, numerical consistency check, structural assessment, line-by-line annotations
+- **3 action items** prioritised as must-fix (1), should-fix (2)
+- **Lightest critique of all chapters** — no stale references, no numerical errors, contributions and RQs match Ch1 exactly
+- **Completed must-fix item 1:**
+  - "encodes current AHA/ASA 2019 and 2026 guideline criteria" → qualified to "AHA/ASA 2019 guideline criteria, with selected elements of the 2026 update documented for future integration" — matches corrections in Ch3 and Ch5
+- **Completed should-fix items 2–3:**
+  - **Item 2**: First-person voice added in 2 places ("I presented" in 7.1, "I have presented" in 7.4)
+  - **Item 3**: New "Ethical and equity evaluation" paragraph added to Section 7.3 future work — algorithmic bias, equity across facility tiers, degraded-input quality parity. Updated count from "Five directions" to "Six directions."
+- **All 3 items resolved. No remaining user tasks for Ch7.**
+
+---
+
+### Examiner Critique Summary — All Chapters Complete
+
+| Chapter | Critique File | Items | Resolved | User Tasks |
+|---------|--------------|:-----:|:--------:|:-----------|
+| Ch1 Introduction | CHAPTER_1_CRITIQUE.md | 11 | 10 | Verify Dyers (2014) |
+| Ch2 Literature Review | CHAPTER_2_CRITIQUE.md | 20 | 19 | Verify 14 references |
+| Ch3 System Design | CHAPTER_3_CRITIQUE.md | 11 | 10 | Verify Wasserman (2009) |
+| Ch4 Implementation | CHAPTER_4_CRITIQUE.md | 7 | 7 | — |
+| Ch5 Evaluation | CHAPTER_5_CRITIQUE.md | 7 | 7 | Verify Table 5.5 numbers |
+| Ch6 Discussion | CHAPTER_6_CRITIQUE.md | 6 | 6 | — |
+| Ch7 Conclusion | CHAPTER_7_CRITIQUE.md | 3 | 3 | — |
+| **Total** | | **65** | **62** | **3 user verification tasks** |
+
+**Key fixes applied across all chapters:**
+- 12 stale reference corrections (Wasserman, Kharsa, Bladin, Powers, Bryer year)
+- 1 code bug fixed (dead elif in _check_time_criticality)
+- 3 incorrect Table 3.4 cells corrected (verified against code)
+- 1 factual error corrected (Ch6 utility model constants)
+- 1 Ch3 cross-reference error corrected (ASPECTS integration overstatement)
+- 14 first-person voice insertions across all 7 chapters
+- Ethics/POPIA mentions added to Ch1, Ch3, Ch5, Ch6, Ch7
+- All benefit formulas verified against source code (Ch4)
+- All sensitivity analysis numbers verified against formulas (Ch5)
