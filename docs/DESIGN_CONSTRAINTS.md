@@ -22,14 +22,14 @@
 |-----------|--------|--------|
 | EVT benefit decays with time; NNT 2.6 at optimal, diminishes to 7.3 h | HERMES (Goyal et al., 2016); Saver et al., 2016 | Transfer benefit curve must model time decay |
 | Drip-and-ship preferred when PSC is close, CSC is distant | Holodinsky et al., 2018 | Distance-dependent routing logic |
-| SA transfer times 2–8+ hours by road ambulance | Global Health Now, 2022; Joubert et al., 2023 | Must model very long transfers; may recommend against transfer |
+| SA transfer times 2–8+ hours by road ambulance | O'Meara, 2024 | Must model very long transfers; may recommend against transfer |
 | Transfer threshold: ~3 h beyond which EVT benefit may be negligible | HERMES time analysis | Configurable cutoff parameter |
 
 ### 1.3 Prehospital Triage
 | Constraint | Source | Impact |
 |-----------|--------|--------|
-| RACE: AUROC 0.81, cutoff ≥ 5 for LVO (sens 0.85, spec 0.68) | Perez de la Ossa et al., 2014; Kerkhoff & Daems, 2024 | Primary triage scale, 0–9 range |
-| LAMS: AUROC 0.80, cutoff ≥ 4 (sens 0.65–0.81, spec 0.83–0.89) | Nazliel et al., 2008; Gheshlaghi et al., 2023 | Secondary scale, 0–5 range |
+| RACE: AUROC 0.83, cutoff ≥ 5 for LVO (sens 0.85, spec 0.68) | Perez de la Ossa et al., 2014; Duvekot et al., 2021 | Primary triage scale, 0–9 range |
+| LAMS: AUROC 0.79, cutoff ≥ 4 (sens 0.65–0.81, spec 0.83–0.89) | Nazliel et al., 2008; Duvekot et al., 2021 | Secondary scale, 0–5 range |
 | FAST: high sensitivity for any stroke, poor LVO discrimination | Literature consensus | Screening tool only, not for routing decisions |
 | No scale validated in African/LMIC settings | Literature gap | Must acknowledge; treat scores as advisory |
 | Scales underperform for mild/moderate deficits | Duvekot et al., 2023 | Engine should flag low-confidence triage for moderate scores |

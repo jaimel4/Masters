@@ -20,7 +20,7 @@ Approximately 75,000 South Africans experience a stroke each year (van Niekerk e
 
 ### 1.2.2 Treatment Access
 
-The most striking feature of South African stroke care is the near-complete absence of acute reperfusion therapy. In a study of 232 consecutive stroke patients at a Johannesburg tertiary hospital, 0% received intravenous thrombolysis (Dyers et al., 2014). Of these patients, 81.3% presented beyond the 4.5-hour treatment window, with a median onset-to-arrival time of 33 hours. At a district hospital in the Western Cape, 80% of stroke patients presented late, with a median onset-to-arrival time of 24 hours (Joubert et al., 2023). Pre-hospital delay — driven by low community awareness, lack of emergency transport, and complex referral pathways — was identified as the primary limiting factor.
+The most striking feature of South African stroke care is the near-complete absence of acute reperfusion therapy. In a retrospective review of 232 consecutive stroke patients at a Johannesburg tertiary hospital, 0% received intravenous thrombolysis (Khalema, Goldstein and Lucas, 2018). Of these patients, 81.3% presented beyond the 4.5-hour treatment window, with a median onset-to-arrival time of 33 hours. At a district hospital in the Western Cape, 80% of stroke patients presented late, with a median onset-to-arrival time of 24 hours (O'Meara, 2024). Pre-hospital delay — driven by low community awareness, lack of emergency transport, and complex referral pathways — was identified as the primary limiting factor.
 
 ### 1.2.3 Structural Barriers
 
@@ -30,7 +30,7 @@ The distribution of imaging equipment reinforces the urban-rural divide. Metropo
 
 No telestroke network operates in South Africa. A global analysis identified 254 telestroke networks across 67 countries, but South Africa is not among them (Tunkl et al., 2025). The most recent South African stroke guideline was published in 2010 (Bryer et al., 2011), predating the entire EVT evidence base, the extended-window trials, the tenecteplase trials, and the 2026 AHA/ASA guideline update. This 15-year guideline gap means that clinicians at district hospitals — who may encounter stroke infrequently and lack specialist training — must navigate modern acute stroke care without a current national clinical framework.
 
-Inter-hospital transfers by road ambulance range from approximately 30 minutes in urban settings to over 8 hours in remote rural areas (Joubert et al., 2023). Ambulance services operate under severe resource constraints, competing with trauma, obstetric, and other medical emergencies. For many patients, the transfer time to a thrombectomy-capable centre exceeds the window in which EVT provides meaningful benefit.
+Inter-hospital transfers by road ambulance range from approximately 30 minutes in urban settings to over 8 hours in remote rural areas (O'Meara, 2024). Ambulance services operate under severe resource constraints, competing with trauma, obstetric, and other medical emergencies. For many patients, the transfer time to a thrombectomy-capable centre exceeds the window in which EVT provides meaningful benefit.
 
 ### 1.2.4 The Opportunity
 

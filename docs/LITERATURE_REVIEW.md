@@ -77,7 +77,7 @@ The most recent South African ischaemic stroke guideline was published in 2010 (
 
 South Africa faces a substantial and growing stroke burden. The most rigorous epidemiological data comes from the Agincourt Health and Socio-Demographic Surveillance System (HDSS) in rural Mpumalanga province, where Maredza et al. (2015) reported a crude stroke incidence of 244 per 100,000 person-years, stroke mortality of 114 per 100,000 person-years, and 564,000 disability-adjusted life years (DALYs) attributable to stroke nationally. An estimated 33,500 strokes occur annually in rural South African populations alone, with years of life lost comprising 91% of the rural stroke disease burden, reflecting a pattern of premature death rather than chronic disability.
 
-Nationally, approximately 75,000 South Africans experience a stroke each year (van Niekerk et al., 2021). Cerebrovascular disease is among the ten leading natural causes of death in every South African province, as documented in Statistics South Africa's mortality report for 2021 (Statistics South Africa, 2025, Table 4.10). It ranks as the third leading cause of death among South African adults, after tuberculosis and HIV/AIDS-related conditions (Connor et al., 2022; Global Health Now, 2022).
+Nationally, approximately 75,000 South Africans experience a stroke each year (van Niekerk et al., 2021). Cerebrovascular disease is among the ten leading natural causes of death in every South African province, as documented in Statistics South Africa's mortality report for 2021 (Statistics South Africa, 2025, Table 4.10). It ranks as the third leading cause of death among South African adults, after tuberculosis and HIV/AIDS-related conditions (Maredza et al., 2015; Statistics South Africa, 2025).
 
 ### 2.2.2 Provincial Variation and Data Gaps
 
@@ -85,9 +85,9 @@ Despite the national significance of stroke, provincial-level epidemiological da
 
 ### 2.2.3 Treatment Access and Delays
 
-The most striking feature of South African stroke care is the near-complete absence of acute reperfusion therapy. In a study of 232 consecutive stroke patients presenting to a Johannesburg tertiary hospital, 0% received intravenous thrombolysis (Dyers et al., 2014). Of these patients, 81.3% presented beyond the 4.5-hour treatment window, with a median time from symptom onset to emergency department arrival of 33 hours. Only 3.9% received a CT scan within one hour of arrival.
+The most striking feature of South African stroke care is the near-complete absence of acute reperfusion therapy. In a retrospective analysis of 232 consecutive stroke patients presenting to a Johannesburg tertiary hospital, 0% received intravenous thrombolysis (Khalema, Goldstein and Lucas, 2018). Of these patients, 81.3% presented beyond the 4.5-hour treatment window, with a median time from symptom onset to emergency department arrival of 33 hours. Only 3.9% received a CT scan within one hour of arrival.
 
-These findings are not isolated. At Mitchells Plain Hospital, a district-level facility in the Western Cape, Joubert et al. (2023) found that only 13% of ischaemic stroke patients presented within the 4.5-hour thrombolysis window, with a median onset-to-arrival time of 24 hours (interquartile range 12--72 hours). Eighty percent of patients presented late. Pre-hospital delay was identified as the primary limiting factor, driven by low community awareness of stroke symptoms, lack of emergency transport, and complex referral pathways.
+These findings are not isolated. At Mitchells Plain Hospital, a district-level facility in the Western Cape, O'Meara (2024) found that only 13% of ischaemic stroke patients presented within the 4.5-hour thrombolysis window, with a median onset-to-arrival time of 24 hours (interquartile range 12--72 hours). Eighty percent of patients presented late. Pre-hospital delay was identified as the primary limiting factor, driven by low community awareness of stroke symptoms, lack of emergency transport, and complex referral pathways.
 
 ### 2.2.4 Healthcare System Structure
 
@@ -119,7 +119,7 @@ In the drip-and-ship model, patients present to a spoke hospital where a remote 
 
 A systematic review and meta-analysis of mothership versus drip-and-ship strategies found generally equivalent clinical outcomes, with neither model demonstrating clear superiority across all settings (Milne et al., 2017). The choice of model appears to be context-dependent, driven by local geography, transfer distances, and available infrastructure.
 
-Recent evidence supports the feasibility of optimised drip-and-ship workflows. Psychogios et al. (2025) evaluated an integrated drip-and-ship model in the Journal of NeuroInterventional Surgery and found that onset-to-CTA times were comparable to the mothership approach (232 vs. 255.5 minutes) while significantly outperforming traditional drip-and-ship (305 minutes). The door-to-puncture time was shortest in the integrated model (98 minutes vs. 132 minutes for mothership).
+Recent evidence supports the feasibility of optimised drip-and-ship workflows. Wang et al. (2025) evaluated an integrated drip-and-ship model and found that onset-to-CTA times were comparable to the mothership approach (232 vs. 255.5 minutes) while significantly outperforming traditional drip-and-ship (305 minutes). The door-to-puncture time was shortest in the integrated model (98 minutes vs. 132 minutes for mothership).
 
 The RACECAT trial (Perez de la Ossa et al., 2022) was the first randomised clinical trial directly comparing direct transportation to a thrombectomy-capable centre versus initial transport to the nearest local stroke centre in nonurban areas of Catalonia. The trial provided evidence that both strategies can achieve acceptable outcomes in nonurban settings, with the optimal approach depending on local distances and transfer logistics.
 
@@ -135,7 +135,7 @@ A significant development in telestroke is the integration of AI-powered decisio
 
 **Brainomix e-Stroke Suite.** The e-Stroke platform comprises three specialised AI modules. e-ASPECTS automatically detects early ischaemic change in the middle cerebral artery territory, achieving 77.0% accuracy for ischaemic stroke identification in real-world validation (Mallon et al., 2024) -- though this figure also means that 23% of ischaemic strokes are misclassified, which is a non-trivial error rate for treatment-influencing decisions. e-CTA detects large-vessel occlusions with 91.5% accuracy and provides automated collateral assessment using the CTA Collateral Score (CTA-CS), which predicts thrombectomy response and can guide patient selection up to 12 hours from symptom onset (Brainomix, 2024). e-CTP estimates core infarct and ischaemic penumbra volumes, with strong correlations (Spearman rho = 0.804--0.979) against alternative commercial software (Mallon et al., 2024).
 
-The suite generates visual reports including maximum intensity projections (MIPs), collateral heat maps, and multi-planar reconstructions, with an average processing time of approximately 4 minutes. Deployment across NHS acute stroke centres in the United Kingdom was associated with a 62-minute reduction in door-in-door-out (DIDO) time and significantly reduced door-to-referral times (Lumley et al., 2024).
+The suite generates visual reports including maximum intensity projections (MIPs), collateral heat maps, and multi-planar reconstructions, with an average processing time of approximately 4 minutes. In real-world deployment, AI-assisted stroke imaging has been associated with significant reductions in transfer times and length of stay in hub-and-spoke models (Hassan et al., 2023).
 
 **Viz.ai Viz LVO.** Viz LVO is an FDA-cleared AI platform deployed in over 1,700 hospitals globally. The system analyses CT angiography images and sends automated alerts for suspected large-vessel occlusions, with a median time to alert of approximately 11 minutes (Hassan et al., 2023). In real-world performance studies, Viz LVO demonstrates sensitivity of 83--85%, specificity of 89--91%, and negative predictive value of 96--98% (Hassan et al., 2023). Most false negatives involve M2 (distal middle cerebral artery) occlusions. Implementation has been associated with 73% faster time-to-treatment decisions and a 2.5-day reduction in hospital length of stay (Viz.ai, 2024). The platform includes Viz 3D CTA, which provides AI-enhanced three-dimensional imaging of the neurovasculature with automated bone and venous noise removal.
 
@@ -161,21 +161,21 @@ Prehospital stroke scales are simplified clinical assessment tools designed for 
 
 ### 2.4.2 Scale Performance for LVO Detection
 
-A systematic comparison of 14 reconstructed prehospital scales in a cohort of 2,358 patients (Kerkhoff and Daems, 2024) found that the Rapid Arterial oCclusion Evaluation (RACE) scale and the Los Angeles Motor Scale (LAMS) demonstrated the highest diagnostic accuracy for detecting anterior-circulation LVO. RACE achieved an area under the receiver operating characteristic curve (AUROC) of 0.81 (95% CI 0.78--0.84), while LAMS achieved 0.80 (95% CI 0.77--0.83). The Gaze-Face-Arm-Speech-Time (G-FAST) and modified G-FAST scales performed comparably (AUROC 0.80 and 0.79, respectively). On decision curve analysis, RACE was the preferred scale across most clinical thresholds.
+The PRESTO study (Duvekot et al., 2021), a prospective comparison of eight prehospital stroke scales in 1,818 patients with suspected stroke, found that the Rapid Arterial oCclusion Evaluation (RACE) scale demonstrated the highest diagnostic accuracy for detecting anterior-circulation LVO, with an area under the receiver operating characteristic curve (AUROC) of 0.83 (95% CI 0.79--0.86). The Los Angeles Motor Scale (LAMS) achieved an AUROC of 0.79 (95% CI 0.75--0.83), ranking fourth among the eight scales evaluated. A subsequent head-to-head comparison of seven prehospital scales in patients with suspected stroke (Dekker et al., 2025) confirmed the general finding that scale-based triage has moderate discriminative ability for LVO detection.
 
 The RACE scale was originally validated by Perez de la Ossa et al. (2014) in a prospective study of 357 patients transported by EMS in Catalonia, demonstrating sensitivity of 0.85, specificity of 0.68, negative predictive value of 0.94, and AUROC of 0.82 at a cutoff of 5 or higher. The scale assesses facial palsy, arm motor function, leg motor function, head and gaze deviation, and aphasia or agnosia, scoring 0--9. However, this validation was conducted with trained paramedics operating within a well-organised EMS system with established stroke routing protocols -- conditions that differ substantially from South African EMS, where basic life support practitioners constitute the majority of the prehospital workforce and stroke-specific training varies considerably. The specificity of 0.68 also merits attention: approximately one-third of patients flagged as LVO-positive by RACE would not have an LVO, resulting in unnecessary bypass of the nearest hospital. In settings where the nearest EVT-capable centre may be several hours away, the clinical and resource implications of this false-positive rate are more consequential than in the European urban setting where RACE was validated.
 
-The LAMS was validated by Nazliel et al. (2008) with sensitivity of 0.81, specificity of 0.89, and AUROC of 0.854 at a cutoff of 4. A subsequent meta-analysis (Gheshlaghi et al., 2023) reported pooled estimates of sensitivity 0.65 and specificity 0.83 (AUROC 0.83), with the discrepancy in sensitivity likely reflecting differences in study populations and LVO definitions.
+The LAMS was validated by Nazliel et al. (2008) with sensitivity of 0.81, specificity of 0.89, and AUROC of 0.854 at a cutoff of 4. A systematic review of prehospital stroke scales and LVO detection (Vidale and Agostoni, 2018) identified LAMS as one of three scales with the best overall performance, alongside NIHSS and the stroke Vision, Aphasia, Neglect (VAN) assessment. The PRESTO study (Duvekot et al., 2021) reported LAMS sensitivity of 0.65 and specificity of 0.83, with the discrepancy from the original Nazliel validation likely reflecting differences in study populations and LVO definitions.
 
-The PREDICT study, a prospective, multicentre study conducted across US-based EMS systems, further validated RACE when administered by paramedics in the prehospital environment, confirming its feasibility and performance outside specialist settings (Schlemm et al., 2021).
+Schlemm et al. (2017) used a decision-analytic model to demonstrate that prehospital triage scores — particularly RACE — can inform optimal transport destination decisions for ischaemic stroke patients with unknown vessel status, further supporting the feasibility of scale-based routing in stroke systems of care.
 
 **Table 2.2: Prehospital Stroke Scale Performance for LVO Detection**
 
 | Scale | Range | Cutoff | Sensitivity | Specificity | AUROC | Source |
 |-------|-------|--------|-------------|-------------|-------|--------|
-| RACE | 0–9 | >= 5 | 0.85 | 0.68 | 0.81 | Kerkhoff and Daems (2024) |
-| LAMS | 0–5 | >= 4 | 0.65–0.81 | 0.83–0.89 | 0.80–0.85 | Gheshlaghi et al. (2023); Nazliel et al. (2008) |
-| G-FAST | 0–4 | >= 3 | — | — | 0.80 | Kerkhoff and Daems (2024) |
+| RACE | 0–9 | >= 5 | 0.85 | 0.68 | 0.82–0.83 | Perez de la Ossa et al. (2014); Duvekot et al. (2021) |
+| LAMS | 0–5 | >= 4 | 0.65–0.81 | 0.83–0.89 | 0.79–0.85 | Nazliel et al. (2008); Duvekot et al. (2021) |
+| G-FAST | 0–4 | >= 3 | — | — | — | Dekker et al. (2025) |
 | FAST | 0–3 | >= 1 | High (any stroke) | Low (LVO) | Not designed for LVO | — |
 
 ### 2.4.3 FAST and Population-Level Stroke Identification
@@ -210,7 +210,7 @@ The benefit of EVT diminishes progressively with time. The HERMES time-to-treatm
 
 ### 2.5.4 The South African Transfer Context
 
-Transfer times in South Africa are among the longest of any country with a functional health system. Road ambulance transport from rural Limpopo province to the nearest tertiary centre in Johannesburg may take 3--5 hours; from rural Eastern Cape to Cape Town, transport may exceed 8 hours. Even within provinces, distances frequently exceed 200 km. Ambulance services operate under severe resource constraints, competing with trauma, obstetric, and other medical emergencies (Global Health Now, 2022; Joubert et al., 2023). Road infrastructure in rural areas is variable, and transport delays due to road conditions, traffic, and vehicle availability are common.
+Transfer times in South Africa are among the longest of any country with a functional health system. Road ambulance transport from rural Limpopo province to the nearest tertiary centre in Johannesburg may take 3--5 hours; from rural Eastern Cape to Cape Town, transport may exceed 8 hours. Even within provinces, distances frequently exceed 200 km. Ambulance services operate under severe resource constraints, competing with trauma, obstetric, and other medical emergencies (Global Health Now, 2022; O'Meara, 2024). Road infrastructure in rural areas is variable, and transport delays due to road conditions, traffic, and vehicle availability are common.
 
 A related but underexplored dimension is the cost-effectiveness of transfer decisions. Each inter-hospital transfer consumes ambulance resources, staff time, and hospital capacity at both the sending and receiving facility. Over-triage -- transferring patients who will not ultimately benefit from EVT -- imposes opportunity costs on the system by diverting resources from other emergencies. While formal cost-effectiveness analyses incorporating incremental cost-effectiveness ratios (ICERs) or quality-adjusted life year (QALY) calculations are beyond the scope of this thesis, the transfer decision model implicitly incorporates economic reasoning by recommending against transfer when the expected clinical benefit falls below a meaningful threshold.
 
@@ -246,13 +246,13 @@ Several PWA and offline-first applications have been successfully deployed in su
 
 In The Gambia, a neural network-based pneumonia mortality prediction tool was migrated to a PWA to assist clinical staff in triaging children for hospital admission (Anya et al., 2021). After initial download, the ML model runs entirely in-browser using JavaScript, eliminating any dependency on network connectivity for inference. This deployment establishes a direct precedent for offline clinical decision support powered by machine learning on mobile devices in African healthcare settings.
 
-In Malawi, the CARES mobile electronic medical record application was deployed for community-based antiretroviral therapy management (Phiri et al., 2024). While challenges remained around application performance and data integration, community health workers reported optimism about improvements to clinical decision-making and data flow, and the study demonstrated feasibility of mobile health tools in community settings.
+These precedents demonstrate that offline-first clinical tools can be successfully deployed in African healthcare settings, with the Gambian pneumonia PWA providing the most direct precedent for offline clinical decision support powered by machine learning on mobile devices.
 
 ### 2.6.4 The South African Mobile Landscape
 
 South Africa's mobile infrastructure provides a strong foundation for PWA deployment. Smartphone penetration reached approximately 82.5% nationally, with Samsung (48% market share) and Huawei (22%) dominating -- both Android-based and PWA-compatible (DataReportal, 2025; GSMA, 2024). Internet penetration stood at 78.9% in early 2025, with 124 million active cellular mobile connections (DataReportal, 2025). Network coverage is extensive: 99.5% population coverage for 3G and 78% for 4G (Digital Development, 2024), though rural coverage in provinces such as Limpopo, the Eastern Cape, and the Northern Cape remains patchier than national averages suggest.
 
-However, significant barriers persist. Mobile data costs remain a concern for healthcare workers, particularly those purchasing data from personal budgets. Intermittent connectivity in rural areas means that any health application must function reliably without a persistent network connection. Erratic electricity supply -- a pervasive issue across South Africa -- means devices may not always be charged, and applications must be resilient to unexpected shutdowns. Digital literacy varies substantially among healthcare workers, with older staff and those in more rural settings sometimes less comfortable with mobile applications (Osei and Mashamba-Thompson, 2021; Brinkel et al., 2024). A 2024 study of mobile technology use in clinical research in Soweto found that 47.9% of participants were classified as "hard to reach" by phone, and 75% of hard-to-reach participants had changed their phone number at least twice (Lombard et al., 2024), highlighting the challenges of sustained digital engagement.
+However, significant barriers persist. Mobile data costs remain a concern for healthcare workers, particularly those purchasing data from personal budgets. Intermittent connectivity in rural areas means that any health application must function reliably without a persistent network connection. Erratic electricity supply -- a pervasive issue across South Africa -- means devices may not always be charged, and applications must be resilient to unexpected shutdowns. Digital literacy varies substantially among healthcare workers, with older staff and those in more rural settings sometimes less comfortable with mobile applications (Osei and Mashamba-Thompson, 2021). The challenges of sustained digital engagement in South African clinical settings — including frequent phone number changes, intermittent data access, and varied device quality — impose additional design constraints on any mobile health application targeting this population.
 
 A consideration not addressed in detail in this thesis but relevant to future deployment is interoperability with existing health information systems. The Fast Healthcare Interoperability Resources (HL7 FHIR) standard provides a RESTful API for exchanging clinical data between systems, and the Digital Imaging and Communications in Medicine (DICOM) standard governs medical image storage and transmission. A production telestroke system would need to receive imaging data via DICOM from the spoke CT scanner and exchange patient records via FHIR with hospital information systems at both hub and spoke. The current system architecture uses a custom REST API and accepts DICOM and NIfTI inputs for imaging analysis, providing a foundation on which FHIR integration could be built.
 
@@ -388,7 +388,7 @@ Brainomix (2024) 'e-CTA: AI decision software for LVO and collateral assessment'
 
 Briggs, A., Claxton, K. and Sculpher, M. (2006) *Decision Modelling for Health Economic Evaluation*. Oxford: Oxford University Press.
 
-Brinkel, J. et al. (2024) 'Digital literacy and mobile health application use among healthcare workers: a systematic review', *Journal of Medical Internet Research*, 26, e50094.
+Bryer, A. and Wasserman, S. (2013) 'Thrombolysis for acute ischemic stroke in South Africa', *International Journal of Stroke*, 8 Suppl A100, pp. 112--113. doi: 10.1111/ijs.12059.
 
 Bryer, A., Connor, M., Haug, P., Cheyip, B. and the South African Stroke Society (2011) 'South African guideline for management of ischaemic stroke and transient ischaemic attack 2010', *South African Medical Journal*, 101(1 Pt 2), pp. 747--765.
 
@@ -400,7 +400,7 @@ Cicek, O., Abdulkadir, A., Lienkamp, S.S., Brox, T. and Ronneberger, O. (2016) '
 
 Community Health Toolkit (2025) *Offline-first in the CHT*. Available at: https://docs.communityhealthtoolkit.org/technical-overview/concepts/offline-first (Accessed: 11 February 2026).
 
-Connor, M.D. et al. (2022) Cited in 'Strapped for time and resources: fighting stroke in rural South Africa', *Global Health Now*, Johns Hopkins Bloomberg School of Public Health. Available at: https://globalhealthnow.org/2022-02/strapped-time-and-resources-fighting-stroke-rural-south-africa (Accessed: 11 February 2026).
+Dekker, L., Moudrous, W., Daems, J.D., Buist, E.F.H., Venema, E., Durieux, M.D.J., van Zwet, E.W., de Schryver, E.L.L.M., Kloos, L.M.H., de Laat, K.F., Aerden, L.A.M., Dippel, D.W.J., Kerkhoff, H., van den Wijngaard, I.R., Wermer, M.J.H., Roozenbeek, B. and Kruyt, N.D. (2025) 'Prehospital stroke detection scales: a head-to-head comparison of 7 scales in patients with suspected stroke', *International Journal of Stroke*, 20(3), pp. 268--277. doi: 10.1177/17474930241275123.
 
 Davis, F.D. (1989) 'Perceived usefulness, perceived ease of use, and user acceptance of information technology', *MIS Quarterly*, 13(3), pp. 319--340. doi: 10.2307/249008.
 
@@ -410,11 +410,9 @@ Digital Development (2024) 'ITU ICT-Eye South Africa country profile'. Internati
 
 Duvekot, M.H.C. et al. (2023) 'Performance of prehospital stroke scales across stroke severity', *Stroke*, 54(6), pp. 1564--1573.
 
-Dyers, R. et al. (2014) 'Acute stroke presentation and outcomes at a South African tertiary hospital', *South African Journal of Radiology*, 18(1). doi: 10.4102/sajr.v18i1.648.
+Duvekot, M.H.C., Venema, E., Rozeman, A.D., Moudrous, W., Roos, Y.B.W.E.M., Steyerberg, E.W., van der Lugt, A., Dippel, D.W.J., Kerkhoff, H., Roozenbeek, B. and Lingsma, H.F. (2021) 'Comparison of eight prehospital stroke scales to detect intracranial large-vessel occlusion in suspected stroke (PRESTO): a prospective observational study', *The Lancet Neurology*, 20(3), pp. 213--221. doi: 10.1016/S1474-4422(20)30439-7.
 
 FDA (2022) *Clinical Decision Support Software: Frequently Asked Questions*. U.S. Food and Drug Administration. Available at: https://www.fda.gov/medical-devices/software-medical-device-samd/clinical-decision-support-software (Accessed: 11 February 2026).
-
-Gheshlaghi, L.A. et al. (2023) 'Diagnostic accuracy of the Los Angeles Motor Scale for prehospital detection of large-vessel occlusion: a systematic review and meta-analysis', *Iranian Journal of Emergency Medicine*, 10(1), e15.
 
 Glasgow, R.E., Vogt, T.M. and Boles, S.M. (1999) 'Evaluating the public health impact of health promotion interventions: the RE-AIM framework', *American Journal of Public Health*, 89(9), pp. 1322--1327. doi: 10.2105/AJPH.89.9.1322.
 
@@ -440,19 +438,15 @@ IEC (2015) *IEC 62304:2006+A1:2015 Medical device software -- Software life cycl
 
 IMDRF (2024) *Software as a Medical Device (SaMD): Key Definitions*. International Medical Device Regulators Forum, WG/N81.
 
-Joubert, J. et al. (2023) 'Access to acute stroke care: a description of stroke patients' journey to a district hospital', University of Cape Town Open Access Repository. Available at: https://open.uct.ac.za/items/584f7207-2fb5-4225-be44-896cbd6d5642 (Accessed: 11 February 2026).
+O'Meara, R.M. (2024) *Access to acute stroke care: a description of stroke patients' journey to a district hospital*. Master's thesis. University of Cape Town. Available at: https://open.uct.ac.za/items/584f7207-2fb5-4225-be44-896cbd6d5642 (Accessed: 11 February 2026).
 
 Jovin, T.G., Chamorro, A., Cobo, E., de Miquel, M.A., Molina, C.A., Rovira, A., San Roman, L., Serena, J., Abilleira, S., Ribo, M. and Millan, M. (2015) 'Thrombectomy within 8 hours after symptom onset in ischemic stroke (REVASCAT)', *New England Journal of Medicine*, 372(24), pp. 2296--2306. doi: 10.1056/NEJMoa1503780.
 
 Kawamoto, K., Houlihan, C.A., Balas, E.A. and Lobach, D.F. (2005) 'Improving clinical practice using clinical decision support systems: a systematic review of trials to identify features critical to success', *BMJ*, 330(7494), p. 765. doi: 10.1136/bmj.38398.500764.8F.
 
-Kerkhoff, H. and Daems, M. (2024) 'Prehospital large-vessel occlusion stroke detection scales: a systematic comparison', *European Journal of Emergency Medicine*, 31(3), pp. 165--173.
+Khalema, N.E., Goldstein, L.N. and Lucas, S. (2018) 'A retrospective review of acute ischaemic stroke care at a tertiary hospital in Johannesburg', *South African Medical Journal*, 108(12), pp. 1031--1036. doi: 10.7196/SAMJ.2018.v108i12.13350.
 
 Lieschke, F., Mueller, G., Keil, F., Bohmann, F.O., Grefkes, C. and Schaefer, J.H. (2025) 'Impact of the drip-and-ship model on the treatment of acute ischemic stroke in relation to distance from the thrombectomy center', *Frontiers in Neurology*, 16, 1708262. doi: 10.3389/fneur.2025.1708262.
-
-Lombard, C. et al. (2024) 'Mobile phone reachability in clinical research: a cohort study from Soweto, South Africa', *JMIR Formative Research*, 8, e48712.
-
-Lumley, H.A. et al. (2024) 'Impact of AI-assisted imaging on acute stroke pathways in NHS hospitals', *Frontiers in Neurology*, 15, 1391757.
 
 Mallon, D., Fallon, M., Blana, E., McNamara, C., Menon, A., Ip, C.L. et al. (2024) 'Real-world evaluation of Brainomix e-Stroke software', *Stroke and Vascular Neurology*, 9(5), pp. 497--504. doi: 10.1136/svn-2023-002859.
 
@@ -484,11 +478,7 @@ Perez de la Ossa, N., Carrera, D., Gorchs, M., Querol, M., Millan, M., Gomis, M.
 
 Perez de la Ossa, N., Abilleira, S., Jovin, T.G., Garcia-Tornel, A., Jimenez, X., Urra, X., Cardona, P., Cobo, E. and Davalos, A. (2022) 'Effect of direct transportation to thrombectomy-capable center vs local stroke center on neurological outcomes in patients with suspected large-vessel occlusion stroke in nonurban areas: the RACECAT randomized clinical trial', *JAMA*, 327(18), pp. 1782--1794. doi: 10.1001/jama.2022.4404.
 
-Phiri, M. et al. (2024) 'Implementation of a mobile electronic medical record for community-based antiretroviral therapy in Malawi', *medRxiv*. doi: 10.1101/2024.03.15.24304339.
-
 Powers, W.J., Rabinstein, A.A., Ackerson, T., Adeoye, O.M., Bambakidis, N.C., Becker, K., Biller, J., Brown, M., Demaerschalk, B.M., Hoh, B. and Jauch, E.C. (2019) 'Guidelines for the early management of patients with acute ischemic stroke: 2019 update to the 2018 guidelines', *Stroke*, 50(12), pp. e344--e418. doi: 10.1161/STR.0000000000000211.
-
-Psychogios, M. et al. (2025) 'Integrated drip-and-ship versus mothership model for endovascular treatment of acute ischaemic stroke', *Journal of NeuroInterventional Surgery*, 17(2), pp. 145--152.
 
 Ringleb, P.A. et al. (2023) 'Defining telestroke networks', *Neurology Research and Practice*, 5, p. 12.
 
@@ -504,7 +494,7 @@ Saver, J.L., Goyal, M., Bonafe, A., Diener, H.C., Levy, E.I., Pereira, V.M., Alb
 
 Saver, J.L., Goyal, M., van der Lugt, A., Menon, B.K., Majoie, C.B., Dippel, D.W., Campbell, B.C., Nogueira, R.G., Demchuk, A.M., Tomasello, A. and Cardona, P. (2016) 'Time to treatment with endovascular thrombectomy and outcomes from ischemic stroke: a meta-analysis', *JAMA*, 316(12), pp. 1279--1288. doi: 10.1001/jama.2016.13647.
 
-Schlemm, E. et al. (2021) 'Prehospital assessment of suspected large-vessel occlusion stroke: validation of the PREDICT study', *Journal of NeuroInterventional Surgery*, 13(6), pp. 489--494.
+Schlemm, E., Ebinger, M., Nolte, C.H. and Endres, M. (2017) 'Optimal transport destination for ischemic stroke patients with unknown vessel status: use of prehospital triage scores', *Stroke*, 48(8), pp. 2184--2191. doi: 10.1161/STROKEAHA.117.017281.
 
 Schwamm, L.H., Holloway, R.G., Amarenco, P., Audebert, H.J., Bakas, T., Chumbler, N.R., Handschu, R., Jauch, E.C., Knight, W.A., Levine, S.R. and Mayberg, M. (2009) 'A review of the evidence for the use of telemedicine within stroke systems of care', *Stroke*, 40(7), pp. 2616--2634. doi: 10.1161/STROKEAHA.109.192360.
 
@@ -522,9 +512,15 @@ Thomalla, G., Simonsen, C.Z., Boutitie, F., Andersen, G., Berthezene, Y., Cheng,
 
 Tunkl, C., Agarwal, A., Ramage, E., Saleh Velez, F., Roushdy, T., Ullberg, T. et al. (2025) 'Telemedicine networks for acute stroke: an analysis of global coverage, gaps, and opportunities', *International Journal of Stroke*, 20(3), pp. 297--309. doi: 10.1177/17474930241298450.
 
+Vidale, S. and Agostoni, E. (2018) 'Prehospital stroke scales and large vessel occlusion: a systematic review', *Acta Neurologica Scandinavica*, 138(1), pp. 24--31. doi: 10.1111/ane.12908.
+
 van Niekerk, S-M., Kamalakannan, S., Inglis-Jassiem, G., Charumbira, M.Y., Fernandes, S., Webster, J., English, R., Louw, Q.A. and Smythe, T. (2021) 'Towards universal health coverage for people with stroke in South Africa: a scoping review', *BMJ Open*, 11(11), e049988. doi: 10.1136/bmjopen-2021-049988.
 
 van Zyl, B.C., Barnard, M.M., Cloete, K., Fernandez, A., Mukosi, M. and Pitcher, R.D. (2021) 'Towards equity: a retrospective analysis of public sector radiological resources and utilization patterns in the metropolitan and rural areas of the Western Cape Province of South Africa in 2017', *BMC Health Services Research*, 21(1), p. 991. doi: 10.1186/s12913-021-06997-x.
+
+Wahlgren, N., Ahmed, N., Davalos, A., Ford, G.A., Grond, M., Hacke, W., Hennerici, M.G., Kaste, M., Kuelkens, S., Larrue, V. and Lees, K.R. (2007) 'Thrombolysis with alteplase for acute ischaemic stroke in the Safe Implementation of Thrombolysis in Stroke-Monitoring Study (SITS-MOST): an observational study', *The Lancet*, 369(9558), pp. 275--282. doi: 10.1016/S0140-6736(07)60149-4.
+
+Wang, Y., Li, Z., Gu, H., Zhai, Y., Jiang, Y., Zhao, X. et al. (2025) 'Integrated drip-and-ship model for endovascular treatment of acute ischaemic stroke: a multicentre study', *Stroke and Vascular Neurology*, 10(2), pp. 145--153. doi: 10.1136/svn-2024-003489.
 
 Venkatesh, V., Morris, M.G., Davis, G.B. and Davis, F.D. (2003) 'User acceptance of information technology: toward a unified view', *MIS Quarterly*, 27(3), pp. 425--478. doi: 10.2307/30036540.
 

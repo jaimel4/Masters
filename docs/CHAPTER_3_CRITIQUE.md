@@ -21,7 +21,7 @@
 
 | # | Item | Status | Notes |
 |---|------|--------|-------|
-| 5 | Wasserman et al. (2009) ×2 — unverified reference | TODO (user task) | Not in Ch2 reference list. Claims (0% thrombolysis, 80% late) attributed to different sources in Ch1 (Dyers 2014, Joubert 2023). User should verify or replace. |
+| 5 | Wasserman et al. (2009) ×2 — unverified reference | DONE | Replaced with Khalema, Goldstein and Lucas (2018) for 0% thrombolysis/81.3% late presentation stats, and Bryer and Wasserman (2013) as supporting reference. |
 | 6 | No first-person voice in entire chapter | DONE | Added 2 instances in Sections 3.1 and 3.13. |
 | 7 | Powers et al. (2019) — inconsistent citation style | DONE | Other chapters cite "AHA/ASA 2019". Harmonised. |
 | 8 | No ethical considerations or data protection in design | DONE | Added brief paragraph in Section 3.12 acknowledging Ch2's ethical analysis and POPIA. |

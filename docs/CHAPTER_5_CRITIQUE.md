@@ -105,7 +105,7 @@ References to Chapter 4 are correct. The 208 synthetic cases, 148 StrokeCase obj
 
 ### 3C. Ch5 → Ch2
 
-References to published evidence (HERMES, DAWN, DEFUSE-3, Saver et al., Holodinsky et al.) are consistent with Chapter 2. Psychogios et al. (2025) is verified in the Ch2 reference list.
+References to published evidence (HERMES, DAWN, DEFUSE-3, Saver et al., Holodinsky et al.) are consistent with Chapter 2. Psychogios et al. (2025) has been replaced with Wang et al. (2025) following reference verification.
 
 ### 3D. Internal Consistency
 

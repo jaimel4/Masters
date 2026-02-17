@@ -8,7 +8,7 @@ The chapter proceeds as follows. Section 3.1 derives the system requirements fro
 
 ## 3.1 Requirements and Design Rationale
 
-The literature review in Chapter 2 identified several structural barriers to effective stroke care in South Africa. Thrombolysis rates remain at effectively zero percent in published studies (Bryer et al., 2011; Wasserman et al., 2009). Approximately eighty percent of stroke patients present beyond the treatment window (Wasserman et al., 2009). No telestroke network exists in the country (Tunkl et al., 2025). Inter-hospital transfers by road ambulance range from thirty minutes in urban settings to over eight hours in remote rural areas (Joubert et al., 2023). Connectivity is intermittent: while 99.5% of the population has 3G coverage, network reliability in rural areas is inconsistent and electricity supply is erratic (GSMA, 2024; DataReportal, 2025).
+The literature review in Chapter 2 identified several structural barriers to effective stroke care in South Africa. Thrombolysis rates remain at effectively zero percent in published studies (Khalema, Goldstein and Lucas, 2018; Bryer and Wasserman, 2013). Approximately eighty percent of stroke patients present beyond the treatment window (Khalema, Goldstein and Lucas, 2018). No telestroke network exists in the country (Tunkl et al., 2025). Inter-hospital transfers by road ambulance range from thirty minutes in urban settings to over eight hours in remote rural areas (O'Meara, 2024). Connectivity is intermittent: while 99.5% of the population has 3G coverage, network reliability in rural areas is inconsistent and electricity supply is erratic (GSMA, 2024; DataReportal, 2025).
 
 These findings motivated five core design requirements that I derived from the literature review. First, the system must support three distinct operating modes — standard hospital-based evaluation, prehospital triage, and telestroke consultation — each tailored to the personnel, equipment, and connectivity available at different tiers of the South African health system. Second, the prehospital triage mode must function fully offline, enabling use by emergency medical services and primary health clinic staff in areas without reliable connectivity. Third, all clinical thresholds must be evidence-based, externally configurable, and traceable to published guidelines, particularly the AHA/ASA 2019 and 2026 guidelines (AHA/ASA, 2019). Fourth, every engine must handle degraded inputs gracefully, producing useful output even when clinical data is incomplete — a common reality at South African district hospitals where laboratory services and advanced imaging may be unavailable. Fifth, the system must maintain a complete audit trail of all decisions, including specialist overrides, to support regulatory traceability and clinical governance.
 
@@ -108,9 +108,9 @@ The prehospital triage engine addresses a different operational context from the
 
 The engine supports three prehospital stroke assessment scales, applied in a priority order determined by their diagnostic accuracy for large vessel occlusion.
 
-The **Rapid Arterial oCclusion Evaluation (RACE)** scale is the preferred instrument, with an AUROC of 0.81 for anterior-circulation LVO (Perez de la Ossa et al., 2014; Kerkhoff and Daems, 2024). It assesses five neurological domains — facial palsy, arm motor function, leg motor function, gaze deviation, and aphasia/agnosia — producing a score from 0 to 9. LVO is suspected at a cutoff of 5 or above (sensitivity 0.85, specificity 0.68, negative predictive value 0.94).
+The **Rapid Arterial oCclusion Evaluation (RACE)** scale is the preferred instrument, with an AUROC of 0.83 for anterior-circulation LVO (Perez de la Ossa et al., 2014; Duvekot et al., 2021). It assesses five neurological domains — facial palsy, arm motor function, leg motor function, gaze deviation, and aphasia/agnosia — producing a score from 0 to 9. LVO is suspected at a cutoff of 5 or above (sensitivity 0.85, specificity 0.68, negative predictive value 0.94).
 
-The **Los Angeles Motor Scale (LAMS)** is the secondary instrument, with an AUROC of 0.80 (Nazliel et al., 2008; Gheshlaghi et al., 2023). It assesses three motor domains — facial droop, arm drift, and grip strength — producing a score from 0 to 5. LVO is suspected at a cutoff of 4 or above (sensitivity 0.65–0.81, specificity 0.83–0.89).
+The **Los Angeles Motor Scale (LAMS)** is the secondary instrument, with an AUROC of 0.79 (Nazliel et al., 2008; Duvekot et al., 2021). It assesses three motor domains — facial droop, arm drift, and grip strength — producing a score from 0 to 5. LVO is suspected at a cutoff of 4 or above (sensitivity 0.65–0.81, specificity 0.83–0.89).
 
 The **Face Arm Speech Time (FAST)** assessment serves as a screening tool only. It has high sensitivity for any stroke but poor specificity for LVO, and is therefore used to determine whether stroke is suspected but not to guide destination routing.
 
@@ -239,8 +239,8 @@ Table 3.5 shows representative entries from the clinical configuration.
 | tPA time window | 4.5 hours | ECASS III (Hacke et al., 2008); AHA/ASA 2019 | Class I, Level B-R |
 | SICH base rate | 6.2% | NINDS 1995; SITS-MOST (Wahlgren et al., 2007) | — |
 | EVT benefit decay | 0.005/min | Saver et al., 2016 (HERMES) | Class I, Level A |
-| RACE LVO cutoff | ≥ 5 | Perez de la Ossa et al., 2014; Kerkhoff and Daems, 2024 | Class IIa, Level B-R |
-| DIDO overhead | 60 min | Holodinsky et al., 2018; Psychogios et al., 2025 | — |
+| RACE LVO cutoff | ≥ 5 | Perez de la Ossa et al., 2014; Duvekot et al., 2021 | Class IIa, Level B-R |
+| DIDO overhead | 60 min | Holodinsky et al., 2018; Wang et al., 2025 | — |
 | Tenecteplase dose | 0.25 mg/kg bolus | AHA/ASA 2026; AcT (Menon et al., 2023) | — |
 
 *Table 3.5: Representative entries from the clinical configuration file, showing the mandatory source and evidence level fields.*
