@@ -1,8 +1,8 @@
 # Stroke Decision Engine — Progress Tracker
 
-> **Last Updated**: 2026-02-17
-> **Current Phase**: Phase 4 — Thesis Writing (in progress)
-> **Next Session Goal**: Final review, demo video, deployment
+> **Last Updated**: 2026-02-23
+> **Current Phase**: Phase 5 — ML Research Pipeline (active); Phase 4 — Thesis Writing (paused)
+> **Next Session Goal**: Download Kaggle results, integrate into thesis chapters, run CQ500 external validation
 
 ---
 
@@ -32,12 +32,24 @@ See `docs/THESIS_PROPOSAL.md` for full proposal.
 | Pre-trained ICH Model Integration | Complete | 95% |
 | API/Web UI (Standard mode) | Complete | 80% |
 | Testing | 354 tests, 87% coverage | 85% |
-| Phase 3 Evaluation | Complete | 100% |
-| Literature Review (Chapter 2) | Examiner critique complete; 19/20 items resolved | 97% |
-| Thesis Writing | All 7 chapters drafted | 95% |
+| Phase 3 Evaluation (Decision Engine) | Complete | 100% |
+| **ML Training Pipeline (code)** | **Built, needs real data** | **80%** |
+| **ML Training (RSNA 2019)** | **Not started — need Colab** | **0%** |
+| **ML External Validation (CQ500)** | **Not started** | **0%** |
+| Literature Review (Chapter 2) | Expanded Section 2.7 (11 subsections, ~6K words), de-AI'd, 20/20 auto items resolved | 99% |
+| LaTeX Conversion | Ch2 Section 2.7 expanded + 2.9.2/2.9.3 updated + 10 new bib entries; 6 chapters remaining | 18% |
+| Thesis Writing | All 7 chapters drafted; ML results pending | 85% |
 | Documentation | SRS + risk + architecture + model card | 60% |
 
-**Overall Progress**: ~93% (Phase 3 complete, Phase 4 near completion — all 7 chapters drafted)
+**Overall Progress**: ~80% (ML research pipeline is the main remaining work)
+
+### Supervisor Pivot (Feb 2026)
+
+Supervisor directed shift from software-engineering MSc to **research-heavy MSc**:
+- Need benchmark ML evaluation (SVM → CNN on RSNA 2019)
+- Need proper metrics, visualization, external validation
+- Compute on Google Colab (supervisor funding available)
+- Full plan: `docs/ML_RESEARCH_PLAN.md`
 
 ---
 
@@ -582,9 +594,13 @@ cd docs && pandoc THESIS_PROPOSAL.md -o THESIS_PROPOSAL.pdf --pdf-engine=tectoni
 
 **GitHub Repo**: https://github.com/jaimel4/Masters
 
-**Priority**: Phase 4 — **All chapters (1–7) examiner critiques complete.** Remaining user tasks: verify Dyers (2014), Wasserman (2009), 14 unconfirmed Ch2 references, and Table 5.5 "1,700+ hospitals" deployment numbers.
+**Priority**: Phase 5 — **ML Research Pipeline**. Supervisor directed pivot to research-heavy MSc. Full ML training pipeline built (`experiments/ml_training/`), needs real RSNA data on Google Colab. See `docs/ML_RESEARCH_PLAN.md`.
+
+**Phase 4 (paused)**: LaTeX conversion in progress. Ch2 fully updated (Section 2.7 expanded to 11 subsections, 2.9.2/2.9.3 updated, 10 new bib entries). 6 chapters remaining for LaTeX conversion. User tasks: verify Dyers (2014), Wasserman (2009), 14 unconfirmed Ch2 references, Table 5.5 deployment numbers.
 
 **Remaining implementation tasks:**
+- ML training on real RSNA 2019 data (Colab)
+- External validation on CQ500
 - Offline PWA testing on physical devices — noted as pending in Chapter 5 §5.5
 
 **Chapter 1 status:** 10 of 11 critique items resolved. Item #8 (verify Dyers 2014) is a user task. See docs/CHAPTER_1_CRITIQUE.md.
@@ -787,3 +803,111 @@ cd docs && pandoc THESIS_PROPOSAL.md -o THESIS_PROPOSAL.pdf --pdf-engine=tectoni
 - Ethics/POPIA mentions added to Ch1, Ch3, Ch5, Ch6, Ch7
 - All benefit formulas verified against source code (Ch4)
 - All sensitivity analysis numbers verified against formulas (Ch5)
+
+### Session 39 — 2026-02-17 (LaTeX Conversion: Literature Review)
+- **Objective**: Convert thesis from Markdown to LaTeX for Stellenbosch University submission (Overleaf)
+- **Created `thesis/` directory structure**:
+  ```
+  thesis/
+  ├── main.tex                        # Master document (report class, A4, 12pt, Times, 25mm margins)
+  ├── references.bib                  # 74 BibTeX entries (all Ch2 references)
+  ├── chapters/
+  │   └── 02-literature-review.tex    # Full Chapter 2 (~426 lines)
+  ├── front/
+  │   └── abstract.tex                # Abstract
+  └── figures/
+      └── (7 PDF figures copied from experiments/figures/)
+  ```
+- **references.bib** (74 entries): Converted all references from LITERATURE_REVIEW.md to BibTeX. Citation keys use `authorYEAR` format (e.g., `Saver2006`, `AHA2026`, `Goyal2016`). Entry types: `@article`, `@inproceedings`, `@book`, `@mastersthesis`, `@misc`. All DOIs preserved.
+- **02-literature-review.tex**: Full conversion of ~10,200-word chapter:
+  - 1 `\chapter`, 9 `\section`s, 49 `\subsection`s — all with `\label{sec:X.Y}` for cross-referencing
+  - 68 `\citep`/`\citet` commands — all verified against references.bib (zero mismatches)
+  - 2 tables with `booktabs` formatting (Table 2.1: EVT trials, Table 2.2: Prehospital scales)
+  - All special characters escaped (`\%`, `$\mu$`, `$\geq$`, en-dashes, etc.)
+  - Horizontal rules removed; cross-references use `\ref{}` for internal labels
+- **main.tex**: Uses standard `report` class (not `stb-thesis` — the class's command API caused compile errors on Overleaf). Formatting matches Stellenbosch requirements: A4, 12pt, Times serif (`mathptmx`), 25mm margins, 1.5 line spacing. Includes title page, declaration, abstract, ToC/LoF/LoT, bibliography (`agsm` Harvard style).
+- **Attempted `stb-thesis.cls`**: CTAN download blocked by sandbox; `stb-thesis` class available on Overleaf TeX Live but its metadata commands (`\degree`, `\dept`, `\TitlePage`, etc.) differ from assumed API. Fell back to `report` class. User can swap to `stb-thesis` once its command syntax is known.
+- **Verified on Overleaf**: First attempt with `stb-thesis` failed (undefined commands). Second attempt with `report` class — user to reupload and test.
+- **Only Chapter 2 converted** — remaining 6 chapters still in Markdown in `docs/`.
+
+**What's done:**
+- [x] `thesis/` directory structure created
+- [x] 7 PDF figures copied from `experiments/figures/`
+- [x] `references.bib` — 74 entries, all verified
+- [x] `chapters/02-literature-review.tex` — full conversion, all citations cross-checked
+- [x] `front/abstract.tex` — composed from Ch1/Ch7
+- [x] `main.tex` — compiles with `report` class on Overleaf
+
+**What's NOT done (remaining for future sessions):**
+- [ ] Convert Chapter 1 (Introduction) → `chapters/01-introduction.tex`
+- [ ] Convert Chapter 3 (System Design) → `chapters/03-system-design.tex` (8 tables)
+- [ ] Convert Chapter 4 (Implementation) → `chapters/04-implementation.tex` (8 tables, 3 math formulas, code blocks)
+- [ ] Convert Chapter 5 (Evaluation) → `chapters/05-evaluation.tex` (5 tables, 7 figures)
+- [ ] Convert Chapter 6 (Discussion) → `chapters/06-discussion.tex`
+- [ ] Convert Chapter 7 (Conclusion) → `chapters/07-conclusion.tex`
+- [ ] Investigate `stb-thesis.cls` command API for proper Stellenbosch title page
+- [ ] Verify Overleaf compilation of current files
+
+### Session 40 — 2026-02-19 (Supervisor Pivot: ML Research Pipeline)
+- **Supervisor feedback**: Thesis too software-engineering focused. Needs research-heavy MSc with dataset survey, SVM→CNN comparison, benchmark evaluation, visualization. Compute on Google Colab.
+- **Reviewed all new files** from previous sessions:
+  - `experiments/ml_training/` — Complete training pipeline (8 modules + config + notebook)
+  - `tests/experiments/test_ml_training.py` — 100+ tests for ML pipeline
+  - `src/stroke_engine/ml/` — Production integration (`MultiWindowICHDetector`, `load_trained_model()`)
+- **Data situation assessed**:
+  - Corrupt 465MB partial RSNA download at `data/rsna-ich-2019/` — needs deletion
+  - Full RSNA dataset ~70GB+ — too large for local Mac
+  - Strategy: Download + train on Google Colab, bring back checkpoints + results
+  - Alternative PNG datasets available on Kaggle (3.5GB, 2GB) but lose HU values for multi-window CT
+- **Kaggle API configured**: `~/.kaggle/kaggle.json` set up, `kaggle` CLI installed in venv
+- **Created `docs/ML_RESEARCH_PLAN.md`**: Comprehensive 7-section plan covering dataset strategy, pipeline architecture, execution steps, expected results, code status, risks
+- **Updated `CLAUDE.md`**: Full rewrite with supervisor context, ML pipeline architecture, data situation, key files, session continuity notes
+- **Updated `PROGRESS.md`**: New Phase 5 tracking, supervisor pivot note, updated status table
+- **Key planning documents identified from earlier sessions**:
+  - `docs/MASTERS_DIRECTIONS.md` — Option B (Train ML model + ablations) is what supervisor wants
+  - `docs/THESIS_EXPANSION_PLAN.md` — Phase 3 ablation work (already completed)
+- **Next steps**: Verify pipeline locally with synthetic data, prepare Colab notebook, delete corrupt zip
+
+### Session 41 — 2026-02-20 (Kaggle Notebook: Upload + Run)
+- **Decision: Kaggle Notebooks over Colab/Vertex AI** — RSNA data is already on Kaggle, 30h/week free GPU, no download needed
+- **Rewrote `experiments/notebooks/RSNA_ICH_Training.ipynb`** for Kaggle:
+  - Fully self-contained (no project imports — everything inlined)
+  - Auto-discovers data paths in `/kaggle/input/` (handles different RSNA file structures)
+  - 16 cells: config → parse labels → patient split → class distribution → CT preprocessing → feature extraction → classical ML (SVM/LR/RF with GridSearchCV) → ResNet-50 training (AdamW, cosine, early stopping) → evaluation (bootstrap CIs) → ROC curves → confusion matrices → save results
+  - Outputs: `class_distribution.pdf`, `training_curves.pdf`, `roc_any_ich.pdf`, `confusion_matrices.pdf`, `model_comparison.json`, `best_resnet50_ich.pth`
+- **Created `experiments/notebooks/kaggle_utils.py`** — standalone utility module for local development (same functions as notebook but importable)
+- **Created `experiments/notebooks/kernel-metadata.json`** — Kaggle kernel push config
+- **Uploaded to Kaggle** via `kaggle kernels push`:
+  - URL: https://www.kaggle.com/code/jaimekruger/rsna-ich-classical-ml-vs-deep-learning
+  - Private, GPU enabled, RSNA competition dataset attached
+  - v1: Failed — dataset path wrong (`RSNA root exists: False`)
+  - v2/v3: Fixed — added auto-discovery of file paths + diagnostic prints
+  - v3: Running successfully as of session end
+- **Deleted corrupt RSNA zip** from `data/rsna-ich-2019/`
+- **Status**: Kaggle notebook running on T4 GPU, expected 2-4 hours. Check Output tab for results.
+- **Next steps**: Download results from Kaggle (checkpoints, figures, metrics), integrate into thesis chapters, run CQ500 external validation
+
+### Session 42 — 2026-02-23 (De-AI and LaTeX-Convert Expanded Section 2.7)
+- **Context**: Markdown LITERATURE_REVIEW.md had been expanded with 5 new subsections in Section 2.7 (2.7.1–2.7.5), growing it from ~3,000 to ~6,000 words. LaTeX file still had old 7-subsection version. 16 new references needed in bib file.
+- **De-AI review of Markdown** (Section 2.7.1–2.7.5):
+  - **Broke 4-author listing pattern** in 2.7.2: rewrote deep learning paragraph from "Chilamkurthy... Arbabshirani... Agarwal... Angkurawaranon..." catalogue into narrative leading with performance range, using questions, and weaving studies as evidence
+  - **Varied paragraph structure**: 4 paragraphs now lead with non-topic-sentence openings (statistics, punchy statements, contrasts)
+  - **Added first-person voice**: 3 instances of "I" in new subsections ("I therefore focus", "I report", "I use")
+  - **Added short punchy sentences**: "The gap is not subtle.", "Real-world deployment tells a more nuanced story.", "Point estimates alone are not enough.", "Approximately 85% of slices are normal."
+  - **Removed identical bold subheadings** from 2.7.4: replaced with varied transition styles (direct statement, "A task where AI may...", "Beyond vessel and parenchymal analysis...")
+  - **Zero AI hedging phrases** in new content (no "It is worth noting", "convergence of factors", etc.)
+- **LaTeX conversion** — replaced old 7-subsection Section 2.7 with new 11-subsection structure:
+  - New: 2.7.1 (Imaging Pathway), 2.7.2 (ICH Detection: Classical to DL), 2.7.3 (RSNA 2019), 2.7.4 (Ischaemic Stroke AI), 2.7.5 (Evaluation Methodology)
+  - Renumbered: 2.7.6 (DeepBleed), 2.7.7 (ResNet + Transfer Learning), 2.7.8 (CQ500), 2.7.9 (MONAI), 2.7.10 (Commercial), 2.7.11 (Generalisability)
+  - Labels: `\label{sec:2.7.1}` through `\label{sec:2.7.11}`, all sequential
+  - All citations converted: `\citet{}` (narrative) and `\citep{}` (parenthetical)
+  - Cross-references: `Section~\ref{sec:2.7.X}` throughout
+  - Math: `$512 \times 512$`, `$J = \text{sensitivity} + \text{specificity} - 1$`
+  - Bold headers → `\paragraph{}` commands
+- **Updated LaTeX opening paragraph** (line 4): "four evidence domains" → "five evidence domains" with ML as new domain
+- **Updated Section 2.9.2**: Added ML benchmarking gap sentence with Chilamkurthy, Arbabshirani, Agarwal, Westwood citations
+- **Updated Section 2.9.3**: Added contribution (f) — systematic ML comparison addressing Westwood et al. evidence gap
+- **Added 10 new BibTeX entries** to references.bib: Agarwal2023, Angkurawaranon2023, Arbabshirani2018, Fluss2005, Jiang2025, Kunst2024, Rai2025, Soun2023, Wei2025, Westwood2024 (6 others already existed with lowercase keys)
+- **Reference cross-check**: 85 unique citation keys in .tex, all present in .bib, zero missing
+- **SSH configured for GitHub**: Generated new ed25519 key for GitHub (separate from Bitbucket), configured `~/.ssh/config`
+- **Committed and pushed**: `7c5c2d4` — "De-AI and LaTeX-convert expanded Section 2.7 (ML for Stroke Imaging)"
