@@ -133,19 +133,23 @@ experiments/
 └── figures/                    # Output: thesis-ready PDFs
 ```
 
-### Multi-Agent Orchestrator (built)
+### Multi-Agent Orchestrator (built, SDK-compatible)
 - **Location**: `agents/`
 - **CLI**: `python -m agents.orchestrator` (Typer-based)
-- **Agents**: 12 specialist agents (planner, researcher, ml_engineer, writer, de_ai_editor, latex_converter, reference_auditor, code_quality, systems_integrator, visualizer, ideas_agent, reviewer)
-- **Config**: `agents/config.yaml` — model, max_turns, allowed_tools per agent
+- **SDK**: `claude-agent-sdk==0.1.41` — each agent spawns a Claude Code subprocess
+- **Auth**: Uses Bedrock via `~/.claude/settings.json` (CLAUDE_CODE_USE_BEDROCK=1, OAuth2 proxy). No separate API key needed.
+- **IMPORTANT**: Must run from a regular terminal, NOT from inside a Claude Code session (nested session detection blocks it)
+- **Agents**: 13 specialist agents (planner, researcher, ml_engineer, writer, de_ai_editor, latex_converter, reference_auditor, code_quality, systems_integrator, visualizer, webapp_developer, ideas_agent, reviewer)
+- **Config**: `agents/config.yaml` — model, max_turns, allowed_tools per agent. Models use "sonnet" which maps to Bedrock model via settings.json env vars.
 - **Prompts**: `agents/prompts/*.md` — system prompts per agent
 - **Task queue**: `agents/task_queue.json` (file-backed, fcntl locking, atomic writes)
 - **Safety**: Path restrictions, blocked bash commands, WebFetch rate limit
 - **Checkpoints**: SDK file checkpointing + Bash backstop snapshots
-- **Pipelines**: chapter-update, ml-integration, code-fix, research
-- **Tests**: `tests/agents/` (test_tasks, test_safety, test_tools, test_orchestrator)
-- **Key commands**:
+- **Pipelines**: chapter-update, ml-integration, code-fix, research, webapp-feature, webapp-improve
+- **Tests**: `tests/agents/` — 134 tests (test_tasks, test_safety, test_tools, test_orchestrator)
+- **Key commands** (run from regular Terminal, not inside Claude Code):
   ```bash
+  source .venv/bin/activate
   python -m agents.orchestrator status         # Show task queue
   python -m agents.orchestrator list-agents    # List configured agents
   python -m agents.orchestrator list-pipelines # List pipelines
@@ -155,10 +159,11 @@ experiments/
   python -m agents.orchestrator run-all        # Run all pending tasks
   python -m agents.orchestrator rewind <id>    # Rewind file changes
   python -m agents.orchestrator usage          # Show cost stats
+  python -m agents.orchestrator validate       # Validate config
   ```
 
 ## Session Continuity
-- **PROGRESS.md**: Full session log with every change made (39+ sessions)
+- **PROGRESS.md**: Full session log with every change made (44+ sessions)
 - **This file (CLAUDE.md)**: Architecture, priorities, key context
 - **docs/ML_RESEARCH_PLAN.md**: Detailed plan for ML pipeline execution
 - **Critique files**: `docs/CHAPTER_*_CRITIQUE.md` — examiner feedback per chapter

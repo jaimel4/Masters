@@ -594,13 +594,19 @@ cd docs && pandoc THESIS_PROPOSAL.md -o THESIS_PROPOSAL.pdf --pdf-engine=tectoni
 
 **GitHub Repo**: https://github.com/jaimel4/Masters
 
-**Priority**: Phase 5 — **ML Research Pipeline**. Supervisor directed pivot to research-heavy MSc. Full ML training pipeline built (`experiments/ml_training/`), needs real RSNA data on Google Colab. See `docs/ML_RESEARCH_PLAN.md`.
+**Priority**: Phase 5 — **ML Research Pipeline**. RSNA training COMPLETE (Kaggle v5). Next: CQ500 external validation, integrate results into thesis Ch4/Ch5.
+
+**Multi-Agent Orchestrator** (ready to use):
+- Run from **regular Terminal** (not inside Claude Code): `source .venv/bin/activate && python -m agents.orchestrator ask reviewer "prompt"`
+- Type `always` at first approval prompt to auto-approve all tool uses
+- Auth: Bedrock via `~/.claude/settings.json` — no extra API key setup needed
+- See `agents/config.yaml` for all 13 agents and 6 pipelines
 
 **Phase 4 (paused)**: LaTeX conversion in progress. Ch2 fully updated (Section 2.7 expanded to 11 subsections, 2.9.2/2.9.3 updated, 10 new bib entries). 6 chapters remaining for LaTeX conversion. User tasks: verify Dyers (2014), Wasserman (2009), 14 unconfirmed Ch2 references, Table 5.5 deployment numbers.
 
 **Remaining implementation tasks:**
-- ML training on real RSNA 2019 data (Colab)
 - External validation on CQ500
+- Integrate ML results into thesis Ch4/Ch5
 - Offline PWA testing on physical devices — noted as pending in Chapter 5 §5.5
 
 **Chapter 1 status:** 10 of 11 critique items resolved. Item #8 (verify Dyers 2014) is a user task. See docs/CHAPTER_1_CRITIQUE.md.
@@ -933,3 +939,35 @@ cd docs && pandoc THESIS_PROPOSAL.md -o THESIS_PROPOSAL.pdf --pdf-engine=tectoni
   - `PROGRESS.md` — Status table updated (ML training 100%), session entry added
 - **No `model_comparison.json`** in Kaggle output — metrics recorded in log file and experiment log instead
 - **Next steps**: Integrate results into thesis Ch4/Ch5, run CQ500 external validation, update model card
+
+### Session 44 — 2026-02-24 (Multi-Agent Orchestrator: Build, Test, SDK Integration)
+- **Implemented complete multi-agent orchestrator** (`agents/` package):
+  - 9 core modules: `__init__.py`, `__main__.py`, `orchestrator.py`, `runner.py`, `definitions.py`, `tools.py`, `tasks.py`, `safety.py`, `checkpoints.py`
+  - `config.yaml` with 13 agents and 6 pipelines
+  - 13 prompt files in `agents/prompts/`
+  - Task queue with fcntl locking, atomic JSON writes, DFS cycle detection
+  - Safety hooks: path restrictions (read/write), blocked bash commands, WebFetch rate limit (20/session)
+  - SDK file checkpointing + Bash backstop snapshots
+  - Typer CLI with 11 commands: status, plan, ask, run, run-all, pipeline, rewind, usage, validate, list-agents, list-pipelines
+  - Interactive terminal approval (y/n/always) returning `PermissionResultAllow`/`PermissionResultDeny`
+- **13 agents configured**: planner, researcher, ml_engineer, writer, de_ai_editor, latex_converter, reference_auditor, code_quality, systems_integrator, visualizer, webapp_developer, ideas_agent, reviewer
+- **6 pipelines**: chapter-update (5 stages), ml-integration (6 stages), code-fix (2 stages), research (3 stages), webapp-feature (5 stages), webapp-improve (4 stages)
+- **webapp_developer agent added** (Session 44b): Full-stack agent with Bash/Write/Edit access for FastAPI, Jinja2, PWA, telestroke, IndexedDB work. ideas_agent and planner prompts updated to include webapp scope.
+- **134 agent tests** in `tests/agents/` (test_tasks 26, test_safety 33, test_tools 20, test_orchestrator 29) — all passing
+- **520 total tests** (354 core + 134 agents + 32 ML) — all passing, 3 skipped
+- **SDK compatibility fixes** (claude-agent-sdk 0.1.41):
+  - `client.query(prompt)` takes plain string (not async generator)
+  - `resume` is a `ClaudeAgentOptions` parameter (not a client method)
+  - `PermissionResultDeny(message=...)` not `reason`
+  - Context parameter typed as `Any` (SDK type or dict in tests)
+  - Removed unused `get_sdk_extra_args` import
+- **Installed `claude-agent-sdk==0.1.41`** in venv
+- **Test run**: Agent connected but got 401 (expected — Bedrock auth requires running from regular terminal, not nested Claude Code session)
+- **Auth**: Uses Bedrock via `~/.claude/settings.json` (`CLAUDE_CODE_USE_BEDROCK=1`, OAuth2 proxy at `api.prd.tymex.cloud`). Model names in config.yaml ("sonnet") map to Bedrock model IDs via settings.json env vars.
+- **Commits**:
+  - `8881c67` — Add multi-agent thesis orchestrator with 12 specialist agents
+  - `0fe0a12` — Add ML pipeline, Kaggle results, thesis chapters, and experiment files
+  - `edb3641` — Add webapp_developer agent and webapp pipelines
+  - `56512cf` — Fix SDK compatibility: align with claude-agent-sdk 0.1.41 API
+- **All pushed** to `git@github.com:jaimel4/Masters.git`
+- **To use orchestrator**: Open regular Terminal (not inside Claude Code), activate venv, run `python -m agents.orchestrator ask <agent> "prompt"`
