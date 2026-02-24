@@ -76,9 +76,15 @@ class TestAgentConfigs:
             prompt_file = prompts_dir / f"{name}.md"
             assert prompt_file.exists(), f"Missing prompt for agent '{name}': {prompt_file}"
 
-    def test_twelve_agents_configured(self):
+    def test_thirteen_agents_configured(self):
         config = load_config()
-        assert len(config["agents"]) == 12
+        assert len(config["agents"]) == 13
+
+    def test_webapp_developer_has_bash(self):
+        cfg = get_agent_config("webapp_developer")
+        assert "Bash" in cfg["allowed_tools"]
+        assert "Write" in cfg["allowed_tools"]
+        assert "Edit" in cfg["allowed_tools"]
 
 
 # --- Pipeline Validation ---
@@ -107,6 +113,19 @@ class TestPipelineConfigs:
         assert (
             "combined" in desc_text or "all-strokes" in desc_text
         ), "ML pipeline must cover combined/all-strokes"
+
+    def test_webapp_feature_pipeline(self):
+        pipe = get_pipeline("webapp-feature")
+        agents = [s["agent"] for s in pipe["stages"]]
+        assert "ideas_agent" in agents, "webapp-feature should start with ideas"
+        assert "webapp_developer" in agents, "webapp-feature must include webapp_developer"
+        assert "writer" in agents, "webapp-feature should update thesis chapters"
+
+    def test_webapp_improve_pipeline(self):
+        pipe = get_pipeline("webapp-improve")
+        agents = [s["agent"] for s in pipe["stages"]]
+        assert agents[0] == "ideas_agent", "webapp-improve should start with ideas"
+        assert "webapp_developer" in agents
 
     def test_pipeline_agents_exist(self):
         config = load_config()

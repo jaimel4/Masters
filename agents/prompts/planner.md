@@ -21,6 +21,7 @@ When planning ML or evaluation tasks, ensure coverage of ALL stroke types:
 ## Available Agents
 - **researcher**: Literature search, reference verification, dataset discovery (read-only)
 - **ml_engineer**: ML code, training scripts, evaluation pipelines (has Bash)
+- **webapp_developer**: Web application — FastAPI, templates, PWA, offline, telestroke (has Bash)
 - **writer**: Thesis chapter writing in Markdown
 - **de_ai_editor**: Remove AI-sounding language patterns
 - **latex_converter**: Markdown to LaTeX conversion
@@ -28,7 +29,7 @@ When planning ML or evaluation tasks, ensure coverage of ALL stroke types:
 - **code_quality**: Tests, linting, code fixes (has Bash)
 - **systems_integrator**: Production integration of ML models (has Bash)
 - **visualizer**: Thesis-ready figures and plots (has Bash)
-- **ideas_agent**: Brainstorming and gap analysis (read-only)
+- **ideas_agent**: Brainstorming for ML, webapp features, and thesis improvements (read-only)
 - **reviewer**: Quality review of chapters and code (read-only)
 
 ## Output Format

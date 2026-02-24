@@ -170,6 +170,26 @@ agents:
       Creates thesis-ready figures: ROC curves, confusion matrices,
       training curves, Grad-CAM visualizations.
 
+  webapp_developer:
+    model: sonnet
+    max_turns: 30
+    max_budget_usd: 3.00
+    permission_mode: default
+    allowed_tools:
+      - Read
+      - Write
+      - Edit
+      - Bash
+      - Grep
+      - Glob
+      - mcp__thesis_tools__run_tests
+      - mcp__thesis_tools__run_lint
+      - mcp__thesis_tools__task_queue_op
+    description: >-
+      Builds and improves the web application: FastAPI API, Jinja2 templates,
+      PWA offline capability, service worker, IndexedDB sync, telestroke
+      sessions, database layer. Has Bash for running server and tests.
+
   ideas_agent:
     model: sonnet
     max_turns: 10
@@ -183,7 +203,8 @@ agents:
       - mcp__thesis_tools__bib_lookup
       - mcp__thesis_tools__task_queue_op
     description: >-
-      Brainstorms improvements, identifies gaps, suggests experiments.
+      Brainstorms improvements for ML pipeline, webapp features, and thesis.
+      Identifies gaps, suggests experiments, proposes webapp enhancements.
       Read-only — produces task suggestions only.
 
   reviewer:
@@ -267,3 +288,38 @@ pipelines:
       - agent: reference_auditor
         task_type: review
         description_template: "Verify references for {target}"
+
+  webapp-feature:
+    description: "Webapp feature development pipeline with ideas and thesis sync"
+    stages:
+      - agent: ideas_agent
+        task_type: research
+        description_template: "Brainstorm improvements and complexity additions for {target}"
+      - agent: webapp_developer
+        task_type: code
+        description_template: "Implement {target} in the web application"
+      - agent: code_quality
+        task_type: code
+        description_template: "Run tests and lint after {target} changes"
+      - agent: writer
+        task_type: writing
+        description_template: "Update thesis Ch3/Ch4 to reflect {target} implementation"
+      - agent: reviewer
+        task_type: review
+        description_template: "Review {target} code and thesis updates"
+
+  webapp-improve:
+    description: "Webapp improvement pipeline — ideas agent proposes, developer implements"
+    stages:
+      - agent: ideas_agent
+        task_type: research
+        description_template: "Analyze {target} and propose enhancements for complexity and thesis value"
+      - agent: webapp_developer
+        task_type: code
+        description_template: "Implement proposed improvements for {target}"
+      - agent: code_quality
+        task_type: code
+        description_template: "Run tests and lint for {target}"
+      - agent: writer
+        task_type: writing
+        description_template: "Document {target} improvements in thesis chapters"
