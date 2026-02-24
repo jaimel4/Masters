@@ -18,9 +18,19 @@ Usage:
     # Demo prediction (no files needed)
     prediction = service.predict_demo(has_hemorrhage=True)
 
+The service supports two model backends:
+    1. ICHDetector (3D U-Net): Volumetric segmentation and volume estimation
+    2. MultiWindowICHDetector (ResNet-50): Slice-level classification trained
+       on RSNA 2019 — loaded via load_trained_model() when weights available
+
+When trained 2D weights are available, the service uses the ResNet-50 model
+for ICH probability; the 3D model remains available for volumetric tasks.
+
 Evidence basis:
     - DeepBleed (Sharrock et al., 2020): 3D U-Net, DSC 0.84
     - Kuo et al. (2019): Multi-window CT technique
+    - He et al. (2016): ResNet-50 for transfer learning
+    - Flanders et al. (2020): RSNA 2019 benchmark dataset
     - ABC/2 method: Standard clinical volume estimation
 """
 
@@ -132,7 +142,12 @@ class ICHInferenceService:
     Manages model loading, 3D preprocessing, and prediction.
     Designed as a singleton in the application.
 
-    The service supports three input modes:
+    The service supports two model backends:
+    1. ICHDetector (3D U-Net): Default volumetric model
+    2. MultiWindowICHDetector (ResNet-50): 2D slice-level model trained
+       on RSNA 2019, loaded via load_trained_model()
+
+    And three input modes:
     1. Raw numpy volume (already loaded)
     2. NIfTI file (.nii, .nii.gz)
     3. DICOM series directory
@@ -156,16 +171,22 @@ class ICHInferenceService:
         # Determine number of input channels
         in_channels = 3 if use_multi_window else 1
 
-        # Initialize model
+        # Initialize 3D volumetric model (default)
         self.model = ICHDetector(in_channels=in_channels)
         self.model.to(device)
         self.model.eval()
+
+        # 2D trained model (loaded on demand)
+        self._trained_2d_model = None
+        self._using_trained_model = False
 
         self.model_version = f"ich-3dunet-v{ICHDetector.VERSION}"
         self._weights_loaded = False
 
     def load_model(self, path: str | Path) -> None:
         """Load trained model weights from a checkpoint file.
+
+        Loads weights for the 3D U-Net model.
 
         Args:
             path: Path to the .pt or .pth checkpoint file.
@@ -180,6 +201,35 @@ class ICHInferenceService:
         self.model.load(path, map_location=self.device)
         self._weights_loaded = True
 
+    def load_trained_model(self, path: str | Path) -> None:
+        """Load a trained 2D ResNet-50 ICH detection model.
+
+        When a trained model is loaded, it is used for ICH probability
+        estimation on individual CT slices. The 3D U-Net model remains
+        available for volumetric tasks (volume estimation).
+
+        The trained model is produced by experiments/ml_training/train_deep.py
+        and evaluated on RSNA 2019 and CQ500 datasets.
+
+        Args:
+            path: Path to the .pth checkpoint file.
+
+        Raises:
+            FileNotFoundError: If the checkpoint file doesn't exist.
+        """
+        from stroke_engine.ml.models import MultiWindowICHDetector
+
+        path = Path(path)
+        if not path.exists():
+            raise FileNotFoundError(f"Trained model checkpoint not found: {path}")
+
+        self._trained_2d_model = MultiWindowICHDetector(num_classes=6, pretrained=False)
+        self._trained_2d_model.load(path, map_location=self.device)
+        self._trained_2d_model.to(self.device)
+        self._trained_2d_model.eval()
+        self._using_trained_model = True
+        self.model_version = f"ich-resnet50-v{MultiWindowICHDetector.VERSION}"
+
     def is_ready(self) -> bool:
         """Check if the model is ready for inference.
 
@@ -187,6 +237,11 @@ class ICHInferenceService:
         In production, should check _weights_loaded.
         """
         return True
+
+    @property
+    def has_trained_model(self) -> bool:
+        """Whether a trained 2D model is loaded."""
+        return self._using_trained_model
 
     def predict(
         self,

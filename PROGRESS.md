@@ -1,8 +1,8 @@
 # Stroke Decision Engine — Progress Tracker
 
-> **Last Updated**: 2026-02-23
+> **Last Updated**: 2026-02-24
 > **Current Phase**: Phase 5 — ML Research Pipeline (active); Phase 4 — Thesis Writing (paused)
-> **Next Session Goal**: Download Kaggle results, integrate into thesis chapters, run CQ500 external validation
+> **Next Session Goal**: Integrate ML results into thesis chapters (Ch4, Ch5), run CQ500 external validation
 
 ---
 
@@ -33,8 +33,8 @@ See `docs/THESIS_PROPOSAL.md` for full proposal.
 | API/Web UI (Standard mode) | Complete | 80% |
 | Testing | 354 tests, 87% coverage | 85% |
 | Phase 3 Evaluation (Decision Engine) | Complete | 100% |
-| **ML Training Pipeline (code)** | **Built, needs real data** | **80%** |
-| **ML Training (RSNA 2019)** | **Not started — need Colab** | **0%** |
+| **ML Training Pipeline (code)** | **Complete** | **100%** |
+| **ML Training (RSNA 2019)** | **Complete — Kaggle v5** | **100%** |
 | **ML External Validation (CQ500)** | **Not started** | **0%** |
 | Literature Review (Chapter 2) | Expanded Section 2.7 (11 subsections, ~6K words), de-AI'd, 20/20 auto items resolved | 99% |
 | LaTeX Conversion | Ch2 Section 2.7 expanded + 2.9.2/2.9.3 updated + 10 new bib entries; 6 chapters remaining | 18% |
@@ -911,3 +911,25 @@ cd docs && pandoc THESIS_PROPOSAL.md -o THESIS_PROPOSAL.pdf --pdf-engine=tectoni
 - **Reference cross-check**: 85 unique citation keys in .tex, all present in .bib, zero missing
 - **SSH configured for GitHub**: Generated new ed25519 key for GitHub (separate from Bitbucket), configured `~/.ssh/config`
 - **Committed and pushed**: `7c5c2d4` — "De-AI and LaTeX-convert expanded Section 2.7 (ML for Stroke Imaging)"
+
+### Session 43 — 2026-02-24 (Document Kaggle ML Results)
+- **Kaggle notebook status**: `COMPLETE` — Run 3 (v5) finished successfully on T4 GPU
+- **Results downloaded** (already present from Feb 23):
+  - `experiments/results/kaggle/best_resnet50_ich.pth` (90MB ResNet-50 checkpoint)
+  - `experiments/results/kaggle/class_distribution.pdf` — label distribution (6 subtypes)
+  - `experiments/results/kaggle/roc_any_ich.pdf` — ROC curves for all 4 models
+  - `experiments/results/kaggle/confusion_matrices.pdf` — side-by-side confusion matrices (Youden's J thresholds)
+  - `experiments/results/kaggle/training_curves.pdf` — loss + AUROC over 10 epochs
+  - `experiments/results/kaggle/rsna-ich-classical-ml-vs-deep-learning.log` — full run log
+- **Key results (Run 3, any ICH)**:
+  - SVM: AUROC 0.768 | LogReg: 0.762 | Random Forest: 0.813 | **ResNet-50: 0.939 [0.927, 0.950]**
+  - ResNet-50 per-subtype: epidural 0.922, intraparenchymal 0.958, intraventricular 0.964, subarachnoid 0.937, subdural 0.906
+  - Patient-level (max-prob): AUROC 0.929, Sens 0.831, Spec 0.899
+  - **+0.126 AUROC gap** between best classical (RF) and deep learning (ResNet-50)
+- **Figures copied** from `results/kaggle/` → `experiments/figures/` (4 thesis-ready PDFs)
+- **Documentation updated**:
+  - `docs/ML_EXPERIMENT_LOG.md` — Run 3 fully documented with all metrics, confusion matrices, per-subtype CIs, literature comparison
+  - `docs/ML_RESEARCH_PLAN.md` — Steps 1-3 checked off, Step 5 partially checked, expected vs actual results table added
+  - `PROGRESS.md` — Status table updated (ML training 100%), session entry added
+- **No `model_comparison.json`** in Kaggle output — metrics recorded in log file and experiment log instead
+- **Next steps**: Integrate results into thesis Ch4/Ch5, run CQ500 external validation, update model card

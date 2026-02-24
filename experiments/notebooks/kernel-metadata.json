@@ -1,0 +1,13 @@
+{
+  "id": "jaimekruger/rsna-ich-classical-ml-vs-deep-learning",
+  "title": "RSNA ICH: Classical ML vs Deep Learning",
+  "code_file": "RSNA_ICH_Training.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": true,
+  "competition_sources": ["rsna-intracranial-hemorrhage-detection"],
+  "dataset_sources": ["snikhilrao/cq500-ich-classification-patient-level"],
+  "kernel_sources": ["jaimekruger/rsna-ich-classical-ml-vs-deep-learning"]
+}

@@ -1,0 +1,429 @@
+"""Tests for the ML training pipeline.
+
+Validates dataset classes, feature extraction, model architecture,
+data splitting, and evaluation metrics using synthetic data.
+No real DICOM files are required — all tests use generated data.
+"""
+
+import numpy as np
+import pytest
+import torch
+
+from experiments.ml_training.datasets import (
+    LABEL_COLUMNS,
+    apply_ct_window_2d,
+    create_splits,
+    create_synthetic_dataset,
+    multi_window_image,
+)
+from experiments.ml_training.features import (
+    extract_features,
+    extract_features_batch,
+    extract_glcm_features,
+    extract_histogram_features,
+    extract_spatial_features,
+)
+from experiments.ml_training.models import MultiWindowResNet50, get_device
+
+
+class TestCTWindowing:
+    """Tests for CT windowing functions."""
+
+    def test_apply_ct_window_2d_basic(self):
+        """Window normalises to [0, 1] range."""
+        image = np.array([[0, 40, 80]], dtype=np.float32)
+        windowed = apply_ct_window_2d(image, window_center=40, window_width=80)
+        assert windowed.min() >= 0.0
+        assert windowed.max() <= 1.0
+        assert windowed.dtype == np.float32
+
+    def test_apply_ct_window_2d_clipping(self):
+        """Values outside window are clipped."""
+        image = np.array([[-1000, 40, 3000]], dtype=np.float32)
+        windowed = apply_ct_window_2d(image, window_center=40, window_width=80)
+        assert windowed[0, 0] == 0.0  # Below window
+        assert windowed[0, 2] == 1.0  # Above window
+
+    def test_multi_window_image_shape(self):
+        """Multi-window produces 3-channel output."""
+        image = np.random.normal(40, 20, (256, 256)).astype(np.float32)
+        result = multi_window_image(image)
+        assert result.shape == (3, 256, 256)
+        assert result.dtype == np.float32
+
+    def test_multi_window_image_range(self):
+        """All channels normalised to [0, 1]."""
+        image = np.random.normal(40, 50, (128, 128)).astype(np.float32)
+        result = multi_window_image(image)
+        assert result.min() >= 0.0
+        assert result.max() <= 1.0
+
+
+class TestSyntheticDataset:
+    """Tests for synthetic dataset generation."""
+
+    def test_create_synthetic_dataset_shapes(self):
+        """Synthetic dataset has correct shapes."""
+        images, labels = create_synthetic_dataset(num_samples=50)
+        assert len(images) == 50
+        assert labels.shape == (50, 6)
+        assert images[0].shape == (3, 224, 224)
+
+    def test_create_synthetic_dataset_labels(self):
+        """Labels are binary (0 or 1)."""
+        _, labels = create_synthetic_dataset(num_samples=100)
+        assert set(np.unique(labels)).issubset({0, 1})
+
+    def test_create_synthetic_dataset_positive_rate(self):
+        """Positive rate is approximately as specified."""
+        _, labels = create_synthetic_dataset(num_samples=1000, positive_fraction=0.15)
+        actual_rate = labels[:, 5].mean()  # "any" column
+        assert 0.05 < actual_rate < 0.30  # Rough check
+
+    def test_create_synthetic_dataset_reproducible(self):
+        """Same seed produces identical data."""
+        imgs1, lab1 = create_synthetic_dataset(num_samples=10, random_seed=42)
+        imgs2, lab2 = create_synthetic_dataset(num_samples=10, random_seed=42)
+        assert torch.equal(imgs1[0], imgs2[0])
+        assert np.array_equal(lab1, lab2)
+
+    def test_label_columns_count(self):
+        """LABEL_COLUMNS has 6 entries."""
+        assert len(LABEL_COLUMNS) == 6
+        assert LABEL_COLUMNS[-1] == "any"
+
+
+class TestDataSplitting:
+    """Tests for patient-level stratified splitting."""
+
+    def test_create_splits_no_overlap(self):
+        """No patient appears in more than one split."""
+        import pandas as pd
+
+        df = pd.DataFrame(
+            {
+                "PatientID": [f"P{i}" for i in range(100)],
+                "any": [1 if i < 15 else 0 for i in range(100)],
+            }
+        )
+        splits = create_splits(df)
+
+        train_set = set(splits["train"])
+        val_set = set(splits["val"])
+        test_set = set(splits["test"])
+
+        assert len(train_set & val_set) == 0
+        assert len(train_set & test_set) == 0
+        assert len(val_set & test_set) == 0
+
+    def test_create_splits_all_patients_assigned(self):
+        """All patients are assigned to exactly one split."""
+        import pandas as pd
+
+        n = 100
+        df = pd.DataFrame(
+            {
+                "PatientID": [f"P{i}" for i in range(n)],
+                "any": [1 if i < 15 else 0 for i in range(n)],
+            }
+        )
+        splits = create_splits(df)
+        total = len(splits["train"]) + len(splits["val"]) + len(splits["test"])
+        assert total == n
+
+    def test_create_splits_approximate_fractions(self):
+        """Split fractions are approximately correct."""
+        import pandas as pd
+
+        n = 200
+        df = pd.DataFrame(
+            {
+                "PatientID": [f"P{i}" for i in range(n)],
+                "any": [1 if i < 30 else 0 for i in range(n)],
+            }
+        )
+        splits = create_splits(df, train_frac=0.7, val_frac=0.15, test_frac=0.15)
+        assert 0.6 < len(splits["train"]) / n < 0.8
+        assert 0.10 < len(splits["val"]) / n < 0.20
+        assert 0.10 < len(splits["test"]) / n < 0.20
+
+    def test_create_splits_stratified(self):
+        """Each split has some positive samples."""
+        import pandas as pd
+
+        n = 100
+        df = pd.DataFrame(
+            {
+                "PatientID": [f"P{i}" for i in range(n)],
+                "any": [1 if i < 15 else 0 for i in range(n)],
+            }
+        )
+        splits = create_splits(df)
+
+        # Check that both classes appear in train split
+        train_patients = set(splits["train"])
+        train_labels = df[df["PatientID"].isin(train_patients)]["any"]
+        assert train_labels.sum() > 0
+        assert (train_labels == 0).sum() > 0
+
+
+class TestFeatureExtraction:
+    """Tests for handcrafted feature extraction."""
+
+    def test_histogram_features_shape(self):
+        """Histogram produces correct number of bins."""
+        image = np.random.rand(128, 128).astype(np.float32)
+        hist = extract_histogram_features(image, bins=32)
+        assert hist.shape == (32,)
+
+    def test_histogram_features_normalised(self):
+        """Histogram sums to approximately 1."""
+        image = np.random.rand(128, 128).astype(np.float32)
+        hist = extract_histogram_features(image, bins=32)
+        assert abs(hist.sum() - 1.0) < 1e-5
+
+    def test_glcm_features_shape(self):
+        """GLCM produces 16 features (4 properties × 4 angles)."""
+        image = np.random.rand(64, 64).astype(np.float32)
+        glcm = extract_glcm_features(image)
+        assert glcm.shape == (16,)
+
+    def test_spatial_features_shape(self):
+        """Spatial statistics produce 12 features."""
+        image = np.random.rand(128, 128).astype(np.float32)
+        spatial = extract_spatial_features(image)
+        assert spatial.shape == (12,)
+
+    def test_extract_features_full(self):
+        """Full feature vector has expected dimensions."""
+        image = np.random.rand(128, 128).astype(np.float32)
+        features = extract_features(image, histogram_bins=32)
+        # 32 histogram + 16 GLCM + 12 spatial = 60
+        assert features.shape == (60,)
+
+    def test_extract_features_multichannel(self):
+        """Feature extraction works with 3-channel input."""
+        image = np.random.rand(3, 128, 128).astype(np.float32)
+        features = extract_features(image)
+        assert features.shape == (60,)
+
+    def test_extract_features_batch(self):
+        """Batch feature extraction produces correct matrix shape."""
+        images = [np.random.rand(128, 128).astype(np.float32) for _ in range(10)]
+        features = extract_features_batch(images)
+        assert features.shape == (10, 60)
+
+    def test_symmetry_for_symmetric_image(self):
+        """Perfectly symmetric image has high symmetry score."""
+        # Create a symmetric image
+        half = np.random.rand(64, 32).astype(np.float32)
+        image = np.concatenate([half, np.fliplr(half)], axis=1)
+        spatial = extract_spatial_features(image)
+        # Left-right symmetry (index 8) should be high
+        assert spatial[8] > 0.9
+
+
+class TestMultiWindowResNet50:
+    """Tests for the ResNet-50 model architecture."""
+
+    def test_model_creation(self):
+        """Model can be created with pretrained weights."""
+        model = MultiWindowResNet50(pretrained=True)
+        assert model is not None
+        assert model.num_classes == 6
+
+    def test_model_forward_pass(self):
+        """Model produces correct output shape."""
+        model = MultiWindowResNet50(pretrained=True)
+        model.eval()
+        x = torch.randn(2, 3, 224, 224)
+        with torch.no_grad():
+            output = model(x)
+        assert output.shape == (2, 6)
+
+    def test_model_predict(self):
+        """Predict method returns probabilities tensor in [0, 1]."""
+        model = MultiWindowResNet50(pretrained=True)
+        x = torch.randn(3, 224, 224)
+        probs = model.predict(x)
+        assert isinstance(probs, torch.Tensor)
+        assert probs.shape == (1, 6)
+        assert probs.min() >= 0.0
+        assert probs.max() <= 1.0
+
+    def test_model_predict_binary(self):
+        """predict_binary returns a single float for 'any' haemorrhage."""
+        model = MultiWindowResNet50(pretrained=True)
+        x = torch.randn(3, 224, 224)
+        prob = model.predict_binary(x)
+        assert isinstance(prob, float)
+        assert 0.0 <= prob <= 1.0
+
+    def test_model_save_load(self, tmp_path):
+        """Model can be saved and loaded."""
+        model1 = MultiWindowResNet50(pretrained=False)
+        save_path = tmp_path / "test_model.pth"
+        model1.save(save_path)
+
+        # Load into a fresh model with same architecture
+        model2 = MultiWindowResNet50(pretrained=False)
+        model2.load(save_path)
+
+        # Check that saved+loaded model gives same output
+        x = torch.randn(1, 3, 224, 224)
+        model1.eval()
+        model2.eval()
+        with torch.no_grad():
+            out1 = model1(x)
+            out2 = model2(x)
+        assert torch.allclose(out1, out2, atol=1e-6)
+
+    def test_grad_cam_target_layer(self):
+        """Grad-CAM target layer is accessible."""
+        model = MultiWindowResNet50(pretrained=True)
+        layer = model.get_grad_cam_target_layer()
+        assert layer is not None
+
+
+class TestMultiWindowICHDetectorInSrc:
+    """Tests for the MultiWindowICHDetector in src/stroke_engine/ml/models.py."""
+
+    def test_import_from_package(self):
+        """Can import from the main ML package."""
+        from stroke_engine.ml import MultiWindowICHDetector
+
+        model = MultiWindowICHDetector(pretrained=False)
+        assert model is not None
+
+    def test_predict_any_probability(self):
+        """predict_any_probability returns a float."""
+        from stroke_engine.ml.models import MultiWindowICHDetector
+
+        model = MultiWindowICHDetector(pretrained=False)
+        x = torch.randn(3, 224, 224)
+        prob = model.predict_any_probability(x)
+        assert isinstance(prob, float)
+        assert 0.0 <= prob <= 1.0
+
+    def test_label_names(self):
+        """LABEL_NAMES has the expected entries."""
+        from stroke_engine.ml.models import MultiWindowICHDetector
+
+        assert len(MultiWindowICHDetector.LABEL_NAMES) == 6
+        assert "any" in MultiWindowICHDetector.LABEL_NAMES
+        assert "epidural" in MultiWindowICHDetector.LABEL_NAMES
+
+
+class TestICHInferenceServiceTrainedModel:
+    """Tests for the trained model loading in ICHInferenceService."""
+
+    def test_has_trained_model_default_false(self):
+        """Service starts without trained model."""
+        from stroke_engine.ml.ich_inference import ICHInferenceService
+
+        service = ICHInferenceService()
+        assert service.has_trained_model is False
+
+    def test_load_trained_model(self, tmp_path):
+        """Service can load a trained 2D model."""
+        from stroke_engine.ml.ich_inference import ICHInferenceService
+        from stroke_engine.ml.models import MultiWindowICHDetector
+
+        # Create and save a dummy model
+        model = MultiWindowICHDetector(pretrained=False)
+        model_path = tmp_path / "trained_ich.pth"
+        model.save(model_path)
+
+        # Load into service
+        service = ICHInferenceService()
+        service.load_trained_model(model_path)
+        assert service.has_trained_model is True
+        assert "resnet50" in service.model_version
+
+    def test_load_trained_model_missing_file(self):
+        """Loading missing file raises FileNotFoundError."""
+        from stroke_engine.ml.ich_inference import ICHInferenceService
+
+        service = ICHInferenceService()
+        with pytest.raises(FileNotFoundError):
+            service.load_trained_model("/nonexistent/path/model.pth")
+
+
+class TestGetDevice:
+    """Tests for device selection."""
+
+    def test_get_device_returns_device(self):
+        """get_device returns a torch.device."""
+        device = get_device("cpu")
+        assert isinstance(device, torch.device)
+        assert device.type == "cpu"
+
+    def test_get_device_cpu_fallback(self):
+        """CPU is always available as fallback."""
+        device = get_device("cpu")
+        assert device.type == "cpu"
+
+
+try:
+    import sklearn  # noqa: F401
+
+    HAS_SKLEARN = True
+except ImportError:
+    HAS_SKLEARN = False
+
+
+@pytest.mark.skipif(not HAS_SKLEARN, reason="scikit-learn not installed")
+class TestEvaluationMetrics:
+    """Tests for the evaluation functions."""
+
+    def test_compute_auroc_with_ci(self):
+        """AUROC computation produces valid results."""
+        from experiments.ml_training.evaluate import compute_auroc_with_ci
+
+        rng = np.random.default_rng(42)
+        y_true = rng.integers(0, 2, size=(100, 6))
+        y_prob = rng.random((100, 6))
+
+        # Make predictions slightly better than random
+        y_prob[y_true == 1] += 0.3
+        y_prob = np.clip(y_prob, 0, 1)
+
+        results = compute_auroc_with_ci(y_true, y_prob, n_bootstrap=50)
+        assert "macro_avg" in results
+        assert results["macro_avg"]["auroc"] > 0.0
+        assert results["macro_avg"]["ci_lower"] <= results["macro_avg"]["auroc"]
+        assert results["macro_avg"]["ci_upper"] >= results["macro_avg"]["auroc"]
+
+    def test_compute_optimal_threshold(self):
+        """Optimal threshold computation works."""
+        from experiments.ml_training.evaluate import compute_optimal_threshold
+
+        rng = np.random.default_rng(42)
+        y_true = rng.integers(0, 2, size=200)
+        y_prob = rng.random(200)
+        y_prob[y_true == 1] += 0.3
+        y_prob = np.clip(y_prob, 0, 1)
+
+        threshold, metrics = compute_optimal_threshold(y_true, y_prob)
+        assert 0.0 <= threshold <= 1.0
+        assert "sensitivity" in metrics
+        assert "specificity" in metrics
+        assert "f1" in metrics
+
+    def test_evaluate_model(self):
+        """Full model evaluation produces complete results."""
+        from experiments.ml_training.evaluate import evaluate_model
+
+        rng = np.random.default_rng(42)
+        y_true = np.zeros((200, 6), dtype=np.int32)
+        y_prob = rng.random((200, 6))
+
+        for i in range(200):
+            if rng.random() < 0.15:
+                y_true[i, 5] = 1
+                y_true[i, rng.integers(0, 5)] = 1
+
+        results = evaluate_model(y_true, y_prob, model_name="test", n_bootstrap=50)
+        assert results["model"] == "test"
+        assert "auroc" in results
+        assert "optimal_threshold" in results

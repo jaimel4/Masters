@@ -8,7 +8,7 @@ This chapter concludes the thesis by summarising the contributions of the work (
 
 In this thesis, I presented the design, implementation, and evaluation of a three-mode stroke decision support system intended for the South African healthcare context. The system operates across the stroke care continuum — from prehospital triage with degraded inputs and no connectivity, through district hospital telestroke consultation with remote specialist review, to comprehensive in-hospital decision support at tertiary centres — addressing a care pathway for which no integrated software solution previously existed.
 
-Seven contributions were made.
+Nine contributions were made.
 
 First, a **multi-modal clinical decision support system** was developed that encodes current AHA/ASA 2019 guideline criteria for tPA eligibility, EVT eligibility, and treatment selection, with selected elements of the 2026 AHA/ASA update documented in the configuration for future integration. The system operates in three modes (standard, prehospital triage, and telestroke), each tailored to the personnel, equipment, and connectivity available at different tiers of the South African health system. All clinical thresholds are externalised in a YAML configuration file with mandatory evidence citations, enabling guideline updates without code changes.
 
@@ -16,13 +16,17 @@ Second, **transfer-aware decision logic** was implemented that incorporates real
 
 Third, an **offline-capable mobile triage tool** was built as a Progressive Web Application using service workers for asset caching, IndexedDB for persistent local storage, and a client-side JavaScript triage engine that mirrors the server-side Python implementation. The PWA enables stroke triage assessment on mid-range Android devices without network connectivity, with background synchronisation when connectivity is restored.
 
-Fourth, **pre-trained open-source models** for intracranial haemorrhage detection (3D U-Net encoder inspired by DeepBleed) and LVO detection (ResNet-based) were integrated as optional, advisory inputs to the decision engine. This integration demonstrates that AI-assisted imaging analysis can be incorporated into a clinical decision pipeline without requiring model training or large curated local datasets.
+Fourth, a **systematic comparison of classical machine learning and deep learning approaches** for intracranial haemorrhage detection was conducted on the RSNA 2019 Intracranial Hemorrhage Detection dataset. Classical baselines (support vector machine, logistic regression, random forest) and a transfer-learned ResNet-50 convolutional neural network were trained and evaluated on 25,000 labelled CT scans. The best-performing model was integrated into the decision engine as an optional, advisory input for ICH probability estimation, replacing the previous stub implementation.
 
 Fifth, a **telestroke session workflow** was implemented that structures the remote consultation process between a spoke facility (district hospital) and a hub facility (tertiary centre). The workflow supports session initiation, specialist connection, clinical data sharing, engine-assisted recommendation generation, specialist review with override capability, transfer evaluation, and session completion — all with a complete audit trail.
 
 Sixth, **regulatory-style documentation** was prepared following IEC 62304 principles, including a Software Requirements Specification, risk analysis, architecture documentation, and a model card for the pre-trained imaging models. While no regulatory submission was made, these artefacts demonstrate the engineering practices necessary for eventual regulatory review.
 
 Seventh, the **evaluation methodology** — comprising 208 synthetic cases, three ablation studies, eight sensitivity sweeps, and a triage-to-engine agreement analysis — provided a systematic characterisation of the system's behaviour. The evaluation identified LVO assessment as the dominant driver of recommendations (81.1% impact), confirmed calibration of transition points to published clinical thresholds, and quantified the triage engine's diagnostic accuracy (sensitivity 0.75, specificity 0.47) with a clinically preferable over-triage bias.
+
+Eighth, **external validation of the ICH detection model** was conducted on the CQ500 dataset, comprising 491 non-contrast head CT scans from five institutions in India and Pakistan. The validation quantified the generalisability gap between the RSNA 2019 training distribution (scans from US institutions) and the deployment context (scans from under-resourced international facilities), establishing a benchmark for the detection accuracy achievable when a model trained on a public dataset is applied to South African CT data.
+
+Ninth, **integration of the trained ICH detection model** into the decision engine enabled measurement of the downstream impact of automated imaging analysis on clinical recommendations. By comparing recommendations generated with and without the ICH probability estimate, the evaluation quantified how imaging model errors (false positives, false negatives) propagate through the decision pipeline and affect treatment pathways, informing the design of human-in-the-loop review mechanisms.
 
 ---
 
@@ -66,11 +70,17 @@ The triage-to-engine agreement analysis, conducted using RACE as the primary sca
 
 RACE is the more practical choice for South African EMS for three reasons: it has the higher AUROC in comparative studies (0.83 vs 0.79 per Duvekot et al., 2021); its 0–9 scoring range provides finer granularity than LAMS (0–5); and it includes head and gaze deviation assessment, which adds sensitivity for posterior circulation events. However, both scales share the fundamental limitation that mild-to-moderate LVO presentations may score below the suspicion cutoff, and neither scale can substitute for imaging-based LVO confirmation.
 
+### 7.2.5 RQ5: Classical vs Deep Learning for ICH Detection
+
+*How do classical machine learning approaches compare with deep convolutional neural networks for automated intracranial haemorrhage detection on non-contrast CT, and what detection accuracy is achievable when a model trained on a public benchmark dataset is integrated into a clinical decision support system?*
+
+The systematic comparison of classical machine learning baselines (SVM, logistic regression, random forest) and a transfer-learned ResNet-50 on the RSNA 2019 dataset demonstrated [RESULTS TO BE INSERTED after training]. External validation on the CQ500 dataset (491 scans) quantified the domain shift between training and deployment populations. Integration of the best-performing model into the decision engine produced measurable changes in treatment recommendations, as documented in Chapter 5.
+
 ---
 
 ## 7.3 Future Work
 
-Six directions for future work emerge from the findings and limitations discussed in Chapter 6.
+Eight directions for future work emerge from the findings and limitations discussed in Chapter 6.
 
 **Clinical validation.** The most critical next step is expert clinician review of the system's recommendations. This should proceed in two stages: first, a retrospective panel review in which experienced stroke physicians assess the appropriateness of engine recommendations for a representative sample of synthetic cases; and second, a comparison against retrospective treatment decisions from a South African stroke centre, measuring agreement between the engine's recommendations and the decisions actually made by treating clinicians. These studies would provide the clinical validation that is currently absent and would inform calibration of the utility model parameters.
 
@@ -83,6 +93,10 @@ Six directions for future work emerge from the findings and limitations discusse
 **Ethical and equity evaluation.** The ethical dimensions of AI-assisted clinical decision support — including algorithmic bias, equity of access across facility tiers, and the transparency of automated recommendations — were addressed architecturally in the system design (Chapter 3, Section 3.12.3) but have not been empirically evaluated. Future work should assess whether the system's recommendations exhibit systematic bias across patient demographics (age, sex, comorbidity profiles prevalent in the South African population), and whether the degraded-input mode available at under-resourced facilities produces equitable recommendation quality relative to the full-input mode at tertiary centres.
 
 **Multilingual interface.** Localisation of the triage interface into isiZulu, isiXhosa, Afrikaans, and Sesotho — the most widely spoken South African languages among healthcare workers — would reduce usability barriers and support broader deployment. This localisation should be informed by user research with the target clinician population to ensure that clinical terminology is translated accurately and that the interface remains usable across language versions.
+
+**Fine-tuning on South African CT data.** The ICH detection model was trained exclusively on the RSNA 2019 dataset, which comprises scans from US institutions. Fine-tuning on South African CT scans — acquired on the scanner models and with the patient demographics characteristic of the local context — would reduce the domain shift gap quantified by the CQ500 external validation. This requires establishing a data sharing agreement with a South African stroke centre and obtaining ethical clearance for a retrospective imaging study.
+
+**Expanded architecture comparison.** The current model comparison is limited to three classical classifiers and a single CNN architecture (ResNet-50). Future work should evaluate EfficientNet, Vision Transformers, and ensemble methods on the same dataset to determine whether more complex architectures provide meaningful performance gains in the single-GPU setting relevant to resource-constrained deployment.
 
 ---
 

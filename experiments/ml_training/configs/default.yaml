@@ -1,0 +1,145 @@
+# default.yaml — ML Training Pipeline Configuration
+# All hyperparameters for ICH detection model comparison.
+#
+# References:
+#   - RSNA 2019: Flanders et al. (2020), Radiology
+#   - Multi-window CT: Kuo et al. (2019), Radiology
+#   - CQ500: Chilamkurthy et al. (2018), Lancet
+#   - ResNet-50: He et al. (2016), CVPR
+#   - Grad-CAM: Selvaraju et al. (2017), ICCV
+
+# --- Dataset ---
+dataset:
+  rsna_root: "data/rsna-ich-2019"          # RSNA 2019 DICOM root
+  cq500_root: "data/cq500"                 # CQ500 dataset root
+  subset_size: 5000                         # Number of studies (patients) to use
+  cache_dir: "data/cache"                   # Preprocessed tensor cache
+  random_seed: 42
+
+# --- Data Splitting (patient-level) ---
+splitting:
+  train_fraction: 0.70
+  val_fraction: 0.15
+  test_fraction: 0.15
+  stratify_by: "any"                        # Stratify by "any haemorrhage" label
+
+# --- CT Windowing (Kuo et al. 2019 technique) ---
+ct_windows:
+  brain:
+    center: 40
+    width: 80
+  subdural:
+    center: 80
+    width: 200
+  bone:
+    center: 600
+    width: 2800
+
+# --- Preprocessing ---
+preprocessing:
+  image_size: 224                           # ResNet input size
+  imagenet_mean: [0.485, 0.456, 0.406]
+  imagenet_std: [0.229, 0.224, 0.225]
+
+# --- Augmentation (deep learning only) ---
+augmentation:
+  horizontal_flip_p: 0.5
+  rotation_degrees: 10
+  brightness_contrast: 0.1
+  vertical_flip: false                      # Preserves anatomical orientation
+
+# --- Feature Extraction (classical ML) ---
+features:
+  histogram_bins: 32                        # Per window
+  glcm_distances: [1]
+  glcm_angles: [0, 0.7854, 1.5708, 2.3562]  # 0, 45, 90, 135 degrees
+  glcm_properties:
+    - contrast
+    - correlation
+    - energy
+    - homogeneity
+  spatial_features: true                    # Centroid, spread, symmetry
+
+# --- Classical ML Baselines ---
+baselines:
+  svm:
+    kernel: "rbf"
+    param_grid:
+      C: [0.1, 1.0, 10.0, 100.0]
+      gamma: ["scale", "auto", 0.01, 0.001]
+    cv_folds: 5
+  logistic_regression:
+    param_grid:
+      C: [0.01, 0.1, 1.0, 10.0]
+      penalty: ["l2"]
+      solver: ["lbfgs"]
+      max_iter: [1000]
+    cv_folds: 5
+  random_forest:
+    param_grid:
+      n_estimators: [100, 300, 500]
+      max_depth: [10, 20, 30, null]
+      min_samples_split: [2, 5]
+    cv_folds: 5
+
+# --- Deep Learning ---
+deep_learning:
+  architecture: "resnet50"
+  pretrained: true                          # ImageNet weights
+  num_classes: 6                            # 5 subtypes + any
+  dropout: 0.5
+  optimizer:
+    type: "adamw"
+    lr: 0.0001
+    weight_decay: 0.0001
+  scheduler:
+    type: "cosine_annealing"
+    T_max: 20                               # Max epochs
+  loss:
+    type: "bce_with_logits"
+    use_pos_weight: true                    # Inverse class prevalence
+  training:
+    batch_size: 32
+    max_epochs: 20
+    early_stopping_patience: 5
+    early_stopping_metric: "val_auroc_macro"
+    num_workers: 4
+    pin_memory: true
+
+# --- Evaluation ---
+evaluation:
+  primary_metric: "auroc"
+  bootstrap_samples: 1000
+  confidence_level: 0.95
+  optimal_threshold_method: "youden_j"      # Youden's J statistic
+  clinical_operating_points:
+    sensitivity_at_specificity: 0.90
+    specificity_at_sensitivity: 0.90
+
+# --- Class Labels ---
+labels:
+  subtypes:
+    - "epidural"
+    - "intraparenchymal"
+    - "intraventricular"
+    - "subarachnoid"
+    - "subdural"
+  aggregate: "any"
+
+# --- Grad-CAM ---
+gradcam:
+  target_layer: "backbone.layer4"
+  num_samples: 20                           # 5 TP + 5 TN + 5 FP + 5 FN
+
+# --- Output Paths ---
+output:
+  results_dir: "experiments/results"
+  figures_dir: "experiments/figures"
+  checkpoints_dir: "experiments/results/checkpoints"
+  comparison_csv: "experiments/results/model_comparison.csv"
+
+# --- Device ---
+device:
+  prefer: "mps"                             # Apple Silicon (M4 Mac)
+  fallback: "cuda"                          # NVIDIA GPU
+  default: "cpu"                            # Always available

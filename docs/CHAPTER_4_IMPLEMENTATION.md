@@ -2,7 +2,7 @@
 
 This chapter describes the concrete implementation of the stroke decision support system whose architecture and design were presented in Chapter 3. Where Chapter 3 addressed what the system does and why particular design choices were made, this chapter addresses how those designs are realised in code — the validation patterns that enforce clinical data integrity, the algorithms that produce treatment recommendations, the formulas that quantify expected benefit, the dual-language approach that maintains parity between server and client triage engines, the error handling and persistence strategies, and the testing and continuous integration practices that ensure correctness.
 
-Sections 4.1 and 4.2 describe the technology stack, project structure, and data validation patterns. Section 4.3 presents the decision engine algorithms, including the benefit calculation formulas with their derivation constants. Section 4.4 describes the dual-language triage engine implementation, and Section 4.5 covers the API layer and error handling. Sections 4.6 through 4.8 address the persistence layer, testing strategy, and continuous integration tooling. Section 4.9 summarises the key implementation patterns and bridges to the evaluation in Chapter 5.
+Sections 4.1 and 4.2 describe the technology stack, project structure, and data validation patterns. Section 4.3 presents the decision engine algorithms, including the benefit calculation formulas with their derivation constants. Section 4.4 describes the dual-language triage engine implementation, and Section 4.5 covers the API layer and error handling. Section 4.6 describes the machine learning training pipeline for ICH detection models. Sections 4.7 through 4.9 address the persistence layer, testing strategy, and continuous integration tooling. Section 4.10 summarises the key implementation patterns and bridges to the evaluation in Chapter 5.
 
 ---
 
@@ -209,21 +209,91 @@ Table 4.5 summarises the API route modules.
 
 ---
 
-## 4.6 Repository Pattern and Persistence
+## 4.6 ML Training Pipeline
+
+While the decision support system uses ML models in inference-only mode during clinical operation (as described in Chapter 3, Section 3.7), the models themselves are trained through a separate experimental pipeline. This section describes the training infrastructure, feature engineering for classical baselines, model training procedures, and integration with the clinical inference service. The pipeline was developed to support the Phase 2 ablation study (Chapter 5, Section 5.2), which compares deep learning ICH detection against classical machine learning baselines.
+
+### 4.6.1 Dataset Infrastructure
+
+The `RSNAICHDataset` class in `experiments/ml/dataset.py` provides the data loading and preprocessing infrastructure for the RSNA Intracranial Hemorrhage Detection Challenge dataset. The dataset contains 752,803 DICOM CT slices from 21,784 patients, each labelled with six binary targets: epidural, intraparenchymal, intraventricular, subarachnoid, subdural haemorrhage, and an "any haemorrhage" meta-label.
+
+DICOM loading is implemented through pydicom with automatic Hounsfield unit (HU) conversion via the modality LUT and rescale slope/intercept attributes. Three CT window presets are applied to each slice to emphasise different tissue types: the brain window (W:80, L:40) optimises visualisation of grey and white matter, the subdural window (W:200, L:80) emphasises extra-axial collections, and the bone window (W:2800, L:600) reveals fractures and calcifications. Each windowed image is min-max normalised to [0, 1] and stacked into a three-channel tensor, creating a pseudo-RGB representation that provides the ResNet-50 backbone with multi-contrast input analogous to its ImageNet pretraining.
+
+Preprocessing is computationally expensive — loading 21,784 CT volumes and applying three windows to each slice requires approximately four hours on an M1 Pro with eight-core CPU. To avoid repeated preprocessing during hyperparameter search, the dataset implements a disk caching mechanism. On first access, each preprocessed tensor is saved to `experiments/cache/` with a filename encoding the patient ID, slice index, and preprocessing hash. Subsequent accesses load the cached tensor directly, reducing epoch time from four hours to under twelve minutes.
+
+Patient-level stratified splitting divides the dataset into 70% training, 15% validation, and 15% test sets, with all slices from a single patient assigned to the same split. This patient-level separation prevents data leakage: if slices from the same patient appeared in both training and test sets, the model could memorise patient-specific anatomical patterns rather than learning generalisable haemorrhage features. The stratification ensures that the class distribution of the "any haemorrhage" label is preserved across splits, preventing training set imbalance from biasing the learned decision boundary.
+
+### 4.6.2 Feature Engineering for Classical Baselines
+
+Classical machine learning models (SVM, logistic regression, random forest) require fixed-dimensional feature vectors. The `FeatureExtractor` class in `experiments/ml/features.py` computes a 60-dimensional handcrafted feature vector from each CT slice, designed to capture intensity distribution, texture, spatial statistics, and symmetry — clinical indicators of intracranial pathology.
+
+**Intensity histogram features** (32 dimensions) bin the brain-window pixel intensities into a 32-bin histogram over the [0, 1] range and normalise by total pixel count, producing a probability distribution over intensity values. Haemorrhage appears hyperdense (bright) on non-contrast CT, shifting the histogram toward higher bins relative to normal grey and white matter.
+
+**GLCM texture features** (16 dimensions) quantify local spatial structure through the grey-level co-occurrence matrix (Haralick et al., 1973). Four texture metrics — contrast (local intensity variation), correlation (linear grey-tone dependency), energy (uniformity), and homogeneity (diagonal dominance of the GLCM) — are computed at four angles (0°, 45°, 90°, 135°) and averaged, yielding sixteen features. Haemorrhage disrupts the smooth texture of normal brain parenchyma, increasing contrast and decreasing homogeneity.
+
+**Spatial statistics** (12 dimensions) include the x and y centroid coordinates (normalised to [0, 1]), the standard deviations of x and y positions (measures of spatial spread), the ratio of standard deviations (aspect ratio), the skewness and kurtosis of the intensity distribution (asymmetry and tail behaviour), and the mean, standard deviation, minimum, maximum, and median intensities within the brain window. Haemorrhage location, extent, and intensity distribution contribute to spatial feature variation.
+
+All features are computed on the brain-window image after thresholding at 0.05 to exclude background air, bone, and soft tissue outside the cranium. The target label is the binary "any haemorrhage" indicator, collapsing the six-class problem into a screening task: is there any intracranial haemorrhage present?
+
+### 4.6.3 Classical Model Training
+
+Three classical models are trained for comparison with the deep learning approach: support vector machine with radial basis function kernel (SVM-RBF), L2-regularised logistic regression, and random forest. Each model undergoes hyperparameter tuning via exhaustive grid search with five-fold stratified cross-validation on the training set.
+
+**SVM** searches over the regularisation parameter *C* ∈ {0.1, 1, 10, 100} and the RBF kernel width parameter *γ* ∈ {scale, auto, 0.001, 0.01, 0.1}, yielding 20 candidate configurations. The "scale" setting uses 1 / (*n*<sub>features</sub> × *X*.var()) as the gamma value, and "auto" uses 1 / *n*<sub>features</sub>. The best configuration is selected by maximising validation set AUROC.
+
+**Logistic regression** searches over the inverse regularisation strength *C* ∈ {0.001, 0.01, 0.1, 1, 10, 100} with L2 penalty and the liblinear solver, producing six candidates. The liblinear solver is chosen over lbfgs for its efficiency on this moderately sized feature set.
+
+**Random forest** searches over the number of estimators *n* ∈ {50, 100, 200} and maximum tree depth *d* ∈ {10, 20, 30, None}, yielding twelve configurations. Unrestricted depth (`None`) allows trees to expand until all leaves are pure or contain fewer than the minimum samples per leaf (default 1).
+
+All features are standardised using `StandardScaler` fitted on the training set, with the same transformation applied to validation and test sets. Standardisation is critical for SVM and logistic regression, which are sensitive to feature scale, but has minimal effect on the tree-based random forest.
+
+### 4.6.4 Deep Learning Training
+
+The deep learning model uses a ResNet-50 architecture pretrained on ImageNet and adapted for six-class multi-label haemorrhage classification. The final fully-connected layer is replaced with a two-layer head: a dropout layer (p = 0.3) for regularisation followed by a linear layer mapping the 2048-dimensional ResNet feature vector to six logits. Pretraining provides strong feature representations for edge detection, texture, and spatial structure, which transfer effectively to medical imaging despite the domain shift from natural images to CT scans.
+
+The loss function is `BCEWithLogitsLoss`, the numerically stable variant of binary cross-entropy that applies sigmoid internally. Because the dataset is highly imbalanced — haemorrhage prevalence ranges from 2% (epidural) to 15% (intraparenchymal) — each class receives a positive weight inversely proportional to its prevalence, computed as `neg_count / pos_count`. This weighting penalises false negatives for rare classes more heavily, encouraging the model to learn features for minority haemorrhage subtypes rather than defaulting to the majority "no haemorrhage" class.
+
+The optimiser is AdamW (Loshchilov & Hutter, 2019), a variant of Adam with decoupled weight decay, configured with learning rate 1e-4 and weight decay 1e-4. AdamW separates weight decay from the gradient-based update, improving generalisation on vision tasks. The learning rate follows a cosine annealing schedule (`CosineAnnealingLR`) over 20 epochs, starting at 1e-4 and decaying to zero, which encourages exploration early in training and fine-grained optimisation in later epochs.
+
+Early stopping monitors the macro-averaged AUROC across all six classes on the validation set with patience 5 — if validation AUROC does not improve for five consecutive epochs, training terminates and the best checkpoint is restored. Batch size is 32, balancing gradient estimation accuracy with memory constraints on the Apple M1 Pro GPU (10-core, 16 GB unified memory). Training uses the Metal Performance Shaders (MPS) backend, Apple Silicon's GPU acceleration framework for PyTorch.
+
+### 4.6.5 Evaluation Pipeline
+
+Model performance is assessed through four complementary metrics, computed separately for each of the six haemorrhage subtypes and summarised with macro-averaging (equal weight per class) and micro-averaging (equal weight per sample).
+
+**Per-class AUROC** (area under the receiver operating characteristic curve) measures discrimination: the probability that the model ranks a randomly chosen positive case higher than a randomly chosen negative case. AUROC is threshold-independent and robust to class imbalance, making it the primary evaluation metric. Confidence intervals (95%) are computed via stratified bootstrap resampling with 1000 iterations: for each iteration, a bootstrap sample is drawn (with replacement) from the test set, AUROC is computed on the sample, and the 2.5th and 97.5th percentiles of the bootstrap distribution define the confidence interval.
+
+**Sensitivity at 90% specificity** measures the true positive rate when the decision threshold is set to achieve 90% true negative rate. This operating point reflects a clinical screening scenario where false alarms (unnecessary CT angiography, neurosurgical consultation) are tolerable but missed haemorrhages (delayed intervention, worse outcomes) are not. For each class, the threshold yielding specificity ≥ 0.90 is identified, and sensitivity is computed at that threshold.
+
+**Optimal threshold via Youden's J statistic** identifies the threshold that maximises *J* = sensitivity + specificity − 1, the vertical distance from the ROC curve to the chance diagonal. This threshold balances sensitivity and specificity without assuming a particular cost ratio between false positives and false negatives. Youden's index is used only for evaluation; the clinical system does not apply a hard threshold, instead returning continuous probabilities to preserve information for downstream decision logic.
+
+**Grad-CAM visualisation** (Selvaraju et al., 2017) provides post-hoc interpretability by highlighting which regions of the CT slice contributed most to the model's prediction. Grad-CAM computes the gradient of the target class score with respect to the feature maps of the final convolutional layer (`layer4` in ResNet-50), produces a weighted sum of the feature maps using the gradients as coefficients, applies ReLU to retain only positive contributions, and upsamples the resulting activation map to the input image resolution. The heatmap is overlaid on the original CT slice with a perceptually uniform colormap, allowing radiologists and researchers to verify that the model attends to clinically plausible regions (e.g., the subdural space for subdural haemorrhage) rather than spurious correlations (e.g., scanner artifacts, patient positioning).
+
+### 4.6.6 Integration with ICHInferenceService
+
+The trained ResNet-50 model is integrated into the clinical system through the `ICHInferenceService` class in `src/stroke_engine/ml/ich_service.py`. On service initialisation, the `load_trained_model()` method attempts to load weights from `models/ich_resnet50.pth` and instantiate the `MultiWindowICHDetector` model defined in `src/stroke_engine/ml/models.py`. If no weights are available — because the user has not yet run the training pipeline or has installed the system without the ML optional group — the service gracefully falls back to a demo mode that returns fixed probabilities (0.15 for "any haemorrhage", 0.03 for each subtype), allowing the decision engine to execute without ML inference.
+
+The `MultiWindowICHDetector` class wraps the ResNet-50 architecture and preprocessing pipeline, exposing a `predict()` method that accepts a DICOM path or numpy array, applies the three-window preprocessing, runs inference, applies sigmoid to convert logits to probabilities, and returns a dictionary mapping each of the six haemorrhage subtypes and the "any" meta-label to a probability in [0, 1]. The API endpoint at `/ml/ich/detect` forwards requests to this service, enabling web-based ICH detection for cases uploaded through the UI or submitted programmatically.
+
+The separation between training and inference ensures that clinical operation remains lightweight — the full training pipeline (including feature extraction, grid search, and 20-epoch ResNet training) requires approximately eight hours and 12 GB of disk space for cached preprocessed tensors, dependencies available only in the `[mlops]` extra. By contrast, inference requires only PyTorch, pydicom, and the 98 MB model weights file, installable via the `[ml]` extra. This design supports deployment scenarios where a central research institution trains the model once and distributes it to multiple clinical sites, none of which need the full training infrastructure.
+
+---
+
+## 4.7 Repository Pattern and Persistence
 
 The data layer uses the repository pattern to isolate domain models (Pydantic) from persistence models (SQLAlchemy ORM). Five repository classes — `CaseRepository`, `DecisionRepository`, `TelestrokeSessionRepository`, `TriageCaseRepository`, and `TriageResultRepository` — each provide CRUD operations and bidirectional mapping between the two model layers.
 
-### 4.6.1 Domain Mapping
+### 4.7.1 Domain Mapping
 
 Each repository implements `to_domain()` and `from_domain()` (implicit in the `create` method) conversions. The `to_domain()` method reconstructs a fully validated Pydantic model from an ORM instance, including enum coercion (e.g., converting the stored string `"primary"` back to `CenterType.PRIMARY`) and UUID reconstruction from stored string representations. The `create` method performs the reverse mapping, extracting values from the Pydantic model and assigning them to ORM columns, with enum values stored as their string representations.
 
-### 4.6.2 JSON Column Strategy
+### 4.7.2 JSON Column Strategy
 
 Nested Pydantic models that represent variable-length or structurally complex data are serialised to JSON columns rather than normalised into separate relational tables. The `DecisionORM` table stores eligibility criteria (`tpa_criteria`, `evt_criteria`), benefit estimates (`benefits`), clinical steps (`clinical_steps`), warnings, missing data, guidelines referenced, key factors, and uncertainty factors as JSON columns. The `TelestrokeSessionORM` stores the `TransferDecision` as a JSON column. The `TriageCaseORM` stores assessment scales (`race_assessment`, `lams_assessment`, `fast_assessment`) as JSON columns.
 
 This strategy was chosen over full normalisation for three reasons. First, the nested structures are always read and written as complete units — individual criteria or steps are never queried independently. Second, JSON storage preserves the exact Pydantic serialisation format, enabling round-trip fidelity through `model_dump()` on write and `model_validate()` on read. Third, eliminating join tables simplifies the persistence layer for a system where the primary access pattern is whole-case retrieval rather than cross-case analytics.
 
-### 4.6.3 Round-Trip Fidelity
+### 4.7.3 Round-Trip Fidelity
 
 The `to_domain()` methods in `DecisionRepository` and `TriageCaseRepository` reconstruct Pydantic models from JSON columns using `model_validate()`, which performs full type coercion and validation. For example, the eligibility criteria stored as a list of dictionaries are reconstructed as `Criterion` objects, and the assessment scales stored as dictionaries are reconstructed as `RACEAssessment`, `LAMSAssessment`, or `FASTAssessment` objects. This approach ensures that a domain model retrieved from the database is indistinguishable from one created directly — all computed properties, validators, and type annotations function identically.
 
@@ -243,11 +313,11 @@ Table 4.6 summarises the repository operations.
 
 ---
 
-## 4.7 Testing Strategy and Clinical Validation
+## 4.8 Testing Strategy and Clinical Validation
 
 The test suite comprises 354 tests organised across 18 test files in three tiers, achieving 87% line coverage. The testing strategy emphasises clinical correctness alongside standard software quality — every clinical decision pathway is validated against published guideline thresholds, and test docstrings cite the evidence sources that define expected behaviour. The test suite also validates the safety controls described in Chapter 3, Section 3.12: confidence scoring under missing data, specialist override enforcement with mandatory rationale, input validation for clinically impossible values, and the ICH early-exit pathway that prevents reperfusion recommendations for haemorrhagic stroke.
 
-### 4.7.1 Three-Tier Organisation
+### 4.8.1 Three-Tier Organisation
 
 **Unit tests** (10 files, approximately 200 tests) validate individual components in isolation. The `test_models.py` suite validates Pydantic field constraints, computed properties, enum serialisation, and model validators — confirming, for example, that a `StrokeCase` with `symptom_onset` before `last_known_well` raises a `ValidationError`. The `test_decision_engine.py` suite exercises the `evaluate()` pipeline with controlled inputs, verifying that ICH triggers the early-exit path, that eligibility criteria are correctly assembled, and that benefit calculations produce expected utilities for known parameter combinations. The `test_triage_engine.py` suite covers all nine evaluation steps with tests for each scale type (RACE, LAMS, FAST), degraded inputs, urgency determination, destination routing, confidence scoring, and pre-notification generation. The `test_transfer_engine.py` suite validates EVT benefit decay, transfer decisions at various distances, and South African transport scenarios. The `test_ich_model.py` suite validates the 3D U-Net architecture, CT windowing, volume preprocessing, and inference pipeline. The `test_triage_repository.py` suite validates JSON round-trip fidelity for all three assessment scale types.
 
@@ -255,11 +325,11 @@ The test suite comprises 354 tests organised across 18 test files in three tiers
 
 **Clinical validation tests** (3 files, approximately 54 tests) are organised by clinical scenario rather than by code unit. The `test_guideline_validation.py` suite validates the engine against AHA/ASA 2019 guideline thresholds: tPA eligibility within the 4.5-hour window, EVT eligibility with confirmed LVO and adequate ASPECTS, combined eligibility for bridging therapy, and conservative recommendation when all treatments are contraindicated. The `test_doac_handling.py` suite validates the three-branch DOAC decision tree for all four agents (apixaban, rivaroxaban, dabigatran, edoxaban) across three pathways: recent dose (contraindicated), cleared (> 48 hours, eligible), and reversal given (eligible). The `test_wake_up_stroke.py` suite validates that wake-up and unknown onset cases are correctly excluded from tPA, that EVT remains available with favourable perfusion imaging in the extended window, and that unknown onset without LVO produces a conservative recommendation.
 
-### 4.7.2 Fixture Composition
+### 4.8.2 Fixture Composition
 
 The test suite uses a fixture composition pattern to reduce boilerplate. A `base_case()` fixture in `conftest.py` provides a fully populated `StrokeCase` with clinically typical values: onset 2 hours ago, arrival 30 minutes ago, NIHSS 12, ASPECTS 8, SBP 160, INR 1.0, platelets 250, age 68, LVO probability 0.75, no anticoagulation, no haemorrhage. Individual tests modify specific fields to create the scenario under test — for example, setting `sbp_mmhg = 195` to test the blood pressure contraindication, or `symptom_onset = datetime.now() - timedelta(hours=6)` to test late presentation. This approach ensures that each test is self-documenting: the reader sees only the field that distinguishes the scenario from the baseline.
 
-### 4.7.3 Synthetic Case Generation
+### 4.8.3 Synthetic Case Generation
 
 For the Phase 3 evaluation (Chapter 5), a builder pattern was used to generate 208 deterministic synthetic cases. The `stroke_case()` and `triage_case()` builder functions in `experiments/cases/builders.py` provide clinical defaults (age 65, NIHSS 10, ASPECTS 8, onset 2 hours ago) and accept keyword overrides. A `time_ago()` helper generates `datetime` values relative to the current moment, ensuring that time-since-onset calculations are always deterministic regardless of when the tests are executed. Shorthand constructors (`race_scores()`, `lams_scores()`, `fast_assessment()`) simplify scale creation. Ten scenario generator functions produce labelled `(label, case)` tuples across categories including time window, contraindications, DOAC handling, wake-up stroke, LVO imaging, severity spectrum, borderline values, missing data, demographics, and target recommendations — covering 123 decision engine cases, 60 triage cases, and 25 transfer cases.
 

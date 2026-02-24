@@ -34,7 +34,7 @@ from stroke_engine.ml.inference import (
     get_inference_service,
     predict_lvo,
 )
-from stroke_engine.ml.models import LVODetector, LVODetectorLarge
+from stroke_engine.ml.models import LVODetector, LVODetectorLarge, MultiWindowICHDetector
 from stroke_engine.ml.preprocessing import (
     apply_ct_window,
     create_dummy_ct_image,
@@ -54,6 +54,8 @@ __all__ = [
     # LVO Models
     "LVODetector",
     "LVODetectorLarge",
+    # ICH 2D Model (trained on RSNA 2019)
+    "MultiWindowICHDetector",
     # LVO Inference
     "LVOInferenceService",
     "LVOPrediction",

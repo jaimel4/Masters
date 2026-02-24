@@ -60,6 +60,8 @@ Four research questions guide this work.
 
 **RQ4:** How do simplified prehospital stroke scales (LAMS, RACE) compare in their downstream effect on triage disposition when integrated into an automated decision system, and which is most practical for South African emergency medical services?
 
+**RQ5:** How do classical machine learning approaches compare with deep convolutional neural networks for automated intracranial haemorrhage detection on non-contrast CT, and what detection accuracy is achievable when a model trained on a public benchmark dataset is integrated into a clinical decision support system?
+
 ---
 
 ## 1.5 Scope and Limitations
@@ -68,7 +70,7 @@ The system is developed for **research and educational purposes only**. It is no
 
 The system encodes treatment guidelines and clinical thresholds from published international evidence, primarily the AHA/ASA 2019 and 2026 guidelines. It does not constitute an updated South African stroke guideline, nor is it intended to replace the clinical judgement of treating physicians. All recommendations are advisory and must be verified by a qualified clinician before any clinical action is taken.
 
-The AI models integrated into the system (LVO detection via ResNet, ICH segmentation via 3D U-Net) are optional, advisory components that operate in inference-only mode using pre-trained weights. They were not trained or fine-tuned on South African data, and their performance on South African patient populations is unvalidated. The ethical dimensions of AI-assisted clinical decision support — including algorithmic bias, equity of access, and the transparency obligations that arise when automated recommendations influence treatment — are discussed in Chapter 2. Because the system processes no real patient data, the Protection of Personal Information Act (POPIA) compliance requirements are not directly triggered, but the architectural provisions for data protection that would apply in a clinical deployment are noted in the system design.
+The AI models integrated into the system are optional, advisory components. The ICH detection model was trained on the RSNA 2019 Intracranial Hemorrhage Detection Challenge dataset, externally validated on the CQ500 dataset, and integrated into the decision engine with characterised performance metrics. The ethical dimensions of AI-assisted clinical decision support — including algorithmic bias, equity of access, and the transparency obligations that arise when automated recommendations influence treatment — are discussed in Chapter 2. Because the system processes no real patient data, the Protection of Personal Information Act (POPIA) compliance requirements are not directly triggered, but the architectural provisions for data protection that would apply in a clinical deployment are noted in the system design.
 
 I developed the project as a single researcher for a masters thesis. No multi-site development, peer code review by a clinical informatics team, or user study with clinicians was conducted. These limitations are discussed in detail in Chapter 6 and addressed as future work in Chapter 7.
 
@@ -84,13 +86,17 @@ This thesis makes seven contributions.
 
 3. **An offline-capable mobile triage tool** built as a Progressive Web Application for the South African device landscape (mid-range Android, intermittent 3G), demonstrated to produce triage dispositions consistent with full-input evaluation.
 
-4. **Integration of pre-trained open-source models** for ICH detection into a clinical decision pipeline without requiring model training or large curated local datasets — addressing the reality that South African-specific imaging datasets are scarce.
+4. **A systematic comparison of classical machine learning and deep learning approaches** for automated ICH detection on the RSNA 2019 benchmark dataset, demonstrating the performance characteristics of handcrafted-feature classifiers (SVM, logistic regression, random forest) versus a transfer-learned ResNet-50 with multi-window CT input, and establishing the accuracy achievable by a single-GPU training pipeline on a standard benchmark.
 
 5. **A telestroke session workflow** that structures the remote consultation process between district hospitals (spokes) and tertiary centres (hubs), including specialist override with mandatory rationale documentation.
 
 6. **Regulatory-style documentation** following IEC 62304 principles, including a Software Requirements Specification, risk analysis, architecture documentation, and model card, demonstrating the engineering practices necessary for eventual regulatory review.
 
 7. **A systematic evaluation methodology** comprising 208 synthetic cases, ablation studies, sensitivity analyses, and triage-to-engine agreement analysis that characterises the system's behaviour and identifies its principal strengths and limitations.
+
+8. **External validation of the trained ICH detection model** on the CQ500 dataset (491 CT scans from a different institution and scanner population), quantifying the generalisability gap and providing evidence for the domain shift discussion relevant to South African deployment.
+
+9. **Integration of the best-performing trained model** into the existing decision engine, replacing the inference-only stub with a model whose sensitivity, specificity, and failure modes are characterised, and measurement of the downstream impact on decision engine recommendations through re-running the ablation study with real ICH detection versus the previous stub.
 
 ---
 
@@ -102,9 +108,9 @@ The remainder of this thesis is organised as follows.
 
 **Chapter 3: System Design** describes the architecture of the three-mode system, deriving requirements from the literature review findings and presenting the domain models, decision engines, telestroke workflow, clinical configuration layer, machine learning integration, progressive web application design, data persistence, and safety controls.
 
-**Chapter 4: Implementation** details the concrete realisation of the system design in code, covering data validation patterns, decision engine algorithms with benefit calculation formulas, the dual-language triage engine (Python and JavaScript), the API layer, the repository pattern for persistence, the testing strategy, and continuous integration practices.
+**Chapter 4: Implementation** details the concrete realisation of the system design in code, covering data validation patterns, decision engine algorithms with benefit calculation formulas, the dual-language triage engine (Python and JavaScript), the machine learning training pipeline for ICH detection (preprocessing, augmentation, training loop, hyperparameter tuning), the API layer, the repository pattern for persistence, the testing strategy, and continuous integration practices.
 
-**Chapter 5: Evaluation** presents the results of a structured evaluation using 208 synthetic cases across four stages: case set construction and characterisation, ablation studies that isolate the contribution of individual engine components, sensitivity analysis that maps the response of each engine to continuous parameter variation, and triage-to-engine agreement analysis. The chapter also discusses offline capability assessment and presents a feature comparison with existing commercial systems.
+**Chapter 5: Evaluation** presents the results of a structured evaluation using 208 synthetic cases across four stages: case set construction and characterisation, ablation studies that isolate the contribution of individual engine components, sensitivity analysis that maps the response of each engine to continuous parameter variation, and triage-to-engine agreement analysis. The chapter also includes ICH model evaluation on the RSNA 2019 test set and external validation on CQ500, offline capability assessment, and a feature comparison with existing commercial systems.
 
 **Chapter 6: Discussion** interprets the evaluation results in the context of the literature, discusses clinical implications for South Africa — including decision support without CT angiography, transfer thresholds, triage trade-offs, and the bridging of the guideline gap — and addresses the limitations of the work.
 
