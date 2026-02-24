@@ -8,7 +8,6 @@ from pathlib import Path
 from typing import Any
 
 from agents.checkpoints import (
-    get_sdk_extra_args,
     setup_sdk_checkpointing,
     snapshot_files,
     store_checkpoint_ids,
@@ -31,7 +30,7 @@ class AgentResult:
 
 # Type alias for approval callback
 ApprovalCallback = Callable[
-    [str, dict[str, Any], dict[str, Any]],
+    [str, dict[str, Any], Any],
     Coroutine[Any, Any, Any],
 ]
 
@@ -71,7 +70,6 @@ class AgentRunner:
             AgentResult with text output, cost, checkpoint IDs, session ID.
         """
         try:
-            # Late import — SDK may not be installed
             from claude_agent_sdk import (
                 AssistantMessage,
                 ClaudeAgentOptions,
@@ -98,11 +96,7 @@ class AgentRunner:
             snapshot_files(task_id, snapshot_paths)
 
         # Keepalive hook (required for permission_mode="default")
-        async def keepalive_hook(
-            input_data: dict[str, Any],
-            tool_use_id: str,
-            context: dict[str, Any],
-        ) -> dict[str, Any]:
+        async def keepalive_hook(input_data, tool_use_id, context):
             return {"continue_": True}
 
         options = ClaudeAgentOptions(
@@ -125,8 +119,8 @@ class AgentRunner:
                 ],
             },
             enable_file_checkpointing=True,
-            extra_args=get_sdk_extra_args(),
             max_budget_usd=cfg.get("max_budget_usd", 1.0),
+            resume=resume_session,
         )
 
         results: list[str] = []
@@ -136,14 +130,7 @@ class AgentRunner:
 
         try:
             async with ClaudeSDKClient(options=options) as client:
-                if resume_session:
-                    await client.resume(resume_session)
-                else:
-                    # Streaming input: async generator required
-                    async def prompt_gen():
-                        yield prompt
-
-                    await client.query(prompt_gen())
+                await client.query(prompt)
 
                 async for msg in client.receive_response():
                     if isinstance(msg, AssistantMessage):

@@ -206,11 +206,12 @@ class TestUsageCommand:
 
 class TestTerminalApproval:
     def test_approve_yes(self):
+        from claude_agent_sdk import PermissionResultAllow
+
         context = {}
         with patch("builtins.input", return_value="y"):
             result = asyncio.run(terminal_approval("Read", {"file_path": "test.py"}, context))
-            # Should return allow (dict fallback or SDK type)
-            assert result.get("continue_") is True or hasattr(result, "__class__")
+            assert isinstance(result, PermissionResultAllow)
 
     def test_approve_always(self):
         context = {}
@@ -219,14 +220,17 @@ class TestTerminalApproval:
             assert context.get("auto_approve") is True
 
     def test_deny(self):
+        from claude_agent_sdk import PermissionResultDeny
+
         context = {}
         with patch("builtins.input", return_value="n"):
             result = asyncio.run(terminal_approval("Read", {"file_path": "test.py"}, context))
-            # Should return deny
-            deny = result.get("type") == "deny" or (hasattr(result, "reason") and result.reason)
-            assert deny or result.get("type") == "deny"
+            assert isinstance(result, PermissionResultDeny)
+            assert result.message == "User denied"
 
     def test_auto_approve_after_always(self):
+        from claude_agent_sdk import PermissionResultAllow
+
         context = {"auto_approve": True}
         result = asyncio.run(terminal_approval("Read", {"file_path": "test.py"}, context))
-        assert result.get("continue_") is True or hasattr(result, "__class__")
+        assert isinstance(result, PermissionResultAllow)

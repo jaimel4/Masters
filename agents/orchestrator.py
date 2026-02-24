@@ -37,17 +37,17 @@ app = typer.Typer(
 async def terminal_approval(
     tool_name: str,
     input_data: dict[str, Any],
-    context: dict[str, Any],
+    context: Any,
 ) -> Any:
     """Interactive terminal approval for agent tool use."""
-    # Auto-approve if previously set
-    if context.get("auto_approve"):
-        try:
-            from claude_agent_sdk import PermissionResultAllow
+    from claude_agent_sdk import PermissionResultAllow, PermissionResultDeny
 
-            return PermissionResultAllow()
-        except ImportError:
-            return {"continue_": True}
+    # Auto-approve if previously set (context may be SDK type or dict in tests)
+    auto = getattr(context, "auto_approve", None) or (
+        isinstance(context, dict) and context.get("auto_approve")
+    )
+    if auto:
+        return PermissionResultAllow()
 
     display = json.dumps(input_data, indent=2, default=str)
     if len(display) > 500:
@@ -57,22 +57,13 @@ async def terminal_approval(
     typer.echo(f"  {display}")
     resp = input("Allow? [y/n/always]: ").strip().lower()
 
-    try:
-        from claude_agent_sdk import PermissionResultAllow, PermissionResultDeny
-    except ImportError:
-        # Fallback for testing without SDK
-        if resp in ("y", "always"):
-            if resp == "always":
-                context["auto_approve"] = True
-            return {"continue_": True}
-        return {"type": "deny", "reason": "User denied"}
-
     if resp == "always":
-        context["auto_approve"] = True
+        if isinstance(context, dict):
+            context["auto_approve"] = True
         return PermissionResultAllow()
     if resp == "y":
         return PermissionResultAllow()
-    return PermissionResultDeny(reason="User denied")
+    return PermissionResultDeny(message="User denied")
 
 
 def _log_usage(
