@@ -101,6 +101,13 @@ models/*.pth
 models/*.onnx
 !models/.gitkeep
 
+# ML training checkpoints and cached data
+experiments/results/checkpoints/*.pth
+experiments/results/checkpoints/*.pt
+data/cache/
+data/rsna-ich-2019/
+data/cq500/
+
 # Logs
 logs/
 *.log
@@ -129,3 +136,9 @@ exports/
 # SQLite database
 *.db
 stroke_engine.db
+
+# Agent orchestrator runtime files
+agents/task_queue.json
+agents/task_queue.lock
+agents/checkpoints/
+agents/usage_log.jsonl

@@ -88,8 +88,13 @@ mlops = [
     "onnx>=1.15.0",
     "onnxruntime>=1.16.0",
 ]
+agents = [
+    "claude-agent-sdk",
+    "typer>=0.9.0",
+    "pyyaml>=6.0.0",
+]
 all = [
-    "stroke-decision-engine[ml,viz,dev,mlops]",
+    "stroke-decision-engine[ml,viz,dev,mlops,agents]",
 ]
 
 [project.scripts]

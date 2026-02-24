@@ -23,11 +23,13 @@ Supervisor directed a pivot from software-engineering-focused to **research-heav
 
 ## Current Priority (as of Feb 2026)
 
-**Phase 5 — ML Research Pipeline** (NEW, active)
-- Dataset: RSNA 2019 ICH Detection (~675K DICOM slices, 6 subtypes)
-- Training pipeline built in `experiments/ml_training/` — needs real data to run
-- Data download strategy: Google Colab (dataset too large for local, ~70GB+)
-- External validation: CQ500 (Chilamkurthy et al., 2018)
+**Phase 5 — ML Research Pipeline** (active)
+- **RSNA training COMPLETE** — Kaggle v5 ran on T4 GPU, results downloaded
+- Results: SVM 0.768, LR 0.762, RF 0.813, **ResNet-50 0.939** [0.927, 0.950]
+- Checkpoint: `experiments/results/kaggle/best_resnet50_ich.pth` (90MB)
+- Figures: 4 thesis-ready PDFs in `experiments/figures/`
+- Full results: `docs/ML_EXPERIMENT_LOG.md` (Run 3)
+- **Remaining**: CQ500 external validation, integrate results into thesis Ch4/Ch5
 - See `docs/ML_RESEARCH_PLAN.md` for full plan
 
 **Phase 4 — Thesis Writing** (paused, near-complete)
@@ -105,11 +107,11 @@ uvicorn src.stroke_engine.api.main:app --reload
 - **Production integration**: `src/stroke_engine/ml/models.py` has `MultiWindowICHDetector`, `ich_inference.py` has `load_trained_model()`
 
 ### Data Situation
-- **RSNA 2019**: NOT local (too large, ~70GB+). Training on **Kaggle Notebooks** (data already there)
-- **CQ500**: NOT downloaded yet (external validation — do after RSNA training)
+- **RSNA 2019**: Training COMPLETE on Kaggle (v5). Results in `experiments/results/kaggle/`
+- **CQ500**: NOT downloaded yet (external validation — next step)
 - **Kaggle notebook**: https://www.kaggle.com/code/jaimekruger/rsna-ich-classical-ml-vs-deep-learning (private, GPU, RSNA attached)
 - **Kaggle API**: Configured at `~/.kaggle/kaggle.json` (username: jaimekruger)
-- **After training**: Download checkpoints + figures + metrics from Kaggle Output tab → `experiments/results/`
+- **Checkpoint**: `experiments/results/kaggle/best_resnet50_ich.pth` + `experiments/results/checkpoints/best_resnet50_ich.pth`
 
 ## Key Files for ML Research
 ```
@@ -130,6 +132,30 @@ experiments/
 ├── results/                    # Output: metrics, checkpoints
 └── figures/                    # Output: thesis-ready PDFs
 ```
+
+### Multi-Agent Orchestrator (built)
+- **Location**: `agents/`
+- **CLI**: `python -m agents.orchestrator` (Typer-based)
+- **Agents**: 12 specialist agents (planner, researcher, ml_engineer, writer, de_ai_editor, latex_converter, reference_auditor, code_quality, systems_integrator, visualizer, ideas_agent, reviewer)
+- **Config**: `agents/config.yaml` — model, max_turns, allowed_tools per agent
+- **Prompts**: `agents/prompts/*.md` — system prompts per agent
+- **Task queue**: `agents/task_queue.json` (file-backed, fcntl locking, atomic writes)
+- **Safety**: Path restrictions, blocked bash commands, WebFetch rate limit
+- **Checkpoints**: SDK file checkpointing + Bash backstop snapshots
+- **Pipelines**: chapter-update, ml-integration, code-fix, research
+- **Tests**: `tests/agents/` (test_tasks, test_safety, test_tools, test_orchestrator)
+- **Key commands**:
+  ```bash
+  python -m agents.orchestrator status         # Show task queue
+  python -m agents.orchestrator list-agents    # List configured agents
+  python -m agents.orchestrator list-pipelines # List pipelines
+  python -m agents.orchestrator ask <agent> "prompt"  # Run single agent
+  python -m agents.orchestrator plan "goal"    # Create task plan
+  python -m agents.orchestrator pipeline chapter-update "Chapter 4"  # Run pipeline
+  python -m agents.orchestrator run-all        # Run all pending tasks
+  python -m agents.orchestrator rewind <id>    # Rewind file changes
+  python -m agents.orchestrator usage          # Show cost stats
+  ```
 
 ## Session Continuity
 - **PROGRESS.md**: Full session log with every change made (39+ sessions)
