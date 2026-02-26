@@ -1,7 +1,12 @@
-"""MCP tools for the thesis agent orchestrator."""
+"""MCP tools for the thesis agent orchestrator.
+
+Defines tools both as plain functions (for direct use/testing) and as
+SDK MCP tools (for use via ClaudeSDKClient).
+"""
 
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 import sys
@@ -14,7 +19,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 BIB_PATH = PROJECT_ROOT / "thesis" / "references.bib"
 
 
-# --- Tool Implementations ---
+# --- Tool Implementations (plain functions) ---
 
 
 def kaggle_status(slug: str) -> dict[str, Any]:
@@ -291,3 +296,101 @@ def get_tool(name: str) -> Any:
     if entry:
         return entry["function"]
     return None
+
+
+# --- SDK MCP Server ---
+
+
+def _text_result(data: Any) -> dict:
+    """Format a result as MCP tool response."""
+    text = json.dumps(data, indent=2, default=str)
+    return {"content": [{"type": "text", "text": text}]}
+
+
+def create_thesis_tools_server() -> Any:
+    """Create an SDK MCP server with all thesis tools.
+
+    Returns the McpSdkServerConfig to pass to ClaudeAgentOptions.mcp_servers.
+    Requires claude-agent-sdk to be installed.
+    """
+    from claude_agent_sdk import create_sdk_mcp_server, tool
+
+    @tool(
+        name="kaggle_status",
+        description="Check Kaggle kernel status via CLI. Returns current status of a Kaggle notebook.",
+        input_schema={"slug": str},
+    )
+    async def sdk_kaggle_status(args: dict) -> dict:
+        return _text_result(kaggle_status(args["slug"]))
+
+    @tool(
+        name="run_tests",
+        description="Run pytest on a path and return parsed results (passed/failed/errors counts).",
+        input_schema={"path": str, "markers": str},
+    )
+    async def sdk_run_tests(args: dict) -> dict:
+        return _text_result(run_tests(args.get("path", "tests/"), args.get("markers", "")))
+
+    @tool(
+        name="run_lint",
+        description="Run ruff lint check on a path and return issue count.",
+        input_schema={"path": str},
+    )
+    async def sdk_run_lint(args: dict) -> dict:
+        return _text_result(run_lint(args.get("path", "src/")))
+
+    @tool(
+        name="bib_lookup",
+        description="Look up a BibTeX entry by citation key in thesis/references.bib.",
+        input_schema={"key": str},
+    )
+    async def sdk_bib_lookup(args: dict) -> dict:
+        return _text_result(bib_lookup(args["key"]))
+
+    @tool(
+        name="task_queue_op",
+        description=(
+            "CRUD operations on the task queue. "
+            "op: 'add' (create task), 'get' (by id), 'update' (status/result), "
+            "'delete' (by id), 'list' (all tasks), 'next' (next unblocked). "
+            "For 'add': provide description, agent, depends_on (list), priority (int), task_type. "
+            "For 'update': provide task_id, status, result."
+        ),
+        input_schema={
+            "op": str,
+            "task_id": str,
+            "description": str,
+            "agent": str,
+            "depends_on": list,
+            "priority": int,
+            "task_type": str,
+            "status": str,
+            "result": str,
+        },
+    )
+    async def sdk_task_queue_op(args: dict) -> dict:
+        return _text_result(
+            task_queue_op(
+                op=args.get("op", ""),
+                task_id=args.get("task_id", ""),
+                description=args.get("description", ""),
+                agent=args.get("agent", ""),
+                depends_on=args.get("depends_on"),
+                priority=args.get("priority", 0),
+                task_type=args.get("task_type", "generic"),
+                status=args.get("status", ""),
+                result=args.get("result", ""),
+            )
+        )
+
+    return create_sdk_mcp_server(
+        name="thesis_tools",
+        version="1.0.0",
+        tools=[
+            sdk_kaggle_status,
+            sdk_run_tests,
+            sdk_run_lint,
+            sdk_bib_lookup,
+            sdk_task_queue_op,
+        ],
+    )

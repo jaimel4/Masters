@@ -5,12 +5,15 @@ data splitting, and evaluation metrics using synthetic data.
 No real DICOM files are required — all tests use generated data.
 """
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 import torch
 
 from experiments.ml_training.datasets import (
     LABEL_COLUMNS,
+    ISLESDataset,
     apply_ct_window_2d,
     create_splits,
     create_synthetic_dataset,
@@ -427,3 +430,270 @@ class TestEvaluationMetrics:
         assert results["model"] == "test"
         assert "auroc" in results
         assert "optimal_threshold" in results
+
+
+# ---------------------------------------------------------------------------
+# Ischemic stroke — new components
+# ---------------------------------------------------------------------------
+
+
+class TestMRIPreprocessing:
+    """Tests for MRI normalization and 3-channel stacking."""
+
+    def test_normalize_mri_volume_range(self):
+        """Normalized volume is in [0, 1]."""
+        from experiments.ml_training.datasets import normalize_mri_volume
+
+        vol = np.random.normal(500, 200, (64, 64)).astype(np.float32)
+        norm = normalize_mri_volume(vol)
+        assert norm.min() >= 0.0
+        assert norm.max() <= 1.0
+        assert norm.dtype == np.float32
+
+    def test_normalize_mri_volume_constant(self):
+        """Constant volume returns all zeros (no division by zero)."""
+        from experiments.ml_training.datasets import normalize_mri_volume
+
+        vol = np.ones((32, 32), dtype=np.float32) * 1000.0
+        norm = normalize_mri_volume(vol)
+        assert norm.min() == 0.0
+        assert norm.max() == 0.0
+
+    def test_mri_to_3channel_shape(self):
+        """mri_to_3channel produces (3, H, W) output."""
+        from experiments.ml_training.datasets import mri_to_3channel
+
+        dwi = np.random.rand(128, 128).astype(np.float32)
+        adc = np.random.rand(128, 128).astype(np.float32)
+        out = mri_to_3channel(dwi, adc)
+        assert out.shape == (3, 128, 128)
+        assert out.dtype == np.float32
+
+    def test_mri_to_3channel_with_flair(self):
+        """mri_to_3channel uses FLAIR as channel 2 when provided."""
+        from experiments.ml_training.datasets import mri_to_3channel
+
+        dwi = np.random.rand(64, 64).astype(np.float32)
+        adc = np.random.rand(64, 64).astype(np.float32)
+        flair = np.random.rand(64, 64).astype(np.float32) * 2.0  # unnormalized
+        out = mri_to_3channel(dwi, adc, flair)
+        assert out.shape == (3, 64, 64)
+        assert out.min() >= 0.0
+        assert out.max() <= 1.0
+
+    def test_mri_to_3channel_derived_channel(self):
+        """Without FLAIR, channel 2 is (1 - normalized ADC)."""
+        from experiments.ml_training.datasets import mri_to_3channel, normalize_mri_volume
+
+        dwi = np.zeros((32, 32), dtype=np.float32) + 0.5
+        adc = np.ones((32, 32), dtype=np.float32) * 0.3
+        out = mri_to_3channel(dwi, adc, flair=None)
+        expected_ch2 = 1.0 - normalize_mri_volume(adc)
+        assert np.allclose(out[2], expected_ch2, atol=1e-5)
+
+
+class TestSyntheticIschemicDataset:
+    """Tests for synthetic ischemic stroke data generation."""
+
+    def test_shapes(self):
+        """Synthetic ischemic dataset has correct tensor and label shapes."""
+        from experiments.ml_training.datasets import create_synthetic_ischemic_dataset
+
+        images, labels = create_synthetic_ischemic_dataset(num_samples=40)
+        assert len(images) == 40
+        assert labels.shape == (40, 1)
+        assert images[0].shape == (3, 224, 224)
+
+    def test_labels_binary(self):
+        """Labels are 0 or 1."""
+        from experiments.ml_training.datasets import create_synthetic_ischemic_dataset
+
+        _, labels = create_synthetic_ischemic_dataset(num_samples=100)
+        assert set(np.unique(labels)).issubset({0, 1})
+
+    def test_positive_rate(self):
+        """Positive rate is approximately as specified."""
+        from experiments.ml_training.datasets import create_synthetic_ischemic_dataset
+
+        _, labels = create_synthetic_ischemic_dataset(num_samples=500, positive_fraction=0.35)
+        rate = labels[:, 0].mean()
+        assert 0.20 < rate < 0.55
+
+    def test_reproducible(self):
+        """Same seed produces identical data."""
+        from experiments.ml_training.datasets import create_synthetic_ischemic_dataset
+
+        imgs1, lab1 = create_synthetic_ischemic_dataset(num_samples=10, random_seed=7)
+        imgs2, lab2 = create_synthetic_ischemic_dataset(num_samples=10, random_seed=7)
+        assert torch.equal(imgs1[0], imgs2[0])
+        assert np.array_equal(lab1, lab2)
+
+
+class TestISLESDataset:
+    """Tests for ISLESDataset with a minimal synthetic BIDS directory."""
+
+    def _make_bids_case(self, tmp_path: Path, subject_id: str, has_lesion: bool) -> None:
+        """Create a minimal BIDS-formatted ISLES 2022 case with dummy NIfTI files."""
+        try:
+            import nibabel as nib
+        except ImportError:
+            pytest.skip("nibabel not installed")
+
+        ses = "ses-0001"
+        dwi_dir = tmp_path / "rawdata" / subject_id / ses / "dwi"
+        dwi_dir.mkdir(parents=True, exist_ok=True)
+        mask_dir = tmp_path / "derivatives" / subject_id / ses
+        mask_dir.mkdir(parents=True, exist_ok=True)
+
+        shape = (16, 16, 4)  # Tiny volume for speed
+        affine = np.eye(4)
+
+        dwi_data = np.random.rand(*shape).astype(np.float32)
+        adc_data = np.random.rand(*shape).astype(np.float32)
+        mask_data = np.zeros(shape, dtype=np.float32)
+
+        if has_lesion:
+            mask_data[5:8, 5:8, 1:3] = 1.0  # Small lesion in slices 1-2
+
+        nib.save(nib.Nifti1Image(dwi_data, affine), dwi_dir / f"{subject_id}_{ses}_dwi.nii.gz")
+        nib.save(nib.Nifti1Image(adc_data, affine), dwi_dir / f"{subject_id}_{ses}_adc.nii.gz")
+        nib.save(nib.Nifti1Image(mask_data, affine), mask_dir / f"{subject_id}_{ses}_msk.nii.gz")
+
+    def test_loads_cases(self, tmp_path):
+        """Dataset loads cases from a BIDS directory."""
+        self._make_bids_case(tmp_path, "sub-strokecase0001", has_lesion=True)
+        self._make_bids_case(tmp_path, "sub-strokecase0002", has_lesion=False)
+
+        ds = ISLESDataset(root=tmp_path, slices_per_volume=None)
+        assert len(ds) > 0
+
+    def test_labels_derived_from_mask(self, tmp_path):
+        """Positive slices have label=1; negative slices label=0."""
+        self._make_bids_case(tmp_path, "sub-strokecase0001", has_lesion=True)
+        self._make_bids_case(tmp_path, "sub-strokecase0002", has_lesion=False)
+
+        ds = ISLESDataset(root=tmp_path, slices_per_volume=None)
+        labels = [s["label"] for s in ds.samples]
+        # Subject 1 has lesion in 2 slices; subject 2 has none
+        assert 1 in labels
+        assert 0 in labels
+
+    def test_getitem_shape(self, tmp_path):
+        """__getitem__ returns tensor (3, 224, 224) and scalar label."""
+        self._make_bids_case(tmp_path, "sub-strokecase0001", has_lesion=True)
+        ds = ISLESDataset(root=tmp_path, slices_per_volume=None)
+        image, label = ds[0]
+        assert image.shape == (3, 224, 224)
+        assert label.shape == (1,)
+        assert label.dtype == torch.float32
+
+    def test_patient_dataframe(self, tmp_path):
+        """get_patient_dataframe returns study-level labels."""
+        self._make_bids_case(tmp_path, "sub-strokecase0001", has_lesion=True)
+        self._make_bids_case(tmp_path, "sub-strokecase0002", has_lesion=False)
+        ds = ISLESDataset(root=tmp_path, slices_per_volume=None)
+        df = ds.get_patient_dataframe()
+        assert "PatientID" in df.columns
+        assert "ischemic" in df.columns
+        assert len(df) == 2
+        pos_row = df[df["PatientID"] == "sub-strokecase0001"]["ischemic"].values[0]
+        neg_row = df[df["PatientID"] == "sub-strokecase0002"]["ischemic"].values[0]
+        assert pos_row == 1
+        assert neg_row == 0
+
+    def test_empty_directory(self, tmp_path):
+        """Dataset handles missing rawdata directory gracefully."""
+        from experiments.ml_training.datasets import ISLESDataset
+
+        ds = ISLESDataset(root=tmp_path / "nonexistent")
+        assert len(ds) == 0
+
+    def test_patient_id_filter(self, tmp_path):
+        """patient_ids filter restricts loaded cases."""
+        self._make_bids_case(tmp_path, "sub-strokecase0001", has_lesion=True)
+        self._make_bids_case(tmp_path, "sub-strokecase0002", has_lesion=False)
+
+        ds_all = ISLESDataset(root=tmp_path, slices_per_volume=None)
+        ds_filtered = ISLESDataset(
+            root=tmp_path,
+            patient_ids=["sub-strokecase0001"],
+            slices_per_volume=None,
+        )
+        assert 0 < len(ds_filtered) < len(ds_all)
+        subject_ids = {s["subject_id"] for s in ds_filtered.samples}
+        assert subject_ids == {"sub-strokecase0001"}
+
+
+class TestIschemicStrokeResNet50:
+    """Tests for the binary ischemic stroke detection model."""
+
+    def test_model_creation(self):
+        """Model can be instantiated."""
+        from experiments.ml_training.models import IschemicStrokeResNet50
+
+        model = IschemicStrokeResNet50(pretrained=False)
+        assert model is not None
+        assert model.num_classes == 1
+
+    def test_forward_shape(self):
+        """Forward pass returns (batch, 1) logits."""
+        from experiments.ml_training.models import IschemicStrokeResNet50
+
+        model = IschemicStrokeResNet50(pretrained=False)
+        model.eval()
+        x = torch.randn(2, 3, 224, 224)
+        with torch.no_grad():
+            out = model(x)
+        assert out.shape == (2, 1)
+
+    def test_predict_probabilities(self):
+        """predict() returns values in [0, 1]."""
+        from experiments.ml_training.models import IschemicStrokeResNet50
+
+        model = IschemicStrokeResNet50(pretrained=False)
+        x = torch.randn(3, 224, 224)
+        probs = model.predict(x)
+        assert probs.shape == (1, 1)
+        assert probs.min() >= 0.0
+        assert probs.max() <= 1.0
+
+    def test_predict_binary_scalar(self):
+        """predict_binary returns a single float."""
+        from experiments.ml_training.models import IschemicStrokeResNet50
+
+        model = IschemicStrokeResNet50(pretrained=False)
+        x = torch.randn(3, 224, 224)
+        p = model.predict_binary(x)
+        assert isinstance(p, float)
+        assert 0.0 <= p <= 1.0
+
+    def test_save_load_roundtrip(self, tmp_path):
+        """Save and load produces identical outputs."""
+        from experiments.ml_training.models import IschemicStrokeResNet50
+
+        m1 = IschemicStrokeResNet50(pretrained=False)
+        ckpt = tmp_path / "ischemic_test.pth"
+        m1.save(ckpt)
+
+        m2 = IschemicStrokeResNet50(pretrained=False)
+        m2.load(ckpt)
+
+        x = torch.randn(1, 3, 224, 224)
+        m1.eval()
+        m2.eval()
+        with torch.no_grad():
+            assert torch.allclose(m1(x), m2(x), atol=1e-6)
+
+    def test_grad_cam_layer(self):
+        """Grad-CAM target layer is accessible."""
+        from experiments.ml_training.models import IschemicStrokeResNet50
+
+        model = IschemicStrokeResNet50(pretrained=False)
+        layer = model.get_grad_cam_target_layer()
+        assert layer is not None
+
+    def test_label_names(self):
+        """LABEL_NAMES contains 'ischemic'."""
+        from experiments.ml_training.models import IschemicStrokeResNet50
+
+        assert IschemicStrokeResNet50.LABEL_NAMES == ["ischemic"]

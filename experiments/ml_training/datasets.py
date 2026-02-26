@@ -527,6 +527,375 @@ def get_training_augmentation(image_size: int = 224) -> transforms.Compose:
     )
 
 
+# ---------------------------------------------------------------------------
+# MRI preprocessing for ischemic stroke (ISLES 2022)
+# ---------------------------------------------------------------------------
+
+# ISLES 2022 dataset reference: Hernandez Petzsche et al. (2022), Sci. Data
+# DWI (diffusion-weighted) and ADC (apparent diffusion coefficient) are the
+# two primary sequences for detecting acute ischemic stroke.
+# Ischemia appears hyperintense on DWI and hypointense on ADC.
+ISLES_LABEL = "ischemic"  # binary: 1 = ischemic lesion present
+
+
+def normalize_mri_volume(
+    volume: np.ndarray,
+    percentile_low: float = 1.0,
+    percentile_high: float = 99.0,
+) -> np.ndarray:
+    """Robust percentile normalization for MRI volumes to [0, 1].
+
+    Uses percentile clipping to suppress intensity outliers common in MRI
+    (e.g. noise, artefacts). Each volume is normalized independently.
+
+    Args:
+        volume: MRI array of any shape (H, W) or (D, H, W).
+        percentile_low: Lower percentile for clipping (default 1.0).
+        percentile_high: Upper percentile for clipping (default 99.0).
+
+    Returns:
+        Float32 array normalized to [0, 1].
+    """
+    p_low = np.percentile(volume, percentile_low)
+    p_high = np.percentile(volume, percentile_high)
+    if p_high - p_low < 1e-6:
+        return np.zeros_like(volume, dtype=np.float32)
+    clipped = np.clip(volume, p_low, p_high)
+    return ((clipped - p_low) / (p_high - p_low)).astype(np.float32)
+
+
+def mri_to_3channel(
+    dwi: np.ndarray,
+    adc: np.ndarray,
+    flair: np.ndarray | None = None,
+) -> np.ndarray:
+    """Stack DWI, ADC, and FLAIR/derived channel as a 3-channel image.
+
+    Mirrors the multi-window CT approach (Kuo et al. 2019) but for MRI:
+    three clinically complementary sequences are stacked as pseudo-RGB
+    channels, enabling use of ImageNet-pretrained CNNs.
+
+    Ischemia signature:
+        - DWI channel 0: hyperintense (bright) at lesion
+        - ADC channel 1: hypointense (dark) at lesion
+        - Channel 2: FLAIR if available, otherwise inverted ADC (1 - ADC),
+                     which approximates the DWI/ADC ratio (rADC pattern)
+
+    Args:
+        dwi: 2D DWI slice (H, W), already normalized to [0, 1].
+        adc: 2D ADC slice (H, W), already normalized to [0, 1].
+        flair: Optional 2D FLAIR slice (H, W), already normalized.
+
+    Returns:
+        3-channel array of shape (3, H, W) normalized to [0, 1].
+    """
+    ch1 = normalize_mri_volume(dwi)
+    ch2 = normalize_mri_volume(adc)
+    ch3 = normalize_mri_volume(flair) if flair is not None else (1.0 - ch2)
+    return np.stack([ch1, ch2, ch3], axis=0).astype(np.float32)
+
+
+class ISLESDataset(Dataset):
+    """PyTorch Dataset for ISLES 2022 Ischemic Stroke Lesion Segmentation.
+
+    ISLES 2022 (Hernandez Petzsche et al. 2022) contains 400 multi-center
+    MRI cases with DWI/ADC sequences and expert lesion segmentation masks.
+    Binary classification labels are derived: mask volume > 0 → ischemic.
+
+    Dataset is organized in BIDS format:
+        root/
+        ├── rawdata/sub-strokecaseNNNN/ses-0001/
+        │   └── dwi/
+        │       ├── *_dwi.nii.gz
+        │       └── *_adc.nii.gz
+        └── derivatives/sub-strokecaseNNNN/ses-0001/
+            └── *_msk.nii.gz
+
+    Each 3D volume is processed slice-by-slice (axial). Slices are labeled
+    positive if the corresponding mask slice contains any lesion voxels.
+
+    Args:
+        root: Path to the ISLES 2022 root directory.
+        patient_ids: Optional list of subject IDs to include.
+        image_size: Target image size (default 224 for ResNet).
+        slices_per_volume: Number of central slices to use per volume.
+                           None = use all slices.
+        transform: Optional torchvision transform for augmentation.
+
+    References:
+        Hernandez Petzsche et al. (2022): ISLES 2022, Scientific Data.
+        Kuo et al. (2019): Multi-window CT, Radiology.
+    """
+
+    def __init__(
+        self,
+        root: str | Path,
+        patient_ids: list[str] | None = None,
+        image_size: int = 224,
+        slices_per_volume: int | None = 32,
+        transform=None,
+    ) -> None:
+        self.root = Path(root)
+        self.image_size = image_size
+        self.slices_per_volume = slices_per_volume
+        self.transform = transform
+
+        self._cases = self._discover_cases()
+
+        if patient_ids is not None:
+            self._cases = [c for c in self._cases if c["subject_id"] in patient_ids]
+
+        self.samples = self._build_slice_index()
+
+    def _discover_cases(self) -> list[dict]:
+        """Scan the BIDS directory tree and collect (dwi, adc, mask) triplets."""
+        cases = []
+        rawdata = self.root / "rawdata"
+        derivatives = self.root / "derivatives"
+
+        if not rawdata.exists():
+            # Flat layout fallback: root contains subject folders directly
+            rawdata = self.root
+
+        if not rawdata.exists():
+            return cases
+
+        for subj_dir in sorted(rawdata.iterdir()):
+            if not subj_dir.is_dir() or not subj_dir.name.startswith("sub-"):
+                continue
+
+            subject_id = subj_dir.name
+
+            # Walk sessions (usually ses-0001)
+            for ses_dir in sorted(subj_dir.iterdir()):
+                if not ses_dir.is_dir():
+                    continue
+
+                dwi_dir = ses_dir / "dwi"
+                if not dwi_dir.exists():
+                    dwi_dir = ses_dir  # Flat session layout
+
+                # Find DWI and ADC files
+                dwi_path = self._find_nifti(dwi_dir, "_dwi.nii")
+                adc_path = self._find_nifti(dwi_dir, "_adc.nii")
+                flair_path = self._find_nifti(ses_dir / "anat", "_FLAIR.nii")
+
+                # Mask in derivatives
+                mask_path = None
+                if derivatives.exists():
+                    mask_candidates = list(
+                        (derivatives / subject_id / ses_dir.name).rglob("*_msk.nii*")
+                    )
+                    if mask_candidates:
+                        mask_path = mask_candidates[0]
+
+                if dwi_path and adc_path:
+                    cases.append(
+                        {
+                            "subject_id": subject_id,
+                            "dwi_path": str(dwi_path),
+                            "adc_path": str(adc_path),
+                            "flair_path": str(flair_path) if flair_path else None,
+                            "mask_path": str(mask_path) if mask_path else None,
+                        }
+                    )
+
+        return cases
+
+    @staticmethod
+    def _find_nifti(directory: Path, suffix: str) -> Path | None:
+        """Find the first NIfTI file matching a suffix pattern."""
+        if not directory.exists():
+            return None
+        for ext in [".nii.gz", ".nii"]:
+            matches = list(
+                directory.glob(f"*{suffix}{ext}" if suffix.endswith(".nii") else f"*{suffix}")
+            )
+            if matches:
+                return matches[0]
+        return None
+
+    def _build_slice_index(self) -> list[dict]:
+        """Build slice-level index from all volumes.
+
+        Each entry maps to one axial slice of a volume, with the binary
+        ischemic label derived from the corresponding mask slice.
+        """
+        samples = []
+        for case in self._cases:
+            try:
+                import nibabel as nib
+
+                dwi_vol = nib.load(case["dwi_path"]).get_fdata(dtype=np.float32)
+                adc_vol = nib.load(case["adc_path"]).get_fdata(dtype=np.float32)
+                flair_vol = None
+                if case["flair_path"]:
+                    flair_vol = nib.load(case["flair_path"]).get_fdata(dtype=np.float32)
+
+                mask_vol = None
+                if case["mask_path"]:
+                    mask_vol = nib.load(case["mask_path"]).get_fdata(dtype=np.float32)
+
+                n_slices = dwi_vol.shape[-1]  # Axial slices along last axis
+
+                # Select which slices to include
+                if self.slices_per_volume is not None and n_slices > self.slices_per_volume:
+                    # Take central slices symmetrically
+                    center = n_slices // 2
+                    half = self.slices_per_volume // 2
+                    slice_indices = range(max(0, center - half), min(n_slices, center + half))
+                else:
+                    slice_indices = range(n_slices)
+
+                for z in slice_indices:
+                    dwi_slice = dwi_vol[:, :, z]
+                    adc_slice = adc_vol[:, :, z]
+                    flair_slice = flair_vol[:, :, z] if flair_vol is not None else None
+
+                    # Label: 1 if mask slice has any lesion voxels
+                    label = int(mask_vol[:, :, z].sum() > 0) if mask_vol is not None else 0
+
+                    samples.append(
+                        {
+                            "subject_id": case["subject_id"],
+                            "slice_z": z,
+                            "dwi_path": case["dwi_path"],
+                            "adc_path": case["adc_path"],
+                            "dwi_slice": dwi_slice,
+                            "adc_slice": adc_slice,
+                            "flair_slice": flair_slice,
+                            "label": label,
+                        }
+                    )
+            except Exception:
+                # Skip volumes that fail to load
+                continue
+
+        return samples
+
+    def __len__(self) -> int:
+        return len(self.samples)
+
+    def __getitem__(self, idx: int) -> tuple[torch.Tensor, torch.Tensor]:
+        """Return preprocessed 3-channel MRI slice and binary ischemic label."""
+        sample = self.samples[idx]
+        label = torch.tensor([sample["label"]], dtype=torch.float32)
+
+        dwi = sample["dwi_slice"]
+        adc = sample["adc_slice"]
+        flair = sample.get("flair_slice")
+
+        # Stack 3 channels: DWI + ADC + FLAIR/derived
+        multi_ch = mri_to_3channel(dwi, adc, flair)  # (3, H, W)
+        tensor = torch.from_numpy(multi_ch)
+
+        # Resize to target size
+        if tensor.shape[1] != self.image_size or tensor.shape[2] != self.image_size:
+            tensor = torch.nn.functional.interpolate(
+                tensor.unsqueeze(0),
+                size=(self.image_size, self.image_size),
+                mode="bilinear",
+                align_corners=False,
+            ).squeeze(0)
+
+        # Apply ImageNet normalization (enables transfer learning from ImageNet)
+        mean = torch.tensor(IMAGENET_MEAN).view(3, 1, 1)
+        std = torch.tensor(IMAGENET_STD).view(3, 1, 1)
+        tensor = (tensor - mean) / std
+
+        if self.transform:
+            tensor = self.transform(tensor)
+
+        return tensor, label
+
+    def get_patient_dataframe(self) -> pd.DataFrame:
+        """Return a study-level DataFrame for patient-level splitting."""
+        rows = []
+        subject_labels: dict[str, int] = {}
+        for s in self.samples:
+            sid = s["subject_id"]
+            # Positive if any slice in the subject is labeled ischemic
+            subject_labels[sid] = max(subject_labels.get(sid, 0), s["label"])
+        for sid, lbl in subject_labels.items():
+            rows.append({"PatientID": sid, ISLES_LABEL: lbl})
+        return pd.DataFrame(rows)
+
+    def get_class_weights(self) -> torch.Tensor:
+        """Compute pos_weight for BCEWithLogitsLoss."""
+        labels = np.array([s["label"] for s in self.samples], dtype=np.float32)
+        pos = max(labels.sum(), 1)
+        neg = len(labels) - pos
+        return torch.tensor([neg / pos], dtype=torch.float32)
+
+    def get_label_distribution(self) -> dict[str, int]:
+        """Return positive/negative slice counts."""
+        labels = np.array([s["label"] for s in self.samples])
+        return {"positive": int(labels.sum()), "negative": int((labels == 0).sum())}
+
+    @staticmethod
+    def get_subject_ids(root: str | Path) -> list[str]:
+        """Return sorted list of all subject IDs in a BIDS ISLES directory."""
+        rawdata = Path(root) / "rawdata"
+        if not rawdata.exists():
+            rawdata = Path(root)
+        return sorted(d.name for d in rawdata.iterdir() if d.is_dir() and d.name.startswith("sub-"))
+
+
+def create_synthetic_ischemic_dataset(
+    num_samples: int = 100,
+    image_size: int = 224,
+    positive_fraction: float = 0.35,
+    random_seed: int = 42,
+) -> tuple[list[torch.Tensor], np.ndarray]:
+    """Create synthetic ischemic stroke dataset for testing without real MRI.
+
+    Generates random 3-channel MRI-like images (DWI + ADC + derived) with
+    binary ischemic labels. Positive samples have a simulated hyperintense
+    DWI lesion and corresponding hypointense ADC region.
+
+    Ischemia prevalence (~35%) is higher than ICH because ISLES 2022 includes
+    many acute ischemic cases across multiple centers.
+
+    Args:
+        num_samples: Number of synthetic samples.
+        image_size: Image dimensions.
+        positive_fraction: Fraction of ischemic (positive) samples.
+        random_seed: Random seed for reproducibility.
+
+    Returns:
+        Tuple of (list of image tensors of shape (3, H, W), label array (N, 1)).
+    """
+    rng = np.random.default_rng(random_seed)
+
+    images = []
+    labels = np.zeros((num_samples, 1), dtype=np.int32)
+
+    for i in range(num_samples):
+        # Generate baseline MRI-like noise (Rician noise approximated by Gaussian)
+        dwi = rng.standard_normal((image_size, image_size)).astype(np.float32) * 0.1 + 0.3
+        adc = rng.standard_normal((image_size, image_size)).astype(np.float32) * 0.05 + 0.5
+
+        is_ischemic = rng.random() < positive_fraction
+        if is_ischemic:
+            labels[i, 0] = 1
+            # Simulate DWI-bright / ADC-dark lesion (ischemia core)
+            cy, cx = rng.integers(40, image_size - 40, size=2)
+            r = rng.integers(10, 35)
+            yy, xx = np.ogrid[:image_size, :image_size]
+            mask = (yy - cy) ** 2 + (xx - cx) ** 2 <= r**2
+            dwi[mask] += rng.uniform(1.5, 3.0)  # DWI hyperintensity
+            adc[mask] -= rng.uniform(0.3, 0.5)  # ADC hypointensity
+
+        dwi = np.clip(dwi, 0, None)
+        adc = np.clip(adc, 0, 1)
+
+        # Build 3-channel image (ch0=DWI, ch1=ADC, ch2=1-ADC)
+        multi_ch = mri_to_3channel(dwi, adc)  # (3, H, W)
+        images.append(torch.from_numpy(multi_ch))
+
+    return images, labels
+
+
 def create_synthetic_dataset(
     num_samples: int = 100,
     image_size: int = 224,

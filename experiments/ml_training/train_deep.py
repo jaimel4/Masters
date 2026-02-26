@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
 """
-Train ResNet-50 for multi-label ICH detection on RSNA 2019.
+Train deep learning models for multi-label ICH detection on RSNA 2019.
+
+Supports multiple architectures (ResNet-50, EfficientNet-B4, DenseNet-121),
+focal loss for hard-example mining, and MixUp data augmentation for improved
+generalisation to out-of-domain data (e.g. CQ500).
 
 Training protocol:
-    - Architecture: ResNet-50 pretrained on ImageNet
+    - Architecture: ResNet-50 / EfficientNet-B4 / DenseNet-121 pretrained on ImageNet
     - Input: 3-channel multi-window CT (brain/subdural/bone as RGB)
-    - Loss: BCEWithLogitsLoss with pos_weight (class imbalance handling)
+    - Loss: BCEWithLogitsLoss (default) or FocalLoss (--loss focal)
+    - Augmentation: MixUp (--mixup-alpha, default 0 = disabled)
     - Optimiser: AdamW, lr=1e-4, weight_decay=1e-4
     - Scheduler: CosineAnnealingLR over 20 epochs
     - Early stopping: patience 5 on validation AUROC (macro)
@@ -13,8 +18,9 @@ Training protocol:
 
 Usage:
     python experiments/ml_training/train_deep.py
-    python experiments/ml_training/train_deep.py --subset 1000 --epochs 2
     python experiments/ml_training/train_deep.py --synthetic --epochs 5
+    python experiments/ml_training/train_deep.py --synthetic --loss focal --mixup-alpha 0.4
+    python experiments/ml_training/train_deep.py --arch efficientnet_b4 --synthetic
 """
 
 from __future__ import annotations
@@ -40,7 +46,122 @@ from experiments.ml_training.datasets import (
     create_synthetic_dataset,
     get_training_augmentation,
 )
-from experiments.ml_training.models import MultiWindowResNet50, get_device
+from experiments.ml_training.models import (
+    MultiWindowDenseNet121,
+    MultiWindowEfficientNetB4,
+    MultiWindowResNet50,
+    get_device,
+)
+
+# Map CLI arch names to model classes
+ARCH_REGISTRY: dict[str, type] = {
+    "resnet50": MultiWindowResNet50,
+    "efficientnet_b4": MultiWindowEfficientNetB4,
+    "densenet121": MultiWindowDenseNet121,
+}
+
+
+class FocalLoss(nn.Module):
+    """Binary focal loss for multi-label classification.
+
+    Focal loss down-weights well-classified examples and focuses training on
+    hard negatives, which is especially useful for class-imbalanced datasets
+    like RSNA 2019 (Lin et al. 2017, RetinaNet).
+
+    Loss = -alpha * (1 - p_t)^gamma * log(p_t)
+
+    Args:
+        gamma: Focusing parameter (default 2.0). Higher = more focus on hard examples.
+        alpha: Weighting factor for the rare class (default 0.25).
+        pos_weight: Per-class positive weights (same as BCEWithLogitsLoss). Optional.
+        reduction: 'mean' or 'sum'.
+
+    References:
+        Lin et al. (2017): Focal Loss for Dense Object Detection, ICCV.
+    """
+
+    def __init__(
+        self,
+        gamma: float = 2.0,
+        alpha: float = 0.25,
+        pos_weight: torch.Tensor | None = None,
+        reduction: str = "mean",
+    ) -> None:
+        super().__init__()
+        self.gamma = gamma
+        self.alpha = alpha
+        self.pos_weight = pos_weight
+        self.reduction = reduction
+
+    def forward(self, logits: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
+        import torch.nn.functional as F
+
+        # Weighted BCE as base — handles positive class imbalance
+        bce = F.binary_cross_entropy_with_logits(
+            logits,
+            targets,
+            pos_weight=self.pos_weight.to(logits.device) if self.pos_weight is not None else None,
+            reduction="none",
+        )
+
+        # Compute modulating factor (1 - p_t)^gamma
+        probs = torch.sigmoid(logits)
+        p_t = probs * targets + (1.0 - probs) * (1.0 - targets)
+        focal_weight = (1.0 - p_t) ** self.gamma
+
+        loss = focal_weight * bce
+
+        if self.reduction == "mean":
+            return loss.mean()
+        return loss.sum()
+
+
+def mixup_data(
+    x: torch.Tensor,
+    y: torch.Tensor,
+    alpha: float = 0.4,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, float]:
+    """Apply MixUp augmentation to a batch.
+
+    MixUp interpolates between random pairs of training examples to create
+    virtual training samples. This improves generalisation and calibration,
+    particularly for out-of-distribution data (Zhang et al. 2018).
+
+    Args:
+        x: Input images (batch, C, H, W).
+        y: Labels (batch, num_classes).
+        alpha: Beta distribution parameter. Higher alpha → stronger mixing.
+               Set to 0 to disable MixUp.
+
+    Returns:
+        Tuple of (mixed_x, y_a, y_b, lambda) where the mixed loss is:
+            lam * criterion(pred, y_a) + (1 - lam) * criterion(pred, y_b)
+
+    References:
+        Zhang et al. (2018): MixUp: Beyond Empirical Risk Minimization, ICLR.
+    """
+    if alpha <= 0.0:
+        return x, y, y, 1.0
+
+    lam = float(np.random.beta(alpha, alpha))
+    batch_size = x.size(0)
+    index = torch.randperm(batch_size, device=x.device)
+
+    mixed_x = lam * x + (1.0 - lam) * x[index]
+    y_a, y_b = y, y[index]
+    return mixed_x, y_a, y_b, lam
+
+
+def mixup_criterion(
+    criterion: nn.Module,
+    logits: torch.Tensor,
+    y_a: torch.Tensor,
+    y_b: torch.Tensor,
+    lam: float,
+) -> torch.Tensor:
+    """Compute the MixUp loss."""
+    return lam * criterion(logits, y_a) + (1.0 - lam) * criterion(logits, y_b)
+
 
 RESULTS_DIR = Path(__file__).parent.parent / "results" / "deep"
 CHECKPOINT_DIR = Path(__file__).parent.parent / "results" / "checkpoints"
@@ -79,8 +200,12 @@ def train_one_epoch(
     criterion: nn.Module,
     optimizer: torch.optim.Optimizer,
     device: torch.device,
+    mixup_alpha: float = 0.0,
 ) -> dict:
-    """Train for one epoch.
+    """Train for one epoch with optional MixUp augmentation.
+
+    Args:
+        mixup_alpha: MixUp Beta distribution parameter. 0 = disabled.
 
     Returns:
         Dict with average loss.
@@ -94,8 +219,15 @@ def train_one_epoch(
         labels = labels.to(device)
 
         optimizer.zero_grad()
-        logits = model(images)
-        loss = criterion(logits, labels)
+
+        if mixup_alpha > 0.0:
+            mixed_images, y_a, y_b, lam = mixup_data(images, labels, alpha=mixup_alpha)
+            logits = model(mixed_images)
+            loss = mixup_criterion(criterion, logits, y_a, y_b, lam)
+        else:
+            logits = model(images)
+            loss = criterion(logits, labels)
+
         loss.backward()
         optimizer.step()
 
@@ -158,6 +290,10 @@ def train(
     patience: int = 5,
     pos_weight: torch.Tensor | None = None,
     checkpoint_dir: Path | None = None,
+    arch_name: str = "resnet50",
+    loss_type: str = "bce",
+    mixup_alpha: float = 0.0,
+    focal_gamma: float = 2.0,
 ) -> dict:
     """Full training loop with early stopping.
 
@@ -170,8 +306,12 @@ def train(
         lr: Learning rate.
         weight_decay: Weight decay for AdamW.
         patience: Early stopping patience.
-        pos_weight: Class weights for BCEWithLogitsLoss.
+        pos_weight: Class weights for BCEWithLogitsLoss / FocalLoss.
         checkpoint_dir: Directory to save checkpoints.
+        arch_name: Architecture name used for checkpoint filenames.
+        loss_type: 'bce' or 'focal'.
+        mixup_alpha: MixUp alpha (0 = disabled).
+        focal_gamma: Focal loss gamma (used when loss_type='focal').
 
     Returns:
         Dict with training history and best metrics.
@@ -181,7 +321,11 @@ def train(
     # Loss function with class weights
     if pos_weight is not None:
         pos_weight = pos_weight.to(device)
-    criterion = nn.BCEWithLogitsLoss(pos_weight=pos_weight)
+
+    if loss_type == "focal":
+        criterion = FocalLoss(gamma=focal_gamma, pos_weight=pos_weight)
+    else:
+        criterion = nn.BCEWithLogitsLoss(pos_weight=pos_weight)
 
     # Optimiser and scheduler
     optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=weight_decay)
@@ -210,7 +354,9 @@ def train(
         start = time.time()
 
         # Train
-        train_metrics = train_one_epoch(model, train_loader, criterion, optimizer, device)
+        train_metrics = train_one_epoch(
+            model, train_loader, criterion, optimizer, device, mixup_alpha=mixup_alpha
+        )
 
         # Validate
         val_metrics = evaluate(model, val_loader, criterion, device)
@@ -240,7 +386,7 @@ def train(
 
             # Save best checkpoint
             if checkpoint_dir:
-                best_path = checkpoint_dir / "best_resnet50_ich.pth"
+                best_path = checkpoint_dir / f"best_{arch_name}_ich.pth"
                 model.save(best_path)
                 print(f"  → Saved best model (AUROC={best_auroc:.4f})")
         else:
@@ -251,7 +397,7 @@ def train(
 
     # Save final checkpoint
     if checkpoint_dir:
-        final_path = checkpoint_dir / "final_resnet50_ich.pth"
+        final_path = checkpoint_dir / f"final_{arch_name}_ich.pth"
         model.save(final_path)
 
     results = {
@@ -265,7 +411,7 @@ def train(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Train ResNet-50 for ICH detection")
+    parser = argparse.ArgumentParser(description="Train deep learning model for ICH detection")
     parser.add_argument("--rsna-root", type=str, default="data/rsna-ich-2019")
     parser.add_argument("--subset", type=int, default=0, help="Subset size (0=all)")
     parser.add_argument("--epochs", type=int, default=20)
@@ -275,6 +421,32 @@ def main() -> None:
     parser.add_argument("--synthetic", action="store_true")
     parser.add_argument("--device", type=str, default="mps", choices=["mps", "cuda", "cpu"])
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument(
+        "--arch",
+        type=str,
+        default="resnet50",
+        choices=list(ARCH_REGISTRY.keys()),
+        help="Model architecture to train",
+    )
+    parser.add_argument(
+        "--loss",
+        type=str,
+        default="bce",
+        choices=["bce", "focal"],
+        help="Loss function (bce=BCEWithLogitsLoss, focal=FocalLoss)",
+    )
+    parser.add_argument(
+        "--mixup-alpha",
+        type=float,
+        default=0.0,
+        help="MixUp Beta distribution alpha (0=disabled, 0.4 recommended)",
+    )
+    parser.add_argument(
+        "--focal-gamma",
+        type=float,
+        default=2.0,
+        help="Focal loss gamma parameter (default 2.0)",
+    )
     args = parser.parse_args()
 
     torch.manual_seed(args.seed)
@@ -351,7 +523,11 @@ def main() -> None:
     print(f"Train batches: {len(train_loader)}, Val batches: {len(val_loader)}")
 
     # Create model
-    model = MultiWindowResNet50(num_classes=6, pretrained=True, dropout=0.5)
+    model_cls = ARCH_REGISTRY[args.arch]
+    model = model_cls(num_classes=6, pretrained=True)
+    print(f"Architecture: {args.arch}")
+    print(f"Loss: {args.loss}" + (f" (gamma={args.focal_gamma})" if args.loss == "focal" else ""))
+    print(f"MixUp alpha: {args.mixup_alpha}" if args.mixup_alpha > 0 else "MixUp: disabled")
     print(f"Model parameters: {sum(p.numel() for p in model.parameters()):,}")
 
     # Train
@@ -365,11 +541,15 @@ def main() -> None:
         patience=args.patience,
         pos_weight=pos_weight,
         checkpoint_dir=CHECKPOINT_DIR,
+        arch_name=args.arch,
+        loss_type=args.loss,
+        mixup_alpha=args.mixup_alpha,
+        focal_gamma=args.focal_gamma,
     )
 
     # Save results
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    results_path = RESULTS_DIR / "resnet50_training_results.json"
+    results_path = RESULTS_DIR / f"{args.arch}_training_results.json"
     with open(results_path, "w") as f:
         json.dump(results, f, indent=2)
     print(f"\nResults saved to {results_path}")

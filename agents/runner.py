@@ -14,6 +14,7 @@ from agents.checkpoints import (
 )
 from agents.definitions import get_agent_config, load_config, load_prompt
 from agents.safety import safety_hook
+from agents.tools import create_thesis_tools_server
 
 
 @dataclass
@@ -47,6 +48,13 @@ class AgentRunner:
         self.project_root = Path(project_root).resolve()
         self.approval_callback = approval_callback
         self.config = config or load_config()
+        self._mcp_server: Any | None = None
+
+    def _get_mcp_server(self) -> Any:
+        """Lazily create and cache the thesis tools MCP server."""
+        if self._mcp_server is None:
+            self._mcp_server = create_thesis_tools_server()
+        return self._mcp_server
 
     async def run_agent(
         self,
@@ -99,6 +107,12 @@ class AgentRunner:
         async def keepalive_hook(input_data, tool_use_id, context):
             return {"continue_": True}
 
+        # Build MCP servers dict if any agent tools reference thesis_tools
+        mcp_servers: dict[str, Any] = {}
+        tools = cfg.get("allowed_tools", [])
+        if any(t.startswith("mcp__thesis_tools__") for t in tools):
+            mcp_servers["thesis_tools"] = self._get_mcp_server()
+
         options = ClaudeAgentOptions(
             model=cfg["model"],
             system_prompt={
@@ -112,6 +126,7 @@ class AgentRunner:
             permission_mode=cfg.get("permission_mode", "default"),
             can_use_tool=self.approval_callback,
             cwd=str(self.project_root),
+            mcp_servers=mcp_servers,
             hooks={
                 "PreToolUse": [
                     HookMatcher(matcher=None, hooks=[keepalive_hook]),

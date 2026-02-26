@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import json
 from unittest.mock import MagicMock, patch
 
 from agents.tools import (
+    _text_result,
     bib_lookup,
     get_tool,
     kaggle_status,
@@ -230,3 +232,46 @@ class TestGetTool:
 
     def test_get_unknown_tool(self):
         assert get_tool("nonexistent") is None
+
+
+# --- _text_result tests ---
+
+
+class TestTextResult:
+    def test_dict_input(self):
+        result = _text_result({"status": "ok", "count": 5})
+        assert "content" in result
+        assert len(result["content"]) == 1
+        assert result["content"][0]["type"] == "text"
+        data = json.loads(result["content"][0]["text"])
+        assert data["status"] == "ok"
+        assert data["count"] == 5
+
+    def test_list_input(self):
+        result = _text_result([1, 2, 3])
+        data = json.loads(result["content"][0]["text"])
+        assert data == [1, 2, 3]
+
+
+# --- create_thesis_tools_server tests ---
+
+
+class TestCreateThesisToolsServer:
+    def test_creates_server(self):
+        """Server creation returns a valid McpSdkServerConfig."""
+        from agents.tools import create_thesis_tools_server
+
+        server = create_thesis_tools_server()
+        # SDK returns a TypedDict with type="sdk", name, instance
+        assert server["type"] == "sdk"
+        assert server["name"] == "thesis_tools"
+        assert "instance" in server
+
+    def test_server_has_tools(self):
+        """Server instance exposes tools via list_tools handler."""
+        from agents.tools import create_thesis_tools_server
+
+        server = create_thesis_tools_server()
+        instance = server["instance"]
+        # The MCP server instance should have registered tool handlers
+        assert instance is not None

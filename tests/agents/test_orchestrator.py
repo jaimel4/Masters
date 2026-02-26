@@ -234,3 +234,52 @@ class TestTerminalApproval:
         context = {"auto_approve": True}
         result = asyncio.run(terminal_approval("Read", {"file_path": "test.py"}, context))
         assert isinstance(result, PermissionResultAllow)
+
+
+# --- MCP Server Integration ---
+
+
+class TestMcpServerIntegration:
+    """Verify MCP tools are wired into AgentRunner."""
+
+    def test_runner_creates_mcp_server_for_agents_with_mcp_tools(self):
+        """Agents with mcp__thesis_tools__ in allowed_tools get the MCP server."""
+        from agents.runner import AgentRunner
+
+        runner = AgentRunner(
+            project_root="/tmp",
+            approval_callback=terminal_approval,
+        )
+        server = runner._get_mcp_server()
+        assert server is not None
+        assert server["type"] == "sdk"
+        assert server["name"] == "thesis_tools"
+
+    def test_mcp_server_is_cached(self):
+        """The MCP server should be created once and reused."""
+        from agents.runner import AgentRunner
+
+        runner = AgentRunner(
+            project_root="/tmp",
+            approval_callback=terminal_approval,
+        )
+        server1 = runner._get_mcp_server()
+        server2 = runner._get_mcp_server()
+        assert server1 is server2
+
+    def test_all_agents_with_mcp_tools_listed(self):
+        """Every agent with mcp__ tools references a valid tool name."""
+        config = load_config()
+        valid_mcp_tools = {
+            "mcp__thesis_tools__kaggle_status",
+            "mcp__thesis_tools__run_tests",
+            "mcp__thesis_tools__run_lint",
+            "mcp__thesis_tools__bib_lookup",
+            "mcp__thesis_tools__task_queue_op",
+        }
+        for name, cfg in config["agents"].items():
+            for tool in cfg.get("allowed_tools", []):
+                if tool.startswith("mcp__"):
+                    assert (
+                        tool in valid_mcp_tools
+                    ), f"Agent '{name}' references unknown MCP tool '{tool}'"

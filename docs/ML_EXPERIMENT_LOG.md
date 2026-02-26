@@ -312,7 +312,7 @@ India-sourced, different scanners and protocols from RSNA (US-sourced).
 
 Our RSNA result (0.973) now matches Kuo et al.'s approach on the full dataset. The CQ500 result (0.856) is lower than Chilamkurthy et al.'s (0.94) but they trained on Indian data — our model was trained on US data and tested on Indian data, so the drop is expected and informative.
 
-### Thesis Impact
+### Thesis Impact (Run 4)
 
 This run provides the complete evidence for **Chapter 5 (Evaluation)**:
 - Table 5.x: Full RSNA model comparison (classical ML vs deep learning)
@@ -320,3 +320,33 @@ This run provides the complete evidence for **Chapter 5 (Evaluation)**:
 - Figure 5.x: ROC curves (RSNA + CQ500)
 - Figure 5.y: Confusion matrices at optimal thresholds
 - Discussion: Domain shift implications for SA deployment (Ch6)
+
+---
+
+## Run 5 — Kaggle vNext (planned, 2026-02-26)
+
+**Goal:** Push CQ500 external validation AUROC above 0.89 (from 0.856 in Run 4).
+
+**Hypothesis:** Three complementary improvements should each contribute:
+1. **EfficientNet-B4 + DenseNet-121** — alternative architectures capture different feature hierarchies; ensemble reduces variance
+2. **Focal loss** — forces models to focus on hard/rare cases (e.g. subtle subdural, epidural), improving calibration under class imbalance
+3. **MixUp augmentation** — interpolates between training examples, encouraging smoother decision boundaries and better out-of-distribution generalisation (key for India→SA transfer)
+4. **Weighted ensemble** — averaging logits from 3 architectures (ResNet-50, EfficientNet-B4, DenseNet-121) typically yields +1–3% AUROC in medical imaging ensembles
+
+**Implementation changes (2026-02-26):**
+- `experiments/ml_training/models.py`: Added `MultiWindowEfficientNetB4` (1792-dim head), `MultiWindowDenseNet121` (1024-dim head), `EnsembleModel` (weighted logit average with `from_checkpoints()` loader)
+- `experiments/ml_training/train_deep.py`: Added `FocalLoss` (Lin et al. 2017), `mixup_data()`, `mixup_criterion()`, `ARCH_REGISTRY` dict, `--arch`/`--loss`/`--mixup-alpha`/`--focal-gamma` CLI flags
+- `experiments/notebooks/RSNA_ICH_Training.ipynb`: Updated Cell 1 (config: `USE_FOCAL_LOSS`, `MIXUP_ALPHA`, `USE_ENSEMBLE`, `ARCHITECTURES`), Cell 12 (added all class definitions + `train_one_arch()`), inserted new Cell 13 (multi-arch training + ensemble construction), updated evaluation cell to score ensemble on RSNA test set + CQ500
+
+**Training config (planned):**
+- All 3 architectures: AdamW, lr=5e-5, weight_decay=1e-4, max_epochs=30, patience=7, batch_size=48
+- Loss: FocalLoss (gamma=2.0) with class-weighted pos_weight
+- MixUp alpha: 0.4 (Beta(0.4, 0.4) ~ moderate mixing)
+- TTA: horizontal flip (as in Run 4)
+- Ensemble weights: proportional to each model's validation AUROC macro
+
+**Expected compute:** ~3–4× Run 4 training time (3 architectures). Kaggle T4 GPU session limit (~9h) may require running EfficientNet-B4 and DenseNet-121 in separate sessions, then loading all checkpoints for ensemble evaluation.
+
+**CQ500 AUROC target:** >0.89 (from 0.856). Published ensemble systems on CQ500 (Chilamkurthy et al. 2018) achieve 0.94 with India-trained data; our US-trained ensemble should narrow this gap.
+
+**Results:** _Pending Kaggle execution._
