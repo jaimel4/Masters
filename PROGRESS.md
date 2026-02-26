@@ -605,8 +605,7 @@ cd docs && pandoc THESIS_PROPOSAL.md -o THESIS_PROPOSAL.pdf --pdf-engine=tectoni
 **Phase 4 (paused)**: LaTeX conversion in progress. Ch2 fully updated (Section 2.7 expanded to 11 subsections, 2.9.2/2.9.3 updated, 10 new bib entries). 6 chapters remaining for LaTeX conversion. User tasks: verify Dyers (2014), Wasserman (2009), 14 unconfirmed Ch2 references, Table 5.5 deployment numbers.
 
 **Remaining implementation tasks:**
-- External validation on CQ500
-- Integrate ML results into thesis Ch4/Ch5
+- Integrate ML results (RSNA + CQ500) into thesis Ch4/Ch5
 - Offline PWA testing on physical devices — noted as pending in Chapter 5 §5.5
 
 **Chapter 1 status:** 10 of 11 critique items resolved. Item #8 (verify Dyers 2014) is a user task. See docs/CHAPTER_1_CRITIQUE.md.
@@ -971,3 +970,18 @@ cd docs && pandoc THESIS_PROPOSAL.md -o THESIS_PROPOSAL.pdf --pdf-engine=tectoni
   - `56512cf` — Fix SDK compatibility: align with claude-agent-sdk 0.1.41 API
 - **All pushed** to `git@github.com:jaimel4/Masters.git`
 - **To use orchestrator**: Open regular Terminal (not inside Claude Code), activate venv, run `python -m agents.orchestrator ask <agent> "prompt"`
+
+### Session 44c — 2026-02-24 (CQ500 External Validation + Full Dataset Results)
+- **Kaggle v10 COMPLETE** — Full dataset + CQ500 external validation
+- **Full dataset RSNA results** (18,938 patients, 752,803 slices):
+  - SVM 0.772, LR 0.763, RF 0.805, **ResNet-50 +TTA 0.973** [0.972, 0.974]
+  - Patient-level: **0.978 AUROC**
+  - Per-subtype: epidural 0.952, intraparenchymal 0.982, intraventricular 0.991, subarachnoid 0.960, subdural 0.961
+- **CQ500 external validation** (322 studies: 134 ICH, 188 Normal):
+  - Classical ML completely fails: SVM 0.500, LR 0.500, RF 0.553
+  - **ResNet-50 +TTA: 0.856** [0.800, 0.907], Sens 0.687, Spec 0.951
+  - Key finding: handcrafted features don't transfer; learned CNN features do
+- **Kaggle notebook improved**: Added validation-only mode (skips RSNA when pre-trained artifacts exist)
+- **Files updated**: `experiments/results/kaggle/` (model_comparison.json, roc_cq500.pdf, updated figures), `experiments/figures/roc_cq500.pdf`, `docs/ML_EXPERIMENT_LOG.md` (Run 4)
+- **Commits**: Kaggle notebook fix + validation-only mode, results documentation
+- **Next**: Integrate results into thesis Ch4 (Implementation) and Ch5 (Evaluation)

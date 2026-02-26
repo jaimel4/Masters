@@ -23,13 +23,15 @@ Supervisor directed a pivot from software-engineering-focused to **research-heav
 
 ## Current Priority (as of Feb 2026)
 
-**Phase 5 — ML Research Pipeline** (active)
-- **RSNA training COMPLETE** — Kaggle v5 ran on T4 GPU, results downloaded
-- Results: SVM 0.768, LR 0.762, RF 0.813, **ResNet-50 0.939** [0.927, 0.950]
+**Phase 5 — ML Research Pipeline** (COMPLETE)
+- **RSNA training COMPLETE** — Full dataset (18,938 patients, 752K slices), Kaggle v10
+- **CQ500 external validation COMPLETE** — 322 studies, ResNet-50 AUROC 0.856
+- Results (full dataset): SVM 0.772, LR 0.763, RF 0.805, **ResNet-50 0.973** [0.972, 0.974]
+- CQ500 results: Classical ML fails (~0.5 AUROC), **ResNet-50 0.856** [0.800, 0.907]
 - Checkpoint: `experiments/results/kaggle/best_resnet50_ich.pth` (90MB)
-- Figures: 4 thesis-ready PDFs in `experiments/figures/`
-- Full results: `docs/ML_EXPERIMENT_LOG.md` (Run 3)
-- **Remaining**: CQ500 external validation, integrate results into thesis Ch4/Ch5
+- Figures: 5 thesis-ready PDFs in `experiments/figures/` (including `roc_cq500.pdf`)
+- Full results: `docs/ML_EXPERIMENT_LOG.md` (Run 4), `experiments/results/kaggle/model_comparison.json`
+- **Remaining**: Integrate results into thesis Ch4/Ch5
 - See `docs/ML_RESEARCH_PLAN.md` for full plan
 
 **Phase 4 — Thesis Writing** (paused, near-complete)

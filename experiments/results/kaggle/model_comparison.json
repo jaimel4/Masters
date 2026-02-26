@@ -1,0 +1,190 @@
+{
+  "version": "v5",
+  "mode": "full_training",
+  "checkpoint_source": "/kaggle/input/rsna-ich-classical-ml-vs-deep-learning/best_resnet50_ich.pth",
+  "config": {
+    "subset_patients": "ALL",
+    "actual_patients": 18938,
+    "actual_slices": 752803,
+    "seed": 42,
+    "max_epochs": 30,
+    "patience": 7,
+    "lr": 5e-05,
+    "batch_size": 48,
+    "tta": true
+  },
+  "v4_reference": {
+    "note": "v4 results (5000 patients) for comparison",
+    "baselines": {
+      "SVM": 0.7677,
+      "LogReg": 0.7623,
+      "RF": 0.8126
+    },
+    "resnet50_slice_auroc": 0.9389,
+    "resnet50_patient_auroc": 0.9289
+  },
+  "baselines": {
+    "SVM": {
+      "auroc": 0.7718,
+      "threshold": 0.1554,
+      "sensitivity": 0.7034,
+      "specificity": 0.7039,
+      "params": "{'C': 100, 'gamma': 'auto'}",
+      "time_s": 921.3,
+      "confusion_matrix": [
+        [
+          3002,
+          1263
+        ],
+        [
+          218,
+          517
+        ]
+      ]
+    },
+    "LogReg": {
+      "auroc": 0.7632,
+      "threshold": 0.1338,
+      "sensitivity": 0.7782,
+      "specificity": 0.6249,
+      "params": "{'C': 10}",
+      "time_s": 4.0,
+      "confusion_matrix": [
+        [
+          2665,
+          1600
+        ],
+        [
+          163,
+          572
+        ]
+      ]
+    },
+    "RF": {
+      "auroc": 0.8047,
+      "threshold": 0.18,
+      "sensitivity": 0.7701,
+      "specificity": 0.6769,
+      "params": "{'max_depth': None, 'n_estimators': 500}",
+      "time_s": 627.8,
+      "confusion_matrix": [
+        [
+          2887,
+          1378
+        ],
+        [
+          169,
+          566
+        ]
+      ]
+    }
+  },
+  "resnet50": {
+    "auroc_per_class": {
+      "epidural": {
+        "auroc": 0.9524,
+        "ci_lo": 0.9435,
+        "ci_hi": 0.9615,
+        "ci": "[0.9435, 0.9615]"
+      },
+      "intraparenchymal": {
+        "auroc": 0.9815,
+        "ci_lo": 0.98,
+        "ci_hi": 0.983,
+        "ci": "[0.9800, 0.9830]"
+      },
+      "intraventricular": {
+        "auroc": 0.9908,
+        "ci_lo": 0.9898,
+        "ci_hi": 0.9917,
+        "ci": "[0.9898, 0.9917]"
+      },
+      "subarachnoid": {
+        "auroc": 0.9602,
+        "ci_lo": 0.958,
+        "ci_hi": 0.9623,
+        "ci": "[0.9580, 0.9623]"
+      },
+      "subdural": {
+        "auroc": 0.961,
+        "ci_lo": 0.9592,
+        "ci_hi": 0.9629,
+        "ci": "[0.9592, 0.9629]"
+      },
+      "any": {
+        "auroc": 0.9729,
+        "ci_lo": 0.9717,
+        "ci_hi": 0.9739,
+        "ci": "[0.9717, 0.9739]"
+      }
+    },
+    "auroc_macro": 0.9698,
+    "threshold": 0.4771,
+    "confusion_matrix": [
+      [
+        89840,
+        7548
+      ],
+      [
+        1532,
+        14814
+      ]
+    ],
+    "best_epoch": 0,
+    "history": {
+      "train_loss": [],
+      "val_loss": [],
+      "val_auroc": []
+    }
+  },
+  "patient_level": {
+    "auroc": 0.9779,
+    "threshold": 0.874,
+    "n_patients": 2843,
+    "confusion_matrix": [
+      [
+        1585,
+        109
+      ],
+      [
+        75,
+        1074
+      ]
+    ]
+  },
+  "tta_delta": {
+    "without_tta": 0.971,
+    "with_tta": 0.9729,
+    "delta": 0.0019
+  },
+  "cq500": {
+    "SVM": {
+      "auroc": 0.5,
+      "ci": "[0.5, 0.5]",
+      "threshold": Infinity,
+      "sensitivity": 0.0,
+      "specificity": 1.0
+    },
+    "LogReg": {
+      "auroc": 0.5,
+      "ci": "[0.5, 0.5]",
+      "threshold": Infinity,
+      "sensitivity": 0.0,
+      "specificity": 1.0
+    },
+    "RF": {
+      "auroc": 0.5525,
+      "ci": "[0.4771, 0.6307]",
+      "threshold": 0.55,
+      "sensitivity": 0.354,
+      "specificity": 0.754
+    },
+    "ResNet-50 +TTA": {
+      "auroc": 0.8559,
+      "ci": "[0.7997, 0.9071]",
+      "threshold": 0.938,
+      "sensitivity": 0.687,
+      "specificity": 0.951
+    }
+  }
+}
