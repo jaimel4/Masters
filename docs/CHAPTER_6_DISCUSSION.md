@@ -206,9 +206,9 @@ South Africa's Protection of Personal Information Act (POPIA, Act 4 of 2013) imp
 
 1. **No CT image storage**: The system processes CT slices for inference but does not persist raw imaging data. Only derived outputs (ICH probability, subtype classifications) are retained, minimising the volume of personal health information stored.
 
-2. **Audit trail**: Every decision engine evaluation, ML inference call, and specialist override is logged to an immutable audit trail (Section 4.x). This satisfies POPIA's accountability requirement (Section 8) by maintaining a record of all processing activities involving personal information.
+2. **Audit trail**: Every decision engine evaluation, ML inference call, and specialist override is logged to an immutable audit trail (Section 4.10.1). This satisfies POPIA's accountability requirement (Section 8) by maintaining a record of all processing activities involving personal information.
 
-3. **API key authentication**: All API endpoints are protected by key-based authentication, with role-based access control restricting paramedics to triage endpoints and reserving ML inference and specialist functions for authorised clinicians (Section 4.x).
+3. **API key authentication**: All API endpoints are protected by key-based authentication, with role-based access control restricting paramedics to triage endpoints and reserving ML inference and specialist functions for authorised clinicians (Section 4.10.3).
 
 4. **Data minimisation in triage**: The offline PWA triage mode collects only the minimum clinical data required for stroke assessment (age, sex, vital signs, scale scores). No identifying information is transmitted until the device regains connectivity and the user explicitly syncs.
 

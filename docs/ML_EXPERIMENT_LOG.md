@@ -349,4 +349,34 @@ This run provides the complete evidence for **Chapter 5 (Evaluation)**:
 
 **CQ500 AUROC target:** >0.89 (from 0.856). Published ensemble systems on CQ500 (Chilamkurthy et al. 2018) achieve 0.94 with India-trained data; our US-trained ensemble should narrow this gap.
 
+**Implementation status (2026-03-02):** Code complete locally, Kaggle execution pending.
+
+### Local code changes verified (all tests passing: 81 passed, 0 failed)
+
+**`experiments/ml_training/models.py`**
+- `MultiWindowEfficientNetB4`: EfficientNet-B4 backbone (1792-dim head), dropout=0.4, ImageNet pretrained. Shares `predict()`, `predict_binary()`, `save()`, `load()`, `get_grad_cam_target_layer()` interface with ResNet-50.
+- `MultiWindowDenseNet121`: DenseNet-121 backbone (1024-dim head), dropout=0.5. Dense connections aid gradient flow and domain transfer (Huang et al. 2017).
+- `EnsembleModel`: Weighted average of logits across any number of sub-models. `from_checkpoints()` class method loads saved `.pth` files and builds ensemble. Weights proportional to validation AUROC.
+
+**`experiments/ml_training/train_deep.py`**
+- `FocalLoss`: Binary focal loss (Lin et al. 2017). Parameters: `gamma` (focusing, default 2.0), `alpha` (class weight, default 0.25), `pos_weight` (per-class, same as BCEWithLogitsLoss). gamma=0, alpha=1 recovers standard BCE.
+- `mixup_data()`: MixUp augmentation (Zhang et al. 2018). Beta(alpha, alpha) lambda, random permutation of batch. alpha=0 = identity (returns original batch).
+- `mixup_criterion()`: Convex combination loss: `lam * L(y_a) + (1-lam) * L(y_b)`. lam=1.0 = standard loss.
+- `ARCH_REGISTRY`: `{"resnet50": ..., "efficientnet_b4": ..., "densenet121": ...}`
+- CLI flags: `--arch {resnet50,efficientnet_b4,densenet121}`, `--loss {bce,focal}`, `--mixup-alpha FLOAT`, `--focal-gamma FLOAT`
+
+**`experiments/notebooks/RSNA_ICH_Training.ipynb`**
+- Cell 1 (config): `USE_FOCAL_LOSS=True`, `MIXUP_ALPHA=0.4`, `USE_ENSEMBLE=True`, `ARCHITECTURES=["resnet50","efficientnet_b4","densenet121"]`, `VALIDATION_ONLY` auto-detection
+- Cell 12: All model class definitions (ResNet-50, EfficientNet-B4, DenseNet-121, EnsembleModel, FocalLoss, mixup functions) + `train_one_arch()` helper
+- Cell 13: Multi-architecture training loop with checkpoint loading/skipping, ensemble construction with AUROC-proportional weights, ensemble evaluation on RSNA test set and CQ500
+- Cell 15: `evaluate_with_tta()` used for all models including ensemble
+
+**`tests/experiments/test_ml_training.py`** (29 new tests added)
+- `TestMultiWindowEfficientNetB4` (6 tests): creation, forward shape, predict probs, predict_binary, save/load roundtrip, Grad-CAM layer
+- `TestMultiWindowDenseNet121` (6 tests): same interface coverage
+- `TestEnsembleModel` (5 tests): forward shape, predict probs, predict_binary, equal-weight averaging correctness, `from_checkpoints()`, 3-arch ensemble
+- `TestFocalLoss` (4 tests): scalar output, gamma=0 ≈ BCE, pos_weight, higher gamma downweights easy examples
+- `TestMixUp` (5 tests): shapes, alpha=0 identity, lam=1 standard loss, convex combination, `train_one_epoch` with MixUp
+- `TestArchRegistry` (2 tests): all keys present, all classes instantiable
+
 **Results:** _Pending Kaggle execution._

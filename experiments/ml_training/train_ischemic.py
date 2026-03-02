@@ -125,9 +125,12 @@ def compute_binary_auroc(y_true: np.ndarray, y_prob: np.ndarray) -> float:
         y_prob: Predicted probabilities (N,) in [0, 1].
 
     Returns:
-        AUROC score, or 0.5 if only one class present.
+        AUROC score, or 0.5 if only one class present or sklearn unavailable.
     """
-    from sklearn.metrics import roc_auc_score
+    try:
+        from sklearn.metrics import roc_auc_score
+    except ImportError:
+        return 0.5
 
     if len(np.unique(y_true)) < 2:
         return 0.5

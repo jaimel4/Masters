@@ -2,7 +2,7 @@
 
 This chapter describes the concrete implementation of the stroke decision support system whose architecture and design were presented in Chapter 3. Where Chapter 3 addressed what the system does and why particular design choices were made, this chapter addresses how those designs are realised in code: the validation patterns that enforce clinical data integrity, the algorithms that produce treatment recommendations, the formulas that quantify expected benefit, the dual-language approach that maintains parity between server and client triage engines, the error handling and persistence strategies, and the testing and continuous integration practices that ensure correctness.
 
-Sections 4.1 and 4.2 describe the technology stack, project structure, and data validation patterns. Section 4.3 presents the decision engine algorithms, including the benefit calculation formulas with their derivation constants. Section 4.4 describes the dual-language triage engine implementation, and Section 4.5 covers the API layer and error handling. Section 4.6 describes the machine learning training pipeline for ICH detection models. Sections 4.7 through 4.9 address the persistence layer, testing strategy, and continuous integration tooling. Section 4.10 summarises the key implementation patterns and bridges to the evaluation in Chapter 5.
+Sections 4.1 and 4.2 describe the technology stack, project structure, and data validation patterns. Section 4.3 presents the decision engine algorithms, including the benefit calculation formulas with their derivation constants. Section 4.4 describes the dual-language triage engine implementation, and Section 4.5 covers the API layer and error handling. Section 4.6 describes the machine learning training pipeline for ICH detection models. Sections 4.7 through 4.9 address the persistence layer, testing strategy, and continuous integration tooling. Section 4.10 describes additional system features including the audit trail, low-bandwidth mode, and multi-role access control. Section 4.11 summarises the key implementation patterns and bridges to the evaluation in Chapter 5.
 
 ---
 
@@ -436,19 +436,19 @@ Table 4.7 summarises the test coverage by category.
 
 ---
 
-## 4.8 Continuous Integration and Code Quality
+## 4.9 Continuous Integration and Code Quality
 
 The project enforces code quality through two complementary mechanisms: pre-commit hooks that provide immediate developer feedback during local development, and a GitHub Actions CI pipeline that serves as the enforcement gate for all changes merged to the main branch.
 
-### 4.8.1 CI Pipeline
+### 4.9.1 CI Pipeline
 
 The GitHub Actions workflow defines two jobs triggered on pushes to the `main` and `develop` branches and on pull requests targeting `main`. The **test** job runs on a matrix of Python 3.11 and 3.12, ensuring compatibility across the minimum supported version range. Development was conducted on Python 3.14, but CI targets 3.11 and 3.12 because these are the versions most likely available on deployment hardware; no Python 3.14-specific language features are used in the codebase. It installs the project with development dependencies, runs Ruff for linting, runs mypy for type checking, executes the full pytest suite with coverage reporting, and uploads coverage data to Codecov. The **lint** job runs independently on Python 3.11 and checks formatting with Black (`--check` mode, which fails on any unformatted file) and linting with Ruff. The two-job design allows formatting and linting failures to be detected quickly without waiting for the full test suite.
 
-### 4.8.2 Pre-Commit Hooks
+### 4.9.2 Pre-Commit Hooks
 
 Pre-commit hooks are configured across three repositories. The `pre-commit-hooks` repository provides seven general-purpose checks: trailing whitespace removal, end-of-file fixing, YAML and JSON syntax validation, large file detection (threshold 1000 KB to prevent accidental commits of model weights or CT volumes), merge conflict marker detection, and private key detection. The Black hook enforces code formatting with a 100-character line length. The Ruff hook runs linting with automatic fixing enabled (`--fix`), applying safe corrections for import sorting, unused imports, and style violations before the commit is created.
 
-### 4.8.3 Code Quality Tools
+### 4.9.3 Code Quality Tools
 
 **Black** enforces consistent formatting with a 100-character line length and Python 3.11 target version. The 100-character limit, wider than the 79-character PEP 8 default, was chosen to accommodate the verbose field names common in clinical domain models (e.g., `favorable_perfusion_imaging`, `last_anticoagulant_dose_hours`) without excessive line wrapping.
 
@@ -456,7 +456,7 @@ Pre-commit hooks are configured across three repositories. The `pre-commit-hooks
 
 **mypy** is configured in strict mode with `disallow_untyped_defs`, `warn_return_any`, and `warn_unused_ignores` enabled. The Pydantic mypy plugin is activated to support model field inference. Third-party ML libraries (MONAI, SimpleITK, pydicom, OpenCV, Albumentations) are excluded from import checking since they lack type stubs.
 
-Table 4.8 summarises the code quality configuration.
+Table 4.9 summarises the code quality configuration.
 
 | Tool | Purpose | Key Settings | Enforcement Point |
 |:-----|:--------|:-------------|:------------------|
@@ -466,13 +466,15 @@ Table 4.8 summarises the code quality configuration.
 | Pre-commit | Local developer feedback | 7 general checks + Black + Ruff | Git pre-commit hook |
 | GitHub Actions | CI enforcement | 2 jobs: test (matrix 3.11/3.12) + lint | Push to main/develop, PRs to main |
 
-*Table 4.8: Code quality configuration with tools, key settings, and enforcement points. Pre-commit provides developer feedback; CI provides enforcement.*
+*Table 4.9: Code quality configuration with tools, key settings, and enforcement points. Pre-commit provides developer feedback; CI provides enforcement.*
 
 ---
 
-## 4.8.1 Audit Trail System
+## 4.10 Additional System Features
 
-To satisfy traceability requirements and POPIA accountability obligations, a comprehensive audit trail was implemented across the system. The audit subsystem comprises three components:
+### 4.10.1 Audit Trail System
+
+To satisfy traceability requirements and POPIA accountability obligations, an audit trail was implemented across the system. The audit subsystem comprises three components:
 
 1. **AuditLogORM**: A dedicated database table (`audit_logs`) capturing every significant system event, including API requests, decision engine evaluations, ML inference calls, and specialist overrides. Each entry records the event type, action, timestamp, associated case ID, user role, and flexible JSON detail payload.
 
@@ -480,14 +482,14 @@ To satisfy traceability requirements and POPIA accountability obligations, a com
 
 3. **Audit helper functions**: Convenience functions (`log_decision`, `log_ml_inference`, `log_override`) that record domain-specific events from within the decision engine and ML services. These are designed to never raise exceptions — audit logging failures must not disrupt clinical workflows.
 
-## 4.8.2 Low-Bandwidth Mode
+### 4.10.2 Low-Bandwidth Mode
 
 South African healthcare facilities frequently operate under constrained network conditions. A low-bandwidth mode was implemented to reduce page payload and rendering complexity:
 
 - A `?lowbw=1` query parameter activates a stripped-down stylesheet (`lowbw.css`) that disables all CSS transitions and animations, replaces web fonts with system fonts, hides non-essential images, removes box shadows, and reduces padding.
 - The template context helper (`_ctx`) injects the `lowbw` flag into all Jinja2 templates, allowing conditional rendering throughout the UI.
 
-## 4.8.3 Multi-Role Access Control
+### 4.10.3 Multi-Role Access Control
 
 Three user roles were defined to reflect the clinical workflow:
 
@@ -499,7 +501,7 @@ Three user roles were defined to reflect the clinical workflow:
 
 Role identification is transmitted via the `X-User-Role` HTTP header, with a `require_role()` dependency factory that restricts endpoint access. The default role is `clinician` when no header is provided.
 
-## 4.8.4 End-to-End Test Coverage
+### 4.10.4 End-to-End Test Coverage
 
 Integration tests were implemented using httpx's `AsyncClient` against the live FastAPI application, covering:
 
@@ -510,7 +512,7 @@ Integration tests were implemented using httpx's `AsyncClient` against the live 
 
 ---
 
-## 4.9 Summary
+## 4.11 Summary
 
 This chapter has described the implementation of the stroke decision support system across nine areas: technology stack, data validation, decision algorithms, dual-language triage, API design, ML training pipeline, persistence, testing, and continuous integration.
 

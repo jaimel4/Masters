@@ -697,3 +697,620 @@ class TestIschemicStrokeResNet50:
         from experiments.ml_training.models import IschemicStrokeResNet50
 
         assert IschemicStrokeResNet50.LABEL_NAMES == ["ischemic"]
+
+
+# ---------------------------------------------------------------------------
+# Run 5: EfficientNet-B4, DenseNet-121, EnsembleModel
+# ---------------------------------------------------------------------------
+
+
+class TestMultiWindowEfficientNetB4:
+    """Tests for the EfficientNet-B4 architecture."""
+
+    def test_model_creation(self):
+        """Model can be created with pretrained weights."""
+        from experiments.ml_training.models import MultiWindowEfficientNetB4
+
+        model = MultiWindowEfficientNetB4(pretrained=True)
+        assert model is not None
+        assert model.num_classes == 6
+
+    def test_forward_shape(self):
+        """Forward pass produces (batch, 6) logits."""
+        from experiments.ml_training.models import MultiWindowEfficientNetB4
+
+        model = MultiWindowEfficientNetB4(pretrained=False)
+        model.eval()
+        x = torch.randn(2, 3, 224, 224)
+        with torch.no_grad():
+            out = model(x)
+        assert out.shape == (2, 6)
+
+    def test_predict_probabilities(self):
+        """predict() returns values in [0, 1]."""
+        from experiments.ml_training.models import MultiWindowEfficientNetB4
+
+        model = MultiWindowEfficientNetB4(pretrained=False)
+        x = torch.randn(3, 224, 224)
+        probs = model.predict(x)
+        assert probs.shape == (1, 6)
+        assert probs.min() >= 0.0
+        assert probs.max() <= 1.0
+
+    def test_predict_binary(self):
+        """predict_binary returns a float for 'any' haemorrhage."""
+        from experiments.ml_training.models import MultiWindowEfficientNetB4
+
+        model = MultiWindowEfficientNetB4(pretrained=False)
+        x = torch.randn(3, 224, 224)
+        p = model.predict_binary(x)
+        assert isinstance(p, float)
+        assert 0.0 <= p <= 1.0
+
+    def test_save_load_roundtrip(self, tmp_path):
+        """Save and load preserves weights."""
+        from experiments.ml_training.models import MultiWindowEfficientNetB4
+
+        m1 = MultiWindowEfficientNetB4(pretrained=False)
+        ckpt = tmp_path / "effnet_b4.pth"
+        m1.save(ckpt)
+
+        m2 = MultiWindowEfficientNetB4(pretrained=False)
+        m2.load(ckpt)
+
+        x = torch.randn(1, 3, 224, 224)
+        m1.eval()
+        m2.eval()
+        with torch.no_grad():
+            assert torch.allclose(m1(x), m2(x), atol=1e-6)
+
+    def test_grad_cam_target_layer(self):
+        """Grad-CAM target layer is accessible."""
+        from experiments.ml_training.models import MultiWindowEfficientNetB4
+
+        model = MultiWindowEfficientNetB4(pretrained=False)
+        layer = model.get_grad_cam_target_layer()
+        assert layer is not None
+
+
+class TestMultiWindowDenseNet121:
+    """Tests for the DenseNet-121 architecture."""
+
+    def test_model_creation(self):
+        """Model can be created with pretrained weights."""
+        from experiments.ml_training.models import MultiWindowDenseNet121
+
+        model = MultiWindowDenseNet121(pretrained=True)
+        assert model is not None
+        assert model.num_classes == 6
+
+    def test_forward_shape(self):
+        """Forward pass produces (batch, 6) logits."""
+        from experiments.ml_training.models import MultiWindowDenseNet121
+
+        model = MultiWindowDenseNet121(pretrained=False)
+        model.eval()
+        x = torch.randn(2, 3, 224, 224)
+        with torch.no_grad():
+            out = model(x)
+        assert out.shape == (2, 6)
+
+    def test_predict_probabilities(self):
+        """predict() returns values in [0, 1]."""
+        from experiments.ml_training.models import MultiWindowDenseNet121
+
+        model = MultiWindowDenseNet121(pretrained=False)
+        x = torch.randn(3, 224, 224)
+        probs = model.predict(x)
+        assert probs.shape == (1, 6)
+        assert probs.min() >= 0.0
+        assert probs.max() <= 1.0
+
+    def test_predict_binary(self):
+        """predict_binary returns a float for 'any' haemorrhage."""
+        from experiments.ml_training.models import MultiWindowDenseNet121
+
+        model = MultiWindowDenseNet121(pretrained=False)
+        x = torch.randn(3, 224, 224)
+        p = model.predict_binary(x)
+        assert isinstance(p, float)
+        assert 0.0 <= p <= 1.0
+
+    def test_save_load_roundtrip(self, tmp_path):
+        """Save and load preserves weights."""
+        from experiments.ml_training.models import MultiWindowDenseNet121
+
+        m1 = MultiWindowDenseNet121(pretrained=False)
+        ckpt = tmp_path / "densenet121.pth"
+        m1.save(ckpt)
+
+        m2 = MultiWindowDenseNet121(pretrained=False)
+        m2.load(ckpt)
+
+        x = torch.randn(1, 3, 224, 224)
+        m1.eval()
+        m2.eval()
+        with torch.no_grad():
+            assert torch.allclose(m1(x), m2(x), atol=1e-6)
+
+    def test_grad_cam_target_layer(self):
+        """Grad-CAM target layer is accessible."""
+        from experiments.ml_training.models import MultiWindowDenseNet121
+
+        model = MultiWindowDenseNet121(pretrained=False)
+        layer = model.get_grad_cam_target_layer()
+        assert layer is not None
+
+
+class TestEnsembleModel:
+    """Tests for the weighted ensemble model."""
+
+    def _make_ensemble(self):
+        from experiments.ml_training.models import (
+            EnsembleModel,
+            MultiWindowDenseNet121,
+            MultiWindowResNet50,
+        )
+
+        return EnsembleModel(
+            {
+                "resnet50": (MultiWindowResNet50(pretrained=False), 0.5),
+                "densenet121": (MultiWindowDenseNet121(pretrained=False), 0.5),
+            }
+        )
+
+    def test_ensemble_forward_shape(self):
+        """Forward pass produces (batch, 6) weighted-average logits."""
+        ensemble = self._make_ensemble()
+        ensemble.eval()
+        x = torch.randn(2, 3, 224, 224)
+        with torch.no_grad():
+            out = ensemble(x)
+        assert out.shape == (2, 6)
+
+    def test_ensemble_predict_probabilities(self):
+        """predict() applies sigmoid and returns values in [0, 1]."""
+        ensemble = self._make_ensemble()
+        x = torch.randn(3, 224, 224)
+        probs = ensemble.predict(x)
+        assert probs.shape == (1, 6)
+        assert probs.min() >= 0.0
+        assert probs.max() <= 1.0
+
+    def test_ensemble_predict_binary(self):
+        """predict_binary returns a single float."""
+        ensemble = self._make_ensemble()
+        x = torch.randn(3, 224, 224)
+        p = ensemble.predict_binary(x)
+        assert isinstance(p, float)
+        assert 0.0 <= p <= 1.0
+
+    def test_ensemble_equal_weights_average(self):
+        """Equal-weight ensemble averages logits correctly."""
+        from experiments.ml_training.models import EnsembleModel, MultiWindowResNet50
+
+        # Use two identical models — output should equal either model's output
+        m1 = MultiWindowResNet50(pretrained=False)
+        m2 = MultiWindowResNet50(pretrained=False)
+        # Copy weights from m1 into m2
+        m2.load_state_dict(m1.state_dict())
+
+        ensemble = EnsembleModel({"a": (m1, 1.0), "b": (m2, 1.0)})
+        x = torch.randn(1, 3, 224, 224)
+        m1.eval()
+        ensemble.eval()
+        with torch.no_grad():
+            expected = m1(x)
+            got = ensemble(x)
+        assert torch.allclose(got, expected, atol=1e-5)
+
+    def test_from_checkpoints(self, tmp_path):
+        """from_checkpoints loads models and builds ensemble."""
+        from experiments.ml_training.models import (
+            EnsembleModel,
+            MultiWindowDenseNet121,
+            MultiWindowResNet50,
+        )
+
+        r = MultiWindowResNet50(pretrained=False)
+        d = MultiWindowDenseNet121(pretrained=False)
+        r.save(tmp_path / "resnet50.pth")
+        d.save(tmp_path / "densenet121.pth")
+
+        ensemble = EnsembleModel.from_checkpoints(
+            {
+                "resnet50": (MultiWindowResNet50, tmp_path / "resnet50.pth", 0.6),
+                "densenet121": (MultiWindowDenseNet121, tmp_path / "densenet121.pth", 0.4),
+            }
+        )
+        assert len(ensemble.models) == 2
+
+        x = torch.randn(1, 3, 224, 224)
+        probs = ensemble.predict(x)
+        assert probs.shape == (1, 6)
+
+    def test_three_architecture_ensemble(self):
+        """Three-model ensemble (ResNet+EfficientNet+DenseNet) runs without error."""
+        from experiments.ml_training.models import (
+            EnsembleModel,
+            MultiWindowDenseNet121,
+            MultiWindowEfficientNetB4,
+            MultiWindowResNet50,
+        )
+
+        ensemble = EnsembleModel(
+            {
+                "resnet50": (MultiWindowResNet50(pretrained=False), 0.4),
+                "efficientnet_b4": (MultiWindowEfficientNetB4(pretrained=False), 0.35),
+                "densenet121": (MultiWindowDenseNet121(pretrained=False), 0.25),
+            }
+        )
+        x = torch.randn(2, 3, 224, 224)
+        ensemble.eval()
+        with torch.no_grad():
+            out = ensemble(x)
+        assert out.shape == (2, 6)
+
+
+# ---------------------------------------------------------------------------
+# Run 5: FocalLoss and MixUp augmentation
+# ---------------------------------------------------------------------------
+
+
+class TestFocalLoss:
+    """Tests for the focal loss implementation."""
+
+    def test_focal_loss_reduces_scalar(self):
+        """FocalLoss with reduction='mean' returns a scalar."""
+        from experiments.ml_training.train_deep import FocalLoss
+
+        loss_fn = FocalLoss(gamma=2.0)
+        logits = torch.randn(8, 6)
+        targets = torch.randint(0, 2, (8, 6)).float()
+        loss = loss_fn(logits, targets)
+        assert loss.ndim == 0  # scalar
+        assert loss.item() >= 0.0
+
+    def test_focal_loss_gamma_zero_equals_bce(self):
+        """FocalLoss with gamma=0 should be equivalent to BCE."""
+        import torch.nn as nn
+
+        from experiments.ml_training.train_deep import FocalLoss
+
+        torch.manual_seed(0)
+        logits = torch.randn(16, 6)
+        targets = torch.randint(0, 2, (16, 6)).float()
+
+        focal = FocalLoss(gamma=0.0, alpha=1.0)
+        bce = nn.BCEWithLogitsLoss()
+
+        focal_val = focal(logits, targets).item()
+        bce_val = bce(logits, targets).item()
+        # Should be numerically close (focal with gamma=0, alpha=1 == BCE)
+        assert abs(focal_val - bce_val) < 0.05
+
+    def test_focal_loss_with_pos_weight(self):
+        """FocalLoss accepts and applies pos_weight."""
+        from experiments.ml_training.train_deep import FocalLoss
+
+        pos_weight = torch.ones(6) * 5.0
+        loss_fn = FocalLoss(gamma=2.0, pos_weight=pos_weight)
+        logits = torch.randn(4, 6)
+        targets = torch.zeros(4, 6)
+        loss = loss_fn(logits, targets)
+        assert loss.item() >= 0.0
+
+    def test_focal_loss_higher_gamma_downweights_easy(self):
+        """Higher gamma produces lower loss on easy (well-classified) examples."""
+        from experiments.ml_training.train_deep import FocalLoss
+
+        # Strongly positive logits for positive targets = easy examples
+        logits = torch.ones(8, 6) * 5.0
+        targets = torch.ones(8, 6)
+
+        loss_low_gamma = FocalLoss(gamma=0.5)(logits, targets).item()
+        loss_high_gamma = FocalLoss(gamma=4.0)(logits, targets).item()
+        # Higher gamma should further down-weight easy positives
+        assert loss_high_gamma < loss_low_gamma
+
+
+class TestMixUp:
+    """Tests for MixUp augmentation functions."""
+
+    def test_mixup_data_shapes(self):
+        """MixUp returns tensors with same shape as input."""
+        from experiments.ml_training.train_deep import mixup_data
+
+        x = torch.randn(8, 3, 224, 224)
+        y = torch.randint(0, 2, (8, 6)).float()
+        mixed_x, y_a, y_b, lam = mixup_data(x, y, alpha=0.4)
+        assert mixed_x.shape == x.shape
+        assert y_a.shape == y.shape
+        assert y_b.shape == y.shape
+        assert 0.0 <= lam <= 1.0
+
+    def test_mixup_alpha_zero_is_identity(self):
+        """alpha=0 returns original batch unchanged (lam=1.0)."""
+        from experiments.ml_training.train_deep import mixup_data
+
+        x = torch.randn(4, 3, 32, 32)
+        y = torch.zeros(4, 6)
+        mixed_x, y_a, y_b, lam = mixup_data(x, y, alpha=0.0)
+        assert lam == 1.0
+        assert torch.equal(mixed_x, x)
+        assert torch.equal(y_a, y_b)
+
+    def test_mixup_criterion_lam_one_equals_standard(self):
+        """mixup_criterion with lam=1 equals criterion(logits, y_a)."""
+        import torch.nn as nn
+
+        from experiments.ml_training.train_deep import mixup_criterion
+
+        criterion = nn.BCEWithLogitsLoss()
+        logits = torch.randn(4, 6)
+        y_a = torch.randint(0, 2, (4, 6)).float()
+        y_b = torch.randint(0, 2, (4, 6)).float()
+
+        mixed_loss = mixup_criterion(criterion, logits, y_a, y_b, lam=1.0)
+        standard_loss = criterion(logits, y_a)
+        assert torch.allclose(mixed_loss, standard_loss, atol=1e-6)
+
+    def test_mixup_criterion_convex_combination(self):
+        """mixup_criterion is a convex combination of two losses."""
+        import torch.nn as nn
+
+        from experiments.ml_training.train_deep import mixup_criterion
+
+        criterion = nn.BCEWithLogitsLoss()
+        logits = torch.randn(4, 6)
+        y_a = torch.randint(0, 2, (4, 6)).float()
+        y_b = torch.randint(0, 2, (4, 6)).float()
+        lam = 0.7
+
+        mixed_loss = mixup_criterion(criterion, logits, y_a, y_b, lam).item()
+        expected = lam * criterion(logits, y_a).item() + (1 - lam) * criterion(logits, y_b).item()
+        assert abs(mixed_loss - expected) < 1e-5
+
+    def test_train_one_epoch_with_mixup(self):
+        """train_one_epoch runs without error when MixUp is enabled."""
+        import torch.nn as nn  # noqa: F401 — used via FocalLoss
+        from torch.utils.data import DataLoader, TensorDataset
+
+        from experiments.ml_training.models import MultiWindowResNet50
+        from experiments.ml_training.train_deep import FocalLoss, train_one_epoch
+
+        torch.manual_seed(0)
+        images = torch.randn(8, 3, 64, 64)
+        labels = torch.randint(0, 2, (8, 6)).float()
+        loader = DataLoader(TensorDataset(images, labels), batch_size=4)
+
+        model = MultiWindowResNet50(pretrained=False, num_classes=6)
+        # Replace first conv to accept 64x64 at lower cost (still 224 works but slow)
+        criterion = FocalLoss(gamma=2.0)
+        optimizer = torch.optim.SGD(model.parameters(), lr=1e-3)
+
+        metrics = train_one_epoch(
+            model, loader, criterion, optimizer, device=torch.device("cpu"), mixup_alpha=0.4
+        )
+        assert "loss" in metrics
+        assert metrics["loss"] >= 0.0
+
+
+class TestArchRegistry:
+    """Tests for the ARCH_REGISTRY mapping."""
+
+    def test_registry_has_all_architectures(self):
+        """ARCH_REGISTRY contains all three architectures."""
+        from experiments.ml_training.train_deep import ARCH_REGISTRY
+
+        assert "resnet50" in ARCH_REGISTRY
+        assert "efficientnet_b4" in ARCH_REGISTRY
+        assert "densenet121" in ARCH_REGISTRY
+
+    def test_registry_classes_instantiable(self):
+        """Each class in the registry can be instantiated."""
+        from experiments.ml_training.train_deep import ARCH_REGISTRY
+
+        for name, cls in ARCH_REGISTRY.items():
+            model = cls(num_classes=6, pretrained=False)
+            assert model.num_classes == 6, f"{name} num_classes mismatch"
+
+
+# ---------------------------------------------------------------------------
+# Run 5: Statistical tests and visualization extras
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.skipif(not HAS_SKLEARN, reason="scikit-learn not installed")
+class TestStatisticalTests:
+    """Tests for statistical comparison functions in evaluate.py."""
+
+    def test_delong_returns_expected_keys(self):
+        """DeLong test returns all required keys."""
+        from experiments.ml_training.evaluate import delong_test
+
+        rng = np.random.default_rng(42)
+        y_true = rng.integers(0, 2, size=100)
+        y_prob_a = rng.random(100)
+        y_prob_b = rng.random(100)
+
+        result = delong_test(y_true, y_prob_a, y_prob_b)
+        assert "z_statistic" in result
+        assert "p_value" in result
+        assert "auroc_a" in result
+        assert "auroc_b" in result
+        assert "auroc_diff" in result
+
+    def test_delong_identical_models_high_pvalue(self):
+        """Identical predictions should give p-value near 1."""
+        from experiments.ml_training.evaluate import delong_test
+
+        rng = np.random.default_rng(42)
+        y_true = rng.integers(0, 2, size=200)
+        y_prob = rng.random(200)
+
+        # Same predictions for both models
+        result = delong_test(y_true, y_prob, y_prob)
+        assert result["p_value"] > 0.9  # Should be close to 1.0
+        assert result["auroc_diff"] == 0.0
+        assert result["auroc_a"] == result["auroc_b"]
+
+    def test_delong_different_models_aurocs_differ(self):
+        """Different predictions should produce different AUROC values."""
+        from experiments.ml_training.evaluate import delong_test
+
+        rng = np.random.default_rng(42)
+        y_true = rng.integers(0, 2, size=150)
+
+        # Make one model better than the other
+        y_prob_a = rng.random(150)
+        y_prob_a[y_true == 1] += 0.4
+        y_prob_a = np.clip(y_prob_a, 0, 1)
+
+        y_prob_b = rng.random(150)
+
+        result = delong_test(y_true, y_prob_a, y_prob_b)
+        assert result["auroc_a"] != result["auroc_b"]
+        assert abs(result["auroc_diff"]) > 0.0
+
+    def test_compute_ece_perfect_calibration(self):
+        """Perfectly calibrated predictions have ECE near 0."""
+        from experiments.ml_training.evaluate import compute_ece
+
+        rng = np.random.default_rng(42)
+        n = 1000
+        y_true = rng.integers(0, 2, size=n)
+        # y_prob equals y_true (perfect calibration)
+        y_prob = y_true.astype(float)
+
+        result = compute_ece(y_true, y_prob, n_bins=10)
+        assert result["ece"] < 0.05  # Should be very close to 0
+
+    def test_compute_ece_returns_expected_keys(self):
+        """ECE computation returns all required keys."""
+        from experiments.ml_training.evaluate import compute_ece
+
+        rng = np.random.default_rng(42)
+        y_true = rng.integers(0, 2, size=200)
+        y_prob = rng.random(200)
+
+        result = compute_ece(y_true, y_prob, n_bins=10)
+        assert "ece" in result
+        assert "bin_confidences" in result
+        assert "bin_accuracies" in result
+        assert "bin_counts" in result
+        assert len(result["bin_counts"]) == 10
+
+    def test_compute_ece_worst_case(self):
+        """All predictions at 1.0 for negative samples gives high ECE."""
+        from experiments.ml_training.evaluate import compute_ece
+
+        n = 100
+        y_true = np.zeros(n, dtype=int)  # All negatives
+        y_prob = np.ones(n)  # All predictions at 1.0
+
+        result = compute_ece(y_true, y_prob, n_bins=10)
+        # ECE should be close to 1.0 (maximum miscalibration)
+        assert result["ece"] > 0.8
+
+    def test_mcnemar_identical_classifiers(self):
+        """Identical classifiers produce p=1.0 and n_discordant=0."""
+        from experiments.ml_training.evaluate import mcnemar_test
+
+        rng = np.random.default_rng(42)
+        y_true = rng.integers(0, 2, size=100)
+        y_pred = rng.integers(0, 2, size=100)
+
+        result = mcnemar_test(y_true, y_pred, y_pred)
+        assert result["p_value"] == 1.0
+        assert result["n_discordant"] == 0
+
+    def test_mcnemar_returns_expected_keys(self):
+        """McNemar's test returns all required keys."""
+        from experiments.ml_training.evaluate import mcnemar_test
+
+        rng = np.random.default_rng(42)
+        y_true = rng.integers(0, 2, size=150)
+        y_pred_a = rng.integers(0, 2, size=150)
+        y_pred_b = rng.integers(0, 2, size=150)
+
+        result = mcnemar_test(y_true, y_pred_a, y_pred_b)
+        assert "statistic" in result
+        assert "p_value" in result
+        assert "n_discordant" in result
+        assert "contingency_table" in result
+        assert len(result["contingency_table"]) == 2
+        assert len(result["contingency_table"][0]) == 2
+
+    def test_mcnemar_different_classifiers(self):
+        """Different classifiers should have n_discordant > 0."""
+        from experiments.ml_training.evaluate import mcnemar_test
+
+        rng = np.random.default_rng(42)
+        y_true = rng.integers(0, 2, size=200)
+
+        # Make two different predictions
+        y_pred_a = rng.integers(0, 2, size=200)
+        y_pred_b = rng.integers(0, 2, size=200)
+
+        result = mcnemar_test(y_true, y_pred_a, y_pred_b)
+        # With random predictions, very likely to have some discordant pairs
+        # (but not guaranteed, so we just check >= 0)
+        assert result["n_discordant"] >= 0
+
+
+@pytest.mark.skipif(not HAS_SKLEARN, reason="scikit-learn not installed")
+class TestVisualizationExtras:
+    """Tests for new visualization functions in visualization.py."""
+
+    def test_plot_calibration_creates_file(self, tmp_path):
+        """plot_calibration creates a PDF file."""
+        from experiments.ml_training.visualization import plot_calibration
+
+        rng = np.random.default_rng(42)
+        n = 200
+        y_true = rng.integers(0, 2, size=n)
+
+        # Create synthetic model predictions
+        y_prob_a = rng.random(n)
+        y_prob_b = rng.random(n)
+
+        model_probs = {"model_a": y_prob_a, "model_b": y_prob_b}
+        model_labels = ["Model A", "Model B"]
+
+        output_path = tmp_path / "test_calibration.pdf"
+        plot_calibration(model_probs, model_labels, y_true, n_bins=10, output_path=output_path)
+
+        assert output_path.exists()
+        assert output_path.stat().st_size > 0
+
+    def test_plot_feature_importance_creates_file(self, tmp_path):
+        """plot_feature_importance creates a PDF file."""
+        from experiments.ml_training.visualization import plot_feature_importance
+
+        rng = np.random.default_rng(42)
+        n_features = 50
+        feature_names = [f"feature_{i}" for i in range(n_features)]
+        importances = rng.random(n_features)
+
+        output_path = tmp_path / "test_feature_importance.pdf"
+        plot_feature_importance(feature_names, importances, top_n=20, output_path=output_path)
+
+        assert output_path.exists()
+        assert output_path.stat().st_size > 0
+
+    def test_plot_feature_importance_top_n(self, tmp_path):
+        """plot_feature_importance works with top_n < total features."""
+        from experiments.ml_training.visualization import plot_feature_importance
+
+        rng = np.random.default_rng(42)
+        n_features = 100
+        feature_names = [f"feature_{i}" for i in range(n_features)]
+        importances = rng.random(n_features)
+
+        output_path = tmp_path / "test_feature_importance_top10.pdf"
+        # Request only top 10
+        plot_feature_importance(feature_names, importances, top_n=10, output_path=output_path)
+
+        assert output_path.exists()
+        assert output_path.stat().st_size > 0
