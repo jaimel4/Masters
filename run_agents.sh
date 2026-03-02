@@ -18,6 +18,12 @@ run_step() {
         return
     fi
 
+    # Cooldown between steps to spread Bedrock quota usage
+    if [ "$step" -gt "$START" ]; then
+        echo "--- Cooling down 90s before step $step to avoid rate limits ---"
+        sleep 90
+    fi
+
     echo ""
     echo "--- Step $step: $agent ---"
     echo "always" | python -m agents.orchestrator ask "$agent" "$prompt"
