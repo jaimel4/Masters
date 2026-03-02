@@ -1,0 +1,12 @@
+{
+  "id": "jaimekruger/isles-2022-ischemic-stroke-detection",
+  "title": "ISLES 2022: Ischemic Stroke Detection (ResNet-50)",
+  "code_file": "ISLES_Ischemic_Training.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": true,
+  "dataset_sources": ["orvile/isles-2022-brain-stoke-dataset"],
+  "kernel_sources": []
+}
