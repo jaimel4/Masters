@@ -6,6 +6,9 @@
     <title>{% block title %}Stroke Decision Engine{% endblock %}</title>
     <link rel="manifest" href="/static/manifest.json">
     <meta name="theme-color" content="#1e40af">
+    {% if lowbw is defined and lowbw %}
+    <link rel="stylesheet" href="/static/css/lowbw.css">
+    {% endif %}
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <style>

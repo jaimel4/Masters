@@ -1,0 +1,60 @@
+/*
+ * Low-bandwidth stylesheet for resource-constrained network conditions.
+ * Activated via ?lowbw=1 query parameter.
+ * Strips animations, reduces font loading, inlines critical styles,
+ * and hides non-essential imagery.
+ */
+
+/* Disable all transitions and animations */
+*, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+}
+
+/* Use system fonts only — no web font loading */
+body {
+    font-family: sans-serif !important;
+}
+
+.mono {
+    font-family: monospace !important;
+}
+
+/* Hide non-essential visual elements */
+.decorative,
+.hero-image,
+.illustration,
+img:not([data-essential]) {
+    display: none !important;
+}
+
+/* Reduce box shadows and rounded corners */
+.card, .btn, input, select, .alert, .tag {
+    box-shadow: none !important;
+    border-radius: 2px !important;
+}
+
+/* Simplify focus styles */
+input:focus, select:focus {
+    box-shadow: none !important;
+    outline: 2px solid #1e40af !important;
+}
+
+/* Reduce padding for smaller payloads */
+.card-body {
+    padding: 0.5rem !important;
+}
+
+.card-header {
+    padding: 0.5rem 0.75rem !important;
+}
+
+/* Compress grid gaps */
+.grid-2, .grid-3 {
+    gap: 0.5rem !important;
+}
+
+/* Smaller footer */
+footer {
+    padding: 0.5rem !important;
+}

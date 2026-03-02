@@ -68,9 +68,13 @@ def create_app() -> FastAPI:
     settings = get_settings()
 
     app = FastAPI(
-        title=settings.app_name,
+        title=f"{settings.app_name} API v1",
         version=settings.app_version,
-        description="Clinical decision support system for acute ischemic stroke",
+        description=(
+            "Clinical decision support system for acute ischemic stroke. "
+            "All endpoints are versioned under /api/v1/. "
+            "For research and educational purposes only."
+        ),
         lifespan=lifespan,
         docs_url="/docs",
         redoc_url="/redoc",
@@ -84,6 +88,11 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    # Audit trail middleware
+    from stroke_engine.audit.middleware import AuditMiddleware
+
+    app.add_middleware(AuditMiddleware)
 
     # Include API routers
     from stroke_engine.api.routes import cases, decisions, health, ml, report, telestroke, triage

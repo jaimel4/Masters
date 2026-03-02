@@ -329,3 +329,52 @@ class TriageResultORM(Base):
 
     def __repr__(self) -> str:
         return f"<TriageResultORM(id={self.id}, case={self.case_id}, urgency={self.urgency})>"
+
+
+class AuditLogORM(Base):
+    """
+    SQLAlchemy model for audit log entries.
+
+    Captures every decision engine evaluation, API request, ML inference,
+    and specialist override for full traceability.
+    """
+
+    __tablename__ = "audit_logs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    timestamp: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, index=True)
+
+    # Event classification
+    event_type: Mapped[str] = mapped_column(
+        String(30), index=True
+    )  # api_request, decision, ml_inference, override
+    action: Mapped[str] = mapped_column(String(100))  # e.g. POST /api/v1/cases, evaluate, predict
+
+    # Linkage
+    case_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    session_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    user_role: Mapped[str | None] = mapped_column(String(30), nullable=True)
+
+    # Request context (for API events)
+    method: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    path: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    status_code: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    client_ip: Mapped[str | None] = mapped_column(String(45), nullable=True)
+
+    # Decision context
+    recommendation: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
+    processing_time_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+    # ML context
+    model_name: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    model_version: Mapped[str | None] = mapped_column(String(100), nullable=True)
+
+    # Override context
+    override_rationale: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    # Flexible detail payload
+    detail: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+
+    def __repr__(self) -> str:
+        return f"<AuditLogORM(id={self.id}, type={self.event_type}, action={self.action})>"

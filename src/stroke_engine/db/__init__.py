@@ -4,6 +4,7 @@ Provides SQLite persistence using SQLAlchemy ORM.
 """
 
 from stroke_engine.db.models import (
+    AuditLogORM,
     Base,
     CaseORM,
     DecisionORM,
@@ -12,6 +13,7 @@ from stroke_engine.db.models import (
     TriageResultORM,
 )
 from stroke_engine.db.repository import (
+    AuditLogRepository,
     CaseRepository,
     DecisionRepository,
     TelestrokeSessionRepository,
@@ -21,6 +23,8 @@ from stroke_engine.db.repository import (
 from stroke_engine.db.session import SessionLocal, create_tables, drop_tables, engine, get_db
 
 __all__ = [
+    "AuditLogORM",
+    "AuditLogRepository",
     "Base",
     "CaseORM",
     "DecisionORM",

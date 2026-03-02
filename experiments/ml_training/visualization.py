@@ -7,6 +7,8 @@ Generates figures for the thesis:
     - Training curves (loss and AUROC vs epoch)
     - ROC curves (per-class, all models overlaid)
     - Confusion matrices (one per model)
+    - Calibration curves (reliability diagrams)
+    - Feature importance bar charts
     - Grad-CAM heatmaps (TP/TN/FP/FN examples)
 
 All figures are saved as PDF at 150 DPI for thesis inclusion.
@@ -327,6 +329,127 @@ def plot_gradcam_samples(
     plt.tight_layout()
     output_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(output_path, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+    print(f"  Saved {output_path.name}")
+
+
+def plot_calibration(
+    model_probs: dict[str, np.ndarray],
+    model_labels: list[str],
+    y_true: np.ndarray,
+    n_bins: int = 10,
+    output_path: Path | None = None,
+) -> None:
+    """Plot reliability diagram (calibration curves) for binary classification.
+
+    Compares predicted probabilities to actual fraction of positives.
+    A perfectly calibrated model would follow the diagonal line.
+
+    Args:
+        model_probs: Dict mapping model_name to predicted probabilities (1D array).
+        model_labels: List of model display names (for legend).
+        y_true: Binary ground truth labels (1D array).
+        n_bins: Number of bins for calibration curve (default 10).
+        output_path: Path to save the figure.
+    """
+    from sklearn.calibration import calibration_curve
+
+    if output_path is None:
+        output_path = FIGURES_DIR / "calibration.pdf"
+
+    fig, ax = plt.subplots(figsize=(8, 8))
+
+    # Plot diagonal reference line
+    ax.plot([0, 1], [0, 1], "k--", alpha=0.3, label="Perfectly calibrated")
+
+    colors = {
+        "svm": "#1f77b4",
+        "logistic_regression": "#ff7f0e",
+        "random_forest": "#2ca02c",
+        "resnet50": "#d62728",
+    }
+
+    for model_name, y_prob in model_probs.items():
+        # Compute calibration curve
+        fraction_of_positives, mean_predicted_value = calibration_curve(
+            y_true, y_prob, n_bins=n_bins, strategy="uniform"
+        )
+
+        # Compute Expected Calibration Error (ECE)
+        bin_indices = np.digitize(y_prob, bins=np.linspace(0, 1, n_bins + 1)[1:-1])
+        ece = 0.0
+        for i in range(n_bins):
+            mask = bin_indices == i
+            if mask.sum() > 0:
+                bin_acc = y_true[mask].mean()
+                bin_conf = y_prob[mask].mean()
+                ece += (mask.sum() / len(y_true)) * abs(bin_acc - bin_conf)
+
+        # Plot calibration curve
+        color = colors.get(model_name, "#333333")
+        display_name = model_labels[list(model_probs.keys()).index(model_name)]
+        ax.plot(
+            mean_predicted_value,
+            fraction_of_positives,
+            "o-",
+            color=color,
+            label=f"{display_name} (ECE={ece:.3f})",
+            markersize=6,
+        )
+
+    ax.set_xlabel("Mean Predicted Probability")
+    ax.set_ylabel("Fraction of Positives")
+    ax.set_title("Calibration Plot (Reliability Diagram)", fontsize=13)
+    ax.legend(loc="upper left")
+    ax.set_xlim(-0.02, 1.02)
+    ax.set_ylim(-0.02, 1.02)
+    ax.grid(True, alpha=0.3)
+
+    plt.tight_layout()
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(output_path, dpi=150)
+    plt.close(fig)
+    print(f"  Saved {output_path.name}")
+
+
+def plot_feature_importance(
+    feature_names: list[str],
+    importances: np.ndarray,
+    top_n: int = 20,
+    output_path: Path | None = None,
+) -> None:
+    """Plot horizontal bar chart of top feature importances.
+
+    Args:
+        feature_names: List of feature name strings.
+        importances: Array of importance values (same length as feature_names).
+        top_n: Number of top features to display (default 20).
+        output_path: Path to save the figure.
+    """
+    if output_path is None:
+        output_path = FIGURES_DIR / "feature_importance.pdf"
+
+    # Sort features by importance (descending)
+    indices = np.argsort(importances)[::-1][:top_n]
+    top_features = [feature_names[i] for i in indices]
+    top_importances = importances[indices]
+
+    fig, ax = plt.subplots(figsize=(10, max(6, top_n * 0.4)))
+
+    # Plot horizontal bar chart
+    y_pos = np.arange(len(top_features))
+    ax.barh(y_pos, top_importances, color="#2ca02c", edgecolor="white")
+
+    ax.set_yticks(y_pos)
+    ax.set_yticklabels(top_features, fontsize=10)
+    ax.invert_yaxis()  # Top feature at the top
+    ax.set_xlabel("Feature Importance")
+    ax.set_title(f"Top {top_n} Feature Importances", fontsize=13)
+    ax.grid(axis="x", alpha=0.3)
+
+    plt.tight_layout()
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(output_path, dpi=150)
     plt.close(fig)
     print(f"  Saved {output_path.name}")
 

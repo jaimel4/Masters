@@ -32,6 +32,7 @@ from stroke_engine.core.models import (
     TriageUrgency,
 )
 from stroke_engine.db.models import (
+    AuditLogORM,
     CaseORM,
     DecisionORM,
     TelestrokeSessionORM,
@@ -696,3 +697,87 @@ class TriageResultRepository:
             pre_notification=orm.pre_notification,
             engine_version=orm.engine_version,
         )
+
+
+class AuditLogRepository:
+    """Repository for audit log operations."""
+
+    def __init__(self, db: Session):
+        self.db = db
+
+    def create(
+        self,
+        event_type: str,
+        action: str,
+        case_id: str | None = None,
+        session_id: str | None = None,
+        user_role: str | None = None,
+        method: str | None = None,
+        path: str | None = None,
+        status_code: int | None = None,
+        client_ip: str | None = None,
+        recommendation: str | None = None,
+        confidence: float | None = None,
+        processing_time_ms: int | None = None,
+        model_name: str | None = None,
+        model_version: str | None = None,
+        override_rationale: str | None = None,
+        detail: dict | None = None,
+    ) -> AuditLogORM:
+        """Create a new audit log entry."""
+        entry = AuditLogORM(
+            event_type=event_type,
+            action=action,
+            case_id=case_id,
+            session_id=session_id,
+            user_role=user_role,
+            method=method,
+            path=path,
+            status_code=status_code,
+            client_ip=client_ip,
+            recommendation=recommendation,
+            confidence=confidence,
+            processing_time_ms=processing_time_ms,
+            model_name=model_name,
+            model_version=model_version,
+            override_rationale=override_rationale,
+            detail=detail,
+        )
+        self.db.add(entry)
+        self.db.commit()
+        self.db.refresh(entry)
+        return entry
+
+    def get(self, log_id: str) -> AuditLogORM | None:
+        """Get an audit log entry by ID."""
+        return self.db.get(AuditLogORM, log_id)
+
+    def get_by_case(self, case_id: str, limit: int = 100) -> list[AuditLogORM]:
+        """Get all audit log entries for a case."""
+        stmt = (
+            select(AuditLogORM)
+            .where(AuditLogORM.case_id == case_id)
+            .order_by(AuditLogORM.timestamp.desc())
+            .limit(limit)
+        )
+        return list(self.db.scalars(stmt).all())
+
+    def get_recent(
+        self,
+        event_type: str | None = None,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> list[AuditLogORM]:
+        """Get recent audit log entries with optional type filter."""
+        stmt = select(AuditLogORM)
+        if event_type is not None:
+            stmt = stmt.where(AuditLogORM.event_type == event_type)
+        stmt = stmt.order_by(AuditLogORM.timestamp.desc()).offset(offset).limit(limit)
+        return list(self.db.scalars(stmt).all())
+
+    def count(self, event_type: str | None = None) -> int:
+        """Count audit log entries."""
+        stmt = select(func.count()).select_from(AuditLogORM)
+        if event_type is not None:
+            stmt = stmt.where(AuditLogORM.event_type == event_type)
+        return self.db.scalar(stmt) or 0

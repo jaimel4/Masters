@@ -28,6 +28,18 @@ templates = Jinja2Templates(directory=str(templates_dir))
 router = APIRouter()
 
 
+def _ctx(request: Request, **kwargs) -> dict:
+    """Build a template context with common variables.
+
+    Injects ``lowbw=True`` when the ``?lowbw=1`` query parameter is present,
+    so that base.html can conditionally load the low-bandwidth stylesheet.
+    Also injects ``user_role`` from the X-User-Role header for multi-role UI.
+    """
+    lowbw = request.query_params.get("lowbw") == "1"
+    user_role = request.headers.get("X-User-Role", "clinician")
+    return {"request": request, "lowbw": lowbw, "user_role": user_role, **kwargs}
+
+
 # --------------------------------------------------------------------------
 # Triage PWA (standalone page — not wrapped in base.html for PWA reasons)
 # --------------------------------------------------------------------------
@@ -89,21 +101,21 @@ async def telestroke_dashboard(request: Request, db: Session = Depends(get_db)):
 
     return templates.TemplateResponse(
         "telestroke_dashboard.html",
-        {
-            "request": request,
-            "active_sessions": active,
-            "completed_sessions": completed[:20],
-            "active_count": len(active),
-            "completed_today": completed_today,
-            "total_count": len(all_sessions),
-        },
+        _ctx(
+            request,
+            active_sessions=active,
+            completed_sessions=completed[:20],
+            active_count=len(active),
+            completed_today=completed_today,
+            total_count=len(all_sessions),
+        ),
     )
 
 
 @router.get("/telestroke/new", response_class=HTMLResponse)
 async def telestroke_new_form(request: Request):
     """Render the new session form (spoke clinician initiates)."""
-    return templates.TemplateResponse("telestroke_new.html", {"request": request})
+    return templates.TemplateResponse("telestroke_new.html", _ctx(request))
 
 
 @router.post("/telestroke/new", response_class=HTMLResponse)

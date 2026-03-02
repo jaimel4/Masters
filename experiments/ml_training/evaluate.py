@@ -222,6 +222,190 @@ def compute_clinical_operating_points(
     }
 
 
+def delong_test(
+    y_true: np.ndarray,
+    y_prob_a: np.ndarray,
+    y_prob_b: np.ndarray,
+) -> dict:
+    """DeLong's test for comparing two correlated AUROCs.
+
+    Implements the fast DeLong algorithm (Sun & Xu 2014) for testing
+    whether two ROC curves differ significantly. Used to compare two models
+    on the same dataset.
+
+    Args:
+        y_true: Ground truth binary labels (N,).
+        y_prob_a: Predicted probabilities from model A (N,).
+        y_prob_b: Predicted probabilities from model B (N,).
+
+    Returns:
+        Dict with z_statistic, p_value, auroc_a, auroc_b, auroc_diff.
+    """
+    from scipy.stats import norm
+    from sklearn.metrics import roc_auc_score
+
+    # Compute AUROCs
+    auroc_a = roc_auc_score(y_true, y_prob_a)
+    auroc_b = roc_auc_score(y_true, y_prob_b)
+
+    # Separate positive and negative examples
+    pos_mask = y_true == 1
+    neg_mask = y_true == 0
+
+    prob_a_pos = y_prob_a[pos_mask]
+    prob_a_neg = y_prob_a[neg_mask]
+    prob_b_pos = y_prob_b[pos_mask]
+    prob_b_neg = y_prob_b[neg_mask]
+
+    n_pos = len(prob_a_pos)
+    n_neg = len(prob_a_neg)
+
+    # Compute pairwise comparisons (structural components)
+    V_a = np.zeros(n_pos + n_neg)
+    V_b = np.zeros(n_pos + n_neg)
+
+    # For positive examples: average indicator that score > negative scores
+    for i in range(n_pos):
+        V_a[i] = np.mean(prob_a_pos[i] > prob_a_neg)
+        V_b[i] = np.mean(prob_b_pos[i] > prob_b_neg)
+
+    # For negative examples: average indicator that score < positive scores
+    for j in range(n_neg):
+        V_a[n_pos + j] = np.mean(prob_a_neg[j] < prob_a_pos)
+        V_b[n_pos + j] = np.mean(prob_b_neg[j] < prob_b_pos)
+
+    # Covariance matrix of structural components
+    cov_matrix = np.cov(V_a, V_b)
+
+    # Variance of difference
+    var_diff = cov_matrix[0, 0] + cov_matrix[1, 1] - 2 * cov_matrix[0, 1]
+    se_diff = np.sqrt(var_diff / len(y_true))
+
+    # Z-statistic
+    z_stat = (auroc_a - auroc_b) / se_diff if se_diff > 0 else 0.0
+    p_value = 2 * (1 - norm.cdf(abs(z_stat)))  # Two-tailed test
+
+    return {
+        "z_statistic": round(float(z_stat), 4),
+        "p_value": round(float(p_value), 4),
+        "auroc_a": round(float(auroc_a), 4),
+        "auroc_b": round(float(auroc_b), 4),
+        "auroc_diff": round(float(auroc_a - auroc_b), 4),
+    }
+
+
+def compute_ece(
+    y_true: np.ndarray,
+    y_prob: np.ndarray,
+    n_bins: int = 10,
+) -> dict:
+    """Compute Expected Calibration Error (ECE).
+
+    ECE measures the difference between predicted probabilities and actual
+    outcomes across bins. A well-calibrated model should have ECE close to 0.
+
+    Args:
+        y_true: Ground truth binary labels (N,).
+        y_prob: Predicted probabilities (N,).
+        n_bins: Number of equal-width bins for calibration.
+
+    Returns:
+        Dict with ece, bin_confidences, bin_accuracies, bin_counts.
+    """
+    # Create equal-width bins
+    bin_boundaries = np.linspace(0, 1, n_bins + 1)
+    bin_lowers = bin_boundaries[:-1]
+    bin_uppers = bin_boundaries[1:]
+
+    bin_confidences = []
+    bin_accuracies = []
+    bin_counts = []
+
+    ece = 0.0
+    n_total = len(y_true)
+
+    for bin_lower, bin_upper in zip(bin_lowers, bin_uppers, strict=False):
+        # Find samples in this bin
+        in_bin = (y_prob > bin_lower) & (y_prob <= bin_upper)
+        bin_count = np.sum(in_bin)
+
+        if bin_count > 0:
+            # Average confidence in this bin
+            bin_confidence = np.mean(y_prob[in_bin])
+            # Average accuracy in this bin
+            bin_accuracy = np.mean(y_true[in_bin])
+
+            # Weighted contribution to ECE
+            ece += (bin_count / n_total) * abs(bin_confidence - bin_accuracy)
+
+            bin_confidences.append(float(bin_confidence))
+            bin_accuracies.append(float(bin_accuracy))
+            bin_counts.append(int(bin_count))
+        else:
+            bin_confidences.append(0.0)
+            bin_accuracies.append(0.0)
+            bin_counts.append(0)
+
+    return {
+        "ece": round(float(ece), 4),
+        "bin_confidences": [round(x, 4) for x in bin_confidences],
+        "bin_accuracies": [round(x, 4) for x in bin_accuracies],
+        "bin_counts": bin_counts,
+    }
+
+
+def mcnemar_test(
+    y_true: np.ndarray,
+    y_pred_a: np.ndarray,
+    y_pred_b: np.ndarray,
+) -> dict:
+    """McNemar's test for comparing two classifiers.
+
+    Tests whether two classifiers have significantly different error rates
+    using the contingency table of their agreements and disagreements.
+
+    Args:
+        y_true: Ground truth binary labels (N,).
+        y_pred_a: Binary predictions from classifier A (N,).
+        y_pred_b: Binary predictions from classifier B (N,).
+
+    Returns:
+        Dict with statistic, p_value, n_discordant, contingency_table.
+    """
+    from scipy.stats import chi2
+
+    # Build contingency table
+    # Rows: A correct/incorrect, Cols: B correct/incorrect
+    a_correct = (y_pred_a == y_true).astype(int)
+    b_correct = (y_pred_b == y_true).astype(int)
+
+    n_both_correct = np.sum((a_correct == 1) & (b_correct == 1))
+    n_both_wrong = np.sum((a_correct == 0) & (b_correct == 0))
+    n_a_correct_b_wrong = np.sum((a_correct == 1) & (b_correct == 0))
+    n_a_wrong_b_correct = np.sum((a_correct == 0) & (b_correct == 1))
+
+    contingency_table = [
+        [int(n_both_correct), int(n_a_correct_b_wrong)],
+        [int(n_a_wrong_b_correct), int(n_both_wrong)],
+    ]
+
+    # McNemar's statistic with continuity correction
+    n_discordant = n_a_correct_b_wrong + n_a_wrong_b_correct
+    if n_discordant > 0:
+        statistic = (abs(n_a_correct_b_wrong - n_a_wrong_b_correct) - 1) ** 2 / n_discordant
+        p_value = 1 - chi2.cdf(statistic, df=1)
+    else:
+        statistic = 0.0
+        p_value = 1.0
+
+    return {
+        "statistic": round(float(statistic), 4),
+        "p_value": round(float(p_value), 4),
+        "n_discordant": int(n_discordant),
+        "contingency_table": contingency_table,
+    }
+
+
 def evaluate_model(
     y_true: np.ndarray,
     y_prob: np.ndarray,
