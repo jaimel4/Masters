@@ -96,10 +96,7 @@ data/processed/*
 !data/synthetic/.gitkeep
 
 # Model files (large)
-models/*.pt
-models/*.pth
-models/*.onnx
-!models/.gitkeep
+models/
 
 # ML training checkpoints and cached data
 experiments/results/checkpoints/*.pth
@@ -137,6 +134,9 @@ exports/
 # SQLite database
 *.db
 stroke_engine.db
+
+# Kaggle upload staging
+experiments/notebooks/isles-push/
 
 # Agent orchestrator runtime files
 agents/task_queue.json
