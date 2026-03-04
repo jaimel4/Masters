@@ -137,7 +137,7 @@ Three operational models exist. In drip-and-ship, patients present at a spoke, r
 \subsection{Evidence on Transport Model Comparison}
 \label{sec:2.3.2}
 
-Neither mothership nor drip-and-ship is universally superior. A systematic review and meta-analysis \citep{Milne2017} found no significant difference in clinical outcomes across settings; the optimal model depends on local geography, transfer distances, and available infrastructure.
+Neither mothership nor drip-and-ship is universally superior. A transport modelling study \citep{Milne2017} found no clear advantage for either strategy across settings; the optimal model depends on local geography, transfer distances, and available infrastructure.
 
 RACECAT \citep{PerezdelaOssa2022}, the first RCT directly comparing direct-to-thrombectomy-centre versus local-stroke-centre transport in nonurban Catalonia, found both strategies acceptable, with the optimal choice depending on local distances and transfer logistics. \citet{Lieschke2025}, examining a German cohort, reported that direct-to-centre admission achieved flow restoration 88 minutes faster than drip-and-ship (213 vs.\ 301 minutes), yet 90-day clinical outcomes were indistinguishable---except for patients living within 10~km of the comprehensive centre, where direct admission conferred a measurable advantage.
 
@@ -233,7 +233,7 @@ A patient with suspected LVO arrives at a district hospital that cannot perform 
 
 \citet{Holodinsky2018} modelled optimal patient routing for suspected LVO, incorporating onset-to-treatment intervals, thrombolysis efficacy, EVT efficacy, and transfer logistics. The central finding: the optimal strategy depends on local geography. When the primary stroke centre is close but the comprehensive centre is distant, drip-and-ship is preferred. When both are distant, drip-and-ship still wins---but the expected EVT benefit shrinks. Their decision-analytic model estimated drip-and-ship utility at 0.591 QALYs versus 0.586 for mothership when the primary centre is about 30 minutes away. As distances beyond 1.5 hours grow, the drip-and-ship advantage increases because earlier thrombolysis dominates the calculation.
 
-Subsequent workflow optimisation studies have shown that improvements such as fast-track emergency department routing, pre-notification systems, reduced handover times, and direct angiography suite access can reduce onset-to-groin-puncture time by 59--61 minutes and increase functional independence rates by 3.7--7.4\% \citep{Holodinsky2022}.
+Subsequent workflow optimisation studies have shown that improvements such as fast-track emergency department routing, pre-notification systems, reduced handover times, and direct angiography suite access can reduce onset-to-groin-puncture time by 59--61 minutes and increase functional independence rates by 3.7--7.4\% \citep{Maas2022}.
 
 \subsection{Transfer Time Thresholds}
 \label{sec:2.5.3}
@@ -275,12 +275,12 @@ Two remaining pieces complete the architecture. The \textbf{web app manifest}---
 
 Offline-first clinical tools already operate in sub-Saharan Africa. The Community Health Toolkit (CHT), the most mature platform for community health workers in LMICs, uses service workers, CouchDB for offline synchronisation, and progressive disclosure interfaces for users with varying digital literacy \citep{CHT2025}. It supports maternal and newborn health, contact tracing, pharmacovigilance, and supervision across multiple African countries.
 
-A more directly relevant precedent comes from The Gambia: \citet{Anya2021} migrated a neural-network-based pneumonia mortality predictor to a PWA for paediatric triage. After initial download, the ML model runs entirely in-browser---no network dependency for inference. This deployment establishes that offline clinical decision support powered by machine learning on mobile devices is not hypothetical; it is already operational in African healthcare settings.
+A more directly relevant precedent comes from The Gambia: \citet{Mohammed2022} migrated a neural-network-based pneumonia mortality predictor to a PWA for paediatric triage. After initial download, the ML model runs entirely in-browser---no network dependency for inference. This deployment establishes that offline clinical decision support powered by machine learning on mobile devices is not hypothetical; it is already operational in African healthcare settings.
 
 \subsection{The South African Mobile Landscape}
 \label{sec:2.6.4}
 
-The hardware is there. Smartphone penetration in South Africa reached 82.5\%, dominated by Samsung (48\%) and Huawei (22\%)---both Android-based, both PWA-compatible \citep{DataReportal2025,GSMA2024}. Internet penetration stood at 78.9\% in early 2025, with 124 million active cellular connections. 3G covers 99.5\% of the population; 4G reaches 78\% \citep{DigitalDev2024}. National averages, however, obscure rural reality: coverage in Limpopo, the Eastern Cape, and the Northern Cape is substantially patchier.
+The hardware is there. Smartphone penetration in South Africa reached 82.5\%, dominated by Samsung (48\%) and Huawei (22\%)---both Android-based, both PWA-compatible \citep{DataReportal2025,GSMA2024}. Internet penetration stood at 78.9\% in early 2025, with 124 million active cellular connections. 3G covers 99.5\% of the population; 4G reaches 78\% \citep{ITU2024}. National averages, however, obscure rural reality: coverage in Limpopo, the Eastern Cape, and the Northern Cape is substantially patchier.
 
 The barriers are not primarily about hardware. Data costs fall on healthcare workers who often purchase airtime from personal budgets. Rural connectivity is intermittent---applications must work without a persistent network. Load shedding means devices are not always charged, and applications must tolerate unexpected shutdowns without data loss. Digital literacy varies: older staff and those in rural settings may be less comfortable with mobile tools \citep{Osei2021}. Phone numbers change frequently, data access is unpredictable, and device quality ranges from flagship to entry-level. These are not edge cases; they are the operating conditions any mobile health application must survive.
 
@@ -406,12 +406,12 @@ Domain adaptation techniques could narrow this gap. Fine-tuning the final layers
 
 IEC 62304:2006+A1:2015 \citep{IEC2015} specifies lifecycle requirements for medical device software across three safety classes: A (no injury possible), B (non-serious injury possible), and C (death or serious injury possible). Each class demands progressively more rigorous planning, design, testing, and maintenance. A stroke triage system influencing treatment decisions would likely be Class~B or~C, depending on the risk analysis.
 
-The IMDRF's Software as a Medical Device (SaMD) framework \citep{IMDRF2024} classifies along two dimensions: the significance of the information provided (treat/diagnose, drive management, or inform management) and the seriousness of the clinical situation (critical, serious, non-serious). A stroke triage tool informing management in a critical situation would fall into Category~II or~III.
+The IMDRF's Software as a Medical Device (SaMD) framework \citep{IMDRF2014} classifies along two dimensions: the significance of the information provided (treat/diagnose, drive management, or inform management) and the seriousness of the clinical situation (critical, serious, non-serious). A stroke triage tool informing management in a critical situation would fall into Category~II or~III.
 
 \subsection{FDA Clinical Decision Support Guidance}
 \label{sec:2.8.2}
 
-The FDA's 2022 guidance on Clinical Decision Support Software \citep{FDA2022} clarified which CDS functions fall outside the medical device definition under the 21st Century Cures Act. Exclusion requires meeting all four criteria: not intended to process medical images or signals; intended for display to a healthcare professional; the professional can independently review the basis for the recommendation; and not intended to replace clinical judgement. The system in this thesis fails the first criterion---it integrates imaging models for CT analysis---and would therefore remain within the scope of regulated CDS software. The FDA's August 2025 update on predetermined change control plans for AI-enabled software reflects the evolving regulatory approach to adaptive AI.
+The FDA's January 2026 final guidance on Clinical Decision Support Software \citep{FDA2026} clarified which CDS functions fall outside the medical device definition under the 21st Century Cures Act. Exclusion requires meeting all four criteria: not intended to process medical images or signals; intended for display to a healthcare professional; the professional can independently review the basis for the recommendation; and not intended to replace clinical judgement. The system in this thesis fails the first criterion---it integrates imaging models for CT analysis---and would therefore remain within the scope of regulated CDS software.
 
 \subsection{SAHPRA and South African Regulation}
 \label{sec:2.8.3}
