@@ -7,23 +7,21 @@ with open(NB_PATH) as f:
     nb = json.load(f)
 
 
-def md(src):
-    nb["cells"].append({"cell_type": "markdown", "metadata": {}, "source": src.split("\n")})
-
-
 def code(src):
+    lines = [line + "\n" for line in src.split("\n")]
+    lines[-1] = lines[-1].rstrip("\n")
     nb["cells"].append(
         {
             "cell_type": "code",
             "metadata": {},
-            "source": src.split("\n"),
+            "source": lines,
             "outputs": [],
             "execution_count": None,
         }
     )
 
 
-# Cell 5: Patient-level split + DataLoaders
+# Cell 5: Split + DataLoaders
 code(
     """# Patient-level stratified split (70/15/15)
 from sklearn.model_selection import train_test_split
@@ -66,7 +64,7 @@ class IschemicStrokeResNet50(nn.Module):
         super().__init__()
         weights = models.ResNet50_Weights.IMAGENET1K_V2 if pretrained else None
         backbone = models.resnet50(weights=weights)
-        self.features = nn.Sequential(*list(backbone.children())[:-1])  # remove fc
+        self.features = nn.Sequential(*list(backbone.children())[:-1])
         self.classifier = nn.Linear(2048, 1)
         nn.init.xavier_uniform_(self.classifier.weight)
 
@@ -79,7 +77,7 @@ n_params = sum(p.numel() for p in model.parameters())
 print(f"Model: IschemicStrokeResNet50, {n_params:,} parameters")"""
 )
 
-# Cell 7: Training loop
+# Cell 7: Training
 code(
     """# Training with early stopping
 criterion = nn.BCEWithLogitsLoss(pos_weight=pos_weight.to(device))
@@ -143,9 +141,9 @@ for epoch in range(MAX_EPOCHS):
 print(f"\\nBest: epoch {best_epoch}, AUROC={best_auroc:.4f}")"""
 )
 
-# Cell 8: Evaluate on test set
+# Cell 8: Evaluate
 code(
-    """# Load best model and evaluate on test set
+    """# Evaluate on test set
 model.load_state_dict(torch.load('/kaggle/working/best_ischemic_resnet50.pth', weights_only=True))
 model.eval()
 
@@ -160,7 +158,6 @@ with torch.no_grad():
 y_true = np.concatenate(all_y)
 y_prob = np.concatenate(all_p)
 
-# Bootstrap AUROC
 from sklearn.metrics import roc_auc_score, roc_curve, confusion_matrix
 
 test_auroc = roc_auc_score(y_true, y_prob)
@@ -174,7 +171,6 @@ for _ in range(n_boot):
     boot_aurocs.append(roc_auc_score(y_true[idx], y_prob[idx]))
 ci_lo, ci_hi = np.percentile(boot_aurocs, [2.5, 97.5])
 
-# Youden's J optimal threshold
 fpr, tpr, thresholds = roc_curve(y_true, y_prob)
 j_scores = tpr - fpr
 best_idx = np.argmax(j_scores)
@@ -192,7 +188,7 @@ print(f"Confusion matrix:\\n{cm}")"""
 
 # Cell 9: Visualizations
 code(
-    """# ROC curve
+    """# Plots
 fig, axes = plt.subplots(1, 3, figsize=(15, 5))
 
 axes[0].plot(fpr, tpr, 'b-', lw=2, label=f'ResNet-50 (AUROC={test_auroc:.3f})')
@@ -203,8 +199,6 @@ axes[0].set_ylabel('True Positive Rate')
 axes[0].set_title('ROC Curve - Ischemic Stroke Detection')
 axes[0].legend()
 
-# Confusion matrix
-import matplotlib.colors as mcolors
 im = axes[1].imshow(cm, cmap='Blues')
 axes[1].set_xticks([0,1]); axes[1].set_yticks([0,1])
 axes[1].set_xticklabels(['Normal', 'Ischemic']); axes[1].set_yticklabels(['Normal', 'Ischemic'])
@@ -215,7 +209,6 @@ for i in range(2):
         axes[1].text(j, i, str(cm[i,j]), ha='center', va='center', fontsize=14,
                      color='white' if cm[i,j] > cm.max()/2 else 'black')
 
-# Training curves
 epochs_range = range(1, len(history['val_auroc']) + 1)
 axes[2].plot(epochs_range, history['val_auroc'], 'b-o', label='Val AUROC', ms=4)
 axes[2].axhline(y=best_auroc, color='r', linestyle='--', alpha=0.5, label=f'Best={best_auroc:.3f}')
@@ -231,7 +224,7 @@ print("Saved ischemic_results.pdf")"""
 
 # Cell 10: Save results
 code(
-    """# Save results JSON
+    """# Save results
 results = {
     'dataset': 'ISLES 2022',
     'model': 'IschemicStrokeResNet50',

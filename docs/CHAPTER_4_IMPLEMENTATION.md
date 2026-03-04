@@ -359,7 +359,7 @@ The ischemic stroke pipeline uses the `IschemicStrokeResNet50` model, a ResNet-5
 
 Training uses the ISLES 2022 dataset [@hernandez2022isles], a multi-centre MRI collection comprising 400 chronic stroke cases from four institutions with expert lesion segmentation masks. Binary training labels are derived from segmentation masks: a case is classified positive if the total lesion volume exceeds 1 mL, reducing false positives from small clinically insignificant findings. The training protocol mirrors the ICH pipeline: BCEWithLogitsLoss with inverse-prevalence positive weight (or focal loss with γ = 2.0), AdamW (learning rate 1×10⁻⁴, weight decay 1×10⁻⁴), cosine annealing, and patience-5 early stopping on validation AUROC. The `train_ischemic.py` script exposes `--loss focal` for focal loss training and `--synthetic` for pipeline verification without the ISLES dataset.
 
-Training results on the full ISLES 2022 dataset are pending Kaggle execution. The pipeline is code-complete and verified across 81 passing unit tests, covering the `IschemicStrokeResNet50` forward pass, `ISLESDataset` loading, synthetic data generation, and focal loss training integration (Section 4.8.3).
+Training on the ISLES 2022 dataset was executed on Kaggle GPU, producing a test AUROC of 0.677 [0.603, 0.751] on 250 multi-centre MRI cases (Section 5.12). The pipeline is verified across 81 passing unit tests covering the `IschemicStrokeResNet50` forward pass, `ISLESDataset` loading, synthetic data generation, and focal loss training integration (Section 4.8.3).
 
 ---
 

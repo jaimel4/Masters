@@ -1,29 +1,12 @@
 {
   "version": "v5",
-  "mode": "full_training",
+  "mode": "validation_only",
   "checkpoint_source": "/kaggle/input/rsna-ich-classical-ml-vs-deep-learning/best_resnet50_ich.pth",
   "config": {
-    "subset_patients": "ALL",
-    "actual_patients": 18938,
-    "actual_slices": 752803,
     "seed": 42,
-    "max_epochs": 30,
-    "patience": 7,
-    "lr": 5e-05,
-    "batch_size": 48,
     "tta": true
   },
-  "v4_reference": {
-    "note": "v4 results (5000 patients) for comparison",
-    "baselines": {
-      "SVM": 0.7677,
-      "LogReg": 0.7623,
-      "RF": 0.8126
-    },
-    "resnet50_slice_auroc": 0.9389,
-    "resnet50_patient_auroc": 0.9289
-  },
-  "baselines": {
+  "rsna_baselines": {
     "SVM": {
       "auroc": 0.7718,
       "threshold": 0.1554,
@@ -79,7 +62,7 @@
       ]
     }
   },
-  "resnet50": {
+  "rsna_resnet50": {
     "auroc_per_class": {
       "epidural": {
         "auroc": 0.9524,
@@ -137,7 +120,7 @@
       "val_auroc": []
     }
   },
-  "patient_level": {
+  "rsna_patient_level": {
     "auroc": 0.9779,
     "threshold": 0.874,
     "n_patients": 2843,
@@ -152,10 +135,21 @@
       ]
     ]
   },
-  "tta_delta": {
+  "rsna_tta_delta": {
     "without_tta": 0.971,
     "with_tta": 0.9729,
     "delta": 0.0019
+  },
+  "rsna_config": {
+    "subset_patients": "ALL",
+    "actual_patients": 18938,
+    "actual_slices": 752803,
+    "seed": 42,
+    "max_epochs": 30,
+    "patience": 7,
+    "lr": 5e-05,
+    "batch_size": 48,
+    "tta": true
   },
   "cq500": {
     "SVM": {

@@ -379,4 +379,66 @@ This run provides the complete evidence for **Chapter 5 (Evaluation)**:
 - `TestMixUp` (5 tests): shapes, alpha=0 identity, lam=1 standard loss, convex combination, `train_one_epoch` with MixUp
 - `TestArchRegistry` (2 tests): all keys present, all classes instantiable
 
-**Results:** _Pending Kaggle execution._
+**Results:** _RSNA v13 running. Pending completion._
+
+---
+
+## ISLES Run 1 — Kaggle v5 (2026-03-03)
+
+**Config:** ISLES 2022, 250 patients (208 ischemic, 42 normal), 8 central slices/volume, T4 GPU
+**Dataset:** `orvile/isles-2022-brain-stoke-dataset` (downloaded via API, not mounted)
+
+### Results
+
+| Metric | Value |
+|--------|-------|
+| Patients | 250 (208 ischemic / 42 normal) |
+| Slices | 2000 (8/patient) |
+| Split | 175 train / 37 val / 38 test |
+| Best Val AUROC | 0.877 (epoch 2) |
+| **Test AUROC** | **0.677** [0.603, 0.751] |
+| Sensitivity | 0.371 |
+| Specificity | 0.946 |
+| Optimal threshold | 0.949 |
+| Training epochs | 7 (early stopped, patience 5) |
+| Epoch time | ~8.2s |
+
+### Confusion Matrix (Test Set)
+
+|  | Pred Normal | Pred Ischemic |
+|--|-------------|---------------|
+| True Normal | 53 | 3 |
+| True Ischemic | 156 | 92 |
+
+### Training History
+
+| Epoch | Train Loss | Val Loss | Val AUROC |
+|-------|-----------|----------|-----------|
+| 1 | 0.1928 | 0.1779 | 0.8148 |
+| 2 | 0.0859 | 0.1548 | **0.8768** |
+| 3 | 0.0193 | 0.3437 | 0.7347 |
+| 4 | 0.0109 | 0.5185 | 0.6195 |
+| 5 | 0.0210 | 0.3669 | 0.7646 |
+| 6 | 0.0306 | 0.3337 | 0.7756 |
+| 7 | 0.0115 | 0.3894 | 0.7595 |
+
+### Analysis
+
+- Severe overfitting: train loss drops to 0.01 by epoch 3 while val loss rises
+- 83% positive prevalence → high optimal threshold (0.949) needed for specificity
+- Only 42 normal patients across 4 centres → insufficient negative examples
+- Val-test AUROC gap (0.877 → 0.677) indicates poor generalisation
+
+### Debugging Notes (v1-v5)
+
+1. **v1**: SyntaxError — notebook source lines lacked `\n` (Kaggle/papermill concatenation)
+2. **v2**: AssertionError — path discovery couldn't find `derivatives/` in nested structure
+3. **v3**: FileNotFoundError — dataset not mounted at all (`dataset_sources` unreliable for CLI push)
+4. **v4**: Disk space exceeded — download to `/kaggle/working/` used too much space
+5. **v5**: Success — download to `/tmp/`, delete zip, 8 slices/volume. Final JSON truncated by disk but all metrics captured from stdout.
+
+### Artefacts
+
+- `experiments/results/ischemic/ischemic_results.json` — full results
+- `experiments/results/ischemic/ischemic_results.pdf` — ROC, confusion matrix, training curves
+- `experiments/results/ischemic/best_ischemic_resnet50.pth` — model checkpoint (90MB)

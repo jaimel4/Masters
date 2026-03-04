@@ -102,6 +102,7 @@ models/
 experiments/results/checkpoints/*.pth
 experiments/results/checkpoints/*.pt
 experiments/results/kaggle/*.pth
+experiments/results/ischemic/*.pth
 data/cache/
 data/rsna-ich-2019/
 data/cq500/

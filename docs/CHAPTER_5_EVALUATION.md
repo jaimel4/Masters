@@ -476,3 +476,56 @@ Pairwise model comparisons were conducted using DeLong's test (for AUROC differe
 ## 5.11 Multi-Window Ablation
 
 To quantify the contribution of the multi-window CT preprocessing technique (Kuo et al. 2019), ResNet-50 was trained on individual windows (brain, subdural, bone) and compared against the full three-channel input. [Results to be populated after Kaggle run.]
+
+---
+
+## 5.12 Ischemic Stroke Detection (ISLES 2022)
+
+### 5.12.1 Dataset and Preprocessing
+
+The ischemic stroke detection pipeline was evaluated on the ISLES 2022 dataset [@hernandez2022isles], a multi-centre MRI collection drawn from four clinical institutions. Of 400 total cases, 250 contained both DWI and ADC sequences required for the three-channel pseudo-RGB representation. Binary labels were derived from expert lesion segmentation masks: cases with total lesion volume exceeding 100 voxels were classified as ischemic-positive. This yielded 208 ischemic-positive and 42 normal cases — a class ratio of approximately 5:1.
+
+Central axial slices were extracted from each volume (8 slices per patient, centred on the volume midpoint) and resized to 224 × 224 pixels using bilinear interpolation. Each slice was composed into a three-channel image: DWI trace (channel 1), ADC map (channel 2), and a derived DWI − ADC difference channel (channel 3) that highlights restricted diffusion while suppressing T2 shine-through artefacts. Patient-level stratified splitting allocated 70% to training (175 patients, 1400 slices), 15% to validation (37 patients, 296 slices), and 15% to testing (38 patients, 304 slices).
+
+### 5.12.2 Training Configuration
+
+The `IschemicStrokeResNet50` model used ImageNet-pretrained weights with a single-output binary classification head. Training used BCEWithLogitsLoss with inverse-prevalence positive weight (0.20, reflecting the 83% ischemic prevalence), AdamW optimiser (learning rate 1 × 10⁻⁴, weight decay 1 × 10⁻⁴), and cosine annealing over 30 maximum epochs. Early stopping with patience 5 on validation AUROC terminated training at epoch 7, with the best checkpoint saved at epoch 2.
+
+### 5.12.3 Results
+
+Table 5.8 summarises the ischemic stroke detection results.
+
+| Metric | Value |
+|:---|:---:|
+| Patients (ischemic / normal) | 250 (208 / 42) |
+| Test AUROC | 0.677 [0.603, 0.751] |
+| Sensitivity (at optimal threshold) | 0.371 |
+| Specificity (at optimal threshold) | 0.946 |
+| Optimal threshold (Youden's J) | 0.949 |
+| Best validation AUROC | 0.877 (epoch 2) |
+| Training epochs | 7 (early stopped) |
+
+**Table 5.8.** Ischemic stroke detection results on ISLES 2022. Bootstrap 95% CIs from 1000 resamples.
+
+The confusion matrix at the optimal operating point:
+
+|  | Predicted Normal | Predicted Ischemic |
+|:---|:---:|:---:|
+| **True Normal** | 53 | 3 |
+| **True Ischemic** | 156 | 92 |
+
+Figure 5.X presents the ROC curve, confusion matrix, and training progress for the ischemic stroke model.
+
+### 5.12.4 Analysis
+
+The test AUROC of 0.677 [0.603, 0.751] represents moderate discriminative performance, substantially below the validation AUROC of 0.877. Several factors contribute to this gap:
+
+1. **Severe class imbalance**: With 83% positive prevalence, the model learned a strong prior toward predicting ischemic, as reflected in the high optimal threshold (0.949) needed to achieve meaningful specificity.
+
+2. **Rapid overfitting**: Training loss dropped from 0.19 to 0.01 within three epochs, while validation loss increased from 0.15 to 0.34 — a textbook overfitting trajectory. The small training set (175 patients, 1400 slices) provides insufficient diversity for the 23.5M-parameter ResNet-50 backbone.
+
+3. **Limited normal cases**: Only 42 patients (336 slices) represent the normal class. The model encounters few negative examples during training, limiting its ability to learn discriminative features for non-ischemic tissue.
+
+4. **Multi-centre variability**: The four contributing institutions use different MRI scanners and acquisition protocols. With only ~10 normal patients per institution on average, the model cannot reliably separate pathological signal from site-specific acquisition artefacts.
+
+Despite these limitations, the result establishes a baseline for ischemic stroke detection on MRI that complements the CT-based ICH pipeline (Section 5.7). Future improvements could include aggressive data augmentation (random cropping, intensity perturbation), freezing early ResNet layers, or reducing model capacity to mitigate overfitting on this small dataset.
