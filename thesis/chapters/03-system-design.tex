@@ -10,7 +10,7 @@ The chapter proceeds as follows. Section~3.1 derives the system requirements fro
 
 The literature review in Chapter~2 identified several structural barriers to effective stroke care in South Africa. Thrombolysis rates remain at effectively zero percent in published studies \cite{Khalema2018, Bryer2011}. Approximately eighty percent of stroke patients present beyond the treatment window \cite{Khalema2018}. No telestroke network exists in the country \cite{Tunkl2025}. Inter-hospital transfers by road ambulance range from thirty minutes in urban settings to over eight hours in remote rural areas \cite{OMeara2024}. Connectivity is intermittent: while 99.5\% of the population has 3G coverage, network reliability in rural areas is inconsistent and electricity supply is erratic \cite{GSMA2024, DataReportal2025}.
 These findings motivated five core design requirements that I derived from the literature review. First, the system must support three distinct operating modes --- standard hospital-based evaluation, prehospital triage, and telestroke consultation --- each tailored to the personnel, equipment, and connectivity available at different tiers of the South African health system. Second, the prehospital triage mode must function fully offline, enabling use by emergency medical services and primary health clinic staff in areas without reliable connectivity. Third, all clinical thresholds must be evidence-based, externally configurable, and traceable to published guidelines, particularly the AHA/ASA 2019 and 2026 guidelines \cite{Powers2019, AHA2026}. Fourth, every engine must handle degraded inputs gracefully, producing useful output even when clinical data is incomplete --- a common reality at South African district hospitals where laboratory services and advanced imaging may be unavailable. Fifth, the system must maintain a complete audit trail of all decisions, including specialist overrides, to support regulatory traceability and clinical governance.
-Table 3.1 summarises the three operating modes, their intended contexts, input requirements, outputs, and connectivity assumptions.
+Table~\ref{tab:operating-modes} summarises the three operating modes, their intended contexts, input requirements, outputs, and connectivity assumptions.
 \begin{table}[htbp]
 \centering
 \begin{tabular}{llllll}
@@ -30,11 +30,11 @@ The requirements were formally documented in a Software Requirements Specificati
 \section{System Architecture Overview}
 \label{sec:3.2}
 
-The system follows a layered architecture with four principal layers: presentation, business logic, data, and configuration. This separation ensures that clinical decision logic remains independent of interface concerns, that the same engines can be invoked from multiple interfaces (REST API, web UI, progressive web application), and that clinical parameters can be updated without modifying application code.
+The system follows a layered architecture with four principal layers: presentation, business logic, data, and configuration. This separation keeps clinical decision logic independent of interface concerns, allows the same engines to be invoked from multiple interfaces (REST API, web UI, progressive web application), and permits clinical parameters to be updated without modifying application code.
 The **presentation layer** comprises three interfaces. A REST API built with FastAPI exposes all system capabilities as JSON endpoints, including case management, decision evaluation, triage, telestroke session management, machine learning inference, and PDF report generation. A server-rendered web interface built with Jinja2 templates provides forms for case entry, decision review, and telestroke session management. A progressive web application serves the offline triage tool as a standalone mobile-first interface with its own client-side decision engine.
 The **business logic layer** contains three decision engines. The \texttt{DecisionEngine} evaluates treatment eligibility and generates recommendations for the standard mode. The \texttt{TriageEngine} evaluates prehospital stroke scales and produces urgency and destination recommendations for the triage mode. The \texttt{TransferEngine} models time-dependent EVT benefit decay and generates inter-hospital transfer recommendations. These engines are stateless: each receives a case object as input and returns a result object as output, with no side effects.
 The **data layer** uses SQLAlchemy ORM models mapped to a SQLite database. A repository pattern provides the interface between domain models (Pydantic) and persistence models (SQLAlchemy), with bidirectional mapping via \texttt{to_domain()} and \texttt{from_domain()} methods. Five ORM models persist cases, decisions, telestroke sessions, triage cases, and triage results.
-The **configuration layer** externalises all clinical thresholds into a YAML file (\texttt{clinical_parameters.yaml}) where every entry carries a mandatory evidence citation, an AHA/ASA evidence classification level, and optional clinical notes. This design ensures that guideline updates --- such as the 2026 AHA/ASA expansion of ASPECTS thresholds from 6 to 3 for EVT eligibility --- can be applied by modifying configuration rather than code.
+The **configuration layer** externalises all clinical thresholds into a YAML file (\texttt{clinical_parameters.yaml}) where every entry carries a mandatory evidence citation, an AHA/ASA evidence classification level, and optional clinical notes. This design allows guideline updates --- such as the 2026 AHA/ASA expansion of ASPECTS thresholds from 6 to 3 for EVT eligibility --- to be applied by modifying configuration rather than code.
 The technology stack comprises Python 3.14, FastAPI for the API framework, Pydantic v2 for data validation, SQLAlchemy 2.0 for persistence, SQLite for the database, PyTorch for optional machine learning inference, Jinja2 for server-rendered templates, and vanilla JavaScript for the client-side triage engine and progressive web application. The codebase is organised into six packages: \texttt{core/} (domain models and configuration), \texttt{decision/} (three engines), \texttt{api/} (routes, schemas, dependencies), \texttt{db/} (ORM models and repositories), \texttt{ml/} (LVO and ICH inference), and \texttt{ui/} (templates and static assets).
 \section{Domain Models}
 \label{sec:3.3}
@@ -58,7 +58,7 @@ Overall eligibility for each treatment is determined by the conjunction of all r
 **Step 4: Recommendation selection.** The engine selects the treatment with the highest expected utility. If both tPA and EVT are eligible, bridging therapy is also evaluated. If the highest utility falls below 0.1, the engine recommends conservative management, as the expected benefit does not justify the risks of intervention. The recommendation hierarchy is: EVT or bridging (highest utility) > tPA only > conservative > defer.
 **Steps 5--7: Uncertainty quantification.** The engine identifies missing critical data (onset time, NIHSS, ASPECTS, LVO status, INR for anticoagulated patients, perfusion imaging for extended-window candidates) and borderline criteria (values within 10% of thresholds, such as SBP 175--184, time 240--270 minutes, INR 1.5--1.7). A composite confidence score starts from 0.70, increases with data completeness (+0.05 per critical field), decreases with missing data (−0.05 per item, capped at 0.25) and borderline values (−0.04 per factor, capped at 0.15). Confidence maps to high (≥ 0.8), medium (0.5--0.8), or low (< 0.5).
 **Steps 8--10: Clinical output generation.** The engine generates ordered clinical workflow steps appropriate to the recommendation, checks time criticality (flagging cases beyond 3 hours from onset), and produces a human-readable explanation with key factors.
-Table 3.2 summarises the key eligibility thresholds implemented in the engine.
+Table~\ref{tab:eligibility-thresholds} summarises the key eligibility thresholds implemented in the engine.
 \begin{table}[htbp]
 \centering
 \begin{tabular}{lllll}
@@ -98,7 +98,7 @@ The scale priority logic selects the most informative available scale: if a comp
 \label{sec:3.5.2}
 
 Rather than applying a binary cutoff, the engine maps each scale score to a continuous LVO probability using empirical probability curves derived from validation studies. For RACE, the mapping is: scores 0--2 yield probability 0.05, scores 3--4 yield 0.20, scores 5--6 yield 0.55, and scores 7--9 yield 0.80. For LAMS: scores 0--1 yield 0.05, scores 2--3 yield 0.25, and scores 4--5 yield 0.70. A FAST-positive result yields a fixed LVO probability of 0.15, reflecting the scale's low LVO discrimination. This continuous probability representation provides more clinical information than a binary classification and supports downstream decision-making about destination selection.
-Table 3.3 summarises the characteristics of the three prehospital scales.
+Table~\ref{tab:prehospital-scales} summarises the characteristics of the three prehospital scales.
 \begin{table}[htbp]
 \centering
 \begin{tabular}{llll}
@@ -132,7 +132,7 @@ The engine generates a structured pre-notification message for the receiving hos
 \subsection{Dual Implementation}
 \label{sec:3.5.5}
 
-The triage engine exists in two identical implementations: a Python server-side version and a JavaScript client-side version. Both implementations use the same configuration values, the same LVO probability curves, the same urgency determination logic, and the same confidence calculation. This dual implementation enables the progressive web application to evaluate triage cases entirely offline using the JavaScript engine, while the server-side Python engine processes cases during online evaluation and batch synchronisation. The requirement for logic parity between the two implementations was a deliberate design decision: any modification to the Python triage engine must be mirrored in the JavaScript version to ensure that offline and online evaluations produce identical results for the same input.
+The triage engine exists in two identical implementations: a Python server-side version and a JavaScript client-side version. Both implementations use the same configuration values, the same LVO probability curves, the same urgency determination logic, and the same confidence calculation. This dual implementation enables the progressive web application to evaluate triage cases entirely offline using the JavaScript engine, while the server-side Python engine processes cases during online evaluation and batch synchronisation. The requirement for logic parity between the two implementations was a deliberate design decision: any modification to the Python triage engine must be mirrored in the JavaScript version so that offline and online evaluations produce identical results for the same input.
 \section{Transfer Decision Engine}
 \label{sec:3.6}
 
@@ -155,7 +155,7 @@ The engine then compares EVT benefit at the current time (as if EVT were availab
 \label{sec:3.6.3}
 
 The engine is parameterised for the South African context, where transfer times vary dramatically: urban-to-tertiary transfers may take 30 minutes, peri-urban 90 minutes, rural 240 minutes, and remote areas 480 minutes or more. The maximum useful transfer time is set at 180 minutes, beyond which EVT benefit is typically marginal. Transfers exceeding this threshold generate a warning but are not automatically excluded, allowing clinical judgement to override in cases where benefit may still be meaningful.
-Table 3.4 illustrates how the transfer recommendation varies with time since onset and estimated transfer duration.
+Table~\ref{tab:transfer-matrix} illustrates how the transfer recommendation varies with time since onset and estimated transfer duration.
 \begin{table}[htbp]
 \centering
 \begin{tabular}{lllll}
@@ -175,7 +175,7 @@ Time Since Onset & Transfer 30 min & Transfer 90 min & Transfer 180 min & Transf
 \subsection{Pre-Transfer Checklist}
 \label{sec:3.6.4}
 
-When transfer is recommended, the engine generates a structured pre-transfer checklist covering: confirming receiving facility acceptance, administering thrombolysis if eligible (tenecteplase 0.25 mg/kg IV bolus preferred for its single-bolus advantage in drip-and-ship settings), securing IV access, documenting NIHSS, transmitting CT images, preparing transfer documentation, maintaining NPO status, monitoring blood pressure, ensuring airway management equipment, and pre-notifying the receiving facility. For anticoagulated patients, documentation of anticoagulation status and last dose time is inserted into the checklist.
+When transfer is recommended, the engine generates a structured pre-transfer checklist covering: confirming receiving facility acceptance, administering thrombolysis if eligible (tenecteplase 0.25 mg/kg IV bolus preferred for its single-bolus advantage in drip-and-ship settings), securing IV access, documenting NIHSS, transmitting CT images, preparing transfer documentation, maintaining NPO status, monitoring blood pressure, readying airway management equipment, and pre-notifying the receiving facility. For anticoagulated patients, documentation of anticoagulation status and last dose time is inserted into the checklist.
 \section{Telestroke Workflow}
 \label{sec:3.7}
 
@@ -208,12 +208,12 @@ The configuration file is organised into four sections corresponding to the majo
 \subsection{Mandatory Evidence Fields}
 \label{sec:3.8.2}
 
-Every threshold entry in the configuration file carries three mandatory fields beyond the value itself: a \texttt{source} field citing the originating trial or guideline (e.g., "ECASS III Trial (Hacke et al. NEJM 2008); AHA/ASA 2019 Guidelines"), an \texttt{evidence_level} field using the AHA/ASA classification system (e.g., "Class I, Level B-R"), and a \texttt{notes} field providing clinical context (e.g., "Extended from 3h based on ECASS III"). This structure was adopted to satisfy the traceability requirements of IEC 62304 and to ensure that any future guideline update is accompanied by an explicit evidence citation.
+Every threshold entry in the configuration file carries three mandatory fields beyond the value itself: a \texttt{source} field citing the originating trial or guideline (e.g., "ECASS III Trial (Hacke et al. NEJM 2008); AHA/ASA 2019 Guidelines"), an \texttt{evidence_level} field using the AHA/ASA classification system (e.g., "Class I, Level B-R"), and a \texttt{notes} field providing clinical context (e.g., "Extended from 3h based on ECASS III"). This structure was adopted to satisfy the traceability requirements of IEC 62304 and requires that any future guideline update be accompanied by an explicit evidence citation.
 \subsection{2026 Guideline Updates}
 \label{sec:3.8.3}
 
 The configuration includes a dedicated section documenting the 2026 AHA/ASA guideline updates. The engine's decision logic currently uses the HERMES-derived ASPECTS threshold of 6 for EVT eligibility (Section 3.4), while the 2026 expansion to ASPECTS 3 is documented in the configuration for future integration. Tenecteplase is referenced as the preferred thrombolytic in the pre-transfer checklist (Section 3.7.4), reflecting the 2026 endorsement. Other 2026 updates are documented in the configuration for reference but are not yet implemented in the decision logic: ASPECTS 3--5 eligibility in the standard 6-hour window, ASPECTS 3--5 in the 6--24-hour extended window with imaging selection, basilar artery EVT within 24 hours for NIHSS ≥ 10, and extended thrombolysis to 4.5--9 hours with DWI-FLAIR mismatch. These updates require additional imaging data inputs and clinical validation before integration.
-Table 3.5 shows representative entries from the clinical configuration.
+Table~\ref{tab:clinical-config} shows representative entries from the clinical configuration.
 \begin{table}[htbp]
 \centering
 \begin{tabular}{llll}
@@ -269,7 +269,7 @@ The JavaScript triage engine is a complete port of the Python \texttt{TriageEngi
 \label{sec:3.10.3}
 
 Offline case data is stored in IndexedDB, a transactional client-side database that persists across browser sessions and survives application restarts and power loss. The database (\texttt{StrokeTriageDB}, version 1) contains three object stores.
-Table 3.6 describes the IndexedDB schema.
+Table~\ref{tab:indexeddb-schema} describes the IndexedDB schema.
 \begin{table}[htbp]
 \centering
 \begin{tabular}{llll}
@@ -289,7 +289,7 @@ Each triage case is saved with a UUID (generated via \texttt{crypto.randomUUID()
 \subsection{Background Synchronisation}
 \label{sec:3.10.4}
 
-When connectivity returns, the Background Sync API triggers a batch upload. The sync handler reads all \texttt{syncQueue} entries, constructs a batch payload, and POSTs it to \texttt{/api/v1/triage/sync} (accepting up to 50 cases per request). The server re-evaluates each case, persists both case and result, and returns per-case sync status. Successfully synced entries are removed from the queue and marked accordingly. If the batch endpoint fails, the handler falls back to individual POST requests to \texttt{/api/v1/triage/evaluate?persist=true}, ensuring eventual consistency. After sync completion, the service worker notifies open clients via \texttt{postMessage}, enabling the UI to update sync status indicators.
+When connectivity returns, the Background Sync API triggers a batch upload. The sync handler reads all \texttt{syncQueue} entries, constructs a batch payload, and POSTs it to \texttt{/api/v1/triage/sync} (accepting up to 50 cases per request). The server re-evaluates each case, persists both case and result, and returns per-case sync status. Successfully synced entries are removed from the queue and marked accordingly. If the batch endpoint fails, the handler falls back to individual POST requests to \texttt{/api/v1/triage/evaluate?persist=true}, maintaining eventual consistency. After sync completion, the service worker notifies open clients via \texttt{postMessage}, enabling the UI to update sync status indicators.
 \section{Data Persistence and Audit Trail}
 \label{sec:3.11}
 
@@ -306,7 +306,7 @@ Each ORM model has a corresponding repository class that provides four standard 
 \label{sec:3.11.3}
 
 Every ORM model includes audit-relevant fields: a unique identifier (UUID), creation timestamp, and update timestamp. Decision records additionally store the engine version, processing time, and confidence metrics. Telestroke sessions record the specialist's recommendation alongside the engine's recommendation, with the override rationale field providing a textual audit trail when the two diverge. Triage records include a flag indicating whether the evaluation was performed offline and whether it has been synchronised to the server. These fields collectively support regulatory traceability requirements, enabling a complete reconstruction of the clinical reasoning pathway for any case.
-Table 3.7 summarises the core database tables.
+Table~\ref{tab:database-tables} summarises the core database tables.
 \begin{table}[htbp]
 \centering
 \begin{tabular}{llll}
@@ -331,7 +331,7 @@ The system incorporates risk mitigation strategies at both the clinical and tech
 \subsection{Clinical Risk Controls}
 \label{sec:3.12.1}
 
-The primary clinical risk is that a clinician might rely on the system's recommendation without exercising independent clinical judgement. Four controls address this risk. First, every engine output includes a **confidence score and uncertainty factors** that explicitly communicate the system's own assessment of its reliability. Cases with missing data or borderline values receive lower confidence and additional warnings. Second, every output includes **disclaimers** stating that the system is for research and education only and that all treatment decisions must be made by qualified clinicians. Third, the system produces **ordered clinical workflow steps** that guide the clinician through a structured evaluation rather than presenting a single take-it-or-leave-it recommendation. Fourth, in the telestroke mode, the **specialist override mechanism** ensures that a human expert always has the final authority, and the system enforces documentation of override rationale.
+The primary clinical risk is that a clinician might rely on the system's recommendation without exercising independent clinical judgement. Four controls address this risk. First, every engine output includes a **confidence score and uncertainty factors** that explicitly communicate the system's own assessment of its reliability. Cases with missing data or borderline values receive lower confidence and additional warnings. Second, every output includes **disclaimers** stating that the system is for research and education only and that all treatment decisions must be made by qualified clinicians. Third, the system produces **ordered clinical workflow steps** that guide the clinician through a structured evaluation rather than presenting a single take-it-or-leave-it recommendation. Fourth, in the telestroke mode, the **specialist override mechanism** gives a human expert final authority, and the system enforces documentation of override rationale.
 A secondary clinical risk is inappropriate thrombolysis or thrombectomy due to incorrect data entry. The system mitigates this through Pydantic validation (clinical ranges enforced: NIHSS 0--42, ASPECTS 0--10, SBP 0--400 mmHg, INR 0--20), mandatory field validation for critical inputs, and explicit flagging of missing data that would affect eligibility determination.
 \subsection{Technical Risk Controls}
 \label{sec:3.12.2}
@@ -340,13 +340,13 @@ Technical risks include system unavailability, data corruption, and unauthorised
 \subsection{Ethical and Data Protection Considerations}
 \label{sec:3.12.3}
 
-The ethical dimensions of AI-assisted clinical decision support, discussed in Chapter~2 (Section 2.8.6), informed several design choices. The advisory-only positioning of ML outputs addresses the risk of algorithmic bias: because the pre-trained models were not validated on South African populations, they supplement but never override clinical criteria. The specialist override mechanism in the telestroke module ensures that a human clinician retains final authority, addressing the transparency and accountability concerns that arise when automated recommendations influence treatment. The confidence scoring system makes the system's own uncertainty explicit, supporting informed rather than blind reliance on algorithmic output.
+The ethical dimensions of AI-assisted clinical decision support, discussed in Chapter~2 (Section 2.8.6), informed several design choices. The advisory-only positioning of ML outputs addresses the risk of algorithmic bias: because the pre-trained models were not validated on South African populations, they supplement but never override clinical criteria. The specialist override mechanism in the telestroke module gives a human clinician final authority, addressing the transparency and accountability concerns that arise when automated recommendations influence treatment. The confidence scoring system makes the system's own uncertainty explicit, supporting informed rather than blind reliance on algorithmic output.
 Because the current deployment uses only synthetic data, the Protection of Personal Information Act (POPIA) requirements for processing special personal information (Section 26) are not directly triggered. However, the data persistence layer was designed with awareness that a clinical deployment would need to address consent, purpose limitation, and secure storage requirements. The repository pattern's centralised data access, the audit trail, and the API authentication layer provide the architectural foundation for POPIA compliance in a future clinical setting.
 \subsection{Regulatory Context}
 \label{sec:3.12.4}
 
 The system was designed with awareness of the regulatory frameworks applicable to clinical decision support software in South Africa, including IEC 62304:2006 (medical device software lifecycle), the FDA's 2022 guidance on Clinical Decision Support software, and the SAHPRA classification framework (Class A through D). The documentation set --- comprising the Software Requirements Specification, risk analysis, architecture document, model card, and audit trail --- was structured to align with IEC 62304 lifecycle documentation requirements. The system's "research and education only" designation positions it outside medical device regulations, but the documentation was prepared to the standard expected for regulatory clearance.
-Table 3.8 summarises the principal risks and their mitigations.
+Table~\ref{tab:risk-mitigations} summarises the principal risks and their mitigations.
 \begin{table}[htbp]
 \centering
 \begin{tabular}{llll}

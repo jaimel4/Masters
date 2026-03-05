@@ -1,7 +1,7 @@
 \chapter{Implementation}
 \label{ch:implementation}
 
-This chapter describes the concrete implementation of the stroke decision support system whose architecture and design were presented in Chapter~3. Where Chapter~3 addressed what the system does and why particular design choices were made, this chapter addresses how those designs are realised in code: the validation patterns that enforce clinical data integrity, the algorithms that produce treatment recommendations, the formulas that quantify expected benefit, the dual-language approach that maintains parity between server and client triage engines, the error handling and persistence strategies, and the testing and continuous integration practices that ensure correctness.
+This chapter describes the concrete implementation of the stroke decision support system whose architecture and design were presented in Chapter~3. Where Chapter~3 addressed what the system does and why particular design choices were made, this chapter addresses how those designs are realised in code: the validation patterns that enforce clinical data integrity, the algorithms that produce treatment recommendations, the formulas that quantify expected benefit, the dual-language approach that maintains parity between server and client triage engines, the error handling and persistence strategies, and the testing and continuous integration practices that verify correctness.
 
 Sections~\ref{sec:4.1} and~\ref{sec:4.2} describe the technology stack, project structure, and data validation patterns. Section~\ref{sec:4.3} presents the decision engine algorithms, including the benefit calculation formulas with their derivation constants. Section~\ref{sec:4.4} describes the dual-language triage engine implementation, and Section~\ref{sec:4.5} covers the API layer and error handling. Section~\ref{sec:4.6} describes the machine learning training pipeline for ICH detection models. Sections~\ref{sec:4.7} through~\ref{sec:4.9} address the persistence layer, testing strategy, and continuous integration tooling. Section~\ref{sec:4.10} describes additional system features including the audit trail, low-bandwidth mode, and multi-role access control. Section~\ref{sec:4.11} summarises the key implementation patterns and bridges to the evaluation in Chapter~5.
 
@@ -33,7 +33,7 @@ The ML training pipeline resides in \texttt{experiments/ml\_training/} with sepa
 \section{Data Validation with Pydantic v2}
 \label{sec:4.2}
 
-All input data passes through Pydantic v2 models that enforce type safety, value constraints, and domain invariants at the application boundary. This validation-first approach prevents invalid clinical data from reaching decision logic, ensuring that recommendations are based on well-formed inputs.
+All input data passes through Pydantic v2 models that enforce type safety, value constraints, and domain invariants at the application boundary. This validation-first approach prevents invalid clinical data from reaching decision logic, so that recommendations are based on well-formed inputs.
 
 The core domain model is \texttt{StrokeCase}, which represents a patient presentation:
 
@@ -65,7 +65,7 @@ class StrokeCase(BaseModel):
     )
 \end{verbatim}
 
-Field constraints enforce clinical plausibility: age ranges from 0 to 120 years, NIHSS scores from 0 to 42, systolic blood pressure from 50 to 300~mmHg, and glucose from 1.0 to 50.0~mmol/L. The \texttt{validate\_assignment} flag ensures that programmatic modifications after instantiation also trigger validation, preventing invalid state from entering the system through any pathway.
+Field constraints enforce clinical plausibility: age ranges from 0 to 120 years, NIHSS scores from 0 to 42, systolic blood pressure from 50 to 300~mmHg, and glucose from 1.0 to 50.0~mmol/L. The \texttt{validate\_assignment} flag causes programmatic modifications after instantiation to also trigger validation, preventing invalid state from entering the system through any pathway.
 
 Timing fields accept \texttt{None} to accommodate cases where onset time is unknown, a common clinical scenario. The \texttt{time\_last\_known\_well} field supports wake-up strokes where exact onset is uncertain but the patient was last observed normal at a known time. The \texttt{contraindications} list accepts strings matching predefined categories (e.g., ``recent\_surgery'', ``anticoagulation'', ``pregnancy'') validated against the clinical parameters configuration.
 
@@ -100,7 +100,7 @@ class TriageCase(BaseModel):
     last_known_well_mins: Optional[int] = Field(None, ge=0)
 \end{verbatim}
 
-Score ranges reflect the validated ranges for each prehospital scale: RACE 0--9, LAMS 0--5. The FAST result is boolean (positive/negative). This constrained model prevents paramedics from entering data they do not have (e.g., NIHSS, imaging results) and ensures the triage algorithm operates only on prehospital-appropriate inputs.
+Score ranges reflect the validated ranges for each prehospital scale: RACE 0--9, LAMS 0--5. The FAST result is boolean (positive/negative). This constrained model prevents paramedics from entering data they do not have (e.g., NIHSS, imaging results) and restricts the triage algorithm to prehospital-appropriate inputs.
 
 Custom validators handle cross-field logic. For example, at least one timing field must be present for tPA eligibility assessment:
 
@@ -215,7 +215,7 @@ The EVT benefit calculation uses:
 \text{Benefit}_{\text{EVT}} = B_0 \times e^{-k_{\text{EVT}} \times t}
 \]
 
-with $B_0 = 25$ (reflecting the larger effect size of EVT versus tPA in LVO strokes) and $k_{\text{EVT}} = 0.002$ (slower decay reflecting EVT's extended time window and more robust benefit profile). These constants are configurable in \texttt{clinical\_parameters.yaml} to accommodate local data or updated meta-analyses.
+with $B_0 = 25$ (reflecting the larger effect size of EVT versus tPA in LVO strokes) and $k_{\text{EVT}} = 0.002$ (slower decay reflecting EVT's extended time window and more stable benefit profile). These constants are configurable in \texttt{clinical\_parameters.yaml} to accommodate local data or updated meta-analyses.
 
 The implementation in \texttt{calculate\_benefit\_estimates()} applies these formulas and adds penalties for adverse prognostic factors:
 
@@ -345,7 +345,7 @@ with $a = -2.5$ and $b = 0.5$ derived from PRESTO study validation data \cite{Du
 \subsection{JavaScript Triage Implementation}
 \label{sec:4.4.2}
 
-The JavaScript version mirrors the Python logic to ensure behavioural parity:
+The JavaScript version mirrors the Python logic to maintain behavioural parity:
 
 \begin{verbatim}
 function triagePatient(triageCase) {
@@ -379,7 +379,7 @@ function triagePatient(triageCase) {
 }
 \end{verbatim}
 
-Constant values (\texttt{TRIAGE\_LVO\_THRESHOLD}, logistic regression coefficients) are embedded in the JavaScript file during build time from the same \texttt{clinical\_parameters.yaml} source, ensuring both implementations use identical thresholds.
+Constant values (\texttt{TRIAGE\_LVO\_THRESHOLD}, logistic regression coefficients) are embedded in the JavaScript file during build time from the same \texttt{clinical\_parameters.yaml} source, so both implementations use identical thresholds.
 
 \subsection{Parity Testing}
 \label{sec:4.4.3}
@@ -444,7 +444,7 @@ async def create_decision(
     return result
 \end{verbatim}
 
-The \texttt{Depends(get\_current\_user)} dependency injects authentication, ensuring only authorised users can request decisions. The function is asynchronous (\texttt{async def}) to support concurrent request handling, critical for multi-user telestroke scenarios where multiple spoke sites may simultaneously request hub specialist review.
+The \texttt{Depends(get\_current\_user)} dependency injects authentication, restricting decision requests to authorised users. The function is asynchronous (\texttt{async def}) to support concurrent request handling, critical for multi-user telestroke scenarios where multiple spoke sites may simultaneously request hub specialist review.
 
 The triage endpoint follows a similar pattern:
 
@@ -589,7 +589,7 @@ class RSNADataset(torch.utils.data.Dataset):
 
 The dataset applies brain windowing (center 40~HU, width 80~HU) to enhance gray-white matter contrast, following radiology convention. Images are normalised to $[0,1]$ and replicated across three channels to match ResNet's expected input format. Labels are multi-label binary vectors indicating presence of any hemorrhage plus five specific subtypes.
 
-Patient-level splitting ensures no data leakage:
+Patient-level splitting prevents data leakage:
 
 \begin{verbatim}
 def split_patients(labels_csv: str, test_size: float = 0.2,
@@ -942,7 +942,7 @@ class StrokeRepository:
             session.close()
 \end{verbatim}
 
-The repository manages SQLAlchemy sessions, ensuring proper connection lifecycle (open, commit, close). Async methods support concurrent access in the FastAPI context. The \texttt{DecisionRecord} ORM model maps domain objects to database tables, with SQLite providing lightweight persistence suitable for single-server deployments typical of district hospitals.
+The repository manages SQLAlchemy sessions, handling connection lifecycle (open, commit, close). Async methods support concurrent access in the FastAPI context. The \texttt{DecisionRecord} ORM model maps domain objects to database tables, with SQLite providing lightweight persistence suitable for single-server deployments typical of district hospitals.
 
 Additional repository methods support querying decisions by patient ID, date range, and recommendation type, enabling retrospective audit and performance monitoring.
 
@@ -975,7 +975,7 @@ def test_tpa_time_window(time, expected):
     assert result.tpa_eligible == expected
 \end{verbatim}
 
-Parametrised tests cover boundary conditions (exactly at threshold, one minute before/after) to ensure correct inequality operators. Tests also verify contraindication checking, benefit calculation formulas, and recommendation logic for all combinations of tPA/EVT eligibility.
+Parametrised tests cover boundary conditions (exactly at threshold, one minute before/after) to verify correct inequality operators. Tests also check contraindication checking, benefit calculation formulas, and recommendation logic for all combinations of tPA/EVT eligibility.
 
 \subsection{Clinical Scenario Testing}
 \label{sec:4.8.2}
@@ -1009,7 +1009,7 @@ def test_large_vessel_occlusion_scenario():
            result.estimated_benefit_tpa
 \end{verbatim}
 
-These scenario tests capture common clinical presentations (LVO with high NIHSS, late-window wake-up stroke, mild stroke with contraindications) and verify that recommendations align with standard-of-care expectations. Each scenario includes assertions on both eligibility flags and benefit estimates, ensuring quantitative accuracy.
+These scenario tests capture common clinical presentations (LVO with high NIHSS, late-window wake-up stroke, mild stroke with contraindications) and verify that recommendations align with standard-of-care expectations. Each scenario includes assertions on both eligibility flags and benefit estimates, checking quantitative accuracy.
 
 \subsection{ML Pipeline Testing}
 \label{sec:4.8.3}
@@ -1281,7 +1281,7 @@ self.addEventListener('fetch', (event) => {
 
 When online, the app operates normally via API requests. When offline, the service worker serves cached pages and the JavaScript triage engine operates on locally stored data in IndexedDB. Completed triage decisions queue for synchronisation, uploading to the server when connectivity resumes.
 
-This offline-first architecture ensures paramedics can perform triage assessments in areas without mobile coverage, with automatic sync preventing data loss when returning to coverage areas.
+This offline-first architecture allows paramedics to perform triage assessments in areas without mobile coverage, with automatic sync preventing data loss when returning to coverage areas.
 
 \section{Summary}
 \label{sec:4.11}
@@ -1291,10 +1291,10 @@ This chapter presented the concrete implementation of the stroke decision suppor
 \begin{itemize}
 \item \textbf{Validation-first design}: Pydantic v2 models enforce data integrity at application boundaries, preventing invalid inputs from reaching decision logic.
 \item \textbf{Evidence-based configuration}: Clinical parameters reside in \texttt{YAML} files with literature citations, enabling parameter updates without code changes.
-\item \textbf{Dual-language parity}: Python and JavaScript implementations of the triage engine ensure consistent behaviour online and offline, verified by automated cross-language tests.
+\item \textbf{Dual-language parity}: Python and JavaScript implementations of the triage engine maintain consistent behaviour online and offline, verified by automated cross-language tests.
 \item \textbf{Modular ML pipeline}: Separate concerns of data loading, feature extraction, training, evaluation, and visualisation enable flexible experimentation and reproducibility.
 \item \textbf{Repository pattern}: Database abstraction decouples decision logic from persistence, supporting future migration to alternative storage backends.
-\item \textbf{Comprehensive testing}: 629~tests with 88\% coverage ensure correctness of clinical logic, ML components, and API behaviour.
+\item \textbf{Extensive testing}: 629~tests with 88\% coverage verify correctness of clinical logic, ML components, and API behaviour.
 \item \textbf{Audit and compliance}: Middleware logging and role-based access control support healthcare regulatory requirements.
 \item \textbf{Offline capability}: Progressive web app architecture with service worker and IndexedDB enables prehospital triage in low-connectivity settings.
 \end{itemize}

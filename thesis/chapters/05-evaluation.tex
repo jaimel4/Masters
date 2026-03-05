@@ -9,7 +9,7 @@ This chapter presents the evaluation of the stroke decision support system descr
 \subsection{Design Rationale}
 \label{sec:5.1.1}
 
-Evaluation of a clinical decision support system requires a case set that is reproducible, clinically comprehensive, and free from the ethical and privacy constraints of real patient data. Following established practice in CDS validation \citep{Kawamoto2005}, I constructed a synthetic case set using parameterised builder functions that generate deterministic clinical scenarios from explicit input specifications. Each case is defined by a fixed set of clinical parameters---onset time, NIHSS score, blood pressure, imaging findings, anticoagulation status, and facility type---with every value traceable to its generating code. The evaluation is therefore fully reproducible: any researcher with access to the codebase can regenerate the identical case set and replicate all results reported in this chapter. A limitation of this approach is that synthetic cases may not capture the full variability of real clinical presentations, particularly atypical combinations of findings encountered in practice. The evaluation demonstrates internal validity (the system behaves as designed across a wide range of scenarios) but does not establish external validity (generalisation to real patient populations), which would require prospective clinical evaluation beyond the scope of this thesis.
+Evaluation of a clinical decision support system requires a case set that is reproducible, covers relevant clinical scenarios, and is free from the ethical and privacy constraints of real patient data. Following established practice in CDS validation \citep{Kawamoto2005}, I constructed a synthetic case set using parameterised builder functions that generate deterministic clinical scenarios from explicit input specifications. Each case is defined by a fixed set of clinical parameters---onset time, NIHSS score, blood pressure, imaging findings, anticoagulation status, and facility type---with every value traceable to its generating code. The evaluation is therefore fully reproducible: any researcher with access to the codebase can regenerate the identical case set and replicate all results reported in this chapter. A limitation of this approach is that synthetic cases may not capture the full variability of real clinical presentations, particularly atypical combinations of findings encountered in practice. The evaluation demonstrates internal validity (the system behaves as designed across a wide range of scenarios) but does not establish external validity (generalisation to real patient populations), which would require prospective clinical evaluation beyond the scope of this thesis.
 
 \subsection{Case Set Composition}
 \label{sec:5.1.2}
@@ -430,20 +430,20 @@ Patient-level stratified splits---enforcing that all slices from a given patient
 
 The class distribution reflects clinical prevalence: approximately 85\% of slices carry no haemorrhage annotation. Among positive slices, intraparenchymal and subdural subtypes are most common; epidural haemorrhage is the rarest subtype, present in under 1\% of all slices.
 
-Classical ML classifiers were trained on a 15,000-slice subset drawn from the training partition and evaluated on a 5,000-slice subset from the test partition, using 56-dimensional handcrafted features (Hounsfield unit histogram statistics, GLCM texture descriptors, spatial moments). The ResNet-50 model was trained on all slices in the training partition and evaluated on the full 113,734-slice test partition.
+Classical ML classifiers were trained and evaluated on the full dataset (training partition: 638,069 slices from 16,095 patients; test partition: 113,734 slices from 2,843 patients), using 56-dimensional handcrafted features (Hounsfield unit histogram statistics, GLCM texture descriptors, spatial moments). The ResNet-50 model was also trained and evaluated on the full dataset.
 
 External validation used the CQ500 dataset \citep{chilamkurthy2018deep}: 322 CT studies (134 ICH-positive, 188 normal) from five radiology centres in India. No fine-tuning was performed on CQ500; the RSNA-trained model was applied directly.
 
-\textbf{Statistical methods.} Classifier performance is reported as the area under the receiver operating characteristic curve (AUROC), computed using trapezoidal integration over all decision-threshold values. Classification thresholds were selected post-hoc using Youden's J statistic (argmax sensitivity + specificity $-$ 1) on each model's in-distribution test set. Bootstrap 95\% confidence intervals for ResNet-50 AUROC were derived from 1,000 stratified resamples of the slice-level test partition (stratification on the any-ICH label) and 1,000 study-level resamples for CQ500 evaluation; confidence limits are the 2.5th and 97.5th percentiles of the bootstrap distribution. Bootstrap CIs were not computed for classical ML baselines, which were evaluated on a 5,000-slice stratified subset; applying the DeLong formula to a two-class ROC at this sample size yields standard errors of approximately 0.007--0.010 AUROC, corresponding to 95\% CIs of approximately $\pm$0.014--0.020. Patient-level predictions for ResNet-50 were derived by max-pooling (maximum predicted probability across all slices within each study) and evaluated against patient-level ground-truth labels at a separately optimised threshold.
+\textbf{Statistical methods.} Classifier performance is reported as the area under the receiver operating characteristic curve (AUROC), computed using trapezoidal integration over all decision-threshold values. Classification thresholds were selected post-hoc using Youden's J statistic (argmax sensitivity + specificity $-$ 1) on each model's in-distribution test set. Bootstrap 95\% confidence intervals for ResNet-50 AUROC were derived from 1,000 stratified resamples of the slice-level test partition (stratification on the any-ICH label) and 1,000 study-level resamples for CQ500 evaluation; confidence limits are the 2.5th and 97.5th percentiles of the bootstrap distribution. Bootstrap CIs were not computed for classical ML baselines, which were evaluated on the full 113,734-slice test partition; applying the DeLong formula to a two-class ROC at this sample size yields standard errors of approximately 0.002--0.004 AUROC, corresponding to 95\% CIs of approximately $\pm$0.004--0.008. Patient-level predictions for ResNet-50 were derived by max-pooling (maximum predicted probability across all slices within each study) and evaluated against patient-level ground-truth labels at a separately optimised threshold.
 
 \subsection{Classical Baseline Results}
 \label{sec:5.7.2}
 
-Three classical ML classifiers were evaluated on the 5,000-slice RSNA test subset. Classification thresholds were selected using Youden's J statistic (argmax sensitivity + specificity $-$ 1) rather than the default of 0.5, because the approximately 15\% slice-level class prevalence renders fixed-threshold metrics uninformative under class imbalance. Table~\ref{tab:5.6} presents the results.
+Three classical ML classifiers were evaluated on the full RSNA test partition (113,734 slices from 2,843 patients). Classification thresholds were selected using Youden's J statistic (argmax sensitivity + specificity $-$ 1) rather than the default of 0.5, because the approximately 15\% slice-level class prevalence renders fixed-threshold metrics uninformative under class imbalance. Table~\ref{tab:5.6} presents the results.
 
 \begin{table}[htbp]
 \centering
-\caption{Classical ML baseline performance on RSNA 2019 test subset (5,000 slices, slice-level, any-ICH label). AUROC and confusion matrix entries at the Youden's J optimal threshold. Bootstrap 95\% CIs were not computed for classical baselines; estimated DeLong 95\% CIs are approximately $\pm$0.014--0.020 AUROC at this sample size (see Section~\ref{sec:5.7.1}).}
+\caption{Classical ML baseline performance on RSNA 2019 test partition (113,734 slices, slice-level, any-ICH label). AUROC and confusion matrix entries at the Youden's J optimal threshold. Bootstrap 95\% CIs were not computed for classical baselines; estimated DeLong 95\% CIs are approximately $\pm$0.005--0.008 AUROC at this sample size (see Section~\ref{sec:5.7.1}).}
 \label{tab:5.6}
 \small
 \begin{tabular}{lrrrrrrrr}
@@ -512,7 +512,7 @@ Patient-level & 0.9779 & 0.874 & 0.935 & 0.936 & 2,843 studies \\
 
 Patient-level AUROC (0.9779) exceeded slice-level AUROC (0.9729) by 0.005, consistent with max-pooling integrating positive evidence across all informative slices in a study. At the optimal patient-level threshold (0.874), 2,659 of 2,843 patients were correctly classified (93.5\% accuracy), with 75 false negatives (missed ICH; 6.5\% of ICH-positive patients) and 109 false positives (normal scans flagged; 6.4\% of ICH-negative patients).
 
-The substantially higher decision threshold at patient level (0.874 versus 0.477 at slice level) reflects the inflation of predicted probabilities by max-pooling: the highest-probability slice in an ICH-positive study typically shows clearly haemorrhagic features, pushing the patient-level score toward 1.0, while normal studies rarely have any single slice that exceeds this elevated threshold.
+The substantially higher decision threshold at patient level (0.874 versus 0.477 at slice level) reflects the inflation of predicted probabilities by max-pooling: the highest-probability slice in an ICH-positive study typically shows haemorrhagic features, pushing the patient-level score toward 1.0, while normal studies rarely have any single slice that exceeds this elevated threshold.
 
 \subsection{External Validation on CQ500}
 \label{sec:5.7.5}
@@ -715,12 +715,12 @@ The clinical implication of the multi-window approach extends beyond performance
 
 The ischaemic stroke detection pipeline was evaluated on the ISLES 2022 dataset \citep{hernandez2022isles}, a multi-centre MRI collection drawn from four clinical institutions. Of 400 total cases, 250 contained both DWI and ADC sequences required for the three-channel pseudo-RGB representation. Binary labels were derived from expert lesion segmentation masks: cases with total lesion volume exceeding 100 voxels were classified as ischaemic-positive. This yielded 208 ischaemic-positive and 42 normal cases---a class ratio of approximately 5:1.
 
-Central axial slices were extracted from each volume (8 slices per patient, centred on the volume midpoint) and resized to 224$\times$224 pixels using bilinear interpolation. Each slice was composed into a three-channel image: DWI trace (channel 1), ADC map (channel 2), and a derived DWI $-$ ADC difference channel (channel 3) that highlights restricted diffusion while suppressing T2 shine-through artefacts. Patient-level stratified splitting allocated 70\% to training (175 patients, 1400 slices), 15\% to validation (37 patients, 296 slices), and 15\% to testing (38 patients, 304 slices).
+Central axial slices were extracted from each volume (16 slices per patient, centred on the volume midpoint) and resized to 224$\times$224 pixels using bilinear interpolation. Each slice was composed into a three-channel image: DWI trace (channel 1), ADC map (channel 2), and a derived DWI $-$ ADC difference channel (channel 3) that highlights restricted diffusion while suppressing T2 shine-through artefacts. Patient-level stratified splitting allocated 70\% to training (175 patients, 2800 slices), 15\% to validation (37 patients, 592 slices), and 15\% to testing (38 patients, 608 slices).
 
 \subsection{Training Configuration}
 \label{sec:5.12.2}
 
-The \texttt{IschemicStrokeResNet50} model used ImageNet-pretrained weights with a single-output binary classification head. Training used BCEWithLogitsLoss with inverse-prevalence positive weight (0.20, reflecting the 83\% ischaemic prevalence), AdamW optimiser (learning rate $1\times10^{-4}$, weight decay $1\times10^{-4}$), and cosine annealing over 30 maximum epochs. Early stopping with patience 5 on validation AUROC terminated training at epoch 7, with the best checkpoint saved at epoch 2.
+The \texttt{IschemicStrokeResNet50} model used ImageNet V2-pretrained weights with a single-output binary classification head and dropout (0.3) before the classifier to combat overfitting. Training used BCEWithLogitsLoss with inverse-prevalence positive weight (0.20, reflecting the 83\% ischaemic prevalence), AdamW optimiser (learning rate $1\times10^{-4}$, weight decay $1\times10^{-4}$), cosine annealing over 30 maximum epochs, and gradient clipping (max norm 1.0). Early stopping with patience 5 on validation AUROC terminated training at epoch 9, with the best checkpoint saved at epoch 1.
 
 \subsection{Results}
 \label{sec:5.12.3}
@@ -729,35 +729,48 @@ Table~\ref{tab:5.13} summarises the ischaemic stroke detection results.
 
 \begin{table}[htbp]
 \centering
-\caption{Ischaemic stroke detection results on ISLES 2022. Bootstrap 95\% CIs from 1000 resamples.}
+\caption{Ischaemic stroke detection results on ISLES 2022. Bootstrap 95\% CIs from 1000 resamples. Patient-level aggregation via mean-pooling of slice-level predictions.}
 \label{tab:5.13}
 \begin{tabular}{lc}
 \toprule
 Metric & Value \\
 \midrule
 Patients (ischaemic / normal) & 250 (208 / 42) \\
-Test AUROC & 0.677 [0.603, 0.751] \\
-Sensitivity (at optimal threshold) & 0.371 \\
-Specificity (at optimal threshold) & 0.946 \\
-Optimal threshold (Youden's J) & 0.949 \\
-Best validation AUROC & 0.877 (epoch 2) \\
-Training epochs & 7 (early stopped) \\
+\textbf{Slice-level test AUROC} & \textbf{0.776 [0.736, 0.819]} \\
+Slice-level sensitivity & 0.633 \\
+Slice-level specificity & 0.839 \\
+Slice-level optimal threshold & 0.724 \\
+\textbf{Patient-level test AUROC} & \textbf{0.811 [0.632, 0.949]} \\
+Patient-level sensitivity & 0.710 \\
+Patient-level specificity & 0.857 \\
+Patient-level optimal threshold & 0.614 \\
+Best validation AUROC & 0.839 (epoch 1) \\
+Training epochs & 9 (early stopped) \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-The confusion matrix at the optimal operating point:
+Confusion matrices at the optimal operating points (Table~\ref{tab:5.14}):
 
 \begin{table}[htbp]
 \centering
-\caption{Confusion matrix for ischaemic stroke detection at optimal threshold.}
+\caption{Confusion matrices for ischaemic stroke detection at optimal thresholds.}
 \label{tab:5.14}
 \begin{tabular}{lcc}
 \toprule
+\multicolumn{3}{c}{\textbf{Slice-level (608 test slices)}} \\
+\midrule
  & Predicted Normal & Predicted Ischaemic \\
 \midrule
-\textbf{True Normal} & 53 & 3 \\
-\textbf{True Ischaemic} & 156 & 92 \\
+\textbf{True Normal} & 94 & 18 \\
+\textbf{True Ischaemic} & 182 & 314 \\
+\midrule
+\multicolumn{3}{c}{\textbf{Patient-level (38 test patients)}} \\
+\midrule
+ & Predicted Normal & Predicted Ischaemic \\
+\midrule
+\textbf{True Normal} & 6 & 1 \\
+\textbf{True Ischaemic} & 9 & 22 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -765,16 +778,18 @@ The confusion matrix at the optimal operating point:
 \subsection{Analysis}
 \label{sec:5.12.4}
 
-The test AUROC of 0.677 [0.603, 0.751] represents moderate discriminative performance, substantially below the validation AUROC of 0.877. Several factors contribute to this gap:
+The slice-level test AUROC of 0.776 [0.736, 0.819] and patient-level AUROC of 0.811 [0.632, 0.949] represent a substantial improvement over the initial 8-slice-per-volume configuration (slice AUROC 0.677), demonstrating that denser spatial sampling (16 slices) provides better lesion coverage in MRI volumes. Patient-level aggregation via mean-pooling yielded a +3.5\% AUROC gain over slice-level evaluation, consistent with the pooling benefit observed in the CT-based ICH pipeline (Section~\ref{sec:5.7.4}).
+
+However, performance remains substantially below the validation AUROC of 0.839, and several constraints persist:
 
 \begin{enumerate}
-\item \textbf{Severe class imbalance}: With 83\% positive prevalence, the model learned a strong prior toward predicting ischaemic, as reflected in the high optimal threshold (0.949) needed to achieve meaningful specificity.
+\item \textbf{Severe class imbalance}: With 83\% positive prevalence, the model learned a strong prior toward predicting ischaemic stroke. The high slice-level optimal threshold (0.724) and patient-level threshold (0.614) reflect the need to counteract this bias.
 
-\item \textbf{Rapid overfitting}: Training loss dropped from 0.19 to 0.01 within three epochs, while validation loss increased from 0.15 to 0.34---a textbook overfitting trajectory. The small training set (175 patients, 1400 slices) provides insufficient diversity for the 23.5M-parameter ResNet-50 backbone.
+\item \textbf{Rapid overfitting}: Training loss dropped from 0.19 to 0.01 within three epochs, while validation loss increased from 0.16 to 0.99---a textbook overfitting trajectory. The small training set (175 patients, 2800 slices) provides insufficient diversity for the 23.5M-parameter ResNet-50 backbone, despite the addition of dropout (0.3) and gradient clipping.
 
-\item \textbf{Limited normal cases}: Only 42 patients (336 slices) represent the normal class. The model encounters few negative examples during training, limiting its ability to learn discriminative features for non-ischaemic tissue.
+\item \textbf{Limited normal cases}: Only 42 patients (672 slices at 16 slices/volume) represent the normal class. The model encounters few negative examples during training, limiting its ability to learn discriminative features for non-ischaemic tissue.
 
 \item \textbf{Multi-centre variability}: The four contributing institutions use different MRI scanners and acquisition protocols. With only $\sim$10 normal patients per institution on average, the model cannot reliably separate pathological signal from site-specific acquisition artefacts.
 \end{enumerate}
 
-Despite these limitations, the result establishes a baseline for ischaemic stroke detection on MRI that complements the CT-based ICH pipeline (Section~\ref{sec:5.7}). Future improvements could include aggressive data augmentation (random cropping, intensity perturbation), freezing early ResNet layers, or reducing model capacity to mitigate overfitting on this small dataset.
+Despite these limitations, the result establishes a baseline for ischaemic stroke detection on MRI that complements the CT-based ICH pipeline (Section~\ref{sec:5.7}). The 16-slice sampling configuration, combined with dropout regularisation and gradient clipping, provides a +9.9\% AUROC improvement over the 8-slice baseline, demonstrating the benefit of denser spatial sampling on this small dataset. Future improvements could include pre-training on larger MRI stroke datasets, aggressive data augmentation (random cropping, intensity perturbation), or architectural modifications tailored to the 5:1 class imbalance.
