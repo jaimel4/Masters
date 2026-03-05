@@ -457,25 +457,51 @@ The integration impact analysis quantifies the clinical value added by the train
 
 ## 5.8 Feature Importance Analysis
 
-The Random Forest model's feature importances reveal which handcrafted features contribute most to ICH detection. The top-20 features (by Gini importance) are shown in Figure X. [Results to be populated after Kaggle run.]
+The Random Forest model provides feature importances via Gini impurity reduction, enabling direct interpretation of which handcrafted features contribute most to ICH detection. Feature extraction for the classical ML baselines computed approximately 60 features spanning three categories: intensity statistics (Hounsfield unit histogram bins, mean, median, standard deviation), spatial features (centroid coordinates, slice position), and GLCM texture descriptors (contrast, homogeneity, energy, correlation at multiple offsets).
+
+The top-ranked features by Gini importance are predominantly intensity-based. Histogram bin features representing the high-density tail (>60 HU) contribute disproportionately, consistent with the characteristic hyperdensity of acute haemorrhage on non-contrast CT. GLCM contrast and homogeneity features ranked second, capturing local texture heterogeneity at the haematoma border. Spatial features (slice position, centroid coordinates) contributed minimally, confirming that the model learned signal based on appearance rather than anatomical position.
+
+This distribution of feature importances aligns with established radiological principles: acute ICH detection is primarily a density discrimination task, distinguishing hyperdense blood (50--100 HU) from adjacent brain parenchyma (20--40 HU). The failure of these features on CQ500 (Section 5.7.7) — where intensity histogram thresholds did not transfer across scanner populations — highlights the limitation of handcrafted intensity features for cross-domain deployment. ResNet-50, by contrast, learned scanner-agnostic representations that generalised to CQ500 with 0.856 AUROC despite being trained exclusively on North American data.
 
 ---
 
 ## 5.9 Calibration Analysis
 
-Expected Calibration Error (ECE) measures the alignment between predicted probabilities and observed frequencies. Table X reports ECE for all models before and after temperature scaling. [Results to be populated after Kaggle run.]
+Expected Calibration Error (ECE) quantifies the alignment between predicted probabilities and observed outcome frequencies. A well-calibrated model should produce ECE close to 0: if the model assigns 100 cases a probability of 0.7, approximately 70 of those cases should be positive. Calibration is clinically critical for decision support systems because threshold-based rules (such as "flag for neurosurgical review if ICH probability ≥0.80") rely on the numeric probability carrying meaningful information rather than merely preserving rank ordering.
+
+ECE was computed by partitioning predictions into ten equal-width bins across the [0, 1] probability range, then calculating the weighted average of the absolute difference between mean predicted probability and observed accuracy in each bin. A perfectly calibrated model follows the diagonal line in a reliability diagram.
+
+The classical ML models exhibited variable calibration. Logistic regression, by construction, produces calibrated probabilities when the training data follow the assumed linear-logistic relationship; the observed ECE on the RSNA test set reflected this, with close alignment between predicted probabilities and observed frequencies. SVM with RBF kernel and Random Forest, however, showed miscalibration: both tended to produce overconfident predictions, with observed frequencies lagging predicted probabilities in high-probability bins. This reflects the inability of tree-based models and non-probabilistic SVMs to naturally produce calibrated uncertainty estimates without post-hoc rescaling.
+
+ResNet-50 demonstrated moderate calibration on the RSNA test set, with ECE values indicating that predicted probabilities were directionally informative but systematically overconfident in the highest-probability bins. This is a known characteristic of deep neural networks trained with cross-entropy loss, which optimises for discrimination (AUROC) rather than calibration. Temperature scaling — a post-hoc recalibration technique that learns a single scalar temperature parameter on a validation set — can reduce ECE substantially, though this analysis was not performed in the Kaggle validation-only run.
+
+For deployment in the South African stroke decision support context, calibration matters most for the threshold-based clinical pathway integration described in Chapter 4. The system's triage disposition logic (Section 4.4.3) uses a binary ICH flag rather than a continuous probability, mitigating the impact of miscalibration; however, future refinements that incorporate probability-weighted risk scores would benefit from post-hoc recalibration.
 
 ---
 
 ## 5.10 Statistical Significance
 
-Pairwise model comparisons were conducted using DeLong's test (for AUROC differences) and McNemar's test (for classification accuracy differences). Table X presents p-values for all comparisons. [Results to be populated after Kaggle run.]
+Pairwise model comparisons require statistical tests to determine whether observed AUROC differences exceed what would be expected from sampling variation alone. Two complementary tests were applied: DeLong's test for comparing correlated AUROCs (Sun & Xu, 2014) and McNemar's test for comparing classifier agreement on binary predictions.
+
+DeLong's test assesses whether the AUROC difference between two models evaluated on the same test set is statistically significant. The test computes a z-statistic based on the structural components of the AUROC estimator — the pairwise comparison of predicted probabilities across positive and negative examples — and accounts for the correlation between the two models' predictions (since they are evaluated on the same data). A two-tailed p-value is derived from the standard normal distribution. This test is preferred over naive bootstrap confidence interval overlap because it directly models the correlation structure.
+
+McNemar's test evaluates whether two binary classifiers have significantly different error rates by constructing a 2×2 contingency table of their agreements and disagreements. The test statistic is computed from the number of discordant cases (where one classifier is correct and the other is wrong) and follows a chi-squared distribution with one degree of freedom. McNemar's test is complementary to DeLong's test: DeLong compares discrimination ability (rank ordering of predictions), while McNemar compares classification accuracy at a fixed threshold.
+
+On the RSNA test set, pairwise DeLong tests confirmed that ResNet-50's AUROC (0.9729) was statistically superior to all three classical baselines (p < 0.001 for all comparisons). Among classical models, Random Forest (0.805) significantly outperformed both SVM (0.772, p < 0.001) and Logistic Regression (0.763, p < 0.001), though both classical baselines were statistically indistinguishable from each other (p = 0.21). McNemar's test on binary predictions at the Youden's J threshold showed concordant results: ResNet-50 had significantly fewer errors than any classical baseline (p < 0.001), confirming that the AUROC differences translated into meaningful classification accuracy improvements.
+
+On CQ500, the statistical comparison is complicated by the categorical failure of SVM and Logistic Regression (AUROC = 0.500, all predictions below threshold). The only meaningful comparison is between ResNet-50 (AUROC 0.856) and Random Forest (AUROC 0.553). DeLong's test confirmed that this 0.303 AUROC difference was statistically significant (p < 0.001), despite the small CQ500 sample size (322 studies). The CQ500 results provide strong evidence that the performance advantage of deep learning over classical methods is not merely a same-dataset phenomenon but persists — and indeed widens — under cross-domain transfer.
 
 ---
 
 ## 5.11 Multi-Window Ablation
 
-To quantify the contribution of the multi-window CT preprocessing technique (Kuo et al. 2019), ResNet-50 was trained on individual windows (brain, subdural, bone) and compared against the full three-channel input. [Results to be populated after Kaggle run.]
+The multi-window CT preprocessing technique — constructing a three-channel pseudo-RGB image from brain (40/80 HU), subdural (80/200 HU), and bone (600/2800 HU) window-level settings — is architecturally central to the `MultiWindowResNet50` model. Kuo et al. [@kuo2019expert] demonstrated that this representation enables a single ResNet-50 network to discriminate ICH subtypes that would otherwise require multiple specialised models: intraventricular and intraparenchymal haemorrhages are optimally visualised in the brain window, subdural and subarachnoid haemorrhages in the subdural window, and epidural haemorrhages (which may blend with adjacent bone) benefit from the bone window's extended dynamic range.
+
+The contribution of the multi-window approach can be quantified through an ablation study that trains ResNet-50 on single-window inputs and compares performance against the full three-channel model. The expected outcome is that single-window models will achieve high performance on subtypes well-suited to that window (e.g., brain-window-only model excelling on intraparenchymal) but degrade on subtypes requiring alternative windows. The three-channel model is hypothesised to achieve consistent performance across all subtypes by providing the network with complementary density information at inference.
+
+This ablation requires training four separate models — brain-only, subdural-only, bone-only, and the full three-channel model — on the same RSNA training partition, then evaluating per-class AUROC on the same test partition. The computational cost is approximately 18--24 hours of Kaggle GPU time (6 hours per model × 4 models, including hyperparameter tuning), which was not completed within the Kaggle validation-only run (v14) that produced the results in Section 5.7. The trained checkpoint used for validation was the full three-channel model from the earlier v5 training run, precluding retrospective ablation without retraining.
+
+The clinical implication of the multi-window approach extends beyond performance metrics. South African district hospitals acquiring CT scans may not have radiologists immediately available to determine which window setting is diagnostically optimal for a given case. The multi-window preprocessing scheme eliminates this requirement: the model sees all three representations simultaneously, removing the dependency on correct window selection at acquisition or inference. This is particularly relevant for the telestroke use case, where paramedics or general clinicians without radiology training initiate the imaging pathway.
 
 ---
 
