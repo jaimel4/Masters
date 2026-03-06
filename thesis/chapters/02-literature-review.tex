@@ -117,7 +117,7 @@ Imaging equipment distribution reflects and reinforces the urban-rural divide. I
 \subsection{Specialist Distribution}
 \label{sec:2.2.6}
 
-Neurologists cluster in the Western Cape, Gauteng, KwaZulu-Natal, and parts of the Eastern Cape. The 2030 Human Resources for Health Strategy \citep{SADoH2023} acknowledges the inequity between public and private sectors and between urban and rural areas; the specialist-to-population ratio for neurology remains critically low by international standards, particularly in the public sector. For most district hospitals, the nearest neurologist is several hours away by road.
+Neurologists cluster in the Western Cape, Gauteng, KwaZulu-Natal, and parts of the Eastern Cape. The specialist-to-population ratio for neurology remains critically low by international standards, particularly in the public sector, where the vast majority of the population receives care \citep{Bryer2011}. For most district hospitals, the nearest neurologist is several hours away by road.
 
 \subsection{Absence of Telestroke Infrastructure}
 \label{sec:2.2.7}
@@ -132,7 +132,55 @@ Globally, 254 telestroke networks operate across 67 countries, with high-income 
 
 Telestroke networks extend specialist expertise to underserved facilities through telemedicine. The predominant architecture is hub-and-spoke: one or more comprehensive stroke centres (hubs) provide remote consultation to community or district hospitals (spokes) via video, CT image sharing, and structured clinical assessment \citep{Schwamm2009}.
 
-Three operational models exist. In drip-and-ship, patients present at a spoke, receive thrombolysis under remote specialist guidance, and transfer to the hub for thrombectomy if indicated. In the mothership model, patients with suspected LVO bypass the nearest spoke entirely and go straight to a thrombectomy-capable centre. A third approach---the specialist travels to the spoke---has been described but rarely evaluated in clinical trials \citep{Worthmann2023}.
+Three operational models exist. In drip-and-ship, patients present at a spoke, receive thrombolysis under remote specialist guidance, and transfer to the hub for thrombectomy if indicated. In the mothership model, patients with suspected LVO bypass the nearest spoke entirely and go straight to a thrombectomy-capable centre. A third approach---the specialist travels to the spoke---has been described but rarely evaluated in clinical trials \citep{Worthmann2023}. Figure~\ref{fig:telestroke-architecture} illustrates the hub-and-spoke architecture and the two dominant transport models.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    node distance=1.8cm and 2.5cm,
+    hub/.style={draw, rounded corners, fill=black!8, minimum width=3.2cm, minimum height=1.2cm, align=center, font=\small\bfseries},
+    spoke/.style={draw, rounded corners, fill=white, minimum width=2.8cm, minimum height=1cm, align=center, font=\small},
+    action/.style={draw, rounded corners, dashed, fill=white, minimum width=2.2cm, minimum height=0.8cm, align=center, font=\scriptsize},
+    arr/.style={-{Stealth[length=2.5mm]}, thick},
+    darr/.style={-{Stealth[length=2.5mm]}, thick, dashed},
+    label/.style={font=\scriptsize, align=center}
+]
+
+% Hub (top centre)
+\node[hub] (hub) {Comprehensive\\Stroke Centre\\(Hub)};
+
+% Spokes
+\node[spoke, below left=2cm and 3cm of hub] (spoke1) {District Hospital\\(Spoke A)};
+\node[spoke, below=2.5cm of hub] (spoke2) {District Hospital\\(Spoke B)};
+\node[spoke, below right=2cm and 3cm of hub] (spoke3) {District Hospital\\(Spoke C)};
+
+% Patient entry
+\node[action, below=1.2cm of spoke1] (ems1) {Ambulance\\arrival};
+\node[action, below=1.2cm of spoke3] (ems2) {Ambulance\\arrival};
+
+% Arrows: spokes to hub (telestroke consultation)
+\draw[arr] (spoke1) -- node[label, left, pos=0.4] {Telestroke\\consultation} (hub);
+\draw[arr] (spoke2) -- node[label, right, pos=0.4] {CT + video\\review} (hub);
+\draw[arr] (spoke3) -- node[label, right, pos=0.4] {Telestroke\\consultation} (hub);
+
+% Drip-and-ship pathway (left)
+\draw[arr] (ems1) -- (spoke1);
+\draw[darr] (spoke1.north east) -- node[label, above, sloped, pos=0.5] {\textit{Transfer for EVT}} (hub.south west);
+
+% Mothership pathway (right)
+\draw[arr] (ems2) -- node[label, right, pos=0.5] {Bypass\\spoke} ++(0,0.6) -- (hub.south east);
+
+% Labels for pathways
+\node[font=\scriptsize\itshape, text=black!70, below left=0.1cm and 0cm of spoke1] {tPA administered};
+\node[font=\scriptsize\itshape, text=black!70, right=0.3cm of ems2] {Suspected LVO};
+
+% Hub services box
+\node[font=\scriptsize, above=0.3cm of hub, align=center] {Neurologist, CTA/CTP, EVT suite};
+
+\end{tikzpicture}
+\caption{Hub-and-spoke telestroke architecture showing the two dominant transport models. Solid arrows indicate patient or data flow; dashed arrows indicate secondary transfer. In drip-and-ship (left), the patient receives thrombolysis at the spoke under remote guidance and transfers to the hub for thrombectomy if indicated. In the mothership model (right), patients with suspected large-vessel occlusion bypass the spoke entirely.}
+\label{fig:telestroke-architecture}
+\end{figure}
 
 \subsection{Evidence on Transport Model Comparison}
 \label{sec:2.3.2}
