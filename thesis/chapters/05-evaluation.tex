@@ -226,7 +226,7 @@ Score & RACE Urgency & RACE LVO Prob & LAMS Urgency & LAMS LVO Prob \\
 \end{tabular}
 \end{table}
 
-The step-function behaviour of both scales reflects the probability curve mapping encoded in the clinical configuration, derived from Pérez de la Ossa et al.\ (2014) for RACE and Nazliel et al.\ (2008) for LAMS. Discrete probability bands are used rather than a continuous function because prehospital LVO probability estimation does not support that level of precision, and discrete bands communicate uncertainty more accurately to the clinician.
+The step-function behaviour of both scales reflects the probability curve mapping encoded in the clinical configuration, derived from P\'erez de la Ossa et al.\ (2014) for RACE and Nazliel et al.\ (2008) for LAMS. Discrete probability bands are used rather than a continuous function because prehospital LVO probability estimation does not support that level of precision, and discrete bands communicate uncertainty more accurately to the clinician.
 
 Figure~\ref{fig:5.3} shows the time-dependent recommendation transitions. Figure~\ref{fig:5.4} shows the LVO probability sweep. Figure~\ref{fig:5.5} shows the transfer time benefit decay curve.
 
@@ -308,9 +308,9 @@ The 10 false-positive cases fell into four clinical patterns:
 
 The 4 false-negative cases all involved patients with RACE scores of 2--4, below the LVO suspicion cutoff of 5. In each case, subsequent imaging confirmed LVO with the engine recommending \texttt{evt\_only}. These cases represent the most clinically concerning error pattern: patients with mild-to-moderate prehospital deficits who harbour large-vessel occlusions that would benefit from thrombectomy but may be routed to a non-EVT-capable facility.
 
-This finding is consistent with the known performance characteristics of prehospital stroke scales. Duvekot et al.\ (2023) showed that scales have reduced sensitivity for mild-to-intermediate deficits. The RACE score's original validation by Pérez de la Ossa et al.\ (2014) reported sensitivity 0.85 and specificity 0.68 at the cutoff of 5 or above---both higher than the values observed here (sensitivity 0.75, specificity 0.47). Two factors account for this discrepancy.
+This finding is consistent with the known performance characteristics of prehospital stroke scales. Duvekot et al.\ (2023) showed that scales have reduced sensitivity for mild-to-intermediate deficits. The RACE score's original validation by P\'erez de la Ossa et al.\ (2014) reported sensitivity 0.85 and specificity 0.68 at the cutoff of 5 or above---both higher than the values observed here (sensitivity 0.75, specificity 0.47). Two factors account for this discrepancy.
 
-First, the synthetic case set was constructed to include challenging scenarios (borderline RACE scores with confirmed LVO, high RACE with stroke mimics) that may not be proportionally represented in clinical validation cohorts. Second, the reference standards differ: Pérez de la Ossa et al.\ (2014) used CT angiography confirmation of LVO, while this evaluation uses the decision engine's EVT recommendation, which incorporates additional criteria (ASPECTS, time window, contraindications) beyond LVO presence alone. A patient with confirmed LVO but ASPECTS below 6 or presentation beyond 24 hours would be classified differently under the two standards.
+First, the synthetic case set was constructed to include challenging scenarios (borderline RACE scores with confirmed LVO, high RACE with stroke mimics) that may not be proportionally represented in clinical validation cohorts. Second, the reference standards differ: P\'erez de la Ossa et al.\ (2014) used CT angiography confirmation of LVO, while this evaluation uses the decision engine's EVT recommendation, which incorporates additional criteria (ASPECTS, time window, contraindications) beyond LVO presence alone. A patient with confirmed LVO but ASPECTS below 6 or presentation beyond 24 hours would be classified differently under the two standards.
 
 \subsection{Clinical Acceptability}
 \label{sec:5.4.5}
