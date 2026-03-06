@@ -313,8 +313,8 @@ Table~\ref{tab:database-tables} summarises the core database tables.
 \toprule
 Table & Key Fields & Relationships & Purpose \\
 \midrule
-\texttt{cases} & id (UUID), nihss, sbp, lvo_probability, onset_time & One-to-many $\rightarrow$ decisions & Store complete stroke case input \\
-\texttt{decisions} & id (UUID), recommendation, confidence, engine_version & Many-to-one $\rightarrow$ cases & Store engine output and audit trail \\
+\texttt{cases} & id (UUID), nihss, sbp, lvo\_probability, onset\_time & One-to-many $\rightarrow$ decisions & Store complete stroke case input \\
+\texttt{decisions} & id (UUID), recommendation, confidence, engine\_version & Many-to-one $\rightarrow$ cases & Store engine output and audit trail \\
 \texttt{telestroke\_sessions} & id (UUID), status, engine\_recommendation, specialist\_recommendation, override\_rationale & References case & Store consultation lifecycle \\
 \texttt{triage\_cases} & id (UUID), race (JSON), lams (JSON), fast (JSON), urgency & One-to-one $\rightarrow$ triage\_results & Store prehospital triage input \\
 \texttt{triage\_results} & id (UUID), lvo\_probability, urgency, destination, confidence & One-to-one $\rightarrow$ triage\_cases & Store triage evaluation output \\
