@@ -95,15 +95,29 @@ def create_app() -> FastAPI:
     app.add_middleware(AuditMiddleware)
 
     # Include API routers
-    from stroke_engine.api.routes import cases, decisions, health, ml, report, telestroke, triage
+    from stroke_engine.api.routes import cases, decisions, health, telestroke, triage
 
     app.include_router(health.router, tags=["Health"])
     app.include_router(cases.router, prefix="/api/v1/cases", tags=["Cases"])
     app.include_router(decisions.router, prefix="/api/v1/decisions", tags=["Decisions"])
     app.include_router(triage.router, prefix="/api/v1/triage", tags=["Triage"])
     app.include_router(telestroke.router, prefix="/api/v1/telestroke", tags=["Telestroke"])
-    app.include_router(ml.router, prefix="/api/v1", tags=["ML"])
-    app.include_router(report.router, prefix="/api/v1", tags=["Report"])
+
+    # ML routes — only available when numpy/torch are installed
+    try:
+        from stroke_engine.api.routes import ml
+
+        app.include_router(ml.router, prefix="/api/v1", tags=["ML"])
+    except ImportError:
+        logger.warning("ML routes disabled — numpy/torch not installed")
+
+    # Report routes — only available when reportlab is installed
+    try:
+        from stroke_engine.api.routes import report
+
+        app.include_router(report.router, prefix="/api/v1", tags=["Report"])
+    except ImportError:
+        logger.warning("Report routes disabled — reportlab not installed")
 
     # Include Web UI router
     from stroke_engine.ui.routes import router as ui_router
