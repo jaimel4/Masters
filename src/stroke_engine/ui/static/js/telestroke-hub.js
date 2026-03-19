@@ -83,6 +83,125 @@ class TelestrokeHub {
   }
 
   /**
+   * Connect to the global hub feed for system-wide session notifications.
+   * This WebSocket broadcasts new sessions, urgent updates, etc. to all hub users.
+   */
+  connectToHubFeed() {
+    const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const url = `${protocol}//${location.host}/api/v1/telestroke/sessions/hub-feed/ws`;
+
+    console.log('[Hub] Connecting to hub feed:', url);
+    this.hubFeed = new WebSocket(url);
+
+    this.hubFeed.onopen = () => {
+      console.log('[Hub] Hub feed connected');
+      this.startHubFeedHeartbeat();
+    };
+
+    this.hubFeed.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data);
+        if (data.type === 'pong') return;
+
+        console.log('[Hub] Hub feed message:', data.type, data);
+        this.handleHubFeedEvent(data);
+      } catch (error) {
+        console.error('[Hub] Failed to parse hub feed message:', error);
+      }
+    };
+
+    this.hubFeed.onerror = (error) => {
+      console.error('[Hub] Hub feed error:', error);
+    };
+
+    this.hubFeed.onclose = () => {
+      console.log('[Hub] Hub feed closed, reconnecting in 5s...');
+      setTimeout(() => this.connectToHubFeed(), 5000);
+    };
+  }
+
+  /**
+   * Start heartbeat for hub feed connection.
+   */
+  startHubFeedHeartbeat() {
+    setInterval(() => {
+      if (this.hubFeed && this.hubFeed.readyState === WebSocket.OPEN) {
+        this.hubFeed.send(JSON.stringify({ type: 'ping' }));
+      }
+    }, 30000);
+  }
+
+  /**
+   * Handle events from the hub feed.
+   * @param {Object} data - Event data from WebSocket
+   */
+  handleHubFeedEvent(data) {
+    switch (data.type) {
+      case 'new_session':
+        this.handleNewSessionFromFeed(data);
+        break;
+      case 'urgent_update':
+        this.handleUrgentUpdateFromFeed(data);
+        break;
+      default:
+        console.log('[Hub] Unknown hub feed event:', data.type);
+    }
+  }
+
+  /**
+   * Handle new session event from hub feed.
+   * @param {Object} data - Session data
+   */
+  handleNewSessionFromFeed(data) {
+    const { session_id, facility_name, facility_tier, ct_available } = data;
+
+    // Determine urgency based on facility tier and CT status
+    let urgency = 'medium';
+    if (facility_tier === 'district' && !ct_available) {
+      urgency = 'high'; // District hospital without CT is urgent
+    }
+
+    // Show notification
+    if (this.notifier) {
+      this.notifier.notify({
+        type: 'new_session',
+        sessionId: session_id,
+        facilityName: facility_name,
+        urgency: urgency,
+      });
+    }
+
+    // Dispatch custom event for UI update
+    window.dispatchEvent(new CustomEvent('hub:session_added', {
+      detail: {
+        sessionId: session_id,
+        facilityName: facility_name,
+        urgency: urgency,
+        facilityTier: facility_tier,
+        ctAvailable: ct_available,
+      }
+    }));
+  }
+
+  /**
+   * Handle urgent update from hub feed.
+   * @param {Object} data - Update data
+   */
+  handleUrgentUpdateFromFeed(data) {
+    const { session_id, facility_name, message } = data;
+
+    if (this.notifier) {
+      this.notifier.notify({
+        type: 'urgent_update',
+        sessionId: session_id,
+        facilityName: facility_name,
+        urgency: 'high',
+        message: message,
+      });
+    }
+  }
+
+  /**
    * Connect to a specific session's WebSocket for real-time updates.
    * @param {string} sessionId - UUID of the session
    * @param {Object} callbacks - Event callbacks
