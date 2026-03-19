@@ -145,3 +145,4 @@ experiments/notebooks/isles-push/
 
 # Ruff cache
 .ruff_cache/
+.vercel

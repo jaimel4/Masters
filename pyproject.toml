@@ -36,6 +36,7 @@ dependencies = [
     # Database
     "sqlalchemy>=2.0.0",
     "alembic>=1.13.0",
+    "psycopg2-binary>=2.9.9",
 
     # Data processing
     "numpy>=1.26.0",
@@ -48,6 +49,9 @@ dependencies = [
     # PDF generation
     "reportlab>=4.0.0",
     "weasyprint>=60.0",
+
+    # Authentication
+    "PyJWT[crypto]>=2.8.0",
 
     # Utilities
     "httpx>=0.26.0",

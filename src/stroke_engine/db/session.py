@@ -18,19 +18,24 @@ settings = get_settings()
 
 
 def get_database_url() -> str:
-    """Get the database URL, creating directory if needed."""
-    db_path = Path(settings.database_url.replace("sqlite:///", ""))
+    """Get the database URL, creating directory if needed for SQLite."""
+    url = settings.database_url
+    if url.startswith("sqlite"):
+        db_path = Path(url.replace("sqlite:///", ""))
+        # Create directory if it doesn't exist
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+    return url
 
-    # Create directory if it doesn't exist
-    db_path.parent.mkdir(parents=True, exist_ok=True)
 
-    return settings.database_url
-
+# Configure engine based on database type
+connect_args = {}
+if settings.database_url.startswith("sqlite"):
+    connect_args["check_same_thread"] = False  # Needed for SQLite with FastAPI
 
 # Create engine
 engine = create_engine(
     get_database_url(),
-    connect_args={"check_same_thread": False},  # Needed for SQLite with FastAPI
+    connect_args=connect_args,
     echo=settings.debug,  # Log SQL in debug mode
 )
 

@@ -1,5 +1,10 @@
 """Pytest configuration and fixtures."""
 
+import os
+
+# Force SQLite for tests, regardless of .env file
+os.environ["DATABASE_URL"] = "sqlite:///./test_stroke_engine.db"
+
 from datetime import datetime, timedelta
 
 import pytest

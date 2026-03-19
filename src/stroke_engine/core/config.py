@@ -37,6 +37,12 @@ class Settings(BaseSettings):
     # Database
     database_url: str = "sqlite:///./stroke_engine.db"
 
+    # Supabase
+    supabase_url: str | None = None
+    supabase_anon_key: str | None = None
+    supabase_service_role_key: str | None = None
+    supabase_jwt_secret: str | None = None
+
     # Paths
     data_dir: Path = Field(default=Path("data"))
     models_dir: Path = Field(default=Path("models"))

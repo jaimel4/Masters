@@ -9,11 +9,16 @@ Roles:
 
 from __future__ import annotations
 
-from fastapi import Header, HTTPException
+from fastapi import Depends, Header, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from stroke_engine.auth.supabase import CurrentUser, SupabaseAuth
 from stroke_engine.core.config import get_settings
 
 VALID_ROLES = {"paramedic", "clinician", "specialist"}
+
+# Optional bearer scheme (auto_error=False so it doesn't fail when no token)
+bearer_scheme = HTTPBearer(auto_error=False)
 
 # Role → allowed route prefixes
 ROLE_PERMISSIONS: dict[str, set[str]] = {
@@ -93,3 +98,50 @@ def require_role(*allowed_roles: str):
         return role
 
     return _check
+
+
+def get_current_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    x_api_key: str | None = Header(default=None, alias="X-API-Key"),
+    x_user_role: str | None = Header(default=None, alias="X-User-Role"),
+) -> CurrentUser | str:
+    """Get the current authenticated user.
+
+    When Supabase is configured: verifies JWT Bearer token.
+    When Supabase is NOT configured: falls back to API key + role header.
+
+    Returns:
+        CurrentUser: When JWT auth is used (Supabase configured)
+        str: Role name when API key auth is used (backwards compat)
+
+    Raises:
+        HTTPException: If authentication fails
+    """
+    settings = get_settings()
+
+    # If Supabase is configured and we have a Bearer token, use JWT auth
+    if settings.supabase_url and credentials:
+        auth = SupabaseAuth(
+            jwt_secret=settings.supabase_jwt_secret or settings.secret_key,
+            supabase_url=settings.supabase_url,
+        )
+        return auth.verify_token(credentials.credentials)
+
+    # Fallback: API key auth (existing behaviour for backwards compat)
+    if settings.api_key_enabled:
+        expected = settings.api_key or settings.secret_key
+        if not expected or x_api_key != expected:
+            raise HTTPException(
+                status_code=401,
+                detail="Invalid or missing API key",
+                headers={"WWW-Authenticate": "ApiKey"},
+            )
+
+    # Return role string for backwards compat
+    role = (x_user_role or "clinician").lower()
+    if role not in VALID_ROLES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid role '{role}'. Must be one of: {', '.join(sorted(VALID_ROLES))}",
+        )
+    return role

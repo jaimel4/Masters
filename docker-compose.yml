@@ -1,0 +1,33 @@
+services:
+  db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: stroke_engine
+      POSTGRES_PASSWORD: localdev
+      POSTGRES_DB: stroke_engine
+    ports:
+      - "5433:5432"  # Use 5433 to avoid conflicts
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stroke_engine"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql://stroke_engine:localdev@db:5432/stroke_engine
+      DEBUG: "true"
+      LOG_FORMAT: console
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./src:/app/src  # Enable hot-reload for development
+
+volumes:
+  pgdata:
