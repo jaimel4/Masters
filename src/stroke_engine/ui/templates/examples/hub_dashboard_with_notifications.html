@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hub Dashboard - Telestroke Decision Support</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100">
+  <div class="container mx-auto px-4 py-8 max-w-6xl">
+    <!-- Header -->
+    <div class="bg-white rounded-lg shadow p-6 mb-6">
+      <div class="flex items-center justify-between">
+        <div>
+          <h1 class="text-3xl font-bold text-gray-900">Hub Specialist Dashboard</h1>
+          <p class="text-gray-600 mt-1">Real-time telestroke consultations</p>
+        </div>
+        <div class="flex items-center space-x-4">
+          <!-- Notification settings -->
+          <button id="toggle-notifications" class="text-blue-600 hover:text-blue-800">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path>
+            </svg>
+          </button>
+          <button id="toggle-sound" class="text-blue-600 hover:text-blue-800">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Notification banner container -->
+    <div id="notification-banner"></div>
+
+    <!-- Active sessions -->
+    <div class="bg-white rounded-lg shadow p-6 mb-6">
+      <h2 class="text-xl font-semibold text-gray-900 mb-4">Active Sessions</h2>
+      <div id="active-sessions" class="space-y-4">
+        <p class="text-gray-500">No active sessions</p>
+      </div>
+    </div>
+
+    <!-- Pending sessions -->
+    <div class="bg-white rounded-lg shadow p-6">
+      <h2 class="text-xl font-semibold text-gray-900 mb-4">Pending Consultations</h2>
+      <div id="pending-sessions" class="space-y-4">
+        <p class="text-gray-500">No pending sessions</p>
+      </div>
+    </div>
+
+    <!-- Test buttons (for demo purposes) -->
+    <div class="mt-6 bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+      <h3 class="text-sm font-semibold text-yellow-800 mb-3">Demo Controls</h3>
+      <div class="flex flex-wrap gap-2">
+        <button onclick="testNewSession()" class="bg-blue-600 text-white px-3 py-1 rounded text-sm">
+          Test New Session
+        </button>
+        <button onclick="testUrgentSession()" class="bg-red-600 text-white px-3 py-1 rounded text-sm">
+          Test Urgent Session
+        </button>
+        <button onclick="testCTUploaded()" class="bg-green-600 text-white px-3 py-1 rounded text-sm">
+          Test CT Uploaded
+        </button>
+        <button onclick="testEngineComplete()" class="bg-purple-600 text-white px-3 py-1 rounded text-sm">
+          Test Engine Complete
+        </button>
+        <button onclick="testPatientDeteriorating()" class="bg-red-700 text-white px-3 py-1 rounded text-sm">
+          Test Deteriorating
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Load required scripts -->
+  <script src="/static/js/realtime.js"></script>
+  <script src="/static/js/notifications.js"></script>
+  <script src="/static/js/telestroke-hub.js"></script>
+
+  <script>
+    // Initialize hub dashboard
+    let hub;
+    let notificationsEnabled = true;
+    let soundEnabled = true;
+
+    async function initializeDashboard() {
+      console.log('Initializing hub dashboard...');
+
+      // Create hub instance
+      hub = new TelestrokeHub({
+        notificationsEnabled: true,
+        soundEnabled: true,
+        baseUrl: '/telestroke/sessions'
+      });
+
+      // Initialize (requests notification permission)
+      await hub.initialize();
+
+      // Listen for UI update events
+      window.addEventListener('hub:session_added', (event) => {
+        const { sessionId, facilityName, urgency, patientAge, nihss } = event.detail;
+        addSessionToUI(sessionId, facilityName, urgency, patientAge, nihss);
+      });
+
+      window.addEventListener('hub:clinical_updated', (event) => {
+        const { sessionId, data } = event.detail;
+        updateSessionUI(sessionId, 'clinical_updated', data);
+      });
+
+      window.addEventListener('hub:engine_result', (event) => {
+        const { sessionId, data } = event.detail;
+        updateSessionUI(sessionId, 'engine_result', data);
+      });
+
+      window.addEventListener('hub:decision_made', (event) => {
+        const { sessionId, data } = event.detail;
+        updateSessionUI(sessionId, 'decision_made', data);
+      });
+
+      window.addEventListener('hub:session_completed', (event) => {
+        const { sessionId } = event.detail;
+        removeSessionFromUI(sessionId);
+      });
+
+      console.log('Dashboard initialized');
+    }
+
+    // Add session to UI
+    function addSessionToUI(sessionId, facilityName, urgency, patientAge, nihss) {
+      const container = document.getElementById('pending-sessions');
+      if (container.querySelector('p')) {
+        container.innerHTML = '';
+      }
+
+      const urgencyColor = urgency === 'high' ? 'red' : urgency === 'medium' ? 'yellow' : 'green';
+      const sessionCard = document.createElement('div');
+      sessionCard.id = `session-${sessionId}`;
+      sessionCard.className = `border-l-4 border-${urgencyColor}-500 bg-gray-50 p-4 rounded`;
+      sessionCard.innerHTML = `
+        <div class="flex items-center justify-between">
+          <div>
+            <h4 class="font-semibold text-gray-900">${facilityName}</h4>
+            <p class="text-sm text-gray-600">
+              ${patientAge ? `Patient: ${patientAge}yo` : 'Age unknown'}
+              ${nihss ? ` • NIHSS: ${nihss}` : ''}
+            </p>
+            <p class="text-xs text-gray-500 mt-1">Session ID: ${sessionId.substring(0, 8)}...</p>
+          </div>
+          <div class="flex space-x-2">
+            <span class="px-2 py-1 text-xs font-medium rounded bg-${urgencyColor}-100 text-${urgencyColor}-800">
+              ${urgency.toUpperCase()}
+            </span>
+            <button onclick="connectToSession('${sessionId}')" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded text-sm">
+              Join Session
+            </button>
+          </div>
+        </div>
+      `;
+      container.appendChild(sessionCard);
+    }
+
+    // Update session UI
+    function updateSessionUI(sessionId, eventType, data) {
+      const sessionCard = document.getElementById(`session-${sessionId}`);
+      if (!sessionCard) return;
+
+      // Add update indicator
+      const indicator = document.createElement('span');
+      indicator.className = 'inline-block px-2 py-1 text-xs bg-blue-100 text-blue-800 rounded ml-2';
+      indicator.textContent = eventType.replace('_', ' ').toUpperCase();
+      sessionCard.querySelector('div > div:first-child').appendChild(indicator);
+
+      // Remove indicator after 3 seconds
+      setTimeout(() => indicator.remove(), 3000);
+    }
+
+    // Remove session from UI
+    function removeSessionFromUI(sessionId) {
+      const sessionCard = document.getElementById(`session-${sessionId}`);
+      if (sessionCard) {
+        sessionCard.remove();
+      }
+
+      // Check if no sessions left
+      const container = document.getElementById('pending-sessions');
+      if (container.children.length === 0) {
+        container.innerHTML = '<p class="text-gray-500">No pending sessions</p>';
+      }
+    }
+
+    // Connect to a specific session
+    function connectToSession(sessionId) {
+      console.log('Connecting to session:', sessionId);
+      hub.connectToSession(sessionId, {
+        onClinicalUpdate: (data) => console.log('Clinical update:', data),
+        onEngineResult: (data) => console.log('Engine result:', data),
+        onDecisionMade: (data) => console.log('Decision made:', data),
+        onSessionCompleted: (data) => console.log('Session completed:', data)
+      });
+      // Navigate to session detail page
+      window.location.href = `/telestroke/sessions/${sessionId}`;
+    }
+
+    // Toggle notifications
+    document.getElementById('toggle-notifications').addEventListener('click', () => {
+      notificationsEnabled = !notificationsEnabled;
+      hub.setNotificationsEnabled(notificationsEnabled);
+      alert(`Notifications ${notificationsEnabled ? 'enabled' : 'disabled'}`);
+    });
+
+    // Toggle sound
+    document.getElementById('toggle-sound').addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      hub.setSoundEnabled(soundEnabled);
+      alert(`Sound alerts ${soundEnabled ? 'enabled' : 'disabled'}`);
+    });
+
+    // Demo test functions
+    function testNewSession() {
+      const sessionId = crypto.randomUUID();
+      window.dispatchEvent(new CustomEvent('telestroke:new_session', {
+        detail: {
+          sessionId,
+          facilityName: 'District Hospital A',
+          urgency: 'medium',
+          patientAge: 67,
+          nihss: 12
+        }
+      }));
+    }
+
+    function testUrgentSession() {
+      const sessionId = crypto.randomUUID();
+      window.dispatchEvent(new CustomEvent('telestroke:new_session', {
+        detail: {
+          sessionId,
+          facilityName: 'Rural Clinic B',
+          urgency: 'high',
+          patientAge: 54,
+          nihss: 18
+        }
+      }));
+    }
+
+    function testCTUploaded() {
+      hub.notifier.notify({
+        type: 'ct_uploaded',
+        sessionId: crypto.randomUUID(),
+        facilityName: 'District Hospital A',
+        urgency: 'medium'
+      });
+    }
+
+    function testEngineComplete() {
+      hub.notifier.notify({
+        type: 'engine_complete',
+        sessionId: crypto.randomUUID(),
+        facilityName: 'District Hospital A',
+        urgency: 'medium'
+      });
+    }
+
+    function testPatientDeteriorating() {
+      hub.notifier.notify({
+        type: 'patient_deteriorating',
+        sessionId: crypto.randomUUID(),
+        facilityName: 'Rural Clinic B',
+        urgency: 'high',
+        nihss: 22
+      });
+    }
+
+    // Initialize on page load
+    initializeDashboard();
+  </script>
+</body>
+</html>

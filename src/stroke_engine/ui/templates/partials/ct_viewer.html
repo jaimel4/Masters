@@ -1,0 +1,254 @@
+<!-- CT Image Viewer Partial -->
+<div id="ct-viewer-section" class="mt-4 bg-white rounded-lg shadow p-4">
+    <h3 class="text-lg font-semibold mb-3 text-gray-800">CT Brain Images</h3>
+
+    <!-- Upload area (spoke only) -->
+    {% if user_role != 'specialist' %}
+    <div class="mb-4 border-2 border-dashed border-gray-300 rounded-lg p-4">
+        <form id="ct-upload-form" enctype="multipart/form-data">
+            <label for="ct-file" class="block text-sm font-medium text-gray-700 mb-2">
+                Upload CT Brain Image
+            </label>
+            <input
+                type="file"
+                id="ct-file"
+                name="file"
+                accept="image/*,.dcm"
+                class="block w-full text-sm text-gray-500
+                       file:mr-4 file:py-2 file:px-4
+                       file:rounded file:border-0
+                       file:text-sm file:font-semibold
+                       file:bg-blue-50 file:text-blue-700
+                       hover:file:bg-blue-100
+                       cursor-pointer"
+                required
+            />
+            <button
+                type="submit"
+                id="upload-btn"
+                class="mt-3 bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700
+                       focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2
+                       disabled:bg-gray-400 disabled:cursor-not-allowed"
+            >
+                <span id="upload-btn-text">Upload CT Image</span>
+            </button>
+            <p id="upload-status" class="mt-2 text-sm text-gray-600"></p>
+        </form>
+    </div>
+    {% endif %}
+
+    <!-- Windowing presets -->
+    <div class="mb-3">
+        <label class="block text-sm font-medium text-gray-700 mb-2">
+            Windowing Presets:
+        </label>
+        <div class="flex flex-wrap gap-2">
+            <button
+                onclick="viewer.setPreset('brain')"
+                class="px-3 py-1 bg-gray-200 hover:bg-gray-300 rounded text-sm font-medium
+                       focus:outline-none focus:ring-2 focus:ring-blue-500"
+                title="Brain parenchyma (W: 80, L: 40)"
+            >
+                Brain
+            </button>
+            <button
+                onclick="viewer.setPreset('subdural')"
+                class="px-3 py-1 bg-gray-200 hover:bg-gray-300 rounded text-sm font-medium
+                       focus:outline-none focus:ring-2 focus:ring-blue-500"
+                title="Subdural collections (W: 200, L: 80)"
+            >
+                Subdural
+            </button>
+            <button
+                onclick="viewer.setPreset('bone')"
+                class="px-3 py-1 bg-gray-200 hover:bg-gray-300 rounded text-sm font-medium
+                       focus:outline-none focus:ring-2 focus:ring-blue-500"
+                title="Bone window (W: 2800, L: 600)"
+            >
+                Bone
+            </button>
+            <button
+                onclick="viewer.setPreset('stroke')"
+                class="px-3 py-1 bg-gray-200 hover:bg-gray-300 rounded text-sm font-medium
+                       focus:outline-none focus:ring-2 focus:ring-blue-500"
+                title="Stroke window (W: 40, L: 40)"
+            >
+                Stroke
+            </button>
+            <button
+                onclick="viewer.reset()"
+                class="px-3 py-1 bg-white border border-gray-300 hover:bg-gray-50 rounded text-sm font-medium
+                       focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+                Reset
+            </button>
+        </div>
+    </div>
+
+    <!-- Viewer viewport -->
+    <div
+        id="ct-viewport"
+        class="border-2 border-gray-300 rounded bg-black min-h-[400px] flex items-center justify-center"
+    >
+        <p class="text-gray-400" id="ct-placeholder">No CT images uploaded</p>
+    </div>
+
+    <!-- Image thumbnail list -->
+    <div id="ct-image-list" class="mt-3 flex gap-2 overflow-x-auto pb-2"></div>
+</div>
+
+<!-- CT Viewer JavaScript -->
+<script src="/static/js/dicom-viewer.js"></script>
+<script>
+    // Initialize CT viewer
+    let viewer = null;
+    let sessionId = null;
+
+    document.addEventListener('DOMContentLoaded', () => {
+        // Extract session ID from URL if on telestroke session page
+        const match = window.location.pathname.match(/\/telestroke\/session\/([a-f0-9-]+)/);
+        if (match) {
+            sessionId = match[1];
+            loadImages();
+        }
+
+        // Initialize viewer
+        viewer = new CTViewer('ct-viewport');
+
+        // Set up upload form handler
+        const uploadForm = document.getElementById('ct-upload-form');
+        if (uploadForm) {
+            uploadForm.addEventListener('submit', handleUpload);
+        }
+    });
+
+    /**
+     * Load all images for the current session.
+     */
+    async function loadImages() {
+        if (!sessionId) return;
+
+        try {
+            const response = await fetch(`/api/v1/imaging/${sessionId}`);
+            if (!response.ok) {
+                console.error('Failed to load images:', response.statusText);
+                return;
+            }
+
+            const images = await response.json();
+            displayImageList(images);
+
+            // Load first image if available
+            if (images.length > 0) {
+                loadImageIntoViewer(images[0].url);
+            }
+        } catch (error) {
+            console.error('Error loading images:', error);
+        }
+    }
+
+    /**
+     * Display image thumbnails in the list.
+     */
+    function displayImageList(images) {
+        const listEl = document.getElementById('ct-image-list');
+        if (!listEl) return;
+
+        listEl.innerHTML = '';
+
+        images.forEach((img, idx) => {
+            const thumb = document.createElement('button');
+            thumb.className = 'flex-shrink-0 w-20 h-20 border-2 border-gray-300 rounded overflow-hidden hover:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500';
+            thumb.onclick = () => loadImageIntoViewer(img.url);
+            thumb.title = img.filename;
+
+            const imgEl = document.createElement('img');
+            imgEl.src = img.url;
+            imgEl.className = 'w-full h-full object-cover';
+            imgEl.alt = `CT ${idx + 1}`;
+
+            thumb.appendChild(imgEl);
+            listEl.appendChild(thumb);
+        });
+    }
+
+    /**
+     * Load an image into the viewer.
+     */
+    async function loadImageIntoViewer(url) {
+        try {
+            await viewer.loadImage(url);
+        } catch (error) {
+            console.error('Failed to load image:', error);
+            alert('Failed to load CT image');
+        }
+    }
+
+    /**
+     * Handle CT image upload.
+     */
+    async function handleUpload(event) {
+        event.preventDefault();
+
+        if (!sessionId) {
+            alert('No session ID found');
+            return;
+        }
+
+        const fileInput = document.getElementById('ct-file');
+        const uploadBtn = document.getElementById('upload-btn');
+        const uploadStatus = document.getElementById('upload-status');
+
+        if (!fileInput.files || fileInput.files.length === 0) {
+            uploadStatus.textContent = 'Please select a file';
+            uploadStatus.className = 'mt-2 text-sm text-red-600';
+            return;
+        }
+
+        const file = fileInput.files[0];
+        const formData = new FormData();
+        formData.append('file', file);
+
+        // Show uploading state
+        uploadBtn.disabled = true;
+        uploadStatus.textContent = 'Uploading...';
+        uploadStatus.className = 'mt-2 text-sm text-blue-600';
+
+        try {
+            const response = await fetch(`/api/v1/imaging/upload/${sessionId}`, {
+                method: 'POST',
+                body: formData,
+            });
+
+            if (!response.ok) {
+                throw new Error(`Upload failed: ${response.statusText}`);
+            }
+
+            const imageInfo = await response.json();
+
+            // Success
+            uploadStatus.textContent = 'Upload successful!';
+            uploadStatus.className = 'mt-2 text-sm text-green-600';
+
+            // Clear file input
+            fileInput.value = '';
+
+            // Reload images
+            await loadImages();
+
+            // Load the newly uploaded image
+            loadImageIntoViewer(imageInfo.url);
+
+            // Clear success message after 3 seconds
+            setTimeout(() => {
+                uploadStatus.textContent = '';
+            }, 3000);
+        } catch (error) {
+            console.error('Upload error:', error);
+            uploadStatus.textContent = `Upload failed: ${error.message}`;
+            uploadStatus.className = 'mt-2 text-sm text-red-600';
+        } finally {
+            uploadBtn.disabled = false;
+        }
+    }
+</script>

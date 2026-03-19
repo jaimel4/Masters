@@ -18,7 +18,7 @@ from typing import Literal
 from uuid import UUID
 
 import structlog
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -39,6 +39,117 @@ router = APIRouter(dependencies=[Depends(verify_api_key)])
 logger = structlog.get_logger()
 
 _transfer_engine = TransferEngine()
+
+
+# ---------------------------------------------------------------------------
+# WebSocket Connection Manager
+# ---------------------------------------------------------------------------
+
+
+class ConnectionManager:
+    """Manages WebSocket connections per telestroke session."""
+
+    def __init__(self):
+        self.active_connections: dict[str, list[WebSocket]] = {}
+
+    async def connect(self, session_id: str, websocket: WebSocket):
+        """Accept and register a WebSocket connection for a session."""
+        await websocket.accept()
+        if session_id not in self.active_connections:
+            self.active_connections[session_id] = []
+        self.active_connections[session_id].append(websocket)
+        logger.info("WebSocket connected", session_id=session_id)
+
+    def disconnect(self, session_id: str, websocket: WebSocket):
+        """Remove a WebSocket connection from a session."""
+        if session_id in self.active_connections:
+            if websocket in self.active_connections[session_id]:
+                self.active_connections[session_id].remove(websocket)
+            if not self.active_connections[session_id]:
+                del self.active_connections[session_id]
+            logger.info("WebSocket disconnected", session_id=session_id)
+
+    async def broadcast(self, session_id: str, message: dict):
+        """Broadcast a message to all connected clients for a session."""
+        if session_id not in self.active_connections:
+            return
+
+        disconnected = []
+        for connection in self.active_connections[session_id]:
+            try:
+                await connection.send_json(message)
+            except Exception as e:
+                logger.warning("Failed to send WebSocket message", error=str(e))
+                disconnected.append(connection)
+
+        # Clean up disconnected clients
+        for ws in disconnected:
+            self.disconnect(session_id, ws)
+
+
+manager = ConnectionManager()
+
+
+# ---------------------------------------------------------------------------
+# WebSocket Endpoint
+# ---------------------------------------------------------------------------
+
+
+@router.websocket("/sessions/{session_id}/ws")
+async def session_websocket(websocket: WebSocket, session_id: UUID):
+    """WebSocket endpoint for real-time session updates.
+
+    Clients connect to receive live updates when:
+    - Specialist connects to the session
+    - Clinical data is updated (NIHSS, CT results, AI analysis)
+    - Decision engine produces results
+    - Specialist submits their decision
+    - Session is completed or abandoned
+
+    Supports ping/pong for keepalive.
+    """
+    session_id_str = str(session_id)
+    await manager.connect(session_id_str, websocket)
+    try:
+        while True:
+            data = await websocket.receive_json()
+            # Handle ping/pong for keepalive
+            if data.get("type") == "ping":
+                await websocket.send_json({"type": "pong"})
+    except WebSocketDisconnect:
+        manager.disconnect(session_id_str, websocket)
+    except Exception as e:
+        logger.error("WebSocket error", session_id=session_id_str, error=str(e))
+        manager.disconnect(session_id_str, websocket)
+
+
+@router.websocket("/sessions/hub-feed/ws")
+async def hub_feed_websocket(websocket: WebSocket):
+    """WebSocket endpoint for hub-wide session feed.
+
+    Hub specialists connect to this endpoint to receive notifications about:
+    - New sessions created (from any spoke)
+    - Urgent session updates across all active sessions
+    - Session completions
+
+    This is a broadcast channel for dashboard-level events, separate from
+    individual session updates.
+
+    Supports ping/pong for keepalive.
+    """
+    hub_feed_id = "hub-feed-global"
+    await manager.connect(hub_feed_id, websocket)
+    try:
+        while True:
+            data = await websocket.receive_json()
+            # Handle ping/pong for keepalive
+            if data.get("type") == "ping":
+                await websocket.send_json({"type": "pong"})
+    except WebSocketDisconnect:
+        manager.disconnect(hub_feed_id, websocket)
+    except Exception as e:
+        logger.error("WebSocket error on hub feed", error=str(e))
+        manager.disconnect(hub_feed_id, websocket)
 
 
 # ---------------------------------------------------------------------------
@@ -180,6 +291,19 @@ async def create_session(
         spoke=request.spoke_facility_name,
     )
 
+    # Broadcast to hub feed for dashboard notifications
+    await manager.broadcast(
+        "hub-feed-global",
+        {
+            "type": "new_session",
+            "session_id": str(session.session_id),
+            "facility_name": request.spoke_facility_name,
+            "facility_tier": request.spoke_facility_tier.value,
+            "ct_available": request.ct_available,
+            "initiated_at": session.initiated_at.isoformat() if session.initiated_at else None,
+        },
+    )
+
     return SessionResponse(session=session)
 
 
@@ -264,6 +388,18 @@ async def connect_specialist(
         specialist=request.hub_specialist_name,
     )
 
+    # Broadcast specialist connection event
+    await manager.broadcast(
+        str(session_id),
+        {
+            "type": "specialist_connected",
+            "specialist_name": request.hub_specialist_name,
+            "hub_facility": request.hub_facility_name,
+            "connected_at": updated.connected_at.isoformat() if updated.connected_at else None,
+            "status": updated.status.value,
+        },
+    )
+
     return SessionResponse(session=updated)
 
 
@@ -328,6 +464,19 @@ async def update_clinical_data(
         fields_updated=list(updates.keys()),
     )
 
+    # Broadcast clinical data update
+    await manager.broadcast(
+        str(session_id),
+        {
+            "type": "clinical_updated",
+            "fields_updated": list(updates.keys()),
+            "status": updated.status.value,
+            "nihss_score": updated.nihss_score,
+            "ct_available": updated.ct_available,
+            "ai_ich_detected": updated.ai_ich_detected,
+        },
+    )
+
     return SessionResponse(session=updated)
 
 
@@ -377,6 +526,17 @@ async def run_engine_on_session(
             session_id=str(session_id),
             recommendation=decision.recommendation.value,
             confidence=decision.confidence,
+        )
+
+        # Broadcast engine result
+        await manager.broadcast(
+            str(session_id),
+            {
+                "type": "engine_result",
+                "recommendation": decision.recommendation.value,
+                "confidence": decision.confidence,
+                "uncertainty_factors": decision.uncertainty_factors,
+            },
         )
 
         return SessionResponse(session=updated)
@@ -469,6 +629,22 @@ async def submit_specialist_decision(
             session_id=str(session_id),
             recommendation=request.recommendation.value,
         )
+
+    # Broadcast specialist decision
+    await manager.broadcast(
+        str(session_id),
+        {
+            "type": "decision_made",
+            "recommendation": (
+                updated.specialist_recommendation.value
+                if updated.specialist_recommendation
+                else None
+            ),
+            "was_overridden": updated.was_overridden,
+            "status": updated.status.value,
+            "decision_at": updated.decision_at.isoformat() if updated.decision_at else None,
+        },
+    )
 
     return SessionResponse(session=updated)
 
@@ -582,6 +758,17 @@ async def complete_session(
         session_id=str(session_id),
         duration_minutes=duration,
         was_overridden=updated.was_overridden,
+    )
+
+    # Broadcast session completion
+    await manager.broadcast(
+        str(session_id),
+        {
+            "type": "session_completed",
+            "status": updated.status.value,
+            "completed_at": updated.completed_at.isoformat() if updated.completed_at else None,
+            "duration_minutes": duration,
+        },
     )
 
     return SessionResponse(session=updated)

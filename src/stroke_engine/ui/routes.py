@@ -416,6 +416,190 @@ async def telestroke_abandon(session_id: UUID, db: Session = Depends(get_db)):
     return RedirectResponse(url="/telestroke", status_code=303)
 
 
+# --------------------------------------------------------------------------
+# Spoke Frontend (mobile-first telestroke interface)
+# --------------------------------------------------------------------------
+
+
+@router.get("/spoke/login", response_class=HTMLResponse)
+async def spoke_login(request: Request):
+    """Render spoke clinician login page."""
+    return templates.TemplateResponse("spoke/login.html", _ctx(request))
+
+
+@router.get("/spoke/", response_class=HTMLResponse)
+async def spoke_dashboard(request: Request, db: Session = Depends(get_db)):
+    """Render the spoke clinician dashboard."""
+    repo = TelestrokeSessionRepository(db)
+    all_sessions_orm = repo.get_all(limit=1000)
+    all_sessions = [repo.to_domain(s) for s in all_sessions_orm]
+
+    active_statuses = {
+        TelestrokeSessionStatus.INITIATED,
+        TelestrokeSessionStatus.CONNECTED,
+        TelestrokeSessionStatus.ASSESSING,
+        TelestrokeSessionStatus.DECISION_MADE,
+    }
+    active = [s for s in all_sessions if s.status in active_statuses]
+    completed = [
+        s
+        for s in all_sessions
+        if s.status in (TelestrokeSessionStatus.COMPLETED, TelestrokeSessionStatus.ABANDONED)
+    ]
+
+    return templates.TemplateResponse(
+        "spoke/dashboard.html",
+        _ctx(
+            request,
+            active_sessions=active,
+            completed_sessions=completed,
+            spoke_facility_name=request.headers.get("X-Facility-Name", "District Hospital"),
+        ),
+    )
+
+
+@router.get("/spoke/session/new", response_class=HTMLResponse)
+async def spoke_new_session(request: Request):
+    """Render new session form (redirects to existing telestroke/new)."""
+    return RedirectResponse(url="/telestroke/new", status_code=303)
+
+
+@router.get("/spoke/session/{session_id}", response_class=HTMLResponse)
+async def spoke_session_detail(request: Request, session_id: UUID, db: Session = Depends(get_db)):
+    """Render the spoke session detail page."""
+    repo = TelestrokeSessionRepository(db)
+    db_session = repo.get(session_id)
+    if db_session is None:
+        return templates.TemplateResponse(
+            "base.html",
+            {"request": request, "error": "Session not found"},
+            status_code=404,
+        )
+    session = repo.to_domain(db_session)
+    return templates.TemplateResponse(
+        "spoke/session.html",
+        _ctx(request, session=session),
+    )
+
+
+@router.post("/spoke/session/{session_id}/clinical", response_class=HTMLResponse)
+async def spoke_update_clinical(
+    session_id: UUID,
+    db: Session = Depends(get_db),
+    nihss_score: int = Form(None),
+    nihss_assessed_by: str = Form(None),
+    ct_available: str = Form(None),
+    ct_transmitted: str = Form(None),
+    sbp_mmhg: int = Form(None),
+    dbp_mmhg: int = Form(None),
+    heart_rate: int = Form(None),
+    glucose_mmol: float = Form(None),
+):
+    """Handle spoke clinical data update (redirects to existing handler)."""
+    # Reuse the existing telestroke clinical update handler
+    return await telestroke_update_clinical(
+        session_id=session_id,
+        db=db,
+        nihss_score=nihss_score,
+        nihss_assessed_by=nihss_assessed_by,
+        ct_available=ct_available,
+        ct_transmitted=ct_transmitted,
+    )
+
+
+# --------------------------------------------------------------------------
+# Hub Frontend (specialist desktop dashboard)
+# --------------------------------------------------------------------------
+
+
+@router.get("/hub/login", response_class=HTMLResponse)
+async def hub_login(request: Request):
+    """Render hub specialist login page."""
+    return templates.TemplateResponse("hub/login.html", _ctx(request))
+
+
+@router.get("/hub/", response_class=HTMLResponse)
+async def hub_dashboard(request: Request, db: Session = Depends(get_db)):
+    """Render the hub specialist dashboard with prioritized session queue."""
+    from datetime import datetime as dt
+
+    repo = TelestrokeSessionRepository(db)
+    all_sessions_orm = repo.get_all(limit=1000)
+    all_sessions = [repo.to_domain(s) for s in all_sessions_orm]
+
+    # Filter active sessions only
+    active_statuses = {
+        TelestrokeSessionStatus.INITIATED,
+        TelestrokeSessionStatus.CONNECTED,
+        TelestrokeSessionStatus.ASSESSING,
+        TelestrokeSessionStatus.DECISION_MADE,
+    }
+    active = [s for s in all_sessions if s.status in active_statuses]
+
+    # Categorize by urgency
+    high_priority = []
+    standard_priority = []
+    low_priority = []
+
+    for session in active:
+        # High priority: NIHSS >= 6 (potential LVO) or no NIHSS yet (unknown severity)
+        if session.nihss_score is None or session.nihss_score >= 6:
+            high_priority.append(session)
+        # Standard priority: NIHSS 5-15 (moderate stroke)
+        elif 5 <= session.nihss_score <= 15:
+            standard_priority.append(session)
+        # Low priority: NIHSS < 5 (minor stroke)
+        else:
+            low_priority.append(session)
+
+    # Count completed today
+    today = dt.now().date()
+    completed = [
+        s
+        for s in all_sessions
+        if s.status in (TelestrokeSessionStatus.COMPLETED, TelestrokeSessionStatus.ABANDONED)
+    ]
+    completed_today = sum(1 for s in completed if s.completed_at and s.completed_at.date() == today)
+
+    # Calculate waiting time helper
+    def waiting_time(session):
+        """Calculate minutes waiting since initiation."""
+        delta = dt.now() - session.initiated_at
+        return int(delta.total_seconds() / 60)
+
+    return templates.TemplateResponse(
+        "hub/dashboard.html",
+        _ctx(
+            request,
+            high_priority_sessions=high_priority,
+            standard_priority_sessions=standard_priority,
+            low_priority_sessions=low_priority,
+            active_count=len(active),
+            waiting_count=len([s for s in active if s.status == TelestrokeSessionStatus.INITIATED]),
+            completed_today=completed_today,
+            waiting_time=waiting_time,
+        ),
+    )
+
+
+@router.get("/hub/session/{session_id}", response_class=HTMLResponse)
+async def hub_session_detail(request: Request, session_id: UUID, db: Session = Depends(get_db)):
+    """Render the hub session detail page."""
+    repo = TelestrokeSessionRepository(db)
+    db_session = repo.get(session_id)
+    if db_session is None:
+        return templates.TemplateResponse(
+            "base.html",
+            {"request": request, "error": "Session not found"},
+            status_code=404,
+        )
+    session = repo.to_domain(db_session)
+    return templates.TemplateResponse(
+        "hub/session.html",
+        _ctx(request, session=session),
+    )
+
+
 @router.get("/", response_class=HTMLResponse)
 async def home(request: Request, db: Session = Depends(get_db)):
     """Render the home page."""

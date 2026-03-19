@@ -1,0 +1,229 @@
+{% extends "base.html" %}
+
+{% block title %}Spoke Dashboard - Stroke Decision Support{% endblock %}
+
+{% block content %}
+<style>
+    .spoke-header {
+        background: linear-gradient(135deg, #1e40af 0%, #3b82f6 100%);
+        color: var(--white);
+        padding: 1.5rem;
+        margin: -1.5rem -1.5rem 1.5rem;
+        border-radius: 0;
+    }
+
+    .spoke-header h1 {
+        color: var(--white);
+        font-size: 1.5rem;
+        margin-bottom: 0.25rem;
+    }
+
+    .spoke-header p {
+        color: rgba(255, 255, 255, 0.9);
+        font-size: 0.875rem;
+        margin: 0;
+    }
+
+    .action-btn {
+        display: block;
+        width: 100%;
+        padding: 1.25rem;
+        background: var(--primary);
+        color: var(--white);
+        text-align: center;
+        text-decoration: none;
+        border-radius: 6px;
+        font-size: 1.125rem;
+        font-weight: 600;
+        margin-bottom: 1.5rem;
+        transition: background 0.2s;
+    }
+
+    .action-btn:hover {
+        background: var(--primary-light);
+    }
+
+    .action-btn svg {
+        vertical-align: middle;
+        margin-right: 0.5rem;
+    }
+
+    .session-list {
+        margin-top: 1rem;
+    }
+
+    .session-card {
+        background: var(--white);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 1rem;
+        margin-bottom: 0.75rem;
+        text-decoration: none;
+        display: block;
+        color: var(--text);
+        transition: box-shadow 0.2s;
+    }
+
+    .session-card:hover {
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    }
+
+    .session-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 0.5rem;
+    }
+
+    .session-id {
+        font-weight: 600;
+        font-size: 0.875rem;
+    }
+
+    .session-info {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.5rem;
+        font-size: 0.8125rem;
+        color: var(--text-muted);
+    }
+
+    .status-badge {
+        display: inline-block;
+        padding: 0.25rem 0.625rem;
+        border-radius: 12px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.025em;
+    }
+
+    .status-initiated {
+        background: #f1f5f9;
+        color: #64748b;
+    }
+
+    .status-connected {
+        background: #dbeafe;
+        color: #1e40af;
+    }
+
+    .status-assessing {
+        background: #fef3c7;
+        color: #b45309;
+    }
+
+    .status-decision_made, .status-completed {
+        background: #d1fae5;
+        color: #047857;
+    }
+
+    .empty-state {
+        text-align: center;
+        padding: 3rem 1rem;
+        color: var(--text-muted);
+    }
+
+    .empty-state svg {
+        width: 64px;
+        height: 64px;
+        margin-bottom: 1rem;
+        opacity: 0.3;
+    }
+
+    @media (max-width: 768px) {
+        .action-btn {
+            font-size: 1rem;
+            padding: 1rem;
+        }
+
+        .session-info {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+
+<div class="spoke-header">
+    <h1>Telestroke Consultations</h1>
+    <p>{{ spoke_facility_name or "District Hospital" }}</p>
+</div>
+
+<a href="/spoke/session/new" class="action-btn">
+    <svg width="20" height="20" fill="currentColor" viewBox="0 0 20 20">
+        <path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd"/>
+    </svg>
+    Start New Consultation
+</a>
+
+<h2>Active Sessions</h2>
+
+{% if active_sessions %}
+<div class="session-list">
+    {% for session in active_sessions %}
+    <a href="/spoke/session/{{ session.session_id }}" class="session-card">
+        <div class="session-header">
+            <span class="session-id">Session {{ session.session_id.hex[:8] }}</span>
+            <span class="status-badge status-{{ session.status.value }}">
+                {{ session.status.value.replace('_', ' ') }}
+            </span>
+        </div>
+        <div class="session-info">
+            <div>
+                <strong>Initiated:</strong> {{ session.initiated_at.strftime('%H:%M') }}
+            </div>
+            <div>
+                <strong>NIHSS:</strong> {{ session.nihss_score if session.nihss_score is not none else 'Not assessed' }}
+            </div>
+            {% if session.hub_specialist_name %}
+            <div>
+                <strong>Hub:</strong> {{ session.hub_specialist_name }}
+            </div>
+            {% endif %}
+            {% if session.engine_recommendation %}
+            <div>
+                <strong>Recommendation:</strong> {{ session.engine_recommendation.value.replace('_', ' ').title() }}
+            </div>
+            {% endif %}
+        </div>
+    </a>
+    {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+    </svg>
+    <p>No active consultations</p>
+</div>
+{% endif %}
+
+{% if completed_sessions %}
+<h2 style="margin-top: 2rem;">Recent Completed Sessions</h2>
+<div class="session-list">
+    {% for session in completed_sessions[:5] %}
+    <a href="/spoke/session/{{ session.session_id }}" class="session-card">
+        <div class="session-header">
+            <span class="session-id">Session {{ session.session_id.hex[:8] }}</span>
+            <span class="status-badge status-{{ session.status.value }}">
+                {{ session.status.value }}
+            </span>
+        </div>
+        <div class="session-info">
+            <div>
+                <strong>Completed:</strong> {{ session.completed_at.strftime('%d %b, %H:%M') if session.completed_at else 'N/A' }}
+            </div>
+            <div>
+                <strong>Duration:</strong> {{ session.session_duration_minutes }}min
+            </div>
+            {% if session.specialist_recommendation %}
+            <div>
+                <strong>Decision:</strong> {{ session.specialist_recommendation.value.replace('_', ' ').title() }}
+            </div>
+            {% endif %}
+        </div>
+    </a>
+    {% endfor %}
+</div>
+{% endif %}
+
+{% endblock %}
