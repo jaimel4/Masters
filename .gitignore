@@ -139,8 +139,9 @@ stroke_engine.db
 # Kaggle upload staging
 experiments/notebooks/isles-push/
 
-# Agent orchestrator runtime files
-agents/task_queue.json
-agents/task_queue.lock
-agents/checkpoints/
-agents/usage_log.jsonl
+# Production environment
+.env.production
+.env.staging
+
+# Ruff cache
+.ruff_cache/

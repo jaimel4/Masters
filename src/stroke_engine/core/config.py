@@ -48,7 +48,9 @@ class Settings(BaseSettings):
     inference_device: str = "cpu"  # "cpu" or "cuda"
 
     # Clinical configuration
-    clinical_config_path: Path = Field(default=Path("configs/clinical_parameters.yaml"))
+    clinical_config_path: Path = Field(
+        default=Path("src/stroke_engine/configs/clinical_parameters.yaml")
+    )
 
     # Logging
     log_level: str = "INFO"
