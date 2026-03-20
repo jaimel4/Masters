@@ -266,6 +266,15 @@
         </div>
         {% endif %}
 
+        <!-- CT Image Viewer -->
+        {% if session.ct_available %}
+        {% include "partials/ct_viewer.html" %}
+        {% endif %}
+
+        <!-- Video Consultation -->
+        <script src="/static/js/video.js"></script>
+        {% include "partials/video_panel.html" %}
+
         <!-- Engine Recommendation -->
         {% if session.engine_recommendation %}
         <div class="section">
@@ -413,4 +422,23 @@
         </div>
     </div>
 </div>
+
+<!-- Real-time session updates -->
+<script src="/static/js/realtime.js"></script>
+<script>
+    const realtime = new TelestrokeRealtime('{{ session.session_id }}');
+
+    realtime.on('clinical_updated', function(data) {
+        // Reload to show updated clinical data from spoke
+        window.location.reload();
+    });
+
+    realtime.on('engine_result', function(data) {
+        window.location.reload();
+    });
+
+    realtime.on('session_completed', function() {
+        window.location.reload();
+    });
+</script>
 {% endblock %}

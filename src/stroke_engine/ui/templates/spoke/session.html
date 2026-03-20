@@ -280,19 +280,14 @@
         </form>
     </div>
 
-    <!-- CT Upload -->
+    <!-- CT Image Viewer -->
     {% if session.ct_available %}
-    <div class="section">
-        <h2>CT Imaging</h2>
-        <div class="ct-upload" onclick="document.getElementById('ct-upload').click();">
-            <input type="file" id="ct-upload" accept=".dcm,.zip" multiple>
-            <svg width="48" height="48" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="margin: 0 auto 1rem; opacity: 0.5;">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
-            </svg>
-            <p style="color: var(--text-muted); margin: 0;">Click to upload CT DICOM files or ZIP archive</p>
-        </div>
-    </div>
+    {% include "partials/ct_viewer.html" %}
     {% endif %}
+
+    <!-- Video Consultation -->
+    <script src="/static/js/video.js"></script>
+    {% include "partials/video_panel.html" %}
 
     <!-- Decision Results -->
     {% if session.engine_recommendation %}
@@ -339,4 +334,25 @@
         ← Back to Dashboard
     </a>
 </div>
+
+<!-- Real-time session updates -->
+<script src="/static/js/realtime.js"></script>
+<script>
+    const realtime = new TelestrokeRealtime('{{ session.session_id }}');
+
+    realtime.on('specialist_connected', function(data) {
+        document.querySelector('.status-badge-large').className = 'status-badge-large status-connected';
+        document.querySelector('.status-badge-large').textContent = 'CONNECTED';
+    });
+
+    realtime.on('decision_made', function(data) {
+        // Reload to show the decision results
+        window.location.reload();
+    });
+
+    realtime.on('session_completed', function() {
+        document.querySelector('.status-badge-large').className = 'status-badge-large status-completed';
+        document.querySelector('.status-badge-large').textContent = 'COMPLETED';
+    });
+</script>
 {% endblock %}

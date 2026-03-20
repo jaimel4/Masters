@@ -357,4 +357,18 @@
         </div>
     </div>
 </div>
+
+<!-- Real-time notifications for hub -->
+<script src="/static/js/realtime.js"></script>
+<script src="/static/js/notifications.js"></script>
+<script src="/static/js/telestroke-hub.js"></script>
+<script>
+    // Initialize hub dashboard with real-time notifications
+    document.addEventListener('DOMContentLoaded', function() {
+        if (typeof TelestrokeHub !== 'undefined') {
+            const hub = new TelestrokeHub();
+            hub.initialize();
+        }
+    });
+</script>
 {% endblock %}
