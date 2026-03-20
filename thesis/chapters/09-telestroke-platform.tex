@@ -27,10 +27,31 @@ The spoke interface serves district hospital clinicians (medical officers, regis
 
 Spoke users authenticate via a dedicated login page. Upon authentication, the spoke dashboard displays the clinician's active and recent telestroke sessions with status indicators (initiated, connected, assessing, decision made, completed). A prominent ``New Consultation'' button initiates a new telestroke session, capturing the patient's clinical data, the spoke facility information, and whether CT imaging is available.
 
+\begin{figure}[htbp]
+\centering
+\fbox{\parbox{0.8\textwidth}{\centering\vspace{3cm}Screenshot placeholder: Spoke login screen\vspace{3cm}}}
+\caption{Spoke login interface with username/password authentication.}
+\label{fig:9.1}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\fbox{\parbox{0.8\textwidth}{\centering\vspace{3cm}Screenshot placeholder: Spoke dashboard\vspace{3cm}}}
+\caption{Spoke dashboard displaying active and recent telestroke sessions with status indicators and ``New Consultation'' button.}
+\label{fig:9.2}
+\end{figure}
+
 \subsection{Session Workflow}
 \label{sec:9.2.2}
 
 The spoke session page provides a structured workflow for the consultation. The clinician enters or updates clinical data (NIHSS, blood pressure, glucose, imaging findings, anticoagulation status) in a form layout optimised for mobile devices. As data is entered, it is transmitted to the hub in real time via WebSocket. The session page includes panels for video consultation, CT image viewing (when imaging is available), and the decision engine output. The spoke clinician can invoke the decision engine at any point during the session to generate an automated recommendation, which is then visible to both spoke and hub users.
+
+\begin{figure}[htbp]
+\centering
+\fbox{\parbox{0.8\textwidth}{\centering\vspace{3cm}Screenshot placeholder: Spoke session creation form\vspace{3cm}}}
+\caption{Spoke session creation interface with clinical data entry form optimised for mobile devices.}
+\label{fig:9.3}
+\end{figure}
 
 The interface is designed for the mobile-first context of South African district hospitals, where clinicians may access the platform from smartphones or tablets rather than desktop computers. Form elements use large touch targets, and the layout adapts to narrow screens via responsive CSS.
 
@@ -46,10 +67,24 @@ The hub dashboard presents an urgency-sorted queue of pending telestroke consult
 
 Each queue entry displays the patient's age, NIHSS (if available), time since onset, spoke facility name, and session status. The specialist joins a session by selecting it from the queue, transitioning the session status from INITIATED to CONNECTED.
 
+\begin{figure}[htbp]
+\centering
+\fbox{\parbox{0.8\textwidth}{\centering\vspace{3cm}Screenshot placeholder: Hub dashboard with urgency queue\vspace{3cm}}}
+\caption{Hub dashboard showing urgency-sorted queue of pending consultations with colour-coded urgency indicators (red for emergent, amber for urgent, green for routine).}
+\label{fig:9.4}
+\end{figure}
+
 \subsection{Session Review Layout}
 \label{sec:9.3.2}
 
 The hub session page uses a two-column layout: clinical data and decision engine output on the left, video and CT viewer on the right. This layout enables the specialist to review imaging while simultaneously examining clinical data, mirroring the dual-monitor workflow common in stroke centres. The specialist can update clinical data (e.g., after performing a remote NIHSS via video), invoke the decision engine, and submit their treatment recommendation.
+
+\begin{figure}[htbp]
+\centering
+\fbox{\parbox{0.8\textwidth}{\centering\vspace{3cm}Screenshot placeholder: Hub session detail with CT viewer\vspace{3cm}}}
+\caption{Hub session interface with two-column layout showing clinical data and decision engine output (left) and CT image viewer with windowing controls (right).}
+\label{fig:9.5}
+\end{figure}
 
 When the specialist's recommendation differs from the engine's recommendation, the interface requires a mandatory rationale field before submission. This override mechanism (Section~\ref{sec:8.4.3}) documents disagreements for audit purposes.
 
@@ -83,6 +118,13 @@ Video consultation enables the hub specialist to perform a remote neurological e
 
 Each telestroke session generates a unique Jitsi room name derived from the session identifier. Both spoke and hub session pages include a video panel that loads the Jitsi iframe when the user activates the video consultation. The integration uses the Jitsi Meet external API (\texttt{JitsiMeetExternalAPI}), providing programmatic control over muting, camera toggling, and participant management.
 
+\begin{figure}[htbp]
+\centering
+\fbox{\parbox{0.8\textwidth}{\centering\vspace{3cm}Screenshot placeholder: Video consultation with Jitsi embed\vspace{3cm}}}
+\caption{Video consultation interface with embedded Jitsi Meet iframe enabling remote neurological examination.}
+\label{fig:9.6}
+\end{figure}
+
 Jitsi was selected over proprietary alternatives (Zoom, Microsoft Teams) because it is open-source and self-hostable (eliminating dependency on third-party services and their data residency policies), operates in-browser without requiring application installation, and supports low-bandwidth optimisation through adaptive bitrate and audio-only fallback modes.
 
 \subsection{Bandwidth Considerations}
@@ -111,6 +153,13 @@ The viewer provides three standard neuroradiology window presets (Section~\ref{s
 The progressive web application (PWA) in Section~\ref{sec:10.4} provides offline triage capability for prehospital and primary care settings where network connectivity is unavailable. The PWA operates independently of the spoke/hub session model but complements it by enabling triage assessment before the patient reaches a facility with connectivity.
 
 A paramedic or clinic nurse opens the PWA on their smartphone (after initial installation via a URL visit). They perform a RACE, LAMS, or FAST assessment and enter the results along with basic clinical data (age, onset time, blood pressure). The client-side JavaScript triage engine evaluates the case immediately, producing an urgency level, destination recommendation, and pre-notification message. The case and result are stored in IndexedDB. When the device regains connectivity, background synchronisation uploads the case to the server for re-evaluation and persistence.
+
+\begin{figure}[htbp]
+\centering
+\fbox{\parbox{0.8\textwidth}{\centering\vspace{3cm}Screenshot placeholder: Offline triage PWA on mobile\vspace{3cm}}}
+\caption{Progressive web application (PWA) for offline prehospital triage with RACE/LAMS/FAST assessment and client-side decision engine.}
+\label{fig:9.7}
+\end{figure}
 
 The triage engine executes entirely in client-side JavaScript with zero network dependency. The clinical logic, LVO probability curves, and urgency thresholds are embedded in the JavaScript at build time from the same \texttt{clinical\_parameters.yaml} source used by the server-side Python engine, ensuring behavioural parity between online and offline evaluations.
 

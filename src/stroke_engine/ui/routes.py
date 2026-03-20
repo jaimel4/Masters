@@ -422,7 +422,7 @@ async def telestroke_abandon(session_id: UUID, db: Session = Depends(get_db)):
 
 
 @router.get("/spoke/login", response_class=HTMLResponse)
-async def spoke_login(request: Request):
+async def spoke_login_page(request: Request):
     """Render spoke clinician login page."""
     return templates.TemplateResponse("spoke/login.html", _ctx(request))
 
@@ -513,7 +513,7 @@ async def spoke_update_clinical(
 
 
 @router.get("/hub/login", response_class=HTMLResponse)
-async def hub_login(request: Request):
+async def hub_login_page(request: Request):
     """Render hub specialist login page."""
     return templates.TemplateResponse("hub/login.html", _ctx(request))
 

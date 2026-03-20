@@ -33,6 +33,13 @@ The system follows a layered architecture with five layers: presentation, API, b
 
 \input{figures/system-architecture.tex}
 The \textbf{presentation layer} comprises three interfaces. A REST API built with FastAPI exposes all system capabilities as JSON endpoints: case management, decision evaluation, triage, telestroke session management, machine learning inference, and PDF report generation. A server-rendered web interface built with Jinja2 templates provides forms for case entry, decision review, and telestroke session management. A progressive web application serves the offline triage tool as a standalone mobile-first interface with its own client-side decision engine.
+
+\begin{figure}[htbp]
+\centering
+\fbox{\parbox{0.8\textwidth}{\centering\vspace{3cm}Screenshot placeholder: API documentation (Swagger UI)\vspace{3cm}}}
+\caption{FastAPI automatic OpenAPI documentation showing available endpoints for case management, decision evaluation, triage, telestroke sessions, and machine learning inference.}
+\label{fig:10.1}
+\end{figure}
 The \textbf{business logic layer} contains three decision engines. The \texttt{DecisionEngine} evaluates treatment eligibility and generates recommendations for the standard mode. The \texttt{TriageEngine} evaluates prehospital stroke scales and produces urgency and destination recommendations for the triage mode. The \texttt{TransferEngine} models time-dependent EVT benefit decay and generates inter-hospital transfer recommendations. These engines are stateless: each receives a case object as input and returns a result object as output, with no side effects.
 The \textbf{data layer} uses SQLAlchemy ORM models mapped to a SQLite database. A repository pattern provides the interface between domain models (Pydantic) and persistence models (SQLAlchemy), with bidirectional mapping via \texttt{to\_domain()} and \texttt{from\_domain()} methods. Five ORM models persist cases, decisions, telestroke sessions, triage cases, and triage results.
 The \textbf{configuration layer} externalises all clinical thresholds into a YAML file (\texttt{clinical\_parameters.yaml}) where every entry carries a mandatory evidence citation, an AHA/ASA evidence classification level, and optional clinical notes. Guideline updates, such as the 2026 AHA/ASA expansion of ASPECTS thresholds from 6 to 3 for EVT eligibility, are applied by modifying configuration rather than code.
@@ -406,6 +413,13 @@ The initial implementation used SQLite for zero-configuration development. For p
 
 The database session layer (\texttt{db/session.py}) implements dual-mode operation: SQLite for local development and testing, PostgreSQL for production. The connection string is determined by the \texttt{DATABASE\_URL} environment variable, with automatic dialect detection. Supabase's Session Pooler provides IPv4-compatible connection pooling, and Alembic manages schema migrations with a six-table initial migration covering cases, decisions, telestroke sessions, triage cases, triage results, and users.
 
+\begin{figure}[htbp]
+\centering
+\fbox{\parbox{0.8\textwidth}{\centering\vspace{3cm}Screenshot placeholder: Database schema diagram\vspace{3cm}}}
+\caption{PostgreSQL database schema showing six tables (cases, decisions, telestroke\_sessions, triage\_cases, triage\_results, users) with relationships and key constraints, hosted on Supabase.}
+\label{fig:10.2}
+\end{figure}
+
 \subsection{Authentication}
 \label{sec:10.8.2}
 
@@ -416,10 +430,24 @@ Production authentication uses Supabase Auth with JWT tokens, replacing the deve
 
 The application is containerised using Docker for consistent deployment across environments. The \texttt{Dockerfile} uses a Python 3.11 slim base image, installs dependencies from \texttt{requirements.txt}, and runs the FastAPI application via Uvicorn. A \texttt{docker-compose.yml} file defines the development stack: the application container, a PostgreSQL 15 container (port 5433 to avoid conflicts with any host PostgreSQL), and shared networking. Environment variables for database credentials, Supabase configuration, and API keys are injected via a \texttt{.env} file.
 
+\begin{figure}[htbp]
+\centering
+\fbox{\parbox{0.8\textwidth}{\centering\vspace{3cm}Screenshot placeholder: Docker deployment\vspace{3cm}}}
+\caption{Docker Compose stack showing the application container and PostgreSQL 15 container with shared networking and environment variable configuration.}
+\label{fig:10.3}
+\end{figure}
+
 \subsection{Vercel Deployment}
 \label{sec:10.8.4}
 
 The application is deployed to Vercel's serverless platform via an entry point at \texttt{api/index.py} that wraps the FastAPI application. Serverless deployment required two adaptations: lazy importing of ML dependencies (NumPy, PyTorch, scikit-learn) to avoid exceeding Vercel's 50~MB deployment size limit, and conditional route registration that skips ML and report generation routes when heavy dependencies are unavailable. The \texttt{vercel.json} configuration routes all requests through the Python serverless function, and a slim \texttt{requirements.txt} (excluding ML packages) keeps the deployment within size constraints.
+
+\begin{figure}[htbp]
+\centering
+\fbox{\parbox{0.8\textwidth}{\centering\vspace{3cm}Screenshot placeholder: Vercel deployment dashboard\vspace{3cm}}}
+\caption{Vercel deployment dashboard showing serverless deployment with HTTPS, global CDN, automatic scaling, and deployment history.}
+\label{fig:10.4}
+\end{figure}
 
 This deployment model provides HTTPS, global CDN, and automatic scaling at zero cost on Vercel's free tier, suitable for the research demonstration context of this thesis.
 
