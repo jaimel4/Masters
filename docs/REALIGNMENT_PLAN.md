@@ -14,31 +14,26 @@ Supervisor reviewed Faure's thesis and directed Jaime to use it as a structural 
 4. **Separate architecture from deployment** — design is one chapter, running it in production is another
 5. **Production-grade system** — not a localhost demo, actually deployed and tested
 
-## What Exists Today (Honest Assessment)
+## What Has Been Built (updated 2026-03-20)
 
-### Working
-- 3 decision engines (standard, triage, transfer) — 629 tests, solid
+- 3 decision engines (standard, triage, transfer) — 542 tests, 85% coverage
 - ICH detection pipeline — ResNet-50 AUROC 0.973 RSNA, 0.856 CQ500
 - ISLES ischemic pipeline — 0.811 patient-level AUROC
-- REST API — 9 telestroke + 4 triage + decision endpoints
-- Offline triage PWA — service worker + IndexedDB + 455-line JS engine
-- Thesis — 7 chapters in LaTeX, PDF builds via GitHub Actions
+- REST API with auth routes, telestroke, triage, decision, imaging endpoints
+- Spoke frontend (mobile-first, blue) + Hub frontend (desktop, navy) with separate login flows
+- WebSocket real-time sync (per-session + hub-feed broadcast)
+- Jitsi video consultation integration
+- CT image viewer (canvas + windowing presets)
+- Offline triage PWA (service worker + IndexedDB + background sync)
+- PostgreSQL on Supabase, Alembic migrations, Docker, deployed to Vercel
+- JWT auth (Supabase) + API key fallback, 3 roles (paramedic, clinician, specialist)
+- Thesis — 11 chapters in LaTeX, 3 TikZ diagrams, PDF builds via GitHub Actions
 
-### NOT Working / Missing
-- **Telestroke real-time**: 0% built. No WebSockets, no video, no live updates. It's HTTP form POST → page reload.
-- **Spoke + Hub frontends**: Don't exist as separate interfaces. One generic web UI.
-- **Video consultation**: Nothing. No WebRTC, no Jitsi, nothing.
-- **CT image viewing**: Nothing. No DICOM viewer.
-- **Database**: SQLite on localhost. Unusable for multi-user production.
-- **Auth**: Optional API key only. No real user accounts or roles.
-- **ML figures**: Feature importance, calibration, Grad-CAM, DeLong tests — all skipped in Kaggle runs.
-- **Multi-window ablation**: Planned, never run.
-- **Architecture comparison**: EfficientNet/DenseNet code ready, never executed.
-- **Docker/deployment**: Nothing containerised or deployed.
-- **PWA icons**: Empty directory.
-
-### Thesis Structure Problem
-Current Ch2 (Literature Review) does the work of 4 chapters. Current Ch4 (Implementation) does the work of 4-5 chapters. Everything is crammed together instead of building the reader up step by step.
+### Still Missing
+- **RSNA ML figures**: Feature importance, calibration, Grad-CAM, ablation, architecture comparison (Kaggle run in progress)
+- **Real screenshots**: Placeholders in Ch9/Ch10, need actual captures from running system
+- **Production testing**: Measured latency, sync delay, offline performance on real devices
+- **Supervisor name**: TBD on title page
 
 ---
 
@@ -225,75 +220,6 @@ Inspired by Faure's approach: theory first, then components, then system, then d
 
 **Goal**: Two working frontends — spoke doctor on their phone, hub specialist on desktop — connected in real-time with video and CT viewing.
 
-### 2.1 — Spoke Frontend (Mobile-First)
-- **What**: Responsive UI for district hospital medical officers on phone/tablet
-- **Pages**:
-  - Login (Supabase Auth)
-  - Dashboard: active sessions, create new session
-  - Session view: enter clinical data (NIHSS, vitals, onset, imaging status), upload CT, request specialist
-  - Triage mode: offline-capable RACE/LAMS/FAST assessment (existing PWA, improved UI)
-  - Decision result: see engine recommendation + specialist decision
-- **Tech**: Jinja2 templates + Tailwind CSS (responsive), or consider lightweight frontend (Alpine.js)
-- **Target devices**: Samsung Galaxy A-series, Huawei mid-range (Android, Chrome)
-- **Files**: New templates in `src/stroke_engine/ui/templates/spoke/`
-- **Status**: [ ] Not started
-
-### 2.2 — Hub Frontend (Desktop)
-- **What**: Specialist dashboard for neurologists at tertiary centres
-- **Pages**:
-  - Login (Supabase Auth, specialist role)
-  - Dashboard: incoming session queue with urgency indicators, active sessions
-  - Session detail: all clinical data from spoke, CT image viewer, decision engine results
-  - Decision panel: agree/override with rationale, initiate transfer evaluation
-  - Transfer view: map visualization of transfer time, EVT benefit decay curve
-  - Audit log: history of sessions, decisions, overrides
-- **Tech**: Jinja2 templates + Tailwind CSS (desktop-optimised)
-- **Files**: New templates in `src/stroke_engine/ui/templates/hub/`
-- **Status**: [ ] Not started
-
-### 2.3 — Real-Time Session Sync
-- **What**: When spoke updates a session, hub sees it instantly (no refresh)
-- **Option A — Supabase Realtime**: Subscribe to `telestroke_sessions` table changes from JS. Simplest, no backend changes needed.
-- **Option B — FastAPI WebSockets**: Custom WebSocket endpoint, more control but more code.
-- **Recommendation**: Start with Supabase Realtime (less code, works immediately), fall back to WebSockets if latency is an issue.
-- **Files**: JS in `src/stroke_engine/ui/static/js/realtime.js`
-- **Status**: [ ] Not started
-
-### 2.4 — Video Consultation
-- **What**: Embed video call between spoke and hub doctors
-- **Tech**: Jitsi Meet (open source, no server needed)
-- **How**: Each telestroke session gets a unique room URL: `https://meet.jit.si/stroke-session-{uuid}`. Embed via iframe on both spoke and hub session pages.
-- **No infrastructure needed**: Jitsi public servers are free. For production, could self-host or use 8x8.vc.
-- **Files**: JS component in `src/stroke_engine/ui/static/js/video.js`, iframe in session templates
-- **Status**: [ ] Not started
-
-### 2.5 — CT Image Viewer
-- **What**: Browser-based DICOM viewing with windowing controls
-- **Tech**: Cornerstone.js (open source, runs entirely in browser)
-- **Flow**: Spoke uploads DICOM → Supabase Storage → hub loads via Cornerstone.js → windowing controls (brain, subdural, bone presets)
-- **Files**:
-  - New API endpoint: `src/stroke_engine/api/routes/imaging.py` — upload/retrieve CT images via Supabase Storage
-  - JS viewer: `src/stroke_engine/ui/static/js/dicom-viewer.js`
-  - Cornerstone.js loaded via CDN or npm
-- **POPIA compliance**: Images auto-expire from storage after session completion (configurable TTL)
-- **Status**: [ ] Not started
-
-### 2.6 — Offline Triage PWA Fixes
-- **What**: Fix existing PWA issues, test on real device
-- **Tasks**:
-  - Generate PWA icons (192x192, 512x512) from logo/placeholder → `src/stroke_engine/ui/static/icons/`
-  - Fix manifest.json to reference correct icon paths
-  - Test install on Android phone (Chrome → Add to Home Screen)
-  - Verify offline triage works with airplane mode
-  - Verify background sync uploads cases when connectivity returns
-- **Status**: [ ] Not started
-
-### 2.7 — Browser Notifications
-- **What**: Hub specialist gets notified when a new session arrives
-- **Tech**: Web Push API or Supabase Realtime callback → browser Notification API
-- **Flow**: Spoke creates session → Supabase Realtime fires → hub JS listener → browser notification "New stroke consultation from [facility]"
-- **Status**: [ ] Not started
-
 ### Phase 2 Checklist
 - [x] Spoke frontend built (mobile-first, blue scheme, 3 templates + 4 routes)
 - [x] Hub frontend built (desktop, navy scheme, urgency queue, 3 templates + 3 routes)
@@ -302,11 +228,10 @@ Inspired by Faure's approach: theory first, then components, then system, then d
 - [x] CT viewer: imaging API + canvas-based viewer with windowing presets
 - [x] PWA: icons generated (192/512), manifest fixed
 - [x] Hub notifications: Web Notifications API + audio alerts + toast fallback
+- [x] Separate login flows: /api/auth/spoke/login + /api/auth/hub/login with role enforcement
 - [ ] Full workflow tested on real devices (needs manual testing)
 
-**Completed**: Session 2 (2026-03-19)
-
-**DESIGN NOTE**: Spoke and hub should feel like separate apps with distinct login flows — different user types (district clinician vs specialist neurologist) should not share dashboards. Currently they have separate templates but the login flow needs further separation (e.g. /spoke/ and /hub/ as truly independent entry points with no crossover).
+**Completed**: Sessions 2-3 (2026-03-19 to 2026-03-20)
 
 ---
 
@@ -370,9 +295,10 @@ Inspired by Faure's approach: theory first, then components, then system, then d
   - [x] isles_calibration.pdf — ischemic calibration curve
   - [x] isles_failure_cases.pdf — ischemic failure case analysis
   - [x] isles_distribution.pdf — ischemic dataset distribution
-  - [ ] system_architecture.pdf — TikZ diagram (created in Phase 5)
-  - [ ] research_strategy.pdf — TikZ diagram (created in Phase 5)
-  - [ ] telestroke_screenshots/ — spoke and hub UI (created in Phase 5)
+  - [x] system_architecture — TikZ diagram (`thesis/figures/system-architecture.tex`)
+  - [x] research_strategy — TikZ diagram (`thesis/figures/research-strategy.tex`)
+  - [x] telestroke_hubspoke — TikZ diagram (`thesis/figures/telestroke-hubspoke.tex`)
+  - [ ] telestroke_screenshots/ — spoke and hub UI (need real captures)
 - **Status**: [~] Partially complete — ISLES figures done, RSNA figures pending Kaggle run
 
 ### Phase 3 Checklist
@@ -388,86 +314,19 @@ Inspired by Faure's approach: theory first, then components, then system, then d
 
 **Goal**: Reorganize from 7 chapters into 11 chapters. Mostly moving existing content + writing new sections.
 
-### 4.1 — Create New Chapter Files
-- **What**: Create 11 LaTeX files, update `main.tex`
-- **New files in `thesis/chapters/`**:
-  - `01-introduction.tex` (keep, minor edits)
-  - `02-deep-learning.tex` (new file)
-  - `03-brain-imaging.tex` (new file)
-  - `04-stroke-sa-context.tex` (new file)
-  - `05-related-work.tex` (new file)
-  - `06-haemorrhagic-detection.tex` (new file)
-  - `07-ischaemic-detection.tex` (new file)
-  - `08-decision-engines.tex` (new file)
-  - `09-telestroke-platform.tex` (new file)
-  - `10-architecture-deployment.tex` (new file)
-  - `11-conclusion.tex` (new file)
-- **Old files**: Archive current Ch2-7 into `thesis/chapters/old/` (don't delete, use as source)
-- **Update**: `thesis/main.tex` to include new chapter files
-- **Status**: [ ] Not started
-
-### 4.2 — Content Migration Map
-Which sections of old chapters move where:
-
-| Old Location | New Location |
-|---|---|
-| Ch1 (all) | Ch1 (keep, add research strategy diagram) |
-| Ch2 §2.1 (stroke pathophysiology) | Ch4 |
-| Ch2 §2.1.1-2.1.7 (treatments, guidelines) | Ch4 |
-| Ch2 §2.2 (SA stroke care) | Ch4 |
-| Ch2 §2.3 (telestroke) | Ch5 (related work) |
-| Ch2 §2.4 (ML for stroke) | Ch2 (DL foundations) + Ch5 (related work) |
-| Ch2 §2.5 (CT imaging basics) | Ch3 (brain imaging) |
-| Ch2 §2.6 (PWA/mHealth) | Ch5 (related work) |
-| Ch2 §2.7 (decision support systems) | Ch5 (related work) |
-| Ch2 §2.8 (regulatory) | Ch5 (related work) |
-| Ch2 §2.9-2.11 (gap analysis) | Ch5 (gap analysis section) |
-| Ch3 §3.1-3.3 (architecture, domain models) | Ch10 (system architecture) |
-| Ch3 §3.4 (standard engine) | Ch8 |
-| Ch3 §3.5 (triage engine) | Ch8 |
-| Ch3 §3.6 (transfer engine) | Ch8 |
-| Ch3 §3.7 (telestroke workflow) | Ch9 |
-| Ch3 §3.8-3.12 (config, ML integration, PWA, audit) | Ch10 |
-| Ch4 §4.1-4.2 (tech stack, validation) | Ch10 |
-| Ch4 §4.3-4.5 (engine implementation) | Ch8 |
-| Ch4 §4.6 (ML training pipeline) | Ch6 |
-| Ch4 §4.7-4.10 (persistence, testing, CI, audit) | Ch10 |
-| Ch5 §5.1-5.6 (synthetic cases, ablation, sensitivity, triage accuracy, offline, comparison) | Ch8 |
-| Ch5 §5.7 (ML evaluation) | Ch6 |
-| Ch6 (discussion) | Ch11 |
-| Ch7 (conclusion) | Ch11 |
-
-### 4.3 — New Content to Write
-
-| Chapter | What's new | Approx words |
-|---|---|---|
-| Ch1 | Research strategy diagram (TikZ) | 200 |
-| Ch2 | Architecture details (EfficientNet, DenseNet), focal loss, calibration metrics | 2000 |
-| Ch3 | CT physics, Hounsfield units, MRI basics, DWI/FLAIR — **mostly new chapter** | 3000 |
-| Ch5 | Sharper gap analysis, synthesis across domains | 1500 |
-| Ch6 | Ablation results, architecture comparison, expanded analysis | 2000 |
-| Ch7 | Full ischemic chapter treatment — **significant expansion** | 3000 |
-| Ch9 | Document telestroke platform built in Phase 2 | 4000 |
-| Ch10 | Deployment architecture, cloud setup, production testing | 4000 |
-| Ch11 | Updated discussion with new results | 1000 |
-| **Total new writing** | | **~20,000 words** |
-
-### 4.4 — Reference Updates
-- Add new bib entries for: Cornerstone.js, Jitsi, Supabase, Docker, Railway, Tailwind CSS, Focal Loss (Lin et al. 2017), EfficientNet (Tan & Le 2019), DenseNet (Huang et al. 2017)
-- Verify all existing 98 entries still valid after restructure
-- **Status**: [ ] Not started
-
 ### Phase 4 Checklist
-- [x] 11 chapter files created, old files archived
+- [x] 11 chapter files created, old files archived (duplicates removed from root)
 - [x] Content migrated per mapping table
-- [x] Ch3 (Brain Imaging) written
+- [x] Ch2 (Deep Learning) and Ch3 (Brain Imaging) written
 - [x] Ch7 (Ischaemic) expanded to full chapter
-- [x] Ch9 (Telestroke Platform) written with screenshots
+- [x] Ch9 (Telestroke Platform) written with screenshot placeholders
 - [x] Ch10 (Architecture & Deployment) written
-- [x] All cross-references updated (\ref, \label)
-- [x] Bibliography updated
-- [~] De-AI pass on all new content (in progress — Ch2, Ch3, Ch7, Ch9, Ch10)
+- [x] Cross-reference audit: 0 broken refs, 0 missing citations
+- [x] Bibliography updated (104 entries)
+- [x] De-AI pass on Ch2, Ch3, Ch7, Ch9, Ch10
 - [x] PDF builds via GitHub Actions
+
+**Completed**: Session 3 (2026-03-20)
 
 ---
 
@@ -475,38 +334,33 @@ Which sections of old chapters move where:
 
 **Goal**: Screenshots, diagrams, final testing, thesis-ready.
 
-### 5.1 — TikZ Diagrams
-- Research strategy diagram for Ch1 (methodology flow)
-- System architecture diagram for Ch10 (all components and data flow)
-- Telestroke hub-and-spoke diagram for Ch9 (update existing)
+### 5.1 — TikZ Diagrams ✅
+- [x] Research strategy diagram (`thesis/figures/research-strategy.tex`) → Ch1
+- [x] System architecture diagram (`thesis/figures/system-architecture.tex`) → Ch10
+- [x] Telestroke hub-and-spoke diagram (`thesis/figures/telestroke-hubspoke.tex`) → Ch9
 
 ### 5.2 — Screenshots for Thesis
-Capture from the running deployed system:
-- Spoke: login, dashboard, session creation, clinical data entry, triage (offline)
-- Hub: dashboard with queue, session detail, CT viewer with windowing, decision panel, override form
-- Video: active video call between spoke and hub
-- PWA: installed on Android home screen, offline mode indicator
-- Decision result: engine recommendation with confidence and clinical steps
+- [x] Placeholder figures added (7 in Ch9, 4 in Ch10)
+- [ ] Replace placeholders with real screenshots from running system (needs browser + deployed app)
 
 ### 5.3 — Production Testing
-- Test with two real devices (phone as spoke, laptop as hub)
-- Measure: API response times, decision engine latency, real-time sync delay, offline triage speed, background sync time
-- Document results for Ch10
+- [ ] Test with two real devices (phone as spoke, laptop as hub)
+- [ ] Measure: API response times, decision engine latency, real-time sync delay, offline triage speed, background sync time
+- [ ] Document results for Ch10
 
 ### 5.4 — Final Thesis Polish
-- Fill supervisor name on title page (`thesis/main.tex` line 56)
-- Fill any remaining placeholder values in chapters
-- Full cross-reference check
-- Citation audit (all \cite match bib entries)
-- De-AI pass on all new/modified content
-- PDF build verification
+- [ ] Fill supervisor name on title page (`thesis/main.tex` line 56)
+- [x] Cross-reference audit (0 broken refs)
+- [x] Citation audit (0 missing citations)
+- [x] De-AI pass on Ch2, Ch3, Ch7, Ch9, Ch10
+- [ ] PDF build verification (push to trigger CI)
 
 ### Phase 5 Checklist
-- [ ] All TikZ diagrams created
-- [ ] Screenshots captured from deployed system
+- [x] All TikZ diagrams created
+- [x] Screenshot placeholders added
+- [ ] Real screenshots captured from deployed system
 - [ ] Production testing complete with measured metrics
 - [ ] Supervisor name filled in
-- [ ] No placeholder values remain
 - [ ] PDF builds clean (no warnings)
 
 ---
@@ -521,9 +375,9 @@ Capture from the running deployed system:
 |---|---|---|
 | Phase 1: Infrastructure | [x] Complete | PostgreSQL, Alembic, Supabase, Docker, Vercel, JWT auth |
 | Phase 2: Telestroke Platform | [x] Complete | Spoke + hub frontends, WebSockets, Jitsi, CT viewer, PWA, notifications |
-| Phase 3: ML Experiments | [~] In progress | ISLES complete, RSNA running on Kaggle |
-| Phase 4: Thesis Restructure | [x] Complete | 11 chapters written, cross-ref audit clean |
-| Phase 5: Polish and Demo | [~] In progress | De-AI pass and TikZ diagrams in progress |
+| Phase 3: ML Experiments | [~] In progress | ISLES complete, RSNA running on Kaggle (12h limit risk) |
+| Phase 4: Thesis Restructure | [x] Complete | 11 chapters, cross-ref/citation audit clean, de-AI done |
+| Phase 5: Polish and Demo | [~] In progress | TikZ done, placeholders done, login separated. Need: real screenshots, production testing, supervisor name |
 
 ### Current Session Log
 <!-- Update this section at the end of each session -->
@@ -534,14 +388,14 @@ Capture from the running deployed system:
 
 **Session 2 continued (2026-03-19)**: Completed Phase 2 telestroke platform using 3-agent team (frontend-dev, realtime-dev, media-dev). Built spoke frontend (mobile-first, blue, 3 templates), hub frontend (desktop, navy, urgency queue, 2-column session), WebSocket real-time sync (per-session + hub-feed), Jitsi video consultation, CT image viewer (canvas + windowing), PWA icons + manifest fix, browser notifications with audio alerts. 529 tests pass, 85% coverage, +4,666 lines across 26 files. User noted spoke/hub should have truly separate login flows. Next: Phase 3 (ML experiments) or manual testing.
 
-**Session 3 (2026-03-20)**: Phase 4 complete — 11 chapters written and migrated, cross-ref/citation audit clean (0 broken refs, 0 missing cites), old chapter duplicates removed. De-AI pass and TikZ diagrams in progress.
+**Session 3 (2026-03-20)**: Phase 4 complete — 11 chapters written and migrated, cross-ref/citation audit clean (0 broken refs, 0 missing cites), old chapter duplicates removed. De-AI pass on Ch2/Ch3/Ch7/Ch9/Ch10 (~70 edits). 3 TikZ diagrams (research strategy, hub-spoke, system architecture). Spoke/hub login separation (/api/auth/spoke/login, /api/auth/hub/login, role middleware, 13 new tests). Screenshot placeholders (7 in Ch9, 4 in Ch10). Updated REALIGNMENT_PLAN. 542 tests pass, 85% coverage. RSNA Kaggle run still in progress.
 
 ---
 
 ## Key Decisions Made
 
 1. **Database**: SQLite → PostgreSQL on Supabase (free tier). Migrate to AWS af-south-1 if latency matters.
-2. **Deployment**: Docker → Railway or Render with HTTPS.
+2. **Deployment**: Docker + Vercel (free plan) with HTTPS.
 3. **Real-time**: Supabase Realtime subscriptions (not custom WebSockets).
 4. **Video**: Jitsi Meet via iframe (no server infrastructure needed).
 5. **CT Viewer**: Cornerstone.js (browser-based, open source).
@@ -560,7 +414,7 @@ Capture from the running deployed system:
 | `docs/ML_EXPERIMENT_LOG.md` | ML experiment results |
 | `thesis/main.tex` | Thesis master file |
 | `thesis/chapters/` | Chapter LaTeX files |
-| `thesis/references.bib` | Bibliography (98 entries) |
+| `thesis/references.bib` | Bibliography (104 entries) |
 | `experiments/notebooks/RSNA_ICH_Training.ipynb` | RSNA Kaggle notebook |
 | `experiments/notebooks/ISLES_Ischemic_Training.ipynb` | ISLES Kaggle notebook |
 | `experiments/figures/` | Thesis-ready figure PDFs |
