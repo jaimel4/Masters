@@ -5,7 +5,11 @@
   "n_ischemic": 208,
   "n_normal": 42,
   "n_slices": 4000,
-  "split": {"train": 175, "val": 37, "test": 38},
+  "split": {
+    "train": 175,
+    "val": 37,
+    "test": 38
+  },
   "approach": [
     "ResNet-50 ImageNet V2 pretrained, fully fine-tuned",
     "Dropout 0.3 before classifier",
@@ -29,28 +33,81 @@
     "sensitivity": 0.6331,
     "specificity": 0.8393,
     "optimal_threshold": 0.724,
-    "confusion_matrix": [[94, 18], [182, 314]]
+    "confusion_matrix": [
+      [
+        94,
+        18
+      ],
+      [
+        182,
+        314
+      ]
+    ]
   },
   "patient_level_results": {
-    "auroc": 0.811,
-    "auroc_ci_lower": 0.632,
-    "auroc_ci_upper": 0.949,
-    "sensitivity": 0.710,
-    "specificity": 0.857,
-    "optimal_threshold": 0.614,
-    "confusion_matrix": [[6, 1], [9, 22]],
+    "auroc": 0.8111,
+    "auroc_ci_lower": 0.6323,
+    "auroc_ci_upper": 0.9485,
+    "sensitivity": 0.7097,
+    "specificity": 0.8571,
+    "optimal_threshold": 0.6141,
+    "confusion_matrix": [
+      [
+        6,
+        1
+      ],
+      [
+        9,
+        22
+      ]
+    ],
     "n_patients": 38,
     "aggregation": "mean_pooling"
   },
   "history": {
-    "train_loss": [0.1856, 0.0990, 0.0372, 0.0276, 0.0191, 0.0098, 0.0087, 0.0033, 0.0083],
-    "val_loss": [0.1622, 0.4755, 0.4063, 0.6051, 0.5788, 0.4242, 0.8114, 0.9946, 0.6791],
-    "val_auroc": [0.8393, 0.6324, 0.7375, 0.7146, 0.7378, 0.7714, 0.7382, 0.7265, 0.7671],
-    "lr": [0.000100, 0.000099, 0.000098, 0.000096, 0.000093, 0.000090, 0.000087, 0.000083, 0.000079]
-  },
-  "version_history": {
-    "v5": {"slice_auroc": 0.677, "notes": "8 slices/vol, no augmentation, best_epoch=2"},
-    "v10": {"slice_auroc": 0.7758, "patient_auroc": 0.811, "notes": "16 slices/vol, no augmentation, best_epoch=1"}
-  },
-  "notes": "Kaggle v10. Significant improvement over v5 (0.677→0.776 slice-level) due to 16 slices/volume (was 8) giving better coverage. Patient-level AUROC 0.811 via mean-pooling slice predictions. Model overfits after epoch 1 (val AUROC 0.84 drops to 0.63-0.77). JSON serialization failed in v10 (float32 not JSON serializable) — fixed in v11. All results captured from stdout."
+    "train_loss": [
+      0.1856,
+      0.099,
+      0.0372,
+      0.0276,
+      0.0191,
+      0.0098,
+      0.0087,
+      0.0033,
+      0.0083
+    ],
+    "val_loss": [
+      0.1622,
+      0.4755,
+      0.4063,
+      0.6051,
+      0.5788,
+      0.4242,
+      0.8114,
+      0.9946,
+      0.6791
+    ],
+    "val_auroc": [
+      0.8393,
+      0.6324,
+      0.7375,
+      0.7146,
+      0.7378,
+      0.7714,
+      0.7382,
+      0.7265,
+      0.7671
+    ],
+    "lr": [
+      0.0001,
+      9.9e-05,
+      9.8e-05,
+      9.6e-05,
+      9.3e-05,
+      9e-05,
+      8.7e-05,
+      8.3e-05,
+      7.9e-05
+    ]
+  }
 }

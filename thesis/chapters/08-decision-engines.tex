@@ -1,0 +1,906 @@
+\chapter{Clinical Decision Support Engines}
+\label{ch:decision-engines}
+
+This chapter presents the three clinical decision support engines that form the core of the stroke decision support system: the standard decision engine for in-hospital use (Section~\ref{sec:8.1}), the prehospital triage engine for emergency medical services (Section~\ref{sec:8.2}), and the transfer decision engine for inter-hospital routing (Section~\ref{sec:8.3}). The telestroke consultation workflow that integrates these engines is described in Section~\ref{sec:8.4}. For each engine, the chapter covers both the clinical logic design and the software implementation. The chapter then presents the evaluation methodology and results: synthetic case construction (Section~\ref{sec:8.5}), ablation studies (Section~\ref{sec:8.6}), sensitivity analysis (Section~\ref{sec:8.7}), triage-to-engine agreement (Section~\ref{sec:8.8}), offline capability assessment (Section~\ref{sec:8.9}), and comparison with existing systems (Section~\ref{sec:8.10}).
+
+
+\section{Standard Decision Engine}
+\label{sec:8.1}
+
+\subsection{Design Overview}
+\label{sec:8.1.0}
+
+The standard decision engine is the most comprehensive of the three engines, designed for use in tertiary and academic hospitals where full clinical data, laboratory results, and imaging are available. It accepts a \texttt{StrokeCase} as input and produces a \texttt{DecisionResult} containing a treatment recommendation, eligibility assessments, benefit estimates, clinical workflow steps, and uncertainty quantification. The engine follows a ten-step evaluation pipeline executed sequentially for each case.
+\textbf{Step 1: Absolute contraindication check.} The engine first checks for intracranial haemorrhage. If ICH is detected, the engine immediately returns a conservative management recommendation with high confidence, as haemorrhage is an absolute contraindication to all reperfusion therapy. This early-exit design prevents any subsequent eligibility logic from generating an inappropriate thrombolysis or thrombectomy recommendation for a haemorrhagic stroke.
+\textbf{Step 2: Eligibility evaluation.} The engine evaluates eligibility for two reperfusion therapies in parallel: intravenous thrombolysis (tPA) and endovascular thrombectomy (EVT). Each evaluation produces an \texttt{EligibilityResult} containing a list of individually assessed \texttt{Criterion} objects, each recording whether the criterion was met, whether it is required (absolute) or advisory (relative), the observed value and threshold, the reason for failure if unmet, any action required, and the guideline reference.
+For tPA eligibility, the engine evaluates the following criteria. The \textbf{time window} requires onset within 4.5 hours (ECASS III; AHA/ASA 2019). Wake-up stroke and unknown onset cases are excluded. \textbf{Blood pressure} must be below 185/110 mmHg (AHA/ASA 2019, Table 6). \textbf{Coagulation status} is assessed through INR ($\leq$ 1.7 for warfarin patients) and a dedicated DOAC pathway. The DOAC pathway evaluates four agents (apixaban, rivaroxaban, dabigatran, edoxaban) through a three-branch decision: tPA is permitted if a reversal agent has been administered, if the DOAC level is confirmed subtherapeutic, or if the last dose was more than 48~hours ago with normal renal function. \textbf{Platelet count} must be at least 100 $\times$ 10$^{9}$/L. \textbf{Glucose} is evaluated against a minimum of 2.8 mmol/L (hypoglycaemia may mimic stroke) and maximum of 22.2 mmol/L. \textbf{Recent major surgery} within 14 days and \textbf{ICH history} are absolute contraindications.
+For EVT eligibility, the engine evaluates five criteria. \textbf{Large vessel occlusion} must be present, assessed from a binary detection flag, an LVO probability threshold of 0.5, or flagged as requiring CTA if neither is available. \textbf{ASPECTS} must meet a minimum threshold (6 per HERMES; the 2026 guidelines lower this to 3). The \textbf{time window} has two tiers: standard ($\leq$ 6 hours) and extended (6--24 hours with favourable perfusion imaging \cite{Nogueira2018, Albers2018}). \textbf{NIHSS} of at least 6 is a relative criterion. \textbf{Pre-stroke mRS} of 0--2 is likewise relative, with pre-existing disability reducing expected benefit.
+Overall eligibility for each treatment is determined by the conjunction of all required (absolute) criteria. If all required criteria are met, the patient is eligible; any single unmet required criterion renders the patient ineligible for that treatment.
+\textbf{Step 3: Benefit calculation.} For each eligible treatment, the engine calculates expected utility using a number-needed-to-treat-based model. The tPA calculation starts from a base good-outcome probability of 0.35, applies exponential time decay (half-life 90~minutes), and subtracts a SICH penalty (base rate 6.2\%, increased 1.5$\times$ for patients over 80). The EVT calculation starts from 0.46 (HERMES: 46\% vs 27\% functional independence), scales by LVO probability, applies a time penalty of ~1\% per minute \cite{Saver2016}, and reduces benefit by 30\% when ASPECTS falls below 6. Bridging benefit is modelled as a 5\% uplift over EVT alone, with combined SICH risk.
+\textbf{Step 4: Recommendation selection.} The engine selects the treatment with the highest expected utility. If both tPA and EVT are eligible, bridging therapy is also evaluated. If the highest utility falls below 0.1, the engine recommends conservative management, as the expected benefit does not justify the risks of intervention. The recommendation hierarchy is: EVT or bridging (highest utility) > tPA only > conservative > defer.
+\textbf{Steps 5--7: Uncertainty quantification.} The engine identifies missing critical data (onset time, NIHSS, ASPECTS, LVO status, INR for anticoagulated patients, perfusion imaging for extended-window candidates) and borderline criteria (values within 10% of thresholds, such as SBP 175--184, time 240--270 minutes, INR 1.5--1.7). A composite confidence score starts from 0.70, increases with data completeness (+0.05 per critical field), decreases with missing data ($-$0.05 per item, capped at 0.25) and borderline values ($-$0.04 per factor, capped at 0.15). Confidence maps to high ($\geq$ 0.8), medium (0.5--0.8), or low (< 0.5).
+\textbf{Steps 8--10: Clinical output generation.} The engine generates ordered clinical workflow steps appropriate to the recommendation, checks time criticality (flagging cases beyond 3 hours from onset), and produces a human-readable explanation with key factors.
+Table~\ref{tab:eligibility-thresholds} summarises the key eligibility thresholds implemented in the engine.
+\begin{table}[htbp]
+\centering
+\begin{tabular}{lllll}
+\toprule
+Criterion & Threshold & Treatment & Source & Evidence Level \\
+\midrule
+Time from onset & $\leq$ 4.5 hours & tPA & ECASS III; AHA/ASA 2019 & Class I, Level B-R \\
+Systolic BP & < 185 mmHg & tPA & AHA/ASA 2019, Table 6 & Class I, Level B-NR \\
+Diastolic BP & < 110 mmHg & tPA & AHA/ASA 2019, Table 6 & Class I, Level B-NR \\
+INR (on warfarin) & $\leq$ 1.7 & tPA & AHA/ASA 2019, Table 6 & Class III, Level C-EO \\
+DOAC last dose & > 48 hours & tPA & AHA/ASA 2019; Seiffge et al., 2017 & Class IIb, Level C-LD \\
+Platelet count & $\geq$ 100 $\times$ 10$^{9}$/L & tPA & AHA/ASA 2019 & Class III, Level C-EO \\
+Glucose minimum & $\geq$ 2.8 mmol/L & tPA & AHA/ASA 2019 & Class III, Level C-EO \\
+EVT time window (standard) & $\leq$ 6 hours & EVT & MR CLEAN; HERMES & Class I, Level A \\
+EVT time window (extended) & 6--24 hours + perfusion & EVT & DAWN; DEFUSE 3 & Class I, Level A \\
+ASPECTS minimum & $\geq$ 6 (HERMES) / $\geq$ 3 (2026) & EVT & HERMES; AHA/ASA 2026 & Class I, Level A \\
+NIHSS minimum & $\geq$ 6 & EVT & HERMES & Class IIa, Level B-R \\
+\bottomrule
+\end{tabular}
+\caption{Key eligibility thresholds in the standard decision engine, with evidence sources and classification levels.}
+\label{tab:eligibility-thresholds}
+\end{table}
+
+
+\subsection{Implementation}
+\label{sec:8.1.5}
+
+The standard decision engine is implemented in \texttt{decision/engine.py}. It accepts a validated \texttt{StrokeCase} and returns a \texttt{DecisionResult}. The algorithm follows a hierarchical structure: check absolute contraindications, assess tPA eligibility, assess EVT eligibility, calculate benefit estimates, and produce a recommendation. The following subsections detail each component.
+
+
+The standard decision engine (\texttt{decision/engine.py}) implements the treatment eligibility logic described in the preceding sections. It accepts a validated \texttt{StrokeCase} and returns a \texttt{DecisionResult}. The algorithm follows a hierarchical structure: check absolute contraindications, assess tPA eligibility, assess EVT eligibility, calculate benefit estimates, and produce a recommendation.
+
+\subsection{tPA Eligibility Assessment}
+\label{sec:8.1.1}
+
+The \texttt{assess\_tpa\_eligibility()} function implements AHA/ASA guideline-based logic:
+
+\begin{verbatim}
+def assess_tpa_eligibility(case: StrokeCase,
+                           params: ClinicalParameters) -> bool:
+    # Check time window
+    if case.time_since_onset is not None:
+        if case.time_since_onset > params.tpa_max_time:
+            return False
+    elif case.time_last_known_well is not None:
+        if case.time_last_known_well > params.tpa_max_time:
+            return False
+    else:
+        return False  # No timing data
+
+    # Check for ICH
+    if case.ich_detected:
+        return False
+
+    # Check contraindications
+    for contra in case.contraindications:
+        if contra in params.tpa_absolute_contraindications:
+            return False
+
+    # Check blood pressure threshold
+    if case.systolic_bp and \
+       case.systolic_bp > params.tpa_max_systolic_bp:
+        return False
+
+    return True
+\end{verbatim}
+
+The time window check accepts either \texttt{time\_since\_onset} or \texttt{time\_last\_known\_well}, with the latter supporting wake-up stroke protocols. The \texttt{params.tpa\_max\_time} value defaults to 270~minutes (4.5~hours) per ECASS~III \cite{Hacke2008}, but can be configured to 180~minutes for facilities following more conservative protocols.
+
+Contraindication checking uses string matching against the clinical parameters configuration, which defines absolute contraindications (e.g., ``recent\_surgery\_3mo'', ``active\_bleeding'', ``intracranial\_hemorrhage\_history'') and relative contraindications (e.g., ``mild\_stroke'', ``seizure\_at\_onset''). Blood pressure thresholding defaults to 185~mmHg systolic per guidelines, but acute BP management may lower this value transiently during treatment.
+
+\subsection{EVT Eligibility Assessment}
+\label{sec:8.1.2}
+
+Endovascular thrombectomy eligibility follows similar logic with different time windows and additional requirements:
+
+\begin{verbatim}
+def assess_evt_eligibility(case: StrokeCase,
+                           params: ClinicalParameters) -> bool:
+    # Check time window (extended for EVT)
+    if case.time_since_onset is not None:
+        if case.time_since_onset > params.evt_max_time:
+            return False
+    elif case.time_last_known_well is not None:
+        if case.time_last_known_well > params.evt_max_time:
+            return False
+    else:
+        return False
+
+    # Require LVO detection
+    if not case.lvo_detected:
+        return False
+
+    # Check ICH (not absolute contraindication for EVT,
+    # but affects decision)
+    if case.ich_detected:
+        return False
+
+    # Minimum severity threshold (NIHSS >= 6)
+    if case.nihss_score and \
+       case.nihss_score < params.evt_min_nihss:
+        return False
+
+    return True
+\end{verbatim}
+
+The EVT time window extends to 24~hours for selected patients with favourable perfusion imaging, per DAWN and DEFUSE~3 trials \cite{Nogueira2018, Albers2018}. The default \texttt{params.evt\_max\_time} is 1440~minutes, but this can be configured to 360~minutes (6~hours) for centres without advanced perfusion imaging. The \texttt{lvo\_detected} flag is mandatory---EVT is not indicated without confirmed large vessel occlusion. The NIHSS threshold of 6 reflects the typical severity cutoff for EVT trials, though some centres may lower this for posterior circulation strokes.
+
+\subsection{Benefit Calculation}
+\label{sec:8.1.3}
+
+For cases eligible for treatment, the system estimates absolute benefit in terms of additional patients achieving functional independence (mRS 0--2) per 100 treated, using time-decay formulas derived from meta-analysis data.
+
+The tPA benefit calculation implements:
+
+\[
+\text{Benefit}_{\text{tPA}} = B_0 \times e^{-k_{\text{tPA}} \times t}
+\]
+
+where $B_0 = 15$ represents the maximum benefit (15 additional patients per 100 achieving independence when treated at time zero), $k_{\text{tPA}} = 0.004$ is the decay constant (derived from NINDS and ECASS meta-analyses showing approximately 40\% benefit loss per hour), and $t$ is time since onset in minutes. This exponential decay reflects the ``time is brain'' principle \cite{Saver2006}, with earlier treatment producing substantially greater benefit.
+
+The EVT benefit calculation uses:
+
+\[
+\text{Benefit}_{\text{EVT}} = B_0 \times e^{-k_{\text{EVT}} \times t}
+\]
+
+with $B_0 = 25$ (reflecting the larger effect size of EVT versus tPA in LVO strokes) and $k_{\text{EVT}} = 0.002$ (slower decay reflecting EVT's extended time window and more stable benefit profile). These constants are configurable in \texttt{clinical\_parameters.yaml} to accommodate local data or updated meta-analyses.
+
+The implementation in \texttt{calculate\_benefit\_estimates()} applies these formulas and adds penalties for adverse prognostic factors:
+
+\begin{verbatim}
+def calculate_benefit_estimates(case: StrokeCase,
+                                 params: ClinicalParameters
+                                 ) -> Tuple[float, float]:
+    tpa_benefit = evt_benefit = 0.0
+
+    time = case.time_since_onset or case.time_last_known_well
+
+    if assess_tpa_eligibility(case, params):
+        tpa_benefit = params.tpa_b0 * \
+                      exp(-params.tpa_k * time)
+
+        # Age penalty
+        if case.age > 80:
+            tpa_benefit *= 0.7
+
+    if assess_evt_eligibility(case, params):
+        evt_benefit = params.evt_b0 * \
+                      exp(-params.evt_k * time)
+
+        # Age penalty
+        if case.age > 80:
+            evt_benefit *= 0.8
+
+    return (tpa_benefit, evt_benefit)
+\end{verbatim}
+
+Age penalties reflect reduced treatment response in octogenarians observed in clinical trials. The penalty factors (0.7 for tPA, 0.8 for EVT) are conservative estimates; local data may support different values.
+
+\subsection{Decision Logic}
+\label{sec:8.1.4}
+
+The top-level \texttt{make\_decision()} function integrates eligibility and benefit calculations to produce a recommendation:
+
+\begin{verbatim}
+def make_decision(case: StrokeCase) -> DecisionResult:
+    params = load_clinical_parameters()
+
+    tpa_eligible = assess_tpa_eligibility(case, params)
+    evt_eligible = assess_evt_eligibility(case, params)
+
+    tpa_benefit, evt_benefit = \
+        calculate_benefit_estimates(case, params)
+
+    # Determine recommendation
+    if tpa_eligible and evt_eligible:
+        recommendation = "both"
+    elif evt_eligible:
+        recommendation = "evt"
+    elif tpa_eligible:
+        recommendation = "tpa"
+    else:
+        recommendation = "neither"
+
+    reasoning = build_reasoning_string(
+        case, tpa_eligible, evt_eligible,
+        tpa_benefit, evt_benefit
+    )
+
+    return DecisionResult(
+        case_id=case.patient_id,
+        recommendation=recommendation,
+        tpa_eligible=tpa_eligible,
+        evt_eligible=evt_eligible,
+        contraindications_present=case.contraindications,
+        estimated_benefit_tpa=tpa_benefit if tpa_eligible else None,
+        estimated_benefit_evt=evt_benefit if evt_eligible else None,
+        reasoning=reasoning
+    )
+\end{verbatim}
+
+The recommendation logic prioritises combined therapy when both are eligible, reflecting the standard-of-care approach of ``bridging'' tPA before EVT. The \texttt{build\_reasoning\_string()} function constructs a human-readable explanation documenting which criteria were met or failed, time windows, contraindications encountered, and benefit estimates. This reasoning text supports clinical review and audit trail requirements.
+
+
+\section{Prehospital Triage Engine}
+\label{sec:8.2}
+
+\subsection{Design Overview}
+\label{sec:8.2.0}
+
+The prehospital triage engine addresses a different operational context from the standard engine. It is designed for use by emergency medical services personnel, primary health clinic nurses, and community health workers who lack access to laboratory results, advanced imaging, or specialist consultation. The engine accepts a \texttt{TriageCase} --- which may contain as little as a single stroke scale assessment and an onset time --- and produces a \texttt{TriageResult} with urgency classification, destination recommendation, LVO probability estimate, and immediate clinical actions.
+\subsection{Scale Evaluation and Priority}
+\label{sec:8.2.1}
+
+The engine supports three prehospital stroke assessment scales, applied in a priority order determined by their diagnostic accuracy for large vessel occlusion.
+The \textbf{Rapid Arterial oCclusion Evaluation (RACE)} scale is the preferred instrument, with an AUROC of 0.83 for anterior-circulation LVO \cite{PerezdelaOssa2014, Duvekot2021}. It assesses five neurological domains --- facial palsy, arm motor function, leg motor function, gaze deviation, and aphasia/agnosia --- producing a score from 0 to 9. LVO is suspected at a cutoff of 5 or above (sensitivity 0.85, specificity 0.68, negative predictive value 0.94).
+The \textbf{Los Angeles Motor Scale (LAMS)} is the secondary instrument, with an AUROC of 0.79 \cite{Nazliel2008, Duvekot2021}. It assesses three motor domains --- facial droop, arm drift, and grip strength --- producing a score from 0 to 5. LVO is suspected at a cutoff of 4 or above (sensitivity 0.65--0.81, specificity 0.83--0.89).
+The \textbf{Face Arm Speech Time (FAST)} assessment serves as a screening tool only. It has high sensitivity for any stroke but poor specificity for LVO, and is therefore used to determine whether stroke is suspected but not to guide destination routing.
+The scale priority logic selects the most informative available scale: if a complete RACE score is available, it is used; otherwise LAMS is used if complete; otherwise FAST is used if any component was assessed. If no scale data is available, the engine flags this as missing data and reduces confidence accordingly.
+\subsection{LVO Probability Estimation}
+\label{sec:8.2.2}
+
+Rather than applying a binary cutoff, the engine maps each scale score to a continuous LVO probability using empirical probability curves derived from validation studies. For RACE, the mapping is: scores 0--2 yield probability 0.05, scores 3--4 yield 0.20, scores 5--6 yield 0.55, and scores 7--9 yield 0.80. For LAMS: scores 0--1 yield 0.05, scores 2--3 yield 0.25, and scores 4--5 yield 0.70. A FAST-positive result yields a fixed LVO probability of 0.15, reflecting the scale's low LVO discrimination. This continuous probability representation provides more clinical information than a binary classification and supports downstream decision-making about destination selection.
+Table~\ref{tab:prehospital-scales} summarises the characteristics of the three prehospital scales.
+\begin{table}[htbp]
+\centering
+\begin{tabular}{llll}
+\toprule
+Characteristic & RACE & LAMS & FAST \\
+\midrule
+Score range & 0--9 & 0--5 & Binary (positive/negative) \\
+Components & 5 (facial, arm, leg, gaze, aphasia) & 3 (facial, arm drift, grip) & 3 (face, arm, speech) \\
+AUROC for LVO & 0.81 & 0.80 & Not validated for LVO \\
+LVO cutoff & $\geq$ 5 & $\geq$ 4 & N/A \\
+Sensitivity at cutoff & 0.85 & 0.65--0.81 & N/A \\
+Specificity at cutoff & 0.68 & 0.83--0.89 & N/A \\
+Primary use & LVO detection and routing & LVO detection and routing & Stroke screening only \\
+Validation context & European, urban EMS & North American, hospital & Population-level campaigns \\
+\bottomrule
+\end{tabular}
+\caption{Comparison of prehospital stroke assessment scales supported by the triage engine.}
+\label{tab:prehospital-scales}
+\end{table}
+
+\subsection{Urgency Determination and Destination Routing}
+\label{sec:8.2.3}
+
+The engine determines urgency based on the combination of stroke suspicion, LVO suspicion, and treatment window status. Four urgency levels are defined: \textbf{emergent} (LVO suspected and within or possibly within the treatment window --- requires immediate transfer to an EVT-capable centre), \textbf{urgent} (stroke suspected and within the treatment window, or LVO suspected with unknown window --- requires urgent transfer to the nearest stroke centre), \textbf{routine} (stroke suspected but outside the treatment window --- standard referral pathway), and \textbf{observe} (no stroke suspected --- monitor at current facility).
+Destination routing depends on urgency and estimated transfer time. For emergent cases, the engine recommends direct transport to an EVT-capable centre if the transfer time is 180 minutes or less; if the EVT centre is too distant, it recommends the nearest stroke centre for thrombolysis. This threshold reflects the HERMES finding that EVT benefit diminishes substantially beyond three hours of additional delay \cite{Saver2016}. For urgent cases, the nearest stroke centre with CT and thrombolysis capability is recommended. For routine cases, the nearest hospital with CT capability is sufficient.
+\subsection{Degraded Input Handling and Pre-Notification}
+\label{sec:8.2.4}
+
+A critical design feature of the triage engine is its ability to operate with incomplete data. The engine functions with any single scale assessment plus an onset time. When the onset time is unknown (wake-up stroke or unwitnessed), the engine adjusts urgency upward (treating window status as unknown rather than expired) and generates a warning that advanced imaging will be needed to determine eligibility. When vital signs are missing, the engine proceeds without blood pressure-based guidance but flags the gap. When no scale data is available at all, the engine reduces confidence substantially (by 0.40) and recommends clinical judgement.
+The engine generates a structured pre-notification message for the receiving hospital, formatted as a single text string suitable for radio or telephone communication. The message includes the patient's age and sex, whether LVO or stroke is suspected, the scale used and score, time since onset, blood pressure, anticoagulation status, and estimated time of arrival.
+\subsection{Dual Implementation}
+\label{sec:8.2.5}
+
+The triage engine exists in two identical implementations: a Python server-side version and a JavaScript client-side version. Both implementations use the same configuration values, the same LVO probability curves, the same urgency determination logic, and the same confidence calculation. This dual implementation enables the progressive web application to evaluate triage cases entirely offline using the JavaScript engine, while the server-side Python engine processes cases during online evaluation and batch synchronisation. The requirement for logic parity between the two implementations was a deliberate design decision: any modification to the Python triage engine must be mirrored in the JavaScript version so that offline and online evaluations produce identical results for the same input.
+
+
+\subsection{Implementation}
+\label{sec:8.2.6}
+
+The prehospital triage engine exists in two identical implementations to support offline operation. The following subsections detail the Python backend, JavaScript client, and parity testing approach.
+
+
+The prehospital triage engine exists in two implementations: a Python backend version (\texttt{decision/triage.py}) and a JavaScript client version (\texttt{ui/static/js/triage-engine.js}). This dual-language approach enables the backend to validate triage decisions for audit purposes while the frontend operates offline via a service worker, supporting paramedics in areas with intermittent connectivity.
+
+\subsection{Python Triage Implementation}
+\label{sec:8.2.7}
+
+The Python triage engine accepts a \texttt{TriageCase} and produces a \texttt{TriageDecision}:
+
+\begin{verbatim}
+def triage_patient(case: TriageCase) -> TriageDecision:
+    params = load_clinical_parameters()
+
+    # Determine LVO probability from prehospital scales
+    lvo_probability = estimate_lvo_probability(case, params)
+
+    # Decide destination
+    if lvo_probability >= params.triage_lvo_threshold:
+        destination = "comprehensive_stroke_center"
+    elif any_stroke_signs(case):
+        destination = "primary_stroke_center"
+    else:
+        destination = "closest_emergency_dept"
+
+    # Determine urgency
+    if lvo_probability >= 0.5:
+        urgency = "emergency"
+    elif case.last_known_well_mins and \
+         case.last_known_well_mins < 270:
+        urgency = "urgent"
+    else:
+        urgency = "routine"
+
+    return TriageDecision(
+        case_id=case.patient_id,
+        destination=destination,
+        urgency=urgency,
+        lvo_probability=lvo_probability
+    )
+\end{verbatim}
+
+The \texttt{estimate\_lvo\_probability()} function implements a simple logistic regression model using prehospital scale scores (RACE, LAMS) as predictors. For RACE scores, the mapping is:
+
+\[
+P(\text{LVO} \mid \text{RACE}) = \frac{1}{1 + e^{-(a + b \times \text{RACE})}}
+\]
+
+with $a = -2.5$ and $b = 0.5$ derived from PRESTO study validation data \cite{Duvekot2021}. RACE scores $\geq 5$ correspond to LVO probabilities $> 0.5$, triggering direct routing to comprehensive centres. The \texttt{params.triage\_lvo\_threshold} defaults to 0.4, balancing sensitivity (capturing most LVO cases) against specificity (avoiding overloading comprehensive centres).
+
+\subsection{JavaScript Triage Implementation}
+\label{sec:8.2.8}
+
+The JavaScript version mirrors the Python logic to maintain behavioural parity:
+
+\begin{verbatim}
+function triagePatient(triageCase) {
+    const lvoProbability = estimateLvoProbability(triageCase);
+
+    let destination;
+    if (lvoProbability >= TRIAGE_LVO_THRESHOLD) {
+        destination = "comprehensive_stroke_center";
+    } else if (anyStrokeSigns(triageCase)) {
+        destination = "primary_stroke_center";
+    } else {
+        destination = "closest_emergency_dept";
+    }
+
+    let urgency;
+    if (lvoProbability >= 0.5) {
+        urgency = "emergency";
+    } else if (triageCase.lastKnownWellMins &&
+               triageCase.lastKnownWellMins < 270) {
+        urgency = "urgent";
+    } else {
+        urgency = "routine";
+    }
+
+    return {
+        caseId: triageCase.patientId,
+        destination: destination,
+        urgency: urgency,
+        lvoProbability: lvoProbability
+    };
+}
+\end{verbatim}
+
+Constant values (\texttt{TRIAGE\_LVO\_THRESHOLD}, logistic regression coefficients) are embedded in the JavaScript file during build time from the same \texttt{clinical\_parameters.yaml} source, so both implementations use identical thresholds.
+
+\subsection{Parity Testing}
+\label{sec:8.2.9}
+
+A dedicated test suite (\texttt{tests/test\_triage\_parity.py}) verifies that Python and JavaScript engines produce identical outputs for a range of synthetic cases:
+
+\begin{verbatim}
+@pytest.mark.parametrize("race,expected_dest", [
+    (0, "primary_stroke_center"),
+    (3, "primary_stroke_center"),
+    (5, "comprehensive_stroke_center"),
+    (9, "comprehensive_stroke_center"),
+])
+def test_triage_destination_parity(race, expected_dest):
+    # Python version
+    py_result = triage_patient(
+        TriageCase(patient_id="TEST",
+                   age=70,
+                   race_score=race)
+    )
+
+    # JavaScript version (via Node.js subprocess)
+    js_result = run_js_triage({
+        "patientId": "TEST",
+        "age": 70,
+        "raceScore": race
+    })
+
+    assert py_result.destination == expected_dest
+    assert js_result["destination"] == expected_dest
+    assert abs(py_result.lvo_probability -
+               js_result["lvoProbability"]) < 0.001
+\end{verbatim}
+
+These tests execute the JavaScript engine via a Node.js subprocess, comparing numerical outputs to within 0.001 tolerance (accounting for floating-point rounding differences). The test suite covers boundary cases (RACE 0, 4, 5, 9), time windows (onset $< 270$~min vs. $> 270$~min), and combinations of scales (RACE + LAMS, RACE + FAST).
+
+
+\section{Transfer Decision Engine}
+\label{sec:8.3}
+
+The transfer decision engine addresses a problem that is particularly acute in South Africa: determining whether a patient at a district or regional hospital should be transferred to a distant EVT-capable tertiary centre, given that the transfer itself consumes time during which the benefit of thrombectomy is decaying. The engine uses a time-dependent benefit decay model calibrated to the HERMES meta-analysis \cite{Goyal2016, Saver2016} and parameterised for realistic South African transport durations \cite{Holodinsky2018}.
+\subsection{EVT Benefit Decay Model}
+\label{sec:8.3.1}
+
+The core of the transfer engine is an exponential decay function that models the expected utility of EVT as a function of time from symptom onset. The baseline benefit at time zero is set at 0.38, derived from the HERMES meta-analysis (NNT 2.6 corresponds to approximately 38% absolute benefit). The decay rate is 0.005 per minute, producing an approximately 1% reduction in relative benefit per minute of delay. The function is:
+\begin{equation}
+benefit(t) = 0.38 \times exp(-0.005 \times t)
+\end{equation}
+
+where *t* is the time from symptom onset in minutes. This produces a benefit curve that diminishes from 0.38 at onset to approximately 0.10 at 270 minutes and approaches zero beyond 440 minutes --- consistent with the HERMES finding that EVT benefit persists up to approximately 7.3 hours.
+\subsection{Transfer Recommendation Logic}
+\label{sec:8.3.2}
+
+The engine calculates four time components: the current time since onset, the door-in-door-out (DIDO) overhead at the spoke facility (default 60~minutes \cite{Holodinsky2018}), the estimated transport duration, and a door-to-puncture time at the receiving centre (45~minutes). The total onset-to-puncture time if transferred is the sum of these components.
+The engine then compares EVT benefit at the current time (as if EVT were available immediately) with EVT benefit at the estimated onset-to-puncture time after transfer. The transfer recommendation follows three decision paths. If the post-transfer benefit exceeds the minimum threshold (default 0.10), transfer is recommended with the rationale "treat and transfer" --- administer thrombolysis at the spoke and transfer for EVT. If the patient is already at an EVT-capable facility, the recommendation is "treat in place." If the post-transfer benefit falls below the threshold --- or if the estimated onset-to-puncture time exceeds the 24-hour extended EVT window --- transfer is not indicated, and the engine recommends treating at the current facility.
+\subsection{South African Transfer Context}
+\label{sec:8.3.3}
+
+The engine is parameterised for the South African context, where transfer times vary dramatically: urban-to-tertiary transfers may take 30 minutes, peri-urban 90 minutes, rural 240 minutes, and remote areas 480 minutes or more. The maximum useful transfer time is set at 180 minutes, beyond which EVT benefit is typically marginal. Transfers exceeding this threshold generate a warning but are not automatically excluded, allowing clinical judgement to override in cases where benefit may still be meaningful.
+Table~\ref{tab:transfer-matrix} illustrates how the transfer recommendation varies with time since onset and estimated transfer duration.
+\begin{table}[htbp]
+\centering
+\begin{tabular}{lllll}
+\toprule
+Time Since Onset & Transfer 30 min & Transfer 90 min & Transfer 180 min & Transfer 300 min \\
+\midrule
+60 min (1 h) & Treat and transfer & Treat and transfer & Not indicated & Not indicated \\
+120 min (2 h) & Treat and transfer & Not indicated & Not indicated & Not indicated \\
+180 min (3 h) & Not indicated & Not indicated & Not indicated & Not indicated \\
+360 min (6 h) & Not indicated & Not indicated & Not indicated & Not indicated \\
+\bottomrule
+\end{tabular}
+\caption{Transfer decision matrix showing how the recommendation changes with onset time and transfer duration.}
+\label{tab:transfer-matrix}
+\end{table}
+
+\subsection{Pre-Transfer Checklist}
+\label{sec:8.3.4}
+
+When transfer is recommended, the engine generates a structured pre-transfer checklist covering: confirming receiving facility acceptance, administering thrombolysis if eligible (tenecteplase 0.25 mg/kg IV bolus preferred for its single-bolus advantage in drip-and-ship settings), securing IV access, documenting NIHSS, transmitting CT images, preparing transfer documentation, maintaining NPO status, monitoring blood pressure, readying airway management equipment, and pre-notifying the receiving facility. For anticoagulated patients, documentation of anticoagulation status and last dose time is inserted into the checklist.
+
+
+\section{Telestroke Integration}
+\label{sec:8.4}
+
+The telestroke module implements a hub-and-spoke consultation model in which a clinician at a spoke facility (district or regional hospital) initiates a remote consultation with a neurologist at a hub facility (tertiary academic centre). No telestroke network currently exists in South Africa \cite{Tunkl2025}. The module demonstrates how such a network could integrate with algorithmic decision support.
+\subsection{Session Lifecycle}
+\label{sec:8.4.1}
+
+A telestroke session progresses through a defined lifecycle of six states. In the \textbf{INITIATED} state, a spoke clinician creates a session linked to a stroke case, providing facility information, clinician identity, and whether CT imaging is available and transmitted. The session transitions to \textbf{CONNECTED} when the hub specialist joins, recording the specialist's identity and the connection timestamp. During the \textbf{ASSESSING} state, clinical data is updated iteratively --- the NIHSS may be performed jointly via video, CT results may be shared, and AI analysis results (ICH detection probability, volume, confidence) may become available. At any point during assessment, the decision engine can be invoked to generate an automated recommendation. The session transitions to \textbf{DECISION\_MADE} when the specialist submits their treatment recommendation. The session is formally closed as \textbf{COMPLETED} (recording session duration) or marked as \textbf{ABANDONED} if connectivity is lost or the patient is transferred elsewhere before a decision is reached.
+\subsection{API Endpoints}
+\label{sec:8.4.2}
+
+The telestroke workflow is implemented through ten API endpoints that enforce the lifecycle state machine. State transitions are validated: a specialist cannot connect to an already-completed session, clinical data cannot be updated after a decision has been made, and a session cannot be completed twice. The endpoints are: create session, retrieve session, list sessions (with status filtering and pagination), connect specialist, update clinical data, run decision engine, submit specialist decision, evaluate transfer, complete session, and abandon session. All mutations are logged with timestamps for audit trail compliance.
+\subsection{Engine Integration and Specialist Override}
+\label{sec:8.4.3}
+
+The telestroke module integrates both the standard decision engine and the transfer engine. When invoked, the decision engine constructs a \texttt{StrokeCase} from the session's clinical data and generates a treatment recommendation with confidence. The transfer engine can then evaluate whether inter-hospital transfer for EVT is beneficial, given the spoke facility's tier and estimated transport duration to the nearest EVT-capable centre.
+A central design principle is that the specialist always has the final say. The specialist's recommendation may agree with or override the engine's recommendation. When the specialist disagrees with the engine, a rationale field becomes mandatory --- the API enforces this with a 422 validation error if an override is submitted without a rationale. Override events are logged at the warning level for audit trail visibility, including both the engine's recommendation and the specialist's recommendation with rationale. The \texttt{was\_overridden} property on the session model enables systematic analysis of agreement and disagreement patterns, as explored in the evaluation (Section~\ref{sec:8.8}).
+\subsection{Thrombolytic Selection}
+\label{sec:8.4.4}
+
+Following the 2026 AHA/ASA guideline endorsement of tenecteplase alongside alteplase for IV thrombolysis, the telestroke module defaults to tenecteplase (0.25~mg/kg IV bolus, maximum 25~mg) as the recommended thrombolytic at spoke sites. The single-bolus administration of tenecteplase is particularly advantageous in resource-constrained and drip-and-ship settings, where the 60-minute infusion protocol required for alteplase (0.9~mg/kg) may be difficult to manage during patient transfer \cite{AHA2026, Menon2022}. The system records which thrombolytic agent was administered and whether thrombolysis was given, supporting audit of treatment patterns.
+
+
+\section{Evaluation Overview}
+\label{sec:8.ev}
+
+The remainder of this chapter presents the evaluation of the three decision engines. The evaluation proceeds in six stages: construction of a synthetic case set (Section~\ref{sec:8.5}); ablation studies isolating the contribution of individual engine components (Section~\ref{sec:8.6}); sensitivity analysis mapping each engine's response to continuous parameter variation (Section~\ref{sec:8.7}); a triage-to-engine agreement analysis (Section~\ref{sec:8.8}); an offline capability assessment (Section~\ref{sec:8.9}); and a feature-level comparison with existing systems (Section~\ref{sec:8.10}). Sections~\ref{sec:8.5}--\ref{sec:8.8} use deterministic synthetic cases; no real patient data were used in those experiments.
+
+
+\section{Synthetic Case Set}
+\label{sec:8.5}
+
+\subsection{Design Rationale}
+\label{sec:8.5.1}
+
+Evaluation of a clinical decision support system requires a case set that is reproducible, covers relevant clinical scenarios, and is free from the ethical and privacy constraints of real patient data. Following established practice in CDS validation \citep{Kawamoto2005}, I constructed a synthetic case set using parameterised builder functions that generate deterministic clinical scenarios from explicit input specifications. Each case is defined by a fixed set of clinical parameters---onset time, NIHSS score, blood pressure, imaging findings, anticoagulation status, and facility type---with every value traceable to its generating code. The evaluation is therefore fully reproducible: any researcher with access to the codebase can regenerate the identical case set and replicate all results reported in this chapter. A limitation of this approach is that synthetic cases may not capture the full variability of real clinical presentations, particularly atypical combinations of findings encountered in practice. The evaluation demonstrates internal validity (the system behaves as designed across a wide range of scenarios) but does not establish external validity (generalisation to real patient populations), which would require prospective clinical evaluation beyond the scope of this thesis.
+
+\subsection{Case Set Composition}
+\label{sec:8.5.2}
+
+The synthetic case set comprises 208 cases distributed across the three engine modes: 123 decision engine cases (\texttt{StrokeCase} objects spanning 10 clinical scenario categories), 60 triage engine cases (\texttt{TriageCase} objects spanning 7 prehospital scenario categories), and 25 transfer engine cases (\texttt{StrokeCase} objects spanning 5 transfer scenario categories, evaluated by both the decision and transfer engines).
+
+The 148 cases using the \texttt{StrokeCase} model (123 decision + 25 transfer) were used for ablation studies; they share a common input schema and can be processed by the standard decision engine under varying configurations.
+
+\subsection{Decision Engine Scenario Categories}
+\label{sec:8.5.3}
+
+Table~\ref{tab:8.1} summarises the 10 scenario categories for the decision engine, with case counts and clinical rationale.
+
+\begin{table}[htbp]
+\centering
+\caption{Decision engine scenario categories with case counts and clinical rationale.}
+\label{tab:8.1}
+\small
+\begin{tabular}{lcp{8cm}}
+\toprule
+Category & Cases & Clinical Rationale \\
+\midrule
+Time window & 15 & Onset times from 1h to 30h, testing tPA (4.5h) and EVT (24h) cutoffs \\
+Contraindications & 16 & Individual tPA contraindications: ICH, SBP, DBP, INR, platelets, surgery, glucose \\
+DOAC anticoagulation & 12 & Four agents (apixaban, rivaroxaban, dabigatran, edoxaban) $\times$ three pathways (recent, cleared, reversal) \\
+Wake-up/unknown onset & 8 & Wake-up stroke with/without perfusion imaging; unknown onset with/without LVO \\
+LVO and imaging & 15 & LVO location (M1, M2, ICA, basilar), ASPECTS spectrum (3--10), LVO probability, no CTA \\
+NIHSS severity & 10 & Full severity range (NIHSS 0--42) with constant imaging and timing \\
+Borderline values & 12 & Parameters near eligibility thresholds: SBP near 185, time near 4.5h, INR near 1.7, NIHSS near 6 \\
+Missing data & 8 & Progressively degraded inputs: missing NIHSS, missing labs, missing imaging, minimal viable data \\
+Demographics & 13 & Age (20--95), centre type (primary, thrombectomy-capable, comprehensive), baseline mRS, weight \\
+Target outcomes & 14 & Ground-truth validation cases designed to elicit specific recommendations (tPA, EVT, bridging, conservative, defer) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Triage and Transfer Scenarios}
+\label{sec:8.5.4}
+
+The 60 triage cases span 7 categories: RACE score spectrum (scores 0--9), LAMS score spectrum (scores 0--5), FAST-positive screening, combined scale assessment, time-urgency interactions, facility tier variation, and vital sign interactions. The 25 transfer cases span 5 categories: short transfers (15--60 minutes), medium transfers (75--120 minutes), long transfers (150--300 minutes), cases already at an EVT-capable centre, and time-pressure scenarios where onset-to-treatment plus transfer time approaches the EVT window limit.
+
+\section{Ablation Studies}
+\label{sec:8.6}
+
+\subsection{Method}
+\label{sec:8.6.1}
+
+Ablation studies remove individual components from the decision engine and measure the resulting change in recommendations. Three ablations were performed on the full set of 148 \texttt{StrokeCase} objects (123 decision + 25 transfer cases):
+
+\begin{enumerate}
+\item \textbf{No DOAC logic} (\texttt{no\_doac}): The DOAC-specific eligibility pathway---time-since-last-dose assessment, reversal agent consideration, and agent-specific contraindication logic---was disabled, treating all anticoagulated patients as if DOAC status were irrelevant.
+\item \textbf{No wake-up/unknown onset logic} (\texttt{no\_wake\_up}): The pathway for patients with unknown symptom onset---wake-up stroke assessment, perfusion imaging mismatch evaluation, and last-known-well extrapolation---was disabled.
+\item \textbf{No ML/LVO input} (\texttt{no\_ml}): All ML-derived inputs were removed (the LVO detection flag and LVO probability estimate). The engine used only clinical and laboratory data, without imaging-based LVO assessment.
+\end{enumerate}
+
+For each ablation, the engine was run on all 148 cases and the resulting recommendation was compared with the full-model recommendation. Agreement was defined as an identical primary recommendation (tPA only, EVT only, or conservative management).
+
+\subsection{Results}
+\label{sec:8.6.2}
+
+Table~\ref{tab:8.2} presents the agreement rates for each ablation condition.
+
+\begin{table}[htbp]
+\centering
+\caption{Ablation agreement rates. Each ablation removes one component and compares the resulting recommendation to the full model.}
+\label{tab:8.2}
+\begin{tabular}{lccc}
+\toprule
+Ablation & Agreement & Disagreement & Agreement Rate \\
+\midrule
+No DOAC logic & 148/148 & 0/148 & 100.0\% \\
+No wake-up/unknown onset & 143/148 & 5/148 & 96.6\% \\
+No ML/LVO input & 28/148 & 120/148 & 18.9\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{DOAC Ablation}
+\label{sec:8.6.3}
+
+The DOAC ablation produced zero disagreements across all 148 cases, including the 12 cases specifically designed to test DOAC logic (four agents, each in recent-dose, cleared, and reversal-given scenarios). In every DOAC case, the full-model recommendation was \texttt{evt\_only}, unchanged when DOAC logic was removed. This reflects the engine architecture: DOAC status affects only tPA eligibility, not EVT eligibility. All 12 DOAC cases involved patients with confirmed LVO (probability 0.7--0.9) and ASPECTS scores sufficient for EVT, so the engine recommended EVT regardless of tPA eligibility. The DOAC pathway would produce observable differences only where a patient is on a DOAC, has no LVO or LVO probability below the EVT threshold, and DOAC status is the sole determinant of tPA eligibility. No such case exists in the current synthetic set, as DOAC cases were designed with concurrent LVO to test the interaction of anticoagulation with endovascular candidacy.
+
+\subsection{Wake-Up/Unknown Onset Ablation}
+\label{sec:8.6.4}
+
+Removing the wake-up and unknown onset pathway produced 5 disagreements out of 148 cases (3.4\%). All five followed the same pattern: the full model recommended \texttt{conservative} management for patients with missing or unknown onset data, while the ablated model recommended \texttt{tpa\_only}. The affected cases were:
+
+\begin{itemize}
+\item \texttt{unknown\_onset\_no\_lvo}: unknown onset without LVO detection
+\item \texttt{missing\_minimal\_viable}: near-complete data absence
+\item \texttt{missing\_demographics\_only}: only demographic data available
+\item \texttt{target\_defer\_1} and \texttt{target\_defer\_2}: designed to test deferred-recommendation scenarios
+\end{itemize}
+
+In each case, the full model correctly identified that onset time was indeterminate and that insufficient imaging data was available to justify thrombolysis under extended-window criteria. Without this pathway, the ablated model defaulted to standard eligibility assessment, which---in the absence of a known contraindication---yielded a permissive \texttt{tpa\_only} recommendation. The wake-up/unknown onset logic therefore prevents inappropriate thrombolysis recommendations when temporal eligibility cannot be established.
+
+\subsection{ML/LVO Ablation}
+\label{sec:8.6.5}
+
+Removing ML-derived LVO inputs produced the largest effect: only 28 of 148 cases (18.9\%) retained the same recommendation, while 120 cases (81.1\%) changed. The recommendation shift was unidirectional and followed two patterns (Figure~\ref{fig:8.2}):
+
+\begin{itemize}
+\item \textbf{EVT to tPA only} (64 cases, 53.3\%): Cases where the full model recommended EVT on the basis of confirmed LVO were downgraded to tPA only, as without LVO data the engine could identify tPA eligibility but had no basis for EVT referral.
+\item \textbf{EVT to conservative} (56 cases, 46.7\%): Cases where the full model recommended EVT but the patient was outside the tPA window or had tPA contraindications received a conservative recommendation, as neither reperfusion pathway could be justified without LVO evidence.
+\end{itemize}
+
+No cases shifted from a less aggressive to a more aggressive recommendation when LVO data was removed. The 28 cases that maintained agreement fell into three groups: cases already receiving conservative management due to absolute contraindications (e.g., ICH detected), cases receiving tPA only due to low LVO probability in the full model, and cases with missing LVO data in both conditions.
+
+ML-derived LVO assessment is the dominant driver of the decision engine's output. In the South African context, where CT angiography---and therefore LVO detection---is unavailable at most district hospitals, the engine without AI-assisted imaging defaults to a substantially more conservative recommendation profile, reflecting the genuine clinical uncertainty when LVO status is unknown.
+
+Figure~\ref{fig:8.1} presents the agreement rates as a grouped bar chart. Figure~\ref{fig:8.2} shows the recommendation distribution under full and ablated conditions.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.8\textwidth]{../experiments/figures/ablation_agreement.pdf}
+\caption{Ablation agreement rates for three component removals. DOAC logic removal had no effect (100\% agreement), wake-up/unknown onset removal caused 3.4\% disagreement, and ML/LVO removal caused 81.1\% disagreement.}
+\label{fig:8.1}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.9\textwidth]{../experiments/figures/ablation_recommendation_shift.pdf}
+\caption{Recommendation distribution under full model and ML/LVO ablation. Removing LVO inputs shifted 64 cases from EVT to tPA only and 56 cases from EVT to conservative, with no cases shifting to more aggressive recommendations.}
+\label{fig:8.2}
+\end{figure}
+
+\section{Sensitivity Analysis}
+\label{sec:8.7}
+
+\subsection{Method}
+\label{sec:8.7.1}
+
+Sensitivity analysis maps the response of each engine to continuous variation of a single input parameter, holding all other inputs constant at clinically representative defaults. A total of 195 data points were generated across 8 parameter sweeps spanning all three engines:
+
+\begin{itemize}
+\item \textbf{Decision engine} (5 sweeps, 158 data points): time since onset (0.5--30h, $n=60$), NIHSS score (0--42, $n=43$), systolic blood pressure (120--230~mmHg, $n=23$), LVO probability (0.0--1.0, $n=21$), and ASPECTS score (0--10, $n=11$).
+\item \textbf{Transfer engine} (1 sweep, 21 data points): transfer time (0--300 minutes).
+\item \textbf{Triage engine} (2 sweeps, 16 data points): RACE score (0--9, $n=10$) and LAMS score (0--5, $n=6$).
+\end{itemize}
+
+For each data point, the engine produced a primary recommendation, confidence score, and component eligibility flags (tPA eligible, EVT eligible, LVO suspected). Transition points---parameter values at which the recommendation changes---are the primary quantities of interest.
+
+\subsection{Time Since Onset}
+\label{sec:8.7.2}
+
+The time sweep reveals two transition points (Figure~\ref{fig:8.3}). At 1.5 hours from onset, the recommendation shifts from \texttt{tpa\_only} to \texttt{evt\_only}. This transition does not reflect tPA ineligibility---the patient remains within the 4.5-hour tPA window---but the engine's assessment that EVT provides superior expected benefit for a patient with confirmed LVO (probability 0.8) at this time point. The tPA eligibility flag remains \texttt{True} throughout the 0.5--4.5 hour range, so bridging therapy remains available, but the primary recommendation prioritises EVT.
+
+At 24.5 hours, the recommendation transitions from \texttt{evt\_only} to \texttt{conservative}. This boundary corresponds to the extended EVT window defined by the DAWN and DEFUSE-3 trial criteria \citep{Nogueira2018, Albers2018}, encoded in the clinical configuration as a 24-hour maximum. Beyond this threshold, both tPA eligibility (lost at 4.5h) and EVT eligibility (lost at 24h) are exhausted, and no reperfusion therapy is indicated.
+
+The 23-hour plateau of sustained EVT recommendation (1.5--24.5h) reflects the extended-window evidence: for patients with confirmed LVO and favourable imaging (ASPECTS 8, the sweep default), EVT benefit persists across the full window, consistent with the HERMES time-to-treatment analysis \citep{Saver2016}.
+
+\subsection{NIHSS Score}
+\label{sec:8.7.3}
+
+The NIHSS sweep (0--42) produced no recommendation transitions: all values yielded \texttt{evt\_only} with both tPA and EVT eligibility maintained throughout. This invariance arises because the sweep defaults include confirmed LVO (probability 0.8) and ASPECTS 8, both sufficient for EVT eligibility. While the AHA/ASA guidelines and the HERMES meta-analysis specify a minimum NIHSS of 6 for demonstrated EVT benefit \citep{Goyal2016}, the engine does not treat NIHSS as a hard exclusion criterion for EVT, consistent with the 2026 guideline update broadening eligibility criteria. The confidence score decreased at NIHSS 6--8 (from 0.95 to 0.919), reflecting reduced certainty near the borderline severity range.
+
+\subsection{Systolic Blood Pressure}
+\label{sec:8.7.4}
+
+The SBP sweep (120--230~mmHg) identifies a single transition: tPA eligibility is lost at 190~mmHg, the first value above the 185~mmHg threshold specified in the AHA/ASA 2019 guidelines and encoded in the clinical configuration. The primary recommendation remains \texttt{evt\_only} across the entire range, as EVT eligibility is unaffected by blood pressure. The confidence score decreases slightly in the 175--184~mmHg range (from 0.95 to 0.919), reflecting proximity to the threshold boundary.
+
+Elevated blood pressure---common in acute stroke presentations and particularly prevalent in the South African population, where hypertension prevalence exceeds 30\%---eliminates the tPA pathway but does not preclude EVT for patients with confirmed LVO. The engine correctly maintains the EVT recommendation, consistent with trial evidence showing no SBP-based exclusion criterion for mechanical thrombectomy.
+
+\subsection{LVO Probability}
+\label{sec:8.7.5}
+
+The LVO probability sweep (0.0--1.0) reveals a two-stage transition (Figure~\ref{fig:8.4}). From 0.0 to 0.55, the recommendation is \texttt{tpa\_only}, with EVT eligibility initially \texttt{False} (below 0.5) and then \texttt{True} but insufficient to shift the primary recommendation (at 0.5--0.55). At 0.6, the recommendation transitions to \texttt{evt\_only} and remains there through 1.0.
+
+The EVT eligibility threshold at probability 0.5 and the recommendation crossover at 0.6 reflect the engine's requirement for a meaningful LVO probability before prioritising endovascular intervention. This threshold is clinically appropriate: estimates below 0.5 carry substantial uncertainty, and the consequences of an unnecessary inter-hospital transfer for thrombectomy---in the South African context, where transfer times can exceed 3 hours---may outweigh the potential benefit.
+
+\subsection{ASPECTS Score}
+\label{sec:8.7.6}
+
+The ASPECTS sweep (0--10) produces a single transition at ASPECTS 6: scores of 0--5 yield \texttt{tpa\_only} (EVT not eligible), while scores of 6--10 yield \texttt{evt\_only} (EVT eligible). This threshold corresponds to the HERMES meta-analysis finding that EVT benefit was demonstrated primarily in patients with ASPECTS 6 or above \citep{Goyal2016}. The engine implements this threshold rather than the expanded ASPECTS 3 threshold from the 2026 AHA/ASA guidelines, as the 2026 criteria require additional imaging selection protocols (perfusion mismatch, absence of mass effect) that are not yet fully encoded in the system. The confidence score decreases at ASPECTS 6--7 (from 0.95 to 0.919), reflecting reduced certainty near the boundary.
+
+\subsection{Transfer Time}
+\label{sec:8.7.7}
+
+The transfer time sweep (0--300 minutes) maps the decay of EVT benefit as inter-hospital transfer duration increases (Figure~\ref{fig:8.5}). At 0 minutes (patient already at an EVT-capable centre), residual EVT benefit is 0.123 (59.2\% of maximum), and the recommendation is \texttt{treat\_and\_transfer}. At 30 minutes, benefit has decayed to 0.106 (50.9\% preserved), and the recommendation remains \texttt{treat\_and\_transfer}.
+
+At 45 minutes, the recommendation transitions to \texttt{not\_indicated}, with residual benefit of 0.099 (47.2\% preserved). This transition reflects the combined effect of actual transfer time and the door-in-door-out (DIDO) overhead of 60 minutes encoded in the clinical configuration. The effective delay at the 45-minute transfer mark is 45 + 60 = 105 minutes, at which point the expected EVT benefit (0.099) falls below the minimum threshold of 0.10 configured for transfer justification.
+
+By 300 minutes (5 hours), residual EVT benefit has decayed to 0.028 (86.8\% lost). The decay curve is calibrated to the HERMES time-to-treatment data \citep{Saver2016}, using an exponential decay constant of 0.005 per minute derived from the observation that EVT benefit persists up to approximately 7.3 hours from onset, with a baseline NNT of 2.6.
+
+For the South African context, where the clinical configuration estimates urban-to-tertiary transfers at 30 minutes, peri-urban at 90 minutes, rural at 240 minutes, and remote at 480 minutes, transfer for EVT is indicated primarily for urban patients. Peri-urban patients (90 minutes transfer) would experience a total delay of 150 minutes with DIDO overhead, at which point only 28\% of EVT benefit remains---consistent with the analysis by Holodinsky et al.\ (2018) for extended-distance transfers.
+
+\subsection{Triage Scales: RACE and LAMS}
+\label{sec:8.7.8}
+
+The RACE score sweep (0--9) shows a step-function transition at the configured cutoff of 5 (Table~\ref{tab:8.3}). Scores of 0--4 yield urgency levels of \texttt{observe} (score 0) or \texttt{urgent} (scores 1--4), with LVO not suspected and estimated LVO probabilities of 0.05 (scores 0--2) and 0.20 (scores 3--4). At score 5, triage urgency shifts to \texttt{emergent}, LVO is flagged as suspected, and the estimated probability rises to 0.55. Scores of 7--9 carry an LVO probability of 0.80.
+
+The LAMS score sweep (0--5) shows an analogous pattern with a cutoff at 4. Scores of 0--1 yield LVO probability 0.05, scores 2--3 yield 0.25, and scores 4--5 yield 0.70 with LVO suspected. The LAMS cutoff of 4 is consistent with systematic review evidence \citep{Vidale2018} and the original validation by Nazliel et al.\ (2008).
+
+\begin{table}[htbp]
+\centering
+\caption{Triage scale sensitivity analysis. Bold values indicate the LVO suspicion threshold. LAMS scores range 0--5; RACE scores range 0--9.}
+\label{tab:8.3}
+\small
+\begin{tabular}{ccccc}
+\toprule
+Score & RACE Urgency & RACE LVO Prob & LAMS Urgency & LAMS LVO Prob \\
+\midrule
+0 & Observe & 0.05 & Observe & 0.05 \\
+1 & Urgent & 0.05 & Urgent & 0.05 \\
+2 & Urgent & 0.05 & Urgent & 0.25 \\
+3 & Urgent & 0.20 & Urgent & 0.25 \\
+4 & Urgent & 0.20 & \textbf{Emergent} & \textbf{0.70} \\
+5 & \textbf{Emergent} & \textbf{0.55} & \textbf{Emergent} & \textbf{0.70} \\
+6 & Emergent & 0.55 & --- & --- \\
+7 & Emergent & 0.80 & --- & --- \\
+8 & Emergent & 0.80 & --- & --- \\
+9 & Emergent & 0.80 & --- & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The step-function behaviour of both scales reflects the probability curve mapping encoded in the clinical configuration, derived from P\'erez de la Ossa et al.\ (2014) for RACE and Nazliel et al.\ (2008) for LAMS. Discrete probability bands are used rather than a continuous function because prehospital LVO probability estimation does not support that level of precision, and discrete bands communicate uncertainty more accurately to the clinician.
+
+Figure~\ref{fig:8.3} shows the time-dependent recommendation transitions. Figure~\ref{fig:8.4} shows the LVO probability sweep. Figure~\ref{fig:8.5} shows the transfer time benefit decay curve.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.8\textwidth]{../experiments/figures/sensitivity_time.pdf}
+\caption{Time-dependent recommendation transitions. The engine recommends tPA only at 0.5--1.5h, EVT at 1.5--24.5h, and conservative management beyond 24.5h.}
+\label{fig:8.3}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.8\textwidth]{../experiments/figures/sensitivity_lvo.pdf}
+\caption{LVO probability sweep. The recommendation transitions from tPA only to EVT at probability 0.6, with EVT eligibility threshold at 0.5.}
+\label{fig:8.4}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.8\textwidth]{../experiments/figures/sensitivity_transfer.pdf}
+\caption{Transfer time benefit decay curve. EVT benefit decays exponentially with transfer duration, falling below the 0.10 threshold at 45 minutes (105 minutes including DIDO overhead).}
+\label{fig:8.5}
+\end{figure}
+
+\section{Triage Accuracy}
+\label{sec:8.8}
+
+\subsection{Method}
+\label{sec:8.8.1}
+
+To assess the diagnostic accuracy of the prehospital triage engine against the full decision engine, 35 paired cases were constructed. Each pair consists of a \texttt{TriageCase} (representing the limited data available prehospital) and a corresponding \texttt{StrokeCase} (representing the complete clinical picture after hospital arrival and imaging). The triage engine's LVO suspicion---derived from the RACE score using the configured cutoff of 5---was compared against the full engine's EVT recommendation as the reference standard. A true positive was defined as triage suspecting LVO (RACE 5 or above) with the full engine recommending EVT; a false positive as triage suspecting LVO but the engine not recommending EVT; a false negative as triage not suspecting LVO but the engine recommending EVT; and a true negative as neither triage suspecting LVO nor the engine recommending EVT.
+
+\subsection{Results}
+\label{sec:8.8.2}
+
+Table~\ref{tab:8.4} presents the confusion matrix for the 35 paired cases.
+
+\begin{table}[htbp]
+\centering
+\caption{Confusion matrix for triage-to-engine EVT agreement ($n = 35$).}
+\label{tab:8.4}
+\begin{tabular}{lcc}
+\toprule
+ & Engine: EVT recommended & Engine: EVT not recommended \\
+\midrule
+\textbf{Triage: LVO suspected} & TP = 12 & FP = 10 \\
+\textbf{Triage: LVO not suspected} & FN = 4 & TN = 9 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The derived diagnostic metrics are:
+
+\begin{itemize}
+\item \textbf{Sensitivity}: 0.75 (12 of 16 true EVT cases identified)
+\item \textbf{Specificity}: 0.47 (9 of 19 non-EVT cases correctly classified)
+\item \textbf{Positive predictive value (PPV)}: 0.55 (12 of 22 triage-flagged cases confirmed by engine)
+\item \textbf{Negative predictive value (NPV)}: 0.69 (9 of 13 triage-negative cases confirmed by engine)
+\item \textbf{Accuracy}: 0.60 (21 of 35 cases correctly classified)
+\end{itemize}
+
+\subsection{Over-Triage Analysis}
+\label{sec:8.8.3}
+
+The 10 false-positive cases fell into four clinical patterns:
+
+\begin{enumerate}
+\item \textbf{High RACE without LVO on imaging} (4 cases): Patients with RACE scores of 5--8 whose subsequent imaging revealed no large-vessel occlusion; the engine recommended \texttt{tpa\_only}. This reflects the inherent specificity limitation of clinical scales: RACE identifies neurological deficits suggestive of LVO, but deficits of similar severity arise from non-LVO stroke subtypes.
+
+\item \textbf{ICH on imaging} (2 cases): Patients with RACE scores of 6--8 in whom CT imaging revealed intracranial haemorrhage; the engine correctly recommended \texttt{conservative} management. Prehospital triage cannot distinguish ischaemic from haemorrhagic stroke without imaging.
+
+\item \textbf{Low ASPECTS despite LVO} (1 case): A patient with RACE 7 and confirmed LVO but ASPECTS below the EVT eligibility threshold; the engine recommended \texttt{tpa\_only}, reflecting the imaging-based exclusion criterion.
+
+\item \textbf{Late presentation or timing issues} (3 cases): Patients with high RACE scores but presentation beyond the EVT window (30 hours), or early presentation where tPA was prioritised (1 hour onset, RACE 7).
+\end{enumerate}
+
+\subsection{Under-Triage Analysis}
+\label{sec:8.8.4}
+
+The 4 false-negative cases all involved patients with RACE scores of 2--4, below the LVO suspicion cutoff of 5. In each case, subsequent imaging confirmed LVO with the engine recommending \texttt{evt\_only}. These cases represent the most clinically concerning error pattern: patients with mild-to-moderate prehospital deficits who harbour large-vessel occlusions that would benefit from thrombectomy but may be routed to a non-EVT-capable facility.
+
+This finding is consistent with the known performance characteristics of prehospital stroke scales. Duvekot et al.\ (2023) showed that scales have reduced sensitivity for mild-to-intermediate deficits. The RACE score's original validation by P\'erez de la Ossa et al.\ (2014) reported sensitivity 0.85 and specificity 0.68 at the cutoff of 5 or above---both higher than the values observed here (sensitivity 0.75, specificity 0.47). Two factors account for this discrepancy.
+
+First, the synthetic case set was constructed to include challenging scenarios (borderline RACE scores with confirmed LVO, high RACE with stroke mimics) that may not be proportionally represented in clinical validation cohorts. Second, the reference standards differ: P\'erez de la Ossa et al.\ (2014) used CT angiography confirmation of LVO, while this evaluation uses the decision engine's EVT recommendation, which incorporates additional criteria (ASPECTS, time window, contraindications) beyond LVO presence alone. A patient with confirmed LVO but ASPECTS below 6 or presentation beyond 24 hours would be classified differently under the two standards.
+
+\subsection{Clinical Acceptability}
+\label{sec:8.8.5}
+
+In acute stroke care, over-triage (routing patients to a higher level of care than needed) is generally preferred to under-triage, as the consequences of missed LVO---permanent disability from untreated large-vessel occlusion---are substantially more severe than those of an unnecessary transfer to a comprehensive centre. The observed 10:4 ratio of false positives to false negatives is therefore clinically preferable to the inverse pattern. However, in the South African context where ambulance resources are severely constrained and transfer distances are long, the cost of over-triage is not negligible: each unnecessary emergent transfer occupies an ambulance that may be needed for other emergencies.
+
+Figure~\ref{fig:8.6} presents the confusion matrix as a heatmap. Figure~\ref{fig:8.7} shows the agreement classification stratified by RACE score.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.7\textwidth]{../experiments/figures/agreement_confusion.pdf}
+\caption{Confusion matrix heatmap for triage-to-engine EVT agreement. The 10:4 ratio of false positives to false negatives indicates a clinically appropriate bias toward over-triage.}
+\label{fig:8.6}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.9\textwidth]{../experiments/figures/agreement_by_race.pdf}
+\caption{Agreement classification stratified by RACE score. False negatives cluster at RACE 2--4 (below the LVO suspicion cutoff), while false positives span RACE 5--8.}
+\label{fig:8.7}
+\end{figure}
+
+\section{Offline Capability Assessment}
+\label{sec:8.9}
+
+\subsection{Scope and Status}
+\label{sec:8.9.1}
+
+The offline capability evaluation specified in the thesis proposal (Section~\ref{sec:8.9}) requires physical device testing: installing the PWA on representative Android devices (Samsung Galaxy A-series, Huawei Y-series), disabling network connectivity, executing triage cases, reconnecting, and verifying synchronisation correctness. This testing has not yet been completed at the time of writing, as it requires dedicated hardware and controlled network conditions that were not available during the Phase 3 evaluation period.
+
+\subsection{Proposed Methodology}
+\label{sec:8.9.2}
+
+The planned evaluation comprises three components:
+
+\begin{enumerate}
+\item \textbf{Offline triage reliability}: Install the PWA on at least two Android devices representative of the South African healthcare worker device profile. Execute the full 60-case triage scenario set while the device is in aeroplane mode. Record whether all triage assessments complete successfully, produce the expected urgency classifications, and persist in IndexedDB without data loss.
+
+\item \textbf{Sync correctness}: After completing offline triage cases, restore network connectivity and trigger background synchronisation. Verify that all locally stored cases are transmitted to the server without duplication, data corruption, or ordering errors. Compare the server-side records against the local IndexedDB state.
+
+\item \textbf{Performance under constrained conditions}: Measure triage completion time, application responsiveness, and memory usage on mid-range devices under simulated 3G network conditions (high latency, limited bandwidth) and during offline-to-online transitions.
+\end{enumerate}
+
+\subsection{Architectural Support}
+\label{sec:8.9.3}
+
+The PWA architecture described in the system design provides the technical foundation for offline operation. The service worker implements a cache-first strategy for all application assets (HTML, CSS, JavaScript, clinical logic), ensuring that the triage interface and decision engine are available without network connectivity after initial installation. IndexedDB provides persistent local storage for triage case data, and the Background Sync API defers server submission until connectivity is restored. The triage engine's clinical logic executes entirely in client-side JavaScript, with no server dependency for producing recommendations. These architectural properties support the hypothesis that offline triage is technically feasible, pending empirical confirmation through the physical device testing described above.
+
+\section{Comparison with Existing Systems}
+\label{sec:8.10}
+
+\subsection{Approach}
+\label{sec:8.10.1}
+
+Direct performance comparison between the proposed system and commercial stroke decision support platforms is not feasible, as these systems are validated on different datasets, use proprietary algorithms, and operate in different clinical contexts. Instead, this section presents a feature-level comparison that highlights the distinctive characteristics of each approach.
+
+\subsection{Feature Comparison}
+\label{sec:8.10.2}
+
+Table~\ref{tab:8.5} compares the proposed system against three reference points: the Brainomix e-Stroke Suite, Viz.ai Viz LVO, and the manual clinical workflow (clinician applying guidelines without software assistance).
+
+\begin{table}[htbp]
+\centering
+\caption{Feature comparison between the proposed system and existing stroke decision support approaches.}
+\label{tab:8.5}
+\footnotesize
+\begin{tabular}{lcccc}
+\toprule
+Feature & Proposed System & e-Stroke & Viz LVO & Manual Workflow \\
+\midrule
+Offline triage capability & Yes & No & No & Yes (paper) \\
+Prehospital triage mode & Yes (RACE, LAMS, FAST) & No & No & Scale cards \\
+Transfer decision logic & Yes (time-benefit) & No & No & Clinical judgement \\
+Three-mode operation & Yes & No & No & N/A \\
+AI LVO detection & Yes (optional) & Yes (core) & Yes (core) & No \\
+AI ICH detection & Yes (optional) & Yes & No & No \\
+Automated ASPECTS & No & Yes & No & No \\
+CT perfusion analysis & No & Yes & No & No \\
+SA-contextualised thresholds & Yes & No & No & No \\
+Evidence-based configuration & Yes (YAML) & Proprietary & Proprietary & Variable \\
+Cost & Open-source & Commercial & Commercial & Staff time \\
+Regulatory clearance & Research only & CE Mark, FDA & FDA 510(k) & N/A \\
+Deployment scale & Single-site & 1,700+ hospitals & 1,700+ hospitals & Universal \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Distinctive Contributions}
+\label{sec:8.10.3}
+
+Three features distinguish the proposed system from existing commercial platforms.
+
+First, \textbf{offline-first prehospital triage} is not offered by any commercial stroke AI platform. Both e-Stroke and Viz.ai require hospital-based CT/CTA imaging as input and depend on cloud connectivity for processing. The proposed system's PWA architecture enables triage assessment using clinical scales alone, on a smartphone, without network connectivity---addressing the specific constraint of South African prehospital care where connectivity is intermittent and imaging is unavailable.
+
+Second, \textbf{explicit transfer decision modelling} incorporates South African transfer time estimates and calculates a time-dependent EVT benefit curve that accounts for door-in-door-out overhead. No commercial system currently provides this functionality. The sensitivity analysis (Section~\ref{sec:8.7.7}) demonstrated that the transfer benefit threshold is crossed at approximately 45 minutes of transfer time (105 minutes total delay with DIDO), a finding directly relevant to routing decisions at South African district hospitals.
+
+Third, \textbf{three-mode operation} (prehospital triage, in-hospital decision support, inter-hospital transfer assessment) within a single system reflects the continuum of care that a stroke patient traverses. Commercial systems address individual points in this pathway---Viz.ai focuses on LVO detection and alert, e-Stroke on imaging analysis---but do not integrate triage, treatment, and transfer decisions into a unified framework.
+
+\subsection{Limitations Relative to Commercial Systems}
+\label{sec:8.10.4}
+
+The proposed system has significant limitations relative to commercial platforms. It does not perform automated CT or CTA image analysis: LVO detection and ICH detection rely on pre-trained models integrated as optional, advisory inputs rather than core imaging pipelines. It lacks automated ASPECTS scoring and CT perfusion analysis, both of which are clinically valuable for extended-window patient selection. It has not undergone regulatory review (CE marking or FDA clearance) and is designated for research and educational use only. Its validation is limited to synthetic cases rather than the large-scale clinical datasets used to validate commercial systems---Viz LVO, for example, reports performance metrics derived from deployment across 1,700 hospitals.
+
+These limitations are by design: I conceived the system to address a specific gap (offline-capable, SA-contextualised decision support) rather than to replicate the full capabilities of well-resourced commercial platforms. In a South African district hospital without CT angiography, neither e-Stroke nor Viz LVO can function, whereas the proposed system can still provide evidence-based triage and treatment guidance using available clinical data.
+
+
+\section{Summary}
+\label{sec:8.11}
+
+This chapter presented the three clinical decision support engines and their evaluation. The standard engine implements a ten-step pipeline covering contraindication screening, tPA and EVT eligibility assessment, benefit calculation, and uncertainty quantification. The prehospital triage engine supports three stroke scales (RACE, LAMS, FAST) with LVO probability estimation and destination routing, implemented in both Python and JavaScript for offline capability. The transfer engine models time-dependent EVT benefit decay, parameterised for South African transfer distances.
+
+Ablation studies demonstrated that ML-derived LVO assessment is the dominant driver of engine output (81.1\% recommendation change when removed), while the wake-up stroke pathway prevents 3.4\% of inappropriate recommendations. Sensitivity analysis identified clinically appropriate transition points across all engines. Triage-to-engine agreement showed sensitivity of 0.75 and specificity of 0.47, with a clinically preferable over-triage bias. The system's distinctive contributions relative to commercial platforms include offline-first prehospital triage, explicit transfer decision modelling for the South African context, and three-mode operation within a unified framework.

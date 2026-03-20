@@ -1,0 +1,175 @@
+\chapter{Brain Imaging and Preprocessing}
+\label{ch:brain-imaging}
+
+This chapter describes the medical imaging modalities and preprocessing techniques that transform raw scanner output into inputs suitable for the deep learning models introduced in Chapter~\ref{ch:deep-learning}. The chapter covers computed tomography physics and windowing (Sections~\ref{sec:3.1}--\ref{sec:3.2}), the multi-window preprocessing technique used for haemorrhagic stroke detection (Section~\ref{sec:3.3}), magnetic resonance imaging sequences for ischaemic stroke (Section~\ref{sec:3.4}), the DICOM and NIfTI data formats (Section~\ref{sec:3.5}), and the specific preprocessing pipelines applied to the RSNA and ISLES datasets in the experimental chapters (Section~\ref{sec:3.6}).
+
+\section{Computed Tomography for Stroke Imaging}
+\label{sec:3.1}
+
+Non-contrast computed tomography (NCCT) is the first imaging study performed for every suspected stroke patient. It is universally available, fast (seconds to acquire), and answers the critical binary question: is there intracranial haemorrhage? The physics underlying CT imaging determines both what the scanner captures and how the resulting images must be preprocessed for machine learning.
+
+\subsection{X-Ray Attenuation and Hounsfield Units}
+\label{sec:3.1.1}
+
+A CT scanner rotates an X-ray source and detector array around the patient, measuring X-ray attenuation along hundreds of angles. Different tissues attenuate X-rays to different degrees depending on their density and atomic composition. The raw attenuation measurements are reconstructed into a cross-sectional image via filtered back-projection or iterative algorithms.
+
+Pixel values in CT images are expressed in \textbf{Hounsfield units} (HU), a linear scale defined relative to the attenuation of water:
+\begin{equation}
+\text{HU} = 1000 \times \frac{\mu_{\text{tissue}} - \mu_{\text{water}}}{\mu_{\text{water}} - \mu_{\text{air}}}
+\label{eq:hu}
+\end{equation}
+where $\mu$ denotes the linear attenuation coefficient. By definition, water measures 0~HU and air measures $-1000$~HU. Table~\ref{tab:hu-values} lists the HU ranges for tissues relevant to stroke imaging.
+
+\begin{table}[htbp]
+\centering
+\caption{Hounsfield unit ranges for tissues relevant to stroke CT imaging.}
+\label{tab:hu-values}
+\small
+\begin{tabular}{lrl}
+\toprule
+Tissue & HU Range & Clinical Significance \\
+\midrule
+Air & $-1000$ & Pneumocephalus \\
+Fat & $-100$ to $-50$ & Scalp, orbital fat \\
+Cerebrospinal fluid & $0$ to $+15$ & Ventricles, subarachnoid space \\
+White matter & $+20$ to $+30$ & Normal brain parenchyma \\
+Grey matter & $+30$ to $+40$ & Cortex, deep nuclei \\
+Acute blood & $+50$ to $+70$ & \textbf{Intracranial haemorrhage} \\
+Calcification & $+100$ to $+300$ & Choroid plexus, pineal \\
+Cortical bone & $+500$ to $+1000$ & Skull \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The critical observation for haemorrhage detection is that acute blood ($+50$ to $+70$~HU) is denser than normal brain parenchyma ($+20$ to $+40$~HU) but less dense than bone. This density difference makes haemorrhage visible as a hyperdense (bright) region on NCCT. However, the HU difference between blood and grey matter is only 10--40 units, and small haemorrhages may be obscured by partial volume effects, beam hardening artefacts near the skull base, or atypical attenuation in anaemic patients (whose blood may attenuate at only $+40$--$+50$~HU).
+
+NCCT images are acquired as axial slices, typically $512 \times 512$ pixels with 5~mm slice thickness for routine head CT. The full Hounsfield range spans approximately $-1024$ to $+3071$ (12-bit signed integers), but the diagnostically relevant range for brain imaging is only $-10$ to $+80$~HU---less than 3\% of the full dynamic range. Displaying or processing raw HU values without windowing wastes the vast majority of pixel intensity resolution on clinically irrelevant tissue types.
+
+\section{CT Window Settings}
+\label{sec:3.2}
+
+\textbf{Windowing} (also called window/level adjustment) maps a selected range of HU values to the display grey scale, enhancing contrast for specific tissue types while suppressing irrelevant anatomy. A window is defined by two parameters: the \textbf{window width} ($W$), which determines the HU range mapped to the display, and the \textbf{window level} ($L$, or centre), which sets the midpoint of that range. Pixels below $L - W/2$ are displayed as black; pixels above $L + W/2$ are displayed as white; values within the window are linearly mapped to grey levels:
+\begin{equation}
+\text{pixel}_{\text{display}} = \text{clamp}\!\left(\frac{\text{HU} - (L - W/2)}{W},\; 0,\; 1\right)
+\label{eq:windowing}
+\end{equation}
+
+Three window settings are standard in neuroradiology, each optimised for a different diagnostic task:
+
+\begin{enumerate}
+\item \textbf{Brain window} (W80/L40): Maps the range 0--80~HU to the display, maximising contrast between grey matter, white matter, and CSF. This is the default window for evaluating parenchymal haemorrhage, oedema, and mass effect. Intraparenchymal haemorrhage appears as a bright (hyperdense) region against the darker normal brain tissue.
+
+\item \textbf{Subdural window} (W200/L80): Maps $-20$ to $+180$~HU, providing a wider dynamic range that reveals extra-axial collections (subdural and epidural haematomas) against the inner table of the skull. The wider window sacrifices grey-white matter contrast but reveals pathology at the brain-skull interface that may be invisible on the brain window.
+
+\item \textbf{Bone window} (W2800/L600): Maps $-800$ to $+2000$~HU, displaying the full range of bony structures. This window reveals skull fractures, calcifications, and dense osseous pathology, but brain parenchyma appears uniformly grey because the entire brain HU range occupies a negligible fraction of the display.
+\end{enumerate}
+
+Each window reveals different pathology. A radiologist evaluating a head CT for haemorrhage routinely examines at least the brain and subdural windows. Subarachnoid haemorrhage in the basal cisterns may be visible only on the brain window; a thin subdural haematoma along the convexity may be visible only on the subdural window. The bone window is examined for fractures in trauma cases. This complementary information motivates the multi-window preprocessing technique described in the following section.
+
+\section{Multi-Window CT Preprocessing}
+\label{sec:3.3}
+
+\citet{kuo2019expert} proposed mapping three CT window settings to the three input channels of an RGB image, enabling ImageNet-pretrained CNNs to process CT data without architectural modification. The technique applies three windowing operations to the same raw HU image and stacks the results:
+
+\begin{enumerate}
+\item \textbf{Red channel}: Brain window (W80/L40) --- parenchymal detail
+\item \textbf{Green channel}: Subdural window (W200/L80) --- extra-axial collections
+\item \textbf{Blue channel}: Bone window (W2800/L600) --- osseous structures and dense calcifications
+\end{enumerate}
+
+Each channel is independently normalised to $[0, 1]$ after windowing. The resulting three-channel image is compatible with standard ImageNet-pretrained architectures (ResNet, EfficientNet, DenseNet), which expect three-channel input. Transfer learning from ImageNet then adapts the pretrained feature detectors---originally tuned for natural image patterns---to the CT-specific patterns encoded in each channel.
+
+This approach was adopted by multiple top-performing solutions in the RSNA 2019 challenge and has since become standard practice for CT classification tasks. The key insight is that different window settings provide complementary information analogous to different spectral bands in remote sensing: no single window captures all diagnostically relevant features, but the combination preserves the radiologist's multi-window viewing strategy in a format compatible with deep learning pipelines.
+
+The alternative---single-channel brain window input replicated across three channels---discards the extra-axial and osseous information visible in the subdural and bone windows. The multi-window ablation study in Chapter~\ref{ch:haemorrhagic} quantifies the performance difference between multi-window and single-window inputs.
+
+\section{MRI for Ischaemic Stroke}
+\label{sec:3.4}
+
+Magnetic resonance imaging (MRI) provides superior soft-tissue contrast compared with CT and is the reference standard for ischaemic stroke lesion delineation. While CT is the first-line imaging modality due to speed and availability, MRI---particularly diffusion-weighted imaging---is the most sensitive technique for detecting acute ischaemic injury. The ISLES 2022 dataset used in Chapter~\ref{ch:ischaemic} comprises DWI and ADC sequences, making an understanding of these modalities essential for the ischaemic stroke experiments.
+
+\subsection{Key MRI Sequences}
+\label{sec:3.4.1}
+
+MRI generates contrast by exploiting differences in the magnetic relaxation properties of hydrogen nuclei in different tissues. The principal sequences relevant to stroke imaging are:
+
+\begin{itemize}
+\item \textbf{T1-weighted imaging} provides anatomical detail with high spatial resolution. Cerebrospinal fluid (CSF) appears dark, white matter appears bright, and grey matter is intermediate. T1 images are used for structural assessment but are insensitive to acute ischaemic changes.
+
+\item \textbf{T2-weighted imaging} is sensitive to water content: oedema, CSF, and inflammation appear bright. Acute ischaemic oedema becomes visible on T2 after approximately 6--12 hours, making T2 insensitive to hyperacute ischaemia but useful for subacute and chronic lesion assessment.
+
+\item \textbf{Fluid-attenuated inversion recovery} (FLAIR) is a T2-weighted sequence with CSF signal suppression. By nullifying the bright CSF signal, FLAIR reveals periventricular and cortical lesions that would otherwise be obscured. FLAIR signal change in ischaemic stroke indicates cytotoxic oedema and typically appears 4--6 hours after onset, making it a surrogate marker for lesion age.
+
+\item \textbf{Diffusion-weighted imaging} (DWI) is the most sensitive sequence for acute ischaemia. DWI measures the Brownian motion of water molecules: in acute ischaemic tissue, cytotoxic oedema restricts water diffusion, producing a bright (hyperintense) signal on DWI within minutes of onset. DWI sensitivity for acute ischaemic stroke exceeds 90\%, substantially outperforming NCCT in the first 6 hours \citep{Thomalla2018}.
+
+\item \textbf{Apparent diffusion coefficient} (ADC) maps are computed from DWI acquisitions at multiple diffusion gradient strengths ($b$-values). The ADC quantifies the magnitude of water diffusion at each voxel: restricted diffusion in acute ischaemia produces low ADC values (dark on ADC maps), while T2 shine-through effects (which cause bright DWI signal without true diffusion restriction) show normal or elevated ADC values. Examining both DWI and ADC together distinguishes true acute ischaemia from artefact.
+\end{itemize}
+
+\subsection{DWI--FLAIR Mismatch}
+\label{sec:3.4.2}
+
+The DWI--FLAIR mismatch concept exploits the different time courses of signal change on the two sequences. A lesion visible on DWI (acute restricted diffusion) but \emph{not yet visible} on FLAIR (oedema not yet sufficient) suggests onset within approximately 4.5 hours---placing the patient within the thrombolysis window even when the actual onset time is unknown. The WAKE-UP trial \citep{Thomalla2018} demonstrated that MRI-guided thrombolysis using DWI--FLAIR mismatch as a surrogate for onset timing produced significantly better outcomes than placebo in patients with unknown onset time (adjusted OR 1.61, 95\% CI 1.09--2.36). This finding is clinically important because it extends thrombolysis eligibility to wake-up stroke patients and others with unwitnessed onset---a common scenario in South African district hospitals where patients may present late or with uncertain histories. The decision engine described in Chapter~\ref{ch:decision-engines} incorporates perfusion mismatch as a criterion for extended-window eligibility.
+
+\subsection{Clinical Relevance for South Africa}
+\label{sec:3.4.3}
+
+MRI availability in the South African public health system is limited. Most district hospitals lack MRI scanners entirely; MRI is available primarily at regional and tertiary centres. The ischaemic stroke detection experiments in Chapter~\ref{ch:ischaemic} use MRI data (the ISLES 2022 DWI dataset) because it provides the reference standard for ischaemic lesion detection, but a production deployment in South Africa would need to rely primarily on NCCT-based approaches for district-level imaging.
+
+\section{Medical Image Data Formats}
+\label{sec:3.5}
+
+\subsection{DICOM}
+\label{sec:3.5.1}
+
+The Digital Imaging and Communications in Medicine (DICOM) standard governs the storage, transmission, and display of medical images. A DICOM file pairs pixel data (the image) with structured metadata describing the patient, acquisition parameters, and display settings. The hierarchical data model organises images into studies (a single imaging session), series (a sequence of images from one acquisition protocol), and instances (individual images or slices).
+
+For CT imaging, each DICOM file typically contains a single axial slice. Key metadata fields relevant to preprocessing include: \texttt{RescaleIntercept} and \texttt{RescaleSlope} (for converting stored pixel values to Hounsfield units), \texttt{WindowCenter} and \texttt{WindowWidth} (the default display window), \texttt{SliceThickness} and \texttt{SliceLocation} (for ordering slices within a series), and \texttt{PatientID} (for patient-level data splitting). The RSNA 2019 dataset is distributed in DICOM format, and the preprocessing pipeline reads raw pixel data via the \texttt{pydicom} library, applies the rescale transform to obtain HU values, and then applies windowing as described in Section~\ref{sec:3.2}.
+
+\subsection{NIfTI}
+\label{sec:3.5.2}
+
+The Neuroimaging Informatics Technology Initiative (NIfTI) format is the standard for neuroimaging research. Unlike DICOM, which stores one slice per file, NIfTI stores an entire 3D or 4D volume in a single file (\texttt{.nii} or compressed \texttt{.nii.gz}), with a compact header containing spatial orientation, voxel dimensions, and data type information. NIfTI files do not contain patient-identifying metadata, making them suitable for research data sharing.
+
+The ISLES 2022 dataset is distributed in NIfTI format, with separate volumes for DWI and ADC sequences. The preprocessing pipeline loads volumes via the \texttt{nibabel} library, extracts individual 2D slices along the axial plane, and normalises intensity values to $[0, 1]$.
+
+\section{Preprocessing Pipelines}
+\label{sec:3.6}
+
+This section summarises the end-to-end preprocessing pipelines applied to the two experimental datasets. Implementation details and code are presented in the respective experimental chapters (Chapters~\ref{ch:haemorrhagic} and~\ref{ch:ischaemic}).
+
+\subsection{RSNA 2019 Pipeline}
+\label{sec:3.6.1}
+
+The RSNA preprocessing pipeline converts raw DICOM files into model-ready tensors:
+
+\begin{enumerate}
+\item \textbf{DICOM loading}: Read pixel data and apply rescale transform (\texttt{RescaleSlope} $\times$ pixel $+$ \texttt{RescaleIntercept}) to obtain HU values.
+\item \textbf{Windowing}: Apply three window settings (brain W80/L40, subdural W200/L80, bone W2800/L600) to produce three single-channel images.
+\item \textbf{Channel stacking}: Stack the three windowed images into a single three-channel image.
+\item \textbf{Normalisation}: Scale each channel independently to $[0, 1]$.
+\item \textbf{Resizing}: Resize from $512 \times 512$ to $224 \times 224$ (the input resolution for ImageNet-pretrained models).
+\item \textbf{Data augmentation}: Apply random horizontal flip, rotation ($\pm 15$\textdegree), and affine translation during training only.
+\end{enumerate}
+
+Patient-level splitting ensures that all slices from a given patient appear in either the training set or the test set, never both. This prevents data leakage from within-patient slice similarity, which would inflate performance estimates.
+
+\subsection{ISLES 2022 Pipeline}
+\label{sec:3.6.2}
+
+The ISLES preprocessing pipeline handles multi-sequence MRI volumes:
+
+\begin{enumerate}
+\item \textbf{NIfTI loading}: Load DWI and ADC volumes as 3D arrays.
+\item \textbf{Slice extraction}: Extract 2D axial slices from each volume, yielding paired DWI and ADC slices.
+\item \textbf{Intensity normalisation}: Normalise each slice to zero mean and unit variance, then clip to $[-5, 5]$ standard deviations to remove outlier intensities.
+\item \textbf{Channel construction}: Stack DWI and ADC slices as two channels, with a third channel set to the element-wise product (DWI $\times$ ADC), providing a complementary representation that highlights regions of true restricted diffusion.
+\item \textbf{Label generation}: For each slice, determine the binary label from the corresponding segmentation mask (positive if any voxel in the mask is non-zero).
+\item \textbf{Resizing}: Resize to $224 \times 224$ to match the pretrained model input.
+\end{enumerate}
+
+The ISLES dataset presents distinct preprocessing challenges compared with RSNA. The dataset is small (250 training cases), heavily imbalanced toward positive slices (83\% positive due to the clinical inclusion criterion of confirmed stroke), and exhibits substantial inter-scanner variability from multi-centre acquisition. These characteristics directly informed the training strategy decisions described in Chapter~\ref{ch:ischaemic}.
+
+\section{Summary}
+\label{sec:3.7}
+
+This chapter described the imaging physics, data formats, and preprocessing techniques underlying the experimental work in this thesis. CT imaging with Hounsfield unit quantification provides the basis for haemorrhage detection, with multi-window preprocessing encoding complementary diagnostic information into CNN-compatible three-channel inputs. MRI with DWI and ADC sequences provides the reference standard for ischaemic lesion detection, with DWI--FLAIR mismatch extending treatment eligibility to patients with unknown onset time. The DICOM and NIfTI formats structure the raw data, and the preprocessing pipelines transform it into normalised, augmented tensors ready for the models described in Chapter~\ref{ch:deep-learning}. Chapter~\ref{ch:stroke-sa} places these imaging techniques in the clinical context of acute stroke care and the South African health system.

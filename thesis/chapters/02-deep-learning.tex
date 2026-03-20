@@ -1,0 +1,173 @@
+\chapter{Foundations of Deep Learning}
+\label{ch:deep-learning}
+
+This chapter provides the theoretical foundations for the deep learning methods applied in Chapters~\ref{ch:haemorrhagic} and~\ref{ch:ischaemic}. It introduces convolutional neural networks (Section~\ref{sec:2.1}), transfer learning (Section~\ref{sec:2.2}), the specific architectures used in the experimental work (Section~\ref{sec:2.3}), loss functions for imbalanced medical data (Section~\ref{sec:2.4}), training techniques (Section~\ref{sec:2.5}), and evaluation metrics for medical image classification (Section~\ref{sec:2.6}).
+
+\section{Convolutional Neural Networks}
+\label{sec:2.1}
+
+Convolutional neural networks (CNNs) are the dominant architecture for image classification tasks. A CNN processes an input image through a sequence of layers that learn hierarchical spatial features, progressing from low-level edge and texture detectors in early layers to high-level semantic representations in deeper layers \citep{LeCun2015}.
+
+\subsection{Core Operations}
+\label{sec:2.1.1}
+
+The \textbf{convolutional layer} applies a set of learnable filters (kernels) to the input, computing element-wise dot products across spatial positions to produce feature maps. Each filter detects a specific local pattern---edges, corners, textures---regardless of spatial position (translation equivariance). A layer with $K$ filters of size $k \times k$ applied to an input with $C$ channels produces $K$ feature maps, with each output element computed as:
+\begin{equation}
+y_{i,j,k} = \sigma\!\left(\sum_{c=1}^{C} \sum_{m=0}^{k-1} \sum_{n=0}^{k-1} w_{m,n,c,k} \cdot x_{i+m,\, j+n,\, c} + b_k\right)
+\label{eq:conv}
+\end{equation}
+where $\sigma$ is a non-linear activation function and $b_k$ is a bias term.
+
+\textbf{Pooling layers} reduce spatial dimensions by summarising local regions, typically via max-pooling (selecting the maximum value in each window) or average pooling. A $2 \times 2$ max-pool with stride 2 halves the spatial dimensions, reducing computation and introducing a degree of translation invariance.
+
+The \textbf{rectified linear unit} (ReLU), defined as $\text{ReLU}(x) = \max(0, x)$, is the standard activation function. It introduces non-linearity while avoiding the vanishing gradient problem that affects sigmoid and tanh activations in deep networks.
+
+\textbf{Batch normalisation} \citep{Ioffe2015} normalises layer inputs to zero mean and unit variance within each mini-batch, then applies learnable scale and shift parameters. It stabilises training, permits higher learning rates, and acts as a mild regulariser. In medical imaging with small batch sizes, batch normalisation statistics can be noisy; this is particularly relevant when fine-tuning pretrained models on small datasets, as discussed in Section~\ref{sec:2.5}.
+
+After the convolutional and pooling layers extract spatial features, one or more \textbf{fully connected layers} map the resulting feature vector to class probabilities. For binary classification, the final layer applies a sigmoid activation to produce a probability in $[0, 1]$.
+
+\section{Transfer Learning and Fine-Tuning}
+\label{sec:2.2}
+
+Medical imaging datasets are typically small relative to the capacity of modern CNNs. Training a deep network from scratch on a few thousand images risks severe overfitting. Transfer learning addresses this by initialising the network with weights pretrained on a large source dataset---typically ImageNet (1.2 million images, 1,000 classes)---and adapting them to the target task \citep{tajbakhsh2016convolutional}.
+
+Two strategies exist. \textbf{Feature extraction} freezes all pretrained layers and trains only a new classification head, using the CNN as a fixed feature extractor. This is effective when the target dataset is very small (hundreds of images) or the source and target domains are similar. \textbf{Fine-tuning} unfreezes some or all pretrained layers and trains them with a reduced learning rate, allowing the network to adapt its learned representations to the target domain. Fine-tuning generally outperforms feature extraction when sufficient target data is available \citep{raghu2019transfusion}.
+
+For CT imaging, a domain gap exists between natural images (ImageNet) and medical scans. \citet{raghu2019transfusion} showed that ImageNet pretraining yields faster convergence and modest accuracy improvements on medical tasks, particularly for datasets below 100,000 samples. The multi-window CT technique \citep{kuo2019expert}---mapping three clinically meaningful CT window settings to the RGB channels of a single image---bridges this gap by producing three-channel inputs compatible with ImageNet-pretrained architectures without modification.
+
+\section{Architectures for Medical Image Classification}
+\label{sec:2.3}
+
+The experimental work in Chapters~\ref{ch:haemorrhagic} and~\ref{ch:ischaemic} evaluates three CNN architectures, selected for their complementary design principles and established performance in medical imaging.
+
+\subsection{ResNet-50}
+\label{sec:2.3.1}
+
+The Residual Network (ResNet) architecture \citep{He2016} introduced skip connections that add the input of a block directly to its output, enabling the network to learn residual mappings $F(x) = H(x) - x$ rather than the full transformation $H(x)$. This formulation addresses the degradation problem---the observation that deeper plain networks achieve higher training error than shallower ones---by providing gradient highways through which information flows unimpeded. ResNet-50 comprises 48 convolutional layers, one max-pool layer, and one average-pool layer, organised into four stages of bottleneck blocks. Each bottleneck block uses $1 \times 1$, $3 \times 3$, and $1 \times 1$ convolutions to reduce dimensionality, apply spatial filtering, and restore dimensionality, respectively. The architecture contains approximately 25.6 million parameters. ResNet-50 is the most widely used architecture in medical image classification due to its balance of depth, accuracy, and computational efficiency.
+
+\subsection{EfficientNet-B4}
+\label{sec:2.3.2}
+
+EfficientNet \citep{tan2019efficientnet} addresses the question of how to scale CNNs efficiently. Rather than scaling depth, width, or resolution independently, the authors proposed \textbf{compound scaling}, which uniformly scales all three dimensions using a fixed ratio determined by a neural architecture search on a baseline network (EfficientNet-B0). The scaling is governed by:
+\begin{equation}
+\text{depth}: d = \alpha^\phi, \quad \text{width}: w = \beta^\phi, \quad \text{resolution}: r = \gamma^\phi
+\label{eq:efficientnet}
+\end{equation}
+subject to $\alpha \cdot \beta^2 \cdot \gamma^2 \approx 2$, where $\phi$ is a compound coefficient that controls overall model size. EfficientNet-B4 ($\phi = 4$) achieves higher accuracy than ResNet-50 with fewer parameters (19.3 million) and fewer floating-point operations, using mobile inverted bottleneck convolution (MBConv) blocks with squeeze-and-excitation attention. The architecture's efficiency makes it suitable for deployment scenarios where computational resources are constrained.
+
+\subsection{DenseNet-121}
+\label{sec:2.3.3}
+
+DenseNet \citep{huang2017densely} extends the skip connection principle by connecting each layer to every subsequent layer within a dense block. For a block with $L$ layers, this produces $L(L+1)/2$ direct connections, enabling maximum feature reuse. Each layer receives the concatenated feature maps of all preceding layers as input and contributes its own feature maps to all subsequent layers. DenseNet-121 has 121 layers organised into four dense blocks separated by transition layers that reduce spatial dimensions via $1 \times 1$ convolution and average pooling. With approximately 8 million parameters---roughly one-third of ResNet-50---DenseNet-121 is parameter-efficient, which reduces overfitting risk on small medical datasets. The dense connectivity pattern also strengthens gradient flow during training, as each layer has direct access to the loss gradient.
+
+\section{Loss Functions for Imbalanced Medical Data}
+\label{sec:2.4}
+
+Medical image classification datasets are typically imbalanced: normal cases vastly outnumber pathological ones. In the RSNA 2019 ICH dataset, 85\% of CT slices are normal. Standard loss functions trained on such data produce models biased toward the majority class.
+
+\subsection{Binary Cross-Entropy}
+\label{sec:2.4.1}
+
+The standard loss for binary classification is binary cross-entropy (BCE):
+\begin{equation}
+\mathcal{L}_{\text{BCE}} = -\frac{1}{N}\sum_{i=1}^{N}\left[y_i \log(\hat{y}_i) + (1 - y_i)\log(1 - \hat{y}_i)\right]
+\label{eq:bce}
+\end{equation}
+where $y_i \in \{0, 1\}$ is the ground truth and $\hat{y}_i \in [0, 1]$ is the predicted probability. When class frequencies differ substantially, the majority class dominates the gradient, and the model learns to predict the majority class with high confidence while ignoring the minority class. \textbf{Weighted BCE} multiplies the positive-class term by a factor $w_+ = N / N_+$ (or a manually chosen weight), increasing the gradient contribution of minority samples.
+
+\subsection{Focal Loss}
+\label{sec:2.4.2}
+
+Focal loss \citep{lin2017focal} addresses class imbalance by down-weighting the loss contribution of well-classified examples, focusing training on hard, misclassified samples:
+\begin{equation}
+\mathcal{L}_{\text{FL}} = -\frac{1}{N}\sum_{i=1}^{N}\left[\alpha_t (1 - p_t)^\gamma \log(p_t)\right]
+\label{eq:focal}
+\end{equation}
+where $p_t = \hat{y}_i$ if $y_i = 1$ and $p_t = 1 - \hat{y}_i$ otherwise, $\alpha_t$ is a class-balancing weight, and $\gamma \geq 0$ is the focusing parameter. When $\gamma = 0$, focal loss reduces to weighted cross-entropy. As $\gamma$ increases, the loss for well-classified examples (high $p_t$) is suppressed exponentially. The original paper found $\gamma = 2$ and $\alpha = 0.25$ optimal for object detection; in medical imaging, $\gamma = 2$ with $\alpha$ set to the inverse class frequency is a common starting point. A practical consideration is that focal loss should not be combined with \texttt{pos\_weight} in PyTorch's \texttt{BCEWithLogitsLoss}, as both mechanisms address class imbalance and their interaction produces double-downweighting of the minority class---a lesson confirmed empirically in the ischaemic stroke experiments (Chapter~\ref{ch:ischaemic}).
+
+\section{Training Techniques}
+\label{sec:2.5}
+
+\subsection{Optimisers}
+\label{sec:2.5.1}
+
+Stochastic gradient descent (SGD) with momentum remains a strong baseline, but adaptive learning rate methods are standard in medical imaging. \textbf{Adam} \citep{Kingma2015} maintains per-parameter running averages of the first moment (mean) and second moment (uncentred variance) of the gradient, adapting the learning rate for each parameter independently. \textbf{AdamW} \citep{loshchilov2019decoupled} decouples weight decay from the adaptive learning rate update, correcting a subtle flaw in Adam's weight decay implementation that causes regularisation strength to vary with the adaptive learning rate. AdamW with weight decay $\lambda = 0.01$ is the default optimiser for the experiments in this thesis.
+
+\subsection{Learning Rate Scheduling}
+\label{sec:2.5.2}
+
+The learning rate is the most important hyperparameter in neural network training. \textbf{Cosine annealing} decreases the learning rate from an initial value $\eta_{\max}$ to a minimum $\eta_{\min}$ following a cosine curve:
+\begin{equation}
+\eta_t = \eta_{\min} + \frac{1}{2}(\eta_{\max} - \eta_{\min})\left(1 + \cos\frac{t\pi}{T}\right)
+\label{eq:cosine}
+\end{equation}
+where $t$ is the current epoch and $T$ is the total number of epochs. This schedule provides aggressive initial learning rate reduction followed by a slow final decay, allowing the model to explore broadly early in training and converge precisely later. \textbf{ReduceLROnPlateau} monitors a validation metric and reduces the learning rate by a fixed factor (typically 0.1) when the metric stops improving for a specified number of epochs (patience). This reactive approach is useful when the optimal training duration is unknown.
+
+\subsection{Data Augmentation}
+\label{sec:2.5.3}
+
+Data augmentation artificially expands the training set by applying random transformations to input images during training. Standard augmentations for medical imaging include random horizontal flipping, rotation ($\pm 15$\textdegree), affine translation ($\pm 10\%$), and intensity scaling ($\pm 10\%$). These transformations must preserve diagnostic content: vertical flipping, for instance, is avoided for brain CT because it would create anatomically implausible images.
+
+\textbf{MixUp} \citep{zhang2018mixup} extends augmentation beyond geometric transforms by creating convex combinations of training pairs:
+\begin{equation}
+\tilde{x} = \lambda x_i + (1 - \lambda) x_j, \quad \tilde{y} = \lambda y_i + (1 - \lambda) y_j
+\label{eq:mixup}
+\end{equation}
+where $\lambda \sim \text{Beta}(\alpha, \alpha)$ with $\alpha = 0.2$ as the default mixing strength. MixUp regularises the model by encouraging linear interpolation between training examples, reducing overconfident predictions and improving calibration. However, MixUp can degrade performance on small, highly imbalanced datasets where the interpolated samples obscure the minority class signal---a finding confirmed in the ischaemic stroke experiments (Chapter~\ref{ch:ischaemic}).
+
+\subsection{Regularisation and Early Stopping}
+\label{sec:2.5.4}
+
+\textbf{Dropout} randomly zeroes a fraction $p$ of neuron activations during training, forcing the network to learn redundant representations. Applied before the final classification layer with $p = 0.3$--$0.5$, dropout reduces overfitting on small medical datasets. \textbf{Weight decay} ($L_2$ regularisation) penalises large weights by adding $\lambda \|w\|^2$ to the loss, encouraging smoother decision boundaries.
+
+\textbf{Early stopping} monitors validation performance and terminates training when the validation metric fails to improve for a specified number of epochs (patience). The model checkpoint with the best validation performance is retained. This prevents overfitting by halting training before the model begins to memorise training noise, and is particularly important for medical imaging tasks where datasets are small relative to model capacity.
+
+\section{Evaluation Metrics for Medical Image Classification}
+\label{sec:2.6}
+
+Evaluating medical image classifiers requires metrics that account for class imbalance, quantify uncertainty, and enable rigorous statistical comparison between models.
+
+\subsection{Discrimination Metrics}
+\label{sec:2.6.1}
+
+The \textbf{area under the receiver operating characteristic curve} (AUROC) is the primary evaluation metric for the experiments in this thesis. The ROC curve plots true positive rate (sensitivity) against false positive rate (1 $-$ specificity) across all classification thresholds. AUROC equals the probability that a randomly chosen positive example receives a higher predicted probability than a randomly chosen negative example, providing a threshold-independent measure of discriminative ability. An AUROC of 0.5 indicates random performance; 1.0 indicates perfect discrimination.
+
+For clinical deployment, a specific operating threshold must be selected. \textbf{Youden's $J$ statistic} ($J = \text{sensitivity} + \text{specificity} - 1$) identifies the threshold maximising the sum of sensitivity and specificity \citep{Fluss2005}. At the selected threshold, the standard classification metrics apply: \textbf{sensitivity} (true positive rate), \textbf{specificity} (true negative rate), \textbf{positive predictive value} (precision), and \textbf{negative predictive value}. In ICH detection, where a missed haemorrhage leading to inappropriate thrombolysis is catastrophic, sensitivity is prioritised over specificity.
+
+\subsection{Confidence Intervals and Statistical Tests}
+\label{sec:2.6.2}
+
+\textbf{Bootstrap confidence intervals.} A single AUROC value conveys no information about estimation uncertainty. Bootstrap resampling---drawing $B$ samples with replacement from the test set and recomputing the metric for each---produces a non-parametric confidence interval without distributional assumptions. Following standard practice in the medical AI literature, the experiments in this thesis use $B = 1{,}000$ iterations for 95\% confidence intervals on all metrics.
+
+The \textbf{DeLong test} \citep{DeLong1988} provides a non-parametric method for comparing two correlated AUROC values (i.e., two models evaluated on the same test set). It estimates the variance of the AUROC difference using the theory of generalised U-statistics and produces a $p$-value for the null hypothesis that the two AUROCs are equal. This test is used in Chapter~\ref{ch:haemorrhagic} to determine whether differences between classical ML and deep learning models are statistically significant.
+
+\textbf{McNemar's test} \citep{McNemar1947} compares two classifiers on the same dataset by examining the discordant predictions---cases where one model is correct and the other is not. The test statistic is:
+\begin{equation}
+\chi^2 = \frac{(b - c)^2}{b + c}
+\label{eq:mcnemar}
+\end{equation}
+where $b$ is the number of cases correctly classified by model~1 but not model~2, and $c$ is the converse. McNemar's test is threshold-dependent (unlike DeLong) and assesses whether the pattern of errors differs between models, complementing the threshold-independent AUROC comparison.
+
+\subsection{Calibration}
+\label{sec:2.6.3}
+
+A model is \textbf{well-calibrated} if its predicted probabilities reflect true outcome frequencies: among all predictions of 0.8, approximately 80\% should be positive. Discrimination (AUROC) and calibration are independent properties---a model can rank examples perfectly while assigning poorly calibrated probabilities.
+
+The \textbf{expected calibration error} (ECE) \citep{Guo2017} partitions predictions into $M$ equal-width bins by predicted probability and computes the weighted average absolute difference between predicted confidence and observed accuracy:
+\begin{equation}
+\text{ECE} = \sum_{m=1}^{M} \frac{|B_m|}{N} \left|\text{acc}(B_m) - \text{conf}(B_m)\right|
+\label{eq:ece}
+\end{equation}
+where $B_m$ is the set of predictions in bin $m$, $\text{acc}(B_m)$ is the fraction of positive cases in the bin, and $\text{conf}(B_m)$ is the mean predicted probability. Lower ECE indicates better calibration. \textbf{Temperature scaling}---dividing the logits by a scalar $T > 0$ optimised on a validation set---is the simplest post-hoc calibration method and is applied when ECE exceeds 0.05 in the experimental results.
+
+Calibration is particularly important for clinical decision support, where predicted probabilities feed directly into downstream decision logic. An overconfident ICH detection probability of 0.95 when the true positive rate at that threshold is 0.70 could lead to inappropriate treatment decisions.
+
+\subsection{Slice-Level and Patient-Level Evaluation}
+\label{sec:2.6.4}
+
+CT and MRI studies contain multiple slices per patient. Models typically classify individual slices, but the clinical decision is at the patient level. Patient-level aggregation assigns the study-level probability as the maximum slice-level probability across all slices, following \citet{chilamkurthy2018deep}. This conservative approach ensures that a single high-probability slice is sufficient to flag the study, at the cost of potential sensitivity to outlier predictions. Both slice-level and patient-level metrics are reported in the experimental chapters.
+
+\section{Summary}
+\label{sec:2.7}
+
+This chapter introduced the deep learning foundations underlying the experimental work in this thesis: convolutional neural networks for feature learning, transfer learning for adapting ImageNet-pretrained models to medical imaging, three architectures with complementary design principles (ResNet-50, EfficientNet-B4, DenseNet-121), loss functions for class-imbalanced data, training techniques for small medical datasets, and evaluation metrics that account for clinical requirements. Chapter~\ref{ch:brain-imaging} describes the medical imaging modalities and preprocessing techniques that transform raw CT and MRI data into inputs suitable for these models.

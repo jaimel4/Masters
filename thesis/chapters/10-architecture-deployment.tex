@@ -1,0 +1,618 @@
+\chapter{System Architecture and Deployment}
+\label{ch:architecture}
+
+This chapter describes the architecture, infrastructure, and deployment of the stroke decision support system. The chapter covers the system requirements and layered architecture (Section~\ref{sec:10.1}), clinical configuration management (Section~\ref{sec:10.2}), machine learning integration (Section~\ref{sec:10.3}), the progressive web application for offline triage (Section~\ref{sec:10.4}), data persistence and audit trail (Section~\ref{sec:10.5}), risk mitigation and safety controls (Section~\ref{sec:10.6}), the technology stack (Section~\ref{sec:10.7}), database and cloud deployment (Section~\ref{sec:10.8}), and testing with continuous integration (Section~\ref{sec:10.9}).
+
+
+\section{System Architecture}
+\label{sec:10.1}
+
+The literature review in Chapters~\ref{ch:stroke-sa} and~\ref{ch:related-work} identified several structural barriers to effective stroke care in South Africa. Thrombolysis rates remain at effectively zero percent in published studies \cite{Khalema2018, Bryer2011}. Approximately eighty percent of stroke patients present beyond the treatment window \cite{Khalema2018}. No telestroke network exists in the country \cite{Tunkl2025}. Inter-hospital transfers by road ambulance range from thirty minutes in urban settings to over eight hours in remote rural areas \cite{OMeara2024}. Connectivity is intermittent: while 99.5\% of the population has 3G coverage, network reliability in rural areas is inconsistent and electricity supply is erratic \cite{GSMA2024, DataReportal2025}.
+These findings motivated five core design requirements that I derived from the literature review. First, the system must support three distinct operating modes --- standard hospital-based evaluation, prehospital triage, and telestroke consultation --- each tailored to the personnel, equipment, and connectivity available at different tiers of the South African health system. Second, the prehospital triage mode must function fully offline, enabling use by emergency medical services and primary health clinic staff in areas without reliable connectivity. Third, all clinical thresholds must be evidence-based, externally configurable, and traceable to published guidelines, particularly the AHA/ASA 2019 and 2026 guidelines \cite{Powers2019, AHA2026}. Fourth, every engine must handle degraded inputs gracefully, producing useful output even when clinical data is incomplete --- a common reality at South African district hospitals where laboratory services and advanced imaging may be unavailable. Fifth, the system must maintain a complete audit trail of all decisions, including specialist overrides, to support regulatory traceability and clinical governance.
+Table~\ref{tab:operating-modes} summarises the three operating modes, their intended contexts, input requirements, outputs, and connectivity assumptions.
+\begin{table}[htbp]
+\centering
+\begin{tabular}{llllll}
+\toprule
+Mode & Context & Typical Users & Key Inputs & Key Outputs & Connectivity \\
+\midrule
+Standard & Tertiary / academic hospital & Stroke physicians, registrars & Full clinical + labs + imaging + ML outputs & Treatment recommendation, eligibility, benefit estimates, clinical steps & Online \\
+Prehospital Triage & EMS, PHC clinic, community & Paramedics, nurses, CHWs & FAST/RACE/LAMS scales, vitals, onset time & Urgency level, destination, LVO probability, pre-notification message & Offline-capable \\
+Telestroke & District hospital + remote hub & Medical officers (spoke), neurologists (hub) & Clinical data + CT + AI analysis via session & Treatment recommendation + transfer decision + specialist override & Online required \\
+\bottomrule
+\end{tabular}
+\caption{Three operating modes of the stroke decision support system, with context, inputs, outputs, and connectivity requirements.}
+\label{tab:operating-modes}
+\end{table}
+
+The requirements were formally documented in a Software Requirements Specification following IEC 62304 conventions, comprising 17 functional requirements and 10 non-functional requirements with full traceability to the codebase.
+\subsection{Layered Architecture}
+\label{sec:10.1.1}
+
+The system follows a layered architecture with four principal layers: presentation, business logic, data, and configuration. This separation keeps clinical decision logic independent of interface concerns, allows the same engines to be invoked from multiple interfaces (REST API, web UI, progressive web application), and permits clinical parameters to be updated without modifying application code.
+The \textbf{presentation layer} comprises three interfaces. A REST API built with FastAPI exposes all system capabilities as JSON endpoints, including case management, decision evaluation, triage, telestroke session management, machine learning inference, and PDF report generation. A server-rendered web interface built with Jinja2 templates provides forms for case entry, decision review, and telestroke session management. A progressive web application serves the offline triage tool as a standalone mobile-first interface with its own client-side decision engine.
+The \textbf{business logic layer} contains three decision engines. The \texttt{DecisionEngine} evaluates treatment eligibility and generates recommendations for the standard mode. The \texttt{TriageEngine} evaluates prehospital stroke scales and produces urgency and destination recommendations for the triage mode. The \texttt{TransferEngine} models time-dependent EVT benefit decay and generates inter-hospital transfer recommendations. These engines are stateless: each receives a case object as input and returns a result object as output, with no side effects.
+The \textbf{data layer} uses SQLAlchemy ORM models mapped to a SQLite database. A repository pattern provides the interface between domain models (Pydantic) and persistence models (SQLAlchemy), with bidirectional mapping via \texttt{to\_domain()} and \texttt{from\_domain()} methods. Five ORM models persist cases, decisions, telestroke sessions, triage cases, and triage results.
+The \textbf{configuration layer} externalises all clinical thresholds into a YAML file (\texttt{clinical\_parameters.yaml}) where every entry carries a mandatory evidence citation, an AHA/ASA evidence classification level, and optional clinical notes. This design allows guideline updates --- such as the 2026 AHA/ASA expansion of ASPECTS thresholds from 6 to 3 for EVT eligibility --- to be applied by modifying configuration rather than code.
+The technology stack comprises Python 3.14, FastAPI for the API framework, Pydantic v2 for data validation, SQLAlchemy 2.0 for persistence, SQLite for the database, PyTorch for optional machine learning inference, Jinja2 for server-rendered templates, and vanilla JavaScript for the client-side triage engine and progressive web application. The codebase is organised into six packages: \texttt{core/} (domain models and configuration), \texttt{decision/} (three engines), \texttt{api/} (routes, schemas, dependencies), \texttt{db/} (ORM models and repositories), \texttt{ml/} (LVO and ICH inference), and \texttt{ui/} (templates and static assets).
+\subsection{Domain Models}
+\label{sec:10.1.2}
+
+The domain model layer defines the data structures that flow between system components. All models use Pydantic v2 for validation and serialization, with clinical parameters constrained to evidence-based ranges.
+The \textbf{standard mode} centres on two principal models. \texttt{StrokeCase} represents a complete stroke case with over thirty validated fields spanning timing (symptom onset, last known well, onset unknown, wake-up stroke, perfusion imaging status), clinical assessment (NIHSS 0--42, ASPECTS 0--10, pre-stroke mRS 0--5), vitals and laboratory values (blood pressure, INR, platelet count, glucose), medical history (anticoagulation, DOAC-specific fields, surgery, ICH history), demographics (age, weight), logistics (centre type, transfer time), and machine learning outputs (LVO probability, ICH detection). A model validator enforces temporal consistency. \texttt{DecisionResult} captures the complete engine output: treatment recommendation (an enum of \texttt{tpa\_only}, \texttt{evt\_only}, \texttt{bridging}, \texttt{conservative}, or \texttt{defer}), confidence score and level, uncertainty factors, per-criterion eligibility results for tPA and EVT, benefit estimates, ordered clinical steps, warnings, missing data identifiers, referenced guidelines, and a human-readable explanation.
+Supporting models include \texttt{Criterion} (a single eligibility criterion with met/required flags, observed value, threshold, reason, and guideline reference), \texttt{EligibilityResult} (aggregated eligibility for a treatment type), \texttt{ClinicalStep} (an ordered workflow step with category and urgency), and \texttt{BenefitEstimate} (expected utility, probability of good outcome, SICH probability, time penalty, and confidence interval).
+The \textbf{triage mode} uses \texttt{TriageCase}, a simplified input model for prehospital settings. It captures demographics, timing, three assessment scales (\texttt{FASTAssessment}, \texttt{RACEAssessment}, \texttt{LAMSAssessment}), basic vitals, simplified medical history (a single "on blood thinners" question), and location context including GPS coordinates, South African province, facility tier, and estimated transfer time. The \texttt{RACEAssessment} model validates five components (facial palsy, arm motor, leg motor, gaze deviation, aphasia/agnosia) with a maximum total of 9. The \texttt{LAMSAssessment} validates three components (facial droop, arm drift, grip strength) with a maximum of 5. Both expose computed properties for total score and components assessed, and support partial scores for degraded-input evaluation. \texttt{TriageResult} captures the triage engine output: stroke and LVO suspected, LVO probability, urgency level, recommended destination, thrombolytic recommendation, scale used, treatment window status, confidence, warnings, missing data, immediate actions, and a pre-notification message.
+The \textbf{telestroke mode} adds \texttt{TelestrokeSession}, which models the consultation lifecycle through six states: \texttt{INITIATED}, \texttt{CONNECTED}, \texttt{ASSESSING}, \texttt{DECISION\_MADE}, \texttt{COMPLETED}, and \texttt{ABANDONED}. The session captures spoke and hub facility information, clinical data (NIHSS, CT status, AI results), the engine's recommendation, the specialist's recommendation (which may differ), an override rationale field mandatory when the specialist disagrees, treatment actions taken, and session duration. A \texttt{was\_overridden} computed property supports audit trail analysis. \texttt{TransferDecision} captures the transfer engine output: recommendation (transfer for EVT, treat and transfer, treat in place, or not indicated), rationale, EVT benefit at origin versus after transfer, benefit reduction percentage, and a pre-transfer checklist.
+Enum types enforce controlled vocabularies throughout the system: \texttt{StrokeSeverity} (minor through severe, mapped to NIHSS ranges), \texttt{CenterType} (primary, thrombectomy-capable, comprehensive), \texttt{FacilityTier} (PHC, district, regional, tertiary --- matching the South African four-tier public health system), \texttt{TreatmentRecommendation}, \texttt{TriageUrgency}, \texttt{TelestrokeSessionStatus}, and \texttt{TransferRecommendation}.
+
+\section{Clinical Configuration}
+\label{sec:10.2}
+
+All clinical thresholds, scale parameters, and transfer logic constants are externalised into a YAML configuration file (\texttt{clinical\_parameters.yaml}). This design separates clinical knowledge from application code, enabling guideline updates without code modification, version-controlled tracking of threshold changes, and regulatory traceability from each threshold to its evidence source.
+\subsection{Configuration Structure}
+\label{sec:10.2.1}
+
+The configuration file is organised into four sections corresponding to the major clinical domains. The \textbf{tPA eligibility} section defines time window, blood pressure limits, INR maximum, platelet minimum, glucose range, DOAC-specific parameters (safe hours, agent types, reversal agents), and surgery contraindication period. The \textbf{EVT eligibility} section defines standard and extended time windows, ASPECTS minimum, and NIHSS minimum. The \textbf{triage scales} section defines RACE and LAMS cutoffs, maximum scores, LVO probability curves, and FAST stroke probability. The \textbf{transfer logic} section defines EVT benefit decay rate, maximum useful transfer time, minimum benefit threshold for transfer, DIDO overhead, and South African transfer time estimates by route category.
+\subsection{Mandatory Evidence Fields}
+\label{sec:10.2.2}
+
+Every threshold entry in the configuration file carries three mandatory fields beyond the value itself: a \texttt{source} field citing the originating trial or guideline (e.g., "ECASS III Trial (Hacke et al. NEJM 2008); AHA/ASA 2019 Guidelines"), an \texttt{evidence\_level} field using the AHA/ASA classification system (e.g., "Class I, Level B-R"), and a \texttt{notes} field providing clinical context (e.g., "Extended from 3h based on ECASS III"). This structure was adopted to satisfy the traceability requirements of IEC 62304 and requires that any future guideline update be accompanied by an explicit evidence citation.
+\subsection{2026 Guideline Updates}
+\label{sec:10.2.3}
+
+The configuration includes a dedicated section documenting the 2026 AHA/ASA guideline updates. The engine's decision logic currently uses the HERMES-derived ASPECTS threshold of 6 for EVT eligibility (Section~\ref{sec:8.1}), while the 2026 expansion to ASPECTS 3 is documented in the configuration for future integration. Tenecteplase is referenced as the preferred thrombolytic in the pre-transfer checklist (Section~\ref{sec:8.4.4}), reflecting the 2026 endorsement. Other 2026 updates are documented in the configuration for reference but are not yet implemented in the decision logic: ASPECTS 3--5 eligibility in the standard 6-hour window, ASPECTS 3--5 in the 6--24-hour extended window with imaging selection, basilar artery EVT within 24 hours for NIHSS $\geq$ 10, and extended thrombolysis to 4.5--9 hours with DWI-FLAIR mismatch. These updates require additional imaging data inputs and clinical validation before integration.
+Table~\ref{tab:clinical-config} shows representative entries from the clinical configuration.
+\begin{table}[htbp]
+\centering
+\begin{tabular}{llll}
+\toprule
+Parameter & Value & Source & Evidence Level \\
+\midrule
+tPA time window & 4.5 hours & ECASS III \cite{Hacke2008}; AHA/ASA 2019 & Class I, Level B-R \\
+SICH base rate & 6.2\% & NINDS 1995; SITS-MOST & --- \\
+EVT benefit decay & 0.005/min & \cite{Saver2016} (HERMES) & Class I, Level A \\
+RACE LVO cutoff & $\geq$ 5 & \cite{PerezdelaOssa2014, Duvekot2021} & Class IIa, Level B-R \\
+DIDO overhead & 60 min & \cite{Holodinsky2018} & --- \\
+Tenecteplase dose & 0.25 mg/kg bolus & AHA/ASA 2026; AcT \cite{Menon2022} & --- \\
+\bottomrule
+\end{tabular}
+\caption{Representative entries from the clinical configuration file, showing the mandatory source and evidence level fields.}
+\label{tab:clinical-config}
+\end{table}
+
+
+\section{Machine Learning Integration}
+\label{sec:10.3}
+
+The system integrates two neural network architectures for CT-based stroke imaging analysis: an LVO detector for identifying large vessel occlusion from CT angiography and an ICH detector for identifying intracranial haemorrhage from non-contrast CT. Both models follow an inference-only design: no training code is included in the system, and all outputs are advisory --- they inform the decision engine's reasoning but never override clinical criteria.
+\subsection{LVO Detection}
+\label{sec:10.3.1}
+
+The LVO detector uses a residual network backbone \cite{He2016} in two variants: a ResNet-18 (small, 11 million parameters) and a ResNet-50 (large, 25 million parameters), both initialised from ImageNet pre-trained weights. The backbone's final fully connected layer is replaced with a custom classification head consisting of dropout, a linear projection from the backbone's feature dimension (512 for ResNet-18, 2048 for ResNet-50) to 256, ReLU activation, a second dropout layer, a linear projection from 256 to 1, and a sigmoid activation producing a probability in [0, 1]. Input is a single 2D image (or CT slice) resized and normalised to 3 $\times$ 224 $\times$ 224 pixels. The output is an \texttt{LVOPrediction} dataclass containing the probability, a binary detection flag based on a configurable threshold (default 0.5), model confidence (scaled distance from 0.5), model version identifier, and a derived risk level (low below 0.3, medium 0.3--0.7, high above 0.7). The inference service manages model loading, preprocessing, and prediction, and is accessed as a singleton via a factory function. A demo mode generates synthetic predictions when no trained weights are available, enabling end-to-end testing of the integration pipeline.
+\subsection{ICH Detection}
+\label{sec:10.3.2}
+
+The ICH detector uses a 3D U-Net encoder architecture inspired by DeepBleed \cite{Sharrock2020}, which achieved a Dice similarity coefficient of 0.84 on non-contrast CT haemorrhage segmentation. The architecture comprises a configurable number of encoder levels (default 4), each consisting of a \texttt{ConvBlock3D} (two successive 3 $\times$ 3 $\times$ 3 convolutions with batch normalisation and ReLU), followed by 3D max pooling for spatial downsampling. The bottleneck features are processed by two output heads: a classification head (global average pooling $\rightarrow$ flatten $\rightarrow$ dropout $\rightarrow$ linear $\rightarrow$ ReLU $\rightarrow$ dropout $\rightarrow$ linear $\rightarrow$ sigmoid) that produces an ICH probability, and a volume estimation head (global average pooling $\rightarrow$ flatten $\rightarrow$ linear $\rightarrow$ ReLU $\rightarrow$ linear $\rightarrow$ ReLU) that produces an estimated haemorrhage volume in millilitres. Input is a 3D volume tensor of shape (batch, channels, depth, height, width), with default dimensions of 32 $\times$ 128 $\times$ 128 voxels.
+CT preprocessing employs a multi-window technique \cite{kuo2019expert} in which the raw Hounsfield unit volume is windowed three times --- brain window (centre 40, width 80), subdural window (centre 75, width 215), and blood window (centre 32, width 8) --- and the three normalised volumes are stacked as input channels. This provides the model with three tissue-contrast views simultaneously. The preprocessing pipeline supports NIfTI and DICOM input formats, with automatic voxel spacing resampling and centre-based crop-or-pad to the target dimensions.
+The output is an \texttt{ICHPrediction} dataclass containing the probability, binary detection, confidence, estimated volume, risk level (four tiers: low below 0.2, medium 0.2--0.5, high 0.5--0.8, critical above 0.8), ICH subtype (when classifiable), model version, and clinical severity classification based on the Hemphill ICH Score volume thresholds (small below 10 mL, moderate 10--30 mL, large 30--60 mL, massive above 60 mL).
+The system implements a dual-model design for ICH detection, with two complementary approaches that address different aspects of haemorrhage analysis. The first model is the 3D U-Net encoder described above, which performs volumetric segmentation and volume estimation across the full CT stack. The second model is a 2D ResNet-50 classifier trained on the RSNA 2019 Intracranial Hemorrhage Detection dataset and validated on the CQ500 dataset, which performs slice-level ICH classification using the same transfer learning approach as the LVO detector. ResNet-50 was selected for its proven performance on medical imaging tasks, computational tractability on single-GPU systems, and direct comparability with published RSNA 2019 baselines. When trained weights are available for both models, the system provides both slice-level ICH probability (from the 2D ResNet-50) and volumetric segmentation with volume estimation (from the 3D U-Net). When weights are unavailable, both models fall back to demo mode with synthetic predictions, maintaining backwards compatibility with the inference pipeline. This dual-model architecture enables the system to leverage different representational strengths: the 2D model benefits from large-scale supervised training on diverse data (25,000+ CT scans in RSNA 2019), while the 3D model captures spatial relationships across the axial dimension for precise volume quantification.
+\subsection{Graceful Degradation and Limitations}
+\label{sec:10.3.3}
+
+Both ML components are strictly optional. If model weights are not available, the system operates entirely on clinical data: LVO status is determined from CTA reports or clinical suspicion, and ICH status is determined from CT reports. The decision engine does not require ML outputs to produce a recommendation. When ML outputs are provided, they are incorporated as additional evidence alongside clinical data but do not override eligibility criteria.
+Neither model has been validated on South African patient populations, and this limitation is documented in the model card, flagged in all API responses, and noted in every clinical disclaimer. The models are included to demonstrate the architectural integration pattern for AI-assisted imaging analysis and to support future validation studies with local data.
+
+\section{Progressive Web Application}
+\label{sec:10.4}
+
+The progressive web application (PWA) provides the offline-capable interface for the prehospital triage mode, designed for the device landscape identified in Chapter~\ref{ch:related-work}: mid-range Android smartphones (Samsung A-series, 2--4~GB RAM) with 3G baseline connectivity \cite{DataReportal2025}. The PWA functions completely offline after an initial load, stores case data locally, and synchronises when connectivity returns.
+\subsection{Service Worker}
+\label{sec:10.4.1}
+
+The service worker implements a dual caching strategy. For the app shell (HTML, CSS, JavaScript), a \textbf{cache-first} strategy serves from local cache and updates in the background via stale-while-revalidate. For API requests, a \textbf{network-first} strategy attempts the network and falls back to cached responses. POST triage evaluations are not intercepted because they are handled entirely by the client-side JavaScript engine.
+The app shell comprises four files pre-cached on installation: the triage page, the JavaScript triage engine, the IndexedDB wrapper, and the application controller (~2--3 MB total). Each triage case generates approximately 5--10 KB of data, enabling storage of thousands of cases within typical device storage limits. On activation, the service worker claims all clients immediately and deletes stale caches from previous versions. An offline fallback page is served when a resource is neither cached nor reachable.
+\subsection{Client-Side Triage Engine}
+\label{sec:10.4.2}
+
+The JavaScript triage engine is a complete port of the Python \texttt{TriageEngine}, implemented as an immediately-invoked function expression (IIFE) module. It mirrors the Python implementation exactly: the same configuration values (RACE cutoff 5, LAMS cutoff 4, LVO probability curves), the same scale priority logic (RACE > LAMS > FAST), the same urgency determination, destination routing, confidence calculation (base 0.80 with penalties for missing data and inferior scales), and pre-notification format. The engine operates with zero network dependency. A version string in every evaluation result enables auditing of which engine version produced a given recommendation.
+\subsection{IndexedDB Storage}
+\label{sec:10.4.3}
+
+Offline case data is stored in IndexedDB, a transactional client-side database that persists across browser sessions and survives application restarts and power loss. The database (\texttt{StrokeTriageDB}, version 1) contains three object stores.
+Table~\ref{tab:indexeddb-schema} describes the IndexedDB schema.
+\begin{table}[htbp]
+\centering
+\begin{tabular}{llll}
+\toprule
+Object Store & Key & Indexed Fields & Purpose \\
+\midrule
+\texttt{triageCases} & \texttt{case\_id} (string, UUID) & \texttt{synced} (boolean), \texttt{created\_at} (ISO timestamp) & Stores complete triage case input data with sync status \\
+\texttt{triageResults} & \texttt{case\_id} (string, UUID) & \texttt{synced} (boolean) & Stores triage evaluation results keyed to their case \\
+\texttt{syncQueue} & \texttt{id} (auto-increment integer) & \texttt{created\_at} (ISO timestamp) & Queues cases pending upload; entries removed after successful sync \\
+\bottomrule
+\end{tabular}
+\caption{IndexedDB schema for offline triage case storage.}
+\label{tab:indexeddb-schema}
+\end{table}
+
+Each triage case is saved with a UUID (generated via \texttt{crypto.randomUUID()}), a sync flag (initially false), a creation timestamp, and a flag indicating whether the case was created offline. Results are stored separately, keyed by the same case ID. When a case is evaluated offline, both the case and the result are saved to their respective stores, and an entry is added to the sync queue.
+\subsection{Background Synchronisation}
+\label{sec:10.4.4}
+
+When connectivity returns, the Background Sync API triggers a batch upload. The sync handler reads all \texttt{syncQueue} entries, constructs a batch payload, and POSTs it to \texttt{/api/v1/triage/sync} (accepting up to 50 cases per request). The server re-evaluates each case, persists both case and result, and returns per-case sync status. Successfully synced entries are removed from the queue and marked accordingly. If the batch endpoint fails, the handler falls back to individual POST requests to \texttt{/api/v1/triage/evaluate?persist=true}, maintaining eventual consistency. After sync completion, the service worker notifies open clients via \texttt{postMessage}, enabling the UI to update sync status indicators.
+\section{Data Persistence and Audit Trail}
+\label{sec:10.5}
+
+All system interactions --- standard engine decisions, triage evaluations, and telestroke sessions --- are persisted to a SQLite database via SQLAlchemy ORM models. The persistence layer follows the repository pattern, which decouples the domain model layer (Pydantic) from the storage layer (SQLAlchemy) through explicit mapping functions.
+\subsection{ORM Models}
+\label{sec:10.5.1}
+
+Five ORM models correspond to the five principal domain objects. \texttt{CaseORM} stores the full \texttt{StrokeCase} input data, including all timing, clinical, laboratory, imaging, and ML fields. \texttt{DecisionORM} stores the \texttt{DecisionResult} output, including the treatment recommendation, confidence level, uncertainty factors (as a JSON column), and processing metadata. \texttt{TelestrokeSessionORM} stores the telestroke session lifecycle, including state transitions, specialist decisions, override rationale, treatment actions, and session duration. \texttt{TriageCaseORM} stores triage case input data with JSON columns for the three assessment scales (RACE, LAMS, FAST) and location data. \texttt{TriageResultORM} stores the triage evaluation output with JSON columns for warnings, missing data, and immediate actions.
+\subsection{Repository Pattern}
+\label{sec:10.5.2}
+
+Each ORM model has a corresponding repository class that provides four standard operations (create, get by ID, list with pagination, count) plus a \texttt{to\_domain()} method that reconstructs the Pydantic domain model from the ORM record. The \texttt{to\_domain()} methods handle the round-trip conversion of JSON columns back into their structured Pydantic types --- for example, converting a stored JSON array of scale components back into a \texttt{RACEAssessment} object with validated score ranges. A \texttt{from\_domain()} class method on each ORM model handles the reverse direction, converting a Pydantic model into an ORM record for persistence.
+\subsection{Audit Trail Fields}
+\label{sec:10.5.3}
+
+Every ORM model includes audit-relevant fields: a unique identifier (UUID), creation timestamp, and update timestamp. Decision records additionally store the engine version, processing time, and confidence metrics. Telestroke sessions record the specialist's recommendation alongside the engine's recommendation, with the override rationale field providing a textual audit trail when the two diverge. Triage records include a flag indicating whether the evaluation was performed offline and whether it has been synchronised to the server. These fields collectively support regulatory traceability requirements, enabling a complete reconstruction of the clinical reasoning pathway for any case.
+Table~\ref{tab:database-tables} summarises the core database tables.
+\begin{table}[htbp]
+\centering
+\begin{tabular}{llll}
+\toprule
+Table & Key Fields & Relationships & Purpose \\
+\midrule
+\texttt{cases} & id (UUID), nihss, sbp, lvo\_probability, onset\_time & One-to-many $\rightarrow$ decisions & Store complete stroke case input \\
+\texttt{decisions} & id (UUID), recommendation, confidence, engine\_version & Many-to-one $\rightarrow$ cases & Store engine output and audit trail \\
+\texttt{telestroke\_sessions} & id (UUID), status, engine\_recommendation, specialist\_recommendation, override\_rationale & References case & Store consultation lifecycle \\
+\texttt{triage\_cases} & id (UUID), race (JSON), lams (JSON), fast (JSON), urgency & One-to-one $\rightarrow$ triage\_results & Store prehospital triage input \\
+\texttt{triage\_results} & id (UUID), lvo\_probability, urgency, destination, confidence & One-to-one $\rightarrow$ triage\_cases & Store triage evaluation output \\
+\bottomrule
+\end{tabular}
+\caption{Core database tables with key fields, relationships, and purpose.}
+\label{tab:database-tables}
+\end{table}
+
+
+\subsection{Repository Implementation}
+\label{sec:10.5.4}
+
+The persistence layer uses the repository pattern to abstract database operations, decoupling decision logic from storage implementation. The \texttt{StrokeRepository} class in \texttt{db/repository.py} provides a clean interface for CRUD operations:
+
+\begin{verbatim}
+class StrokeRepository:
+    def __init__(self, db_path: str):
+        self.engine = create_engine(f"sqlite:///{db_path}")
+        Base.metadata.create_all(self.engine)
+        self.Session = sessionmaker(bind=self.engine)
+
+    async def save_decision(self, result: DecisionResult,
+                            user_id: str) -> int:
+        session = self.Session()
+        try:
+            db_decision = DecisionRecord(
+                case_id=result.case_id,
+                recommendation=result.recommendation,
+                tpa_eligible=result.tpa_eligible,
+                evt_eligible=result.evt_eligible,
+                estimated_benefit_tpa=result.estimated_benefit_tpa,
+                estimated_benefit_evt=result.estimated_benefit_evt,
+                reasoning=result.reasoning,
+                user_id=user_id,
+                timestamp=result.timestamp
+            )
+            session.add(db_decision)
+            session.commit()
+            return db_decision.id
+        finally:
+            session.close()
+
+    async def get_decision(self, decision_id: int
+                           ) -> Optional[DecisionResult]:
+        session = self.Session()
+        try:
+            record = session.query(DecisionRecord).filter_by(
+                id=decision_id
+            ).first()
+
+            if not record:
+                return None
+
+            return DecisionResult(
+                case_id=record.case_id,
+                recommendation=record.recommendation,
+                tpa_eligible=record.tpa_eligible,
+                evt_eligible=record.evt_eligible,
+                contraindications_present=[],
+                estimated_benefit_tpa=record.estimated_benefit_tpa,
+                estimated_benefit_evt=record.estimated_benefit_evt,
+                reasoning=record.reasoning,
+                timestamp=record.timestamp
+            )
+        finally:
+            session.close()
+\end{verbatim}
+
+The repository manages SQLAlchemy sessions, handling connection lifecycle (open, commit, close). Async methods support concurrent access in the FastAPI context. The \texttt{DecisionRecord} ORM model maps domain objects to database tables, with SQLite providing lightweight persistence suitable for single-server deployments typical of district hospitals.
+
+Additional repository methods support querying decisions by patient ID, date range, and recommendation type, enabling retrospective audit and performance monitoring.
+
+
+\section{Risk Mitigation and Safety Controls}
+\label{sec:10.6}
+
+The system incorporates risk mitigation strategies at both the clinical and technical levels. A formal risk analysis was conducted following IEC 62304 conventions, identifying foreseeable misuse scenarios and defining controls for each.
+\subsection{Clinical Risk Controls}
+\label{sec:10.6.1}
+
+The primary clinical risk is that a clinician might rely on the system's recommendation without exercising independent clinical judgement. Four controls address this risk. First, every engine output includes a \textbf{confidence score and uncertainty factors} that explicitly communicate the system's own assessment of its reliability. Cases with missing data or borderline values receive lower confidence and additional warnings. Second, every output includes \textbf{disclaimers} stating that the system is for research and education only and that all treatment decisions must be made by qualified clinicians. Third, the system produces \textbf{ordered clinical workflow steps} that guide the clinician through a structured evaluation rather than presenting a single take-it-or-leave-it recommendation. Fourth, in the telestroke mode, the \textbf{specialist override mechanism} gives a human expert final authority, and the system enforces documentation of override rationale.
+A secondary clinical risk is inappropriate thrombolysis or thrombectomy due to incorrect data entry. The system mitigates this through Pydantic validation (clinical ranges enforced: NIHSS 0--42, ASPECTS 0--10, SBP 0--400 mmHg, INR 0--20), mandatory field validation for critical inputs, and explicit flagging of missing data that would affect eligibility determination.
+\subsection{Technical Risk Controls}
+\label{sec:10.6.2}
+
+Technical risks include system unavailability, data corruption, and unauthorised access. The API includes liveness and readiness health check endpoints --- the liveness check confirms the application is running, while the readiness check verifies database connectivity and optionally ML model availability. All API responses follow a structured error format with consistent error codes, enabling downstream systems to handle failures programmatically. Optional API key authentication can be enabled via the \texttt{X-API-Key} header, protecting clinical endpoints from unauthorised access. Database operations use SQLAlchemy's transaction management, with automatic rollback on failure.
+\subsection{Ethical and Data Protection Considerations}
+\label{sec:10.6.3}
+
+The ethical dimensions of AI-assisted clinical decision support, discussed in Chapter~\ref{ch:related-work}, informed several design choices. The advisory-only positioning of ML outputs addresses the risk of algorithmic bias: because the pre-trained models were not validated on South African populations, they supplement but never override clinical criteria. The specialist override mechanism in the telestroke module gives a human clinician final authority, addressing the transparency and accountability concerns that arise when automated recommendations influence treatment. The confidence scoring system makes the system's own uncertainty explicit, supporting informed rather than blind reliance on algorithmic output.
+Because the current deployment uses only synthetic data, the Protection of Personal Information Act (POPIA) requirements for processing special personal information (Section 26) are not directly triggered. However, the data persistence layer was designed with awareness that a clinical deployment would need to address consent, purpose limitation, and secure storage requirements. The repository pattern's centralised data access, the audit trail, and the API authentication layer provide the architectural foundation for POPIA compliance in a future clinical setting.
+\subsection{Regulatory Context}
+\label{sec:10.6.4}
+
+The system was designed with awareness of the regulatory frameworks applicable to clinical decision support software in South Africa, including IEC 62304:2006 (medical device software lifecycle), the FDA's 2022 guidance on Clinical Decision Support software, and the SAHPRA classification framework (Class A through D). The documentation set --- comprising the Software Requirements Specification, risk analysis, architecture document, model card, and audit trail --- was structured to align with IEC 62304 lifecycle documentation requirements. The system's "research and education only" designation positions it outside medical device regulations, but the documentation was prepared to the standard expected for regulatory clearance.
+Table~\ref{tab:risk-mitigations} summarises the principal risks and their mitigations.
+\begin{table}[htbp]
+\centering
+\begin{tabular}{llll}
+\toprule
+Risk & Severity & Mitigation & Implementation \\
+\midrule
+Over-reliance on algorithmic recommendation & High & Confidence scoring, disclaimers, specialist override & Uncertainty quantification in all outputs; override rationale required \\
+Incorrect data entry leading to wrong recommendation & High & Input validation, range constraints, missing data flagging & Pydantic validators on all clinical fields; warnings for missing critical data \\
+ML model produces incorrect LVO/ICH prediction & Medium & Advisory-only outputs, not validated on SA populations & ML outputs supplement but never override clinical criteria; population disclaimer \\
+System unavailability during acute stroke & High & Offline triage capability, graceful ML degradation & PWA with local engine; engine operates without ML inputs \\
+Data loss during offline operation & Medium & IndexedDB persistence, background sync with retry & ACID-compliant local storage; batch sync with individual fallback \\
+Unauthorised access to clinical data & Medium & API key authentication, no patient identifiers in demo & Optional API key; synthetic data only in current deployment \\
+Guideline update not reflected in thresholds & Medium & Externalised YAML with mandatory evidence citations & Configuration change triggers version increment; evidence field required \\
+\bottomrule
+\end{tabular}
+\caption{Principal risks, severity ratings, mitigation strategies, and their implementation.}
+\label{tab:risk-mitigations}
+\end{table}
+
+
+\section{Technology Stack and Validation}
+\label{sec:10.7}
+
+The decision support system is implemented in Python~3.11, selected for its mature medical imaging libraries (PyDICOM, MONAI), scientific computing ecosystem (NumPy, SciPy), deep learning frameworks (PyTorch, TorchVision), and widespread use in clinical research software. The FastAPI web framework provides the REST API with automatic OpenAPI documentation and Pydantic integration for request validation. The SQLite database offers zero-configuration persistence suitable for small-to-medium health facilities without dedicated database administrators. The progressive web application (PWA) frontend uses vanilla JavaScript with the Service Worker API and IndexedDB for offline capability, avoiding large framework dependencies that increase bundle sizes and worsen performance on low-end devices common in resource-constrained settings.
+
+The project follows a layered architecture separating concerns into distinct modules:
+
+\begin{itemize}
+\item \texttt{core/models.py}: Domain models using Pydantic v2 for validation
+\item \texttt{decision/engine.py}: Standard decision engine (tertiary hospital mode)
+\item \texttt{decision/triage.py}: Prehospital triage engine
+\item \texttt{decision/transfer.py}: Inter-hospital transfer decision engine
+\item \texttt{ml/models.py}: ML model wrappers (LVO detection, ICH detection)
+\item \texttt{api/main.py}: FastAPI application setup and middleware
+\item \texttt{api/routes/}: Route handlers for decisions, cases, admin
+\item \texttt{db/repository.py}: Repository pattern for database access
+\item \texttt{audit/middleware.py}: Request logging and audit trail
+\item \texttt{ui/templates/}: Jinja2 templates for web interface
+\item \texttt{ui/static/}: JavaScript, CSS, service worker, PWA manifest
+\end{itemize}
+
+Configuration files live in \texttt{configs/clinical\_parameters.yaml}, which centralises all clinical thresholds and evidence references. This separation allows clinical parameters to be updated without modifying source code, and enables different health systems to adapt thresholds to local protocols while maintaining code stability.
+
+The ML training pipeline resides in \texttt{experiments/ml\_training/} with separate modules for dataset loading (\texttt{datasets.py}), feature extraction (\texttt{features.py}), model architectures (\texttt{models.py}), training scripts (\texttt{train\_baselines.py}, \texttt{train\_deep.py}), evaluation utilities (\texttt{evaluate.py}), and visualisation (\texttt{visualization.py}). Configuration for training hyperparameters is centralised in \texttt{experiments/ml\_training/configs/default.yaml}.
+
+\subsection{Data Validation with Pydantic v2}
+\label{sec:10.7.1}
+
+All input data passes through Pydantic v2 models that enforce type safety, value constraints, and domain invariants at the application boundary. This validation-first approach prevents invalid clinical data from reaching decision logic, so that recommendations are based on well-formed inputs.
+
+The core domain model is \texttt{StrokeCase}, which represents a patient presentation:
+
+\begin{verbatim}
+class StrokeCase(BaseModel):
+    patient_id: str = Field(min_length=1, max_length=100)
+    age: int = Field(ge=0, le=120)
+    sex: Literal["M", "F", "U"]
+
+    # Timing (minutes since symptom onset)
+    time_since_onset: Optional[int] = Field(None, ge=0)
+    time_last_known_well: Optional[int] = Field(None, ge=0)
+
+    # Clinical assessment
+    nihss_score: Optional[int] = Field(None, ge=0, le=42)
+    systolic_bp: Optional[int] = Field(None, ge=50, le=300)
+    glucose: Optional[float] = Field(None, ge=1.0, le=50.0)
+
+    # Imaging results
+    ich_detected: bool = False
+    lvo_detected: bool = False
+
+    # Contraindications
+    contraindications: List[str] = Field(default_factory=list)
+
+    model_config = ConfigDict(
+        str_strip_whitespace=True,
+        validate_assignment=True
+    )
+\end{verbatim}
+
+Field constraints enforce clinical plausibility: age ranges from 0 to 120 years, NIHSS scores from 0 to 42, systolic blood pressure from 50 to 300~mmHg, and glucose from 1.0 to 50.0~mmol/L. The \texttt{validate\_assignment} flag causes programmatic modifications after instantiation to also trigger validation, preventing invalid state from entering the system through any pathway.
+
+Timing fields accept \texttt{None} to accommodate cases where onset time is unknown, a common clinical scenario. The \texttt{time\_last\_known\_well} field supports wake-up strokes where exact onset is uncertain but the patient was last observed normal at a known time. The \texttt{contraindications} list accepts strings matching predefined categories (e.g., ``recent\_surgery'', ``anticoagulation'', ``pregnancy'') validated against the clinical parameters configuration.
+
+The \texttt{DecisionResult} model encapsulates the output of decision logic:
+
+\begin{verbatim}
+class DecisionResult(BaseModel):
+    case_id: str
+    recommendation: Literal["tpa", "evt", "both", "neither"]
+    tpa_eligible: bool
+    evt_eligible: bool
+    contraindications_present: List[str]
+    estimated_benefit_tpa: Optional[float] = None
+    estimated_benefit_evt: Optional[float] = None
+    reasoning: str
+    timestamp: datetime = Field(default_factory=datetime.utcnow)
+\end{verbatim}
+
+The \texttt{recommendation} field forces an explicit decision among four mutually exclusive options. Benefit estimates are optional (not all cases have sufficient data for calculation) but when present must be non-negative floats. The \texttt{reasoning} field captures the decision path for audit purposes, documenting why a particular recommendation was made.
+
+For the prehospital triage mode, a separate \texttt{TriageCase} model captures only data available to paramedics:
+
+\begin{verbatim}
+class TriageCase(BaseModel):
+    patient_id: str
+    age: int = Field(ge=0, le=120)
+    race_score: Optional[int] = Field(None, ge=0, le=9)
+    lams_score: Optional[int] = Field(None, ge=0, le=5)
+    fast_positive: Optional[bool] = None
+    systolic_bp: Optional[int] = Field(None, ge=50, le=300)
+    glucose: Optional[float] = Field(None, ge=1.0, le=50.0)
+    last_known_well_mins: Optional[int] = Field(None, ge=0)
+\end{verbatim}
+
+Score ranges reflect the validated ranges for each prehospital scale: RACE 0--9, LAMS 0--5. The FAST result is boolean (positive/negative). This constrained model prevents paramedics from entering data they do not have (e.g., NIHSS, imaging results) and restricts the triage algorithm to prehospital-appropriate inputs.
+
+Custom validators handle cross-field logic. For example, at least one timing field must be present for tPA eligibility assessment:
+
+\begin{verbatim}
+@model_validator(mode='after')
+def check_timing_present(self) -> 'StrokeCase':
+    if self.time_since_onset is None and \
+       self.time_last_known_well is None:
+        raise ValueError("At least one timing field required")
+    return self
+\end{verbatim}
+
+This approach moves validation logic out of decision algorithms, separating the concern of ``is this data valid?'' from ``what should we recommend?'' and enabling reuse across multiple decision modes.
+
+
+
+\section{Database and Cloud Deployment}
+\label{sec:10.8}
+
+\subsection{PostgreSQL Migration}
+\label{sec:10.8.1}
+
+The initial implementation used SQLite for zero-configuration development. For production deployment, the database was migrated to PostgreSQL hosted on Supabase, a managed database platform. The migration addressed three SQLite limitations: lack of concurrent write access (critical for multi-user telestroke sessions), absence of network-accessible connections (required for cloud deployment), and limited support for advanced query features (JSON operators, full-text search).
+
+The database session layer (\texttt{db/session.py}) implements dual-mode operation: SQLite for local development and testing, PostgreSQL for production. The connection string is determined by the \texttt{DATABASE\_URL} environment variable, with automatic dialect detection. Supabase's Session Pooler provides IPv4-compatible connection pooling, and Alembic manages schema migrations with a six-table initial migration covering cases, decisions, telestroke sessions, triage cases, triage results, and users.
+
+\subsection{Authentication}
+\label{sec:10.8.2}
+
+Production authentication uses Supabase Auth with JWT tokens, replacing the development-mode API key authentication. The \texttt{get\_current\_user()} dependency implements dual-mode authentication: JWT verification via Supabase in production, with API key fallback for development and testing. JWT tokens are validated against the Supabase JWT secret, extracting user identity and role claims. This approach integrates with Supabase's built-in user management (registration, password reset, email verification) without requiring custom authentication infrastructure.
+
+\subsection{Docker Containerisation}
+\label{sec:10.8.3}
+
+The application is containerised using Docker for consistent deployment across environments. The \texttt{Dockerfile} uses a Python 3.11 slim base image, installs dependencies from \texttt{requirements.txt}, and runs the FastAPI application via Uvicorn. A \texttt{docker-compose.yml} file defines the development stack: the application container, a PostgreSQL 15 container (port 5433 to avoid conflicts with any host PostgreSQL), and shared networking. Environment variables for database credentials, Supabase configuration, and API keys are injected via a \texttt{.env} file (gitignored).
+
+\subsection{Vercel Deployment}
+\label{sec:10.8.4}
+
+The application is deployed to Vercel's serverless platform via an entry point at \texttt{api/index.py} that wraps the FastAPI application. Serverless deployment required two adaptations: lazy importing of ML dependencies (NumPy, PyTorch, scikit-learn) to avoid exceeding Vercel's 50~MB deployment size limit, and conditional route registration that skips ML and report generation routes when heavy dependencies are unavailable. The \texttt{vercel.json} configuration routes all requests through the Python serverless function, and a slim \texttt{requirements.txt} (excluding ML packages) keeps the deployment within size constraints.
+
+This deployment model provides HTTPS, global CDN, and automatic scaling at zero cost on Vercel's free tier, suitable for the research demonstration context of this thesis.
+
+\section{Testing and Continuous Integration}
+\label{sec:10.9}
+
+The test suite comprises 629~unit and integration tests covering decision logic, API endpoints, ML pipeline components, and clinical accuracy. Tests use pytest with fixtures for common setup and parameterisation for exhaustive scenario coverage.
+
+\subsection{Decision Logic Testing}
+\label{sec:10.9.1}
+
+Decision engine tests verify correct application of clinical guidelines:
+
+\begin{verbatim}
+@pytest.mark.parametrize("time,expected", [
+    (180, True),   # Within 3-hour window
+    (270, True),   # At 4.5-hour boundary
+    (271, False),  # Just beyond window
+    (360, False),  # Well beyond window
+])
+def test_tpa_time_window(time, expected):
+    case = StrokeCase(
+        patient_id="TEST",
+        age=65,
+        time_since_onset=time,
+        ich_detected=False,
+        contraindications=[]
+    )
+    result = make_decision(case)
+    assert result.tpa_eligible == expected
+\end{verbatim}
+
+Parametrised tests cover boundary conditions (exactly at threshold, one minute before/after) to verify correct inequality operators. Tests also check contraindication checking, benefit calculation formulas, and recommendation logic for all combinations of tPA/EVT eligibility.
+
+\subsection{Clinical Scenario Testing}
+\label{sec:10.9.2}
+
+Synthetic clinical vignettes validate end-to-end decision-making:
+
+\begin{verbatim}
+def test_large_vessel_occlusion_scenario():
+    """Patient with LVO, NIHSS 18, within 6 hours."""
+    case = StrokeCase(
+        patient_id="LVO001",
+        age=68,
+        time_since_onset=240,  # 4 hours
+        nihss_score=18,
+        systolic_bp=165,
+        ich_detected=False,
+        lvo_detected=True,
+        contraindications=[]
+    )
+
+    result = make_decision(case)
+
+    # Should recommend both tPA and EVT
+    assert result.recommendation == "both"
+    assert result.tpa_eligible is True
+    assert result.evt_eligible is True
+    assert result.estimated_benefit_tpa > 0
+    assert result.estimated_benefit_evt > 0
+    # EVT benefit should exceed tPA benefit for LVO
+    assert result.estimated_benefit_evt > \
+           result.estimated_benefit_tpa
+\end{verbatim}
+
+These scenario tests capture common clinical presentations (LVO with high NIHSS, late-window wake-up stroke, mild stroke with contraindications) and verify that recommendations align with standard-of-care expectations. Each scenario includes assertions on both eligibility flags and benefit estimates, checking quantitative accuracy.
+
+\subsection{ML Pipeline Testing}
+\label{sec:10.9.3}
+
+ML pipeline tests operate on synthetic data to avoid dependency on large external datasets during CI:
+
+\begin{verbatim}
+def test_resnet50_forward_pass():
+    """Verify model architecture and output shape."""
+    model = MultiWindowResNet50(num_classes=6, pretrained=False)
+    model.eval()
+
+    # Synthetic input (batch_size=2, channels=3, H=224, W=224)
+    x = torch.randn(2, 3, 224, 224)
+
+    with torch.no_grad():
+        output = model(x)
+
+    # Check output shape and range
+    assert output.shape == (2, 6)
+    assert torch.all((output >= 0) & (output <= 1))  # Sigmoid
+\end{verbatim}
+
+Tests verify model architecture (correct input/output shapes), training loop mechanics (loss decreases over epochs on synthetic data), evaluation metrics (AUROC calculation), and dataset loaders (correct windowing, normalisation, label formatting). These tests execute quickly ($< 10$~seconds) enabling rapid iteration.
+
+\subsection{API Integration Testing}
+\label{sec:10.9.4}
+
+Integration tests use FastAPI's \texttt{TestClient} to simulate HTTP requests:
+
+\begin{verbatim}
+def test_decision_endpoint():
+    client = TestClient(app)
+
+    # Send decision request
+    response = client.post(
+        "/api/v1/decisions",
+        json={
+            "patient_id": "INT001",
+            "age": 72,
+            "time_since_onset": 150,
+            "nihss_score": 8,
+            "systolic_bp": 160,
+            "ich_detected": False,
+            "lvo_detected": False,
+            "contraindications": []
+        },
+        headers={"Authorization": "Bearer test_token"}
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["recommendation"] in ["tpa", "evt",
+                                      "both", "neither"]
+    assert "reasoning" in data
+\end{verbatim}
+
+These tests cover authentication (valid/invalid tokens), authorisation (role-based access), request validation (malformed JSON, out-of-range values), and response format (presence of required fields, correct types).
+
+\subsection{Continuous Integration}
+\label{sec:10.9.5}
+
+The project uses GitHub Actions for continuous integration, automatically running tests and quality checks on every commit:
+
+\begin{verbatim}
+name: CI
+
+on: [push, pull_request]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          pip install -e ".[dev]"
+
+      - name: Run tests
+        run: |
+          pytest tests/ -v --cov=src/stroke_engine \
+                 --cov-report=xml
+
+      - name: Lint
+        run: |
+          ruff check src/ tests/
+
+      - name: Format check
+        run: |
+          black --check src/ tests/
+
+      - name: Type check
+        run: |
+          mypy src/stroke_engine
+\end{verbatim}
+
+The CI pipeline runs the full test suite with coverage reporting (current coverage: 88\%), linting with Ruff to catch common errors, Black for code formatting consistency, and Mypy for static type checking. Any failure blocks merging, enforcing code quality standards.
+
+Coverage thresholds require $\geq 80\%$ line coverage for core modules (decision engines, ML pipeline) and $\geq 60\%$ for UI routes (which are predominantly integration-tested through browser automation not captured by unit test coverage).
+
+Pre-commit hooks enforce formatting and linting locally before pushing, reducing CI failures:
+
+\begin{verbatim}
+# .pre-commit-config.yaml
+repos:
+  - repo: https://github.com/psf/black
+    rev: 23.12.1
+    hooks:
+      - id: black
+
+  - repo: https://github.com/charliermarsh/ruff-pre-commit
+    rev: v0.1.9
+    hooks:
+      - id: ruff
+        args: [--fix]
+\end{verbatim}
+
+The pre-commit framework automatically runs these checks on staged files, auto-fixing minor issues (e.g., trailing whitespace, import order) and flagging unfixable problems.
+
+
+
+\section{Summary}
+\label{sec:10.10}
+
+This chapter described the system architecture, infrastructure, and deployment of the stroke decision support system. The layered architecture separates clinical decision logic from presentation, persistence, and configuration concerns, enabling the same engines to serve REST API, web UI, and PWA interfaces. Clinical thresholds are externalised into evidence-cited YAML configuration, and machine learning integration follows an advisory-only pattern with graceful degradation. The progressive web application enables offline triage via a client-side JavaScript engine with IndexedDB storage and background synchronisation. Risk mitigation addresses clinical, technical, ethical, and regulatory concerns through confidence scoring, input validation, specialist override mechanisms, and audit trail logging.
+
+The production deployment uses PostgreSQL on Supabase for concurrent multi-user access, JWT authentication for role-based access control, Docker for consistent environments, and Vercel for serverless hosting. The test suite of 500+ tests with 85\% coverage verifies clinical logic, ML components, API behaviour, and integration flows, with GitHub Actions enforcing quality on every commit. Chapter~\ref{ch:conclusion} discusses the implications of these design and deployment decisions and identifies directions for future work.

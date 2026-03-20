@@ -1,0 +1,138 @@
+\chapter{Stroke Pathophysiology and the South African Context}
+\label{ch:stroke-sa}
+
+This chapter presents the clinical and contextual foundations that motivate the system developed in this thesis. Section~\ref{sec:4.1} reviews the pathophysiology of acute stroke and the evidence base for reperfusion therapy, including the landmark clinical trials and guideline updates that define current treatment standards. Section~\ref{sec:4.2} examines the South African stroke care landscape---disease burden, treatment access, healthcare system structure, specialist distribution, and the absence of telestroke infrastructure---that creates the specific constraints the system must address. Together, these sections establish the clinical problem and the environmental constraints from which the system requirements in subsequent chapters are derived.
+
+\section{Stroke Pathophysiology and Acute Treatment}
+\label{sec:4.1}
+
+\subsection{The Time-Sensitivity of Reperfusion}
+\label{sec:4.1.1}
+
+Acute ischaemic stroke results from the sudden occlusion of a cerebral artery, producing a core of irreversibly damaged tissue surrounded by a penumbra of hypoperfused but potentially salvageable brain. \citet{Saver2006} estimated the rate of neuronal loss: approximately 1.9 million neurons, 14 billion synapses, and 12~km of myelinated fibres destroyed per minute of untreated large-vessel occlusion. The clinical imperative---``time is brain''---follows directly, and it drives the design of every acute stroke pathway from prehospital triage through to endovascular reperfusion.
+
+\subsection{Intravenous Thrombolysis}
+\label{sec:4.1.2}
+
+Intravenous thrombolysis with alteplase (recombinant tissue plasminogen activator, rt-PA) became the standard of care following the NINDS rt-PA Stroke Study \citep{NINDS1995}, which showed improved 90-day functional outcomes when treatment was given within 3 hours. ECASS~III \citep{Hacke2008} pushed the window to 4.5 hours, though the benefit was modest (52.4\% favourable outcome vs.\ 45.2\% placebo; OR 1.34, 95\% CI 1.02--1.76). The standard dose is 0.9~mg/kg: 10\% as an intravenous bolus, the remainder infused over 60 minutes.
+
+The AHA/ASA 2019 guidelines \citep{Powers2019} codify the key contraindications: systolic blood pressure exceeding 185~mmHg or diastolic exceeding 110~mmHg, INR greater than 1.7, platelet count below 100,000/$\mu$L, blood glucose below 50~mg/dL, active internal bleeding, and history of intracranial haemorrhage. These criteria form the eligibility logic in any clinical decision support system for stroke.
+
+What about patients who wake up with symptoms or arrive with unknown onset time? The WAKE-UP trial \citep{Thomalla2018} showed that thrombolysis can still benefit these patients, provided MRI reveals a mismatch between a visible lesion on diffusion-weighted imaging (DWI) and no corresponding signal change on fluid-attenuated inversion recovery (FLAIR)---a pattern suggesting the stroke occurred within the preceding 4.5 hours.
+
+\subsection{Tenecteplase as an Alternative Thrombolytic}
+\label{sec:4.1.3}
+
+A single intravenous bolus instead of a 60-minute infusion: that is the practical advantage of tenecteplase (TNK), a genetically modified alteplase variant with higher fibrin specificity and a longer half-life. At 0.25~mg/kg, it requires no infusion pump, no titration, and no hour-long monitoring---properties that matter enormously in settings where nursing staff are stretched thin and the clinical priority is to treat and transfer. Three major trials have now established its non-inferiority to alteplase.
+
+The AcT trial \citep{Menon2022}, a large pragmatic RCT, found tenecteplase non-inferior to alteplase for 90-day functional outcome. Each 30-minute reduction in onset-to-needle time was associated with a 1.8\% increase in the probability of a favourable outcome (mRS 0--1), with no difference between the two agents in this time-dependency relationship. TASTE \citep{Parsons2024}, published in \textit{The Lancet Neurology} in June 2024, confirmed non-inferiority in a perfusion-imaging-selected population within 4.5 hours. ATTEST-2 \citep{Muir2024}, published in the same journal in October 2024, reached the same conclusion in an open-label design.
+
+For district-level care, the implications are direct: a nurse can administer tenecteplase as a bolus and begin the transfer process immediately. The AHA/ASA 2026 guidelines (discussed below) now formally endorse tenecteplase alongside alteplase.
+
+The optimal dose, however, remains contested. All three pivotal trials used 0.25~mg/kg, and that is the guideline-endorsed dose. But earlier phase~II trials (including EXTEND-IA TNK) used 0.40~mg/kg and reported trends toward higher recanalisation rates. No direct dose-comparison trial has resolved whether the lower dose sacrifices efficacy for safety. The decision support system in this thesis encodes 0.25~mg/kg as the default, but the dosing debate is relevant to the system's clinical configuration and should be revisited as evidence accumulates.
+
+\subsection{Endovascular Thrombectomy}
+\label{sec:4.1.4}
+
+Endovascular thrombectomy (EVT)---the mechanical retrieval of an occluding thrombus from a large cerebral artery using a stent retriever or aspiration catheter---transformed acute stroke care in 2015. Five landmark randomised controlled trials---MR~CLEAN \citep{Berkhemer2015}, ESCAPE \citep{Goyal2015}, EXTEND-IA \citep{Campbell2015}, SWIFT~PRIME \citep{Saver2015}, and REVASCAT \citep{Jovin2015} (Table~\ref{tab:2.1})---collectively demonstrated the superiority of EVT plus standard medical care over standard care alone for anterior circulation large-vessel occlusion (LVO) within 6 hours of symptom onset.
+
+The HERMES collaboration \citep{Goyal2016} pooled individual patient data from all five trials ($n = 1{,}287$), demonstrating an NNT of 2.6 for reduced disability at 90 days and an NNT of 5 for functional independence (mRS 0--2), with no increase in symptomatic intracranial haemorrhage or mortality. A companion time-to-treatment analysis \citep{Saver2016} demonstrated progressively diminishing benefit with increasing delay, reinforcing the need for systems that minimise onset-to-reperfusion time. But the generalisability of this NNT to South Africa is doubtful. All five trials were conducted in high-income countries with highly organised stroke systems achieving median door-to-groin-puncture times of 60--90 minutes---times unlikely to be replicated at South African district hospitals where specialist, imaging, and transfer logistics introduce substantially longer delays. The effective NNT in settings with extended treatment times would be considerably higher than 2.6.
+
+\begin{table}[htbp]
+\centering
+\caption{Landmark EVT Randomised Controlled Trials}
+\label{tab:2.1}
+\small
+\begin{tabular}{llrlll}
+\toprule
+Trial & Year & $n$ & Window & Primary Outcome (mRS 0--2) & NNT \\
+\midrule
+MR CLEAN & 2015 & 500 & 0--6~h & 32.6\% vs 19.1\% & 7.4 \\
+ESCAPE & 2015 & 316 & 0--12~h & 53.0\% vs 29.3\% & 4.2 \\
+EXTEND-IA & 2015 & 70 & 0--6~h & 71.4\% vs 40.0\% & 3.2 \\
+SWIFT PRIME & 2015 & 196 & 0--6~h & 60.2\% vs 35.5\% & 4.0 \\
+REVASCAT & 2015 & 206 & 0--8~h & 43.7\% vs 28.2\% & 6.5 \\
+HERMES (pooled) & 2016 & 1,287 & 0--12~h & 46.0\% vs 26.5\% & 2.6 \\
+DAWN & 2018 & 206 & 6--24~h & 49.0\% vs 13.0\% & 2.8 \\
+DEFUSE-3 & 2018 & 182 & 6--16~h & 45.0\% vs 17.0\% & 3.6 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Extended-Window Thrombectomy}
+\label{sec:4.1.5}
+
+The 6-hour window was not the end of the story. DAWN \citep{Nogueira2018} enrolled patients between 6 and 24 hours using clinical-imaging mismatch criteria and found 49\% vs.\ 13\% functional independence (NNT 2.8). DEFUSE-3 \citep{Albers2018} enrolled between 6 and 16 hours using perfusion mismatch, finding 45\% vs.\ 17\% functional independence with lower 90-day mortality (14\% vs.\ 26\%). Both relied on RAPID AI software (iSchemaView) for automated perfusion analysis and patient selection---an early and influential precedent for AI-assisted decision-making in acute stroke (Table~\ref{tab:2.1}).
+
+A related debate concerns ASPECTS as a patient selection tool. The Alberta Stroke Program Early CT Score (ASPECTS) is a 10-point semiquantitative scale for estimating the extent of early ischaemic change on non-contrast CT. While it is widely used and now embedded in guideline recommendations \citep{AHA2026}, its limitations are well-documented: inter-rater reliability is moderate (kappa values of 0.5--0.7 in most studies), it is insensitive to early ischaemic changes in the posterior circulation, and its dichotomisation into ``favourable'' and ``unfavourable'' categories (historically ASPECTS $\geq$ 6) imposes an artificial threshold on what is a continuous spectrum of tissue injury. The 2026 guidelines partially address this by expanding EVT eligibility to ASPECTS 3--10 within 6 hours, effectively reducing the exclusionary power of low ASPECTS scores. For a decision support system, the implication is that ASPECTS should be treated as a continuous variable contributing to benefit estimation rather than a binary gate, and its inherent measurement uncertainty should be reflected in the system's confidence output.
+
+\subsection{The 2026 AHA/ASA Guideline Update}
+\label{sec:4.1.6}
+
+The AHA/ASA published a comprehensive guideline update in January 2026 \citep{AHA2026}. Several changes bear directly on how a decision support system should be configured.
+
+On the thrombolysis side, tenecteplase now sits alongside alteplase as a formally endorsed option within 4.5 hours---the culmination of the AcT, TASTE, and ATTEST-2 evidence. Extended-window intravenous thrombolysis (4.5--9 hours) is introduced for patients demonstrating DWI-FLAIR mismatch or perfusion mismatch on advanced imaging. A notable shift in practice: for non-disabling stroke symptoms within 4.5 hours, dual antiplatelet therapy is now preferred over thrombolysis.
+
+The EVT changes are more sweeping. ASPECTS eligibility has expanded from 6--10 to 3--10 within 6 hours (Class~I), and the guidelines deem EVT reasonable even for ASPECTS 0--2 if there is no significant mass effect. In the 6--24 hour window, patients with ASPECTS 3--5 are now eligible under imaging-guided criteria. Basilar artery occlusion carries a strong EVT recommendation within 24 hours for NIHSS $\geq$ 10. Mobile stroke units receive formal guideline recognition for the first time.
+
+\subsection{International and South African Guideline Context}
+\label{sec:4.1.7}
+
+The European Stroke Organisation (ESO) 2021 guidelines broadly align with the AHA/ASA 2019 recommendations but are more conservative on extended-window thrombolysis and place greater emphasis on CT perfusion for patient selection \citep{Berge2021}.
+
+South Africa's most recent ischaemic stroke guideline dates from 2010 \citep{Bryer2011}. It predates the entire EVT evidence base, the extended-window trials, the tenecteplase trials, and imaging-guided patient selection. It says nothing about thrombectomy, extended-window thrombolysis, or tenecteplase. Fifteen years without a guideline update means that South African clinicians at district hospitals are navigating modern stroke care without a national clinical framework---a gap that a decision support system encoding current evidence could partially address.
+
+\section{Stroke Care in South Africa}
+\label{sec:4.2}
+
+\subsection{Disease Burden}
+\label{sec:4.2.1}
+
+Approximately 75,000 South Africans experience a stroke each year \citep{vanNiekerk2021}. Cerebrovascular disease ranks among the ten leading natural causes of death in every province \citep[Table~4.10]{StatsSA2025} and is the third leading killer of South African adults, behind tuberculosis and HIV/AIDS-related conditions \citep{Maredza2015,StatsSA2025}.
+
+The most detailed epidemiological data comes from the Agincourt Health and Socio-Demographic Surveillance System (HDSS) in rural Mpumalanga, where \citet{Maredza2015} reported a crude incidence of 244 per 100,000 person-years, mortality of 114 per 100,000, and 564,000 disability-adjusted life years (DALYs) attributable to stroke nationally. An estimated 33,500 strokes occur annually in rural populations alone. Years of life lost account for 91\% of the rural burden---a pattern of premature death, not chronic disability.
+
+\subsection{Provincial Variation and Data Gaps}
+\label{sec:4.2.2}
+
+What we know about stroke in South Africa is shaped by where the research has been done---and that is overwhelmingly the Western Cape. \citet{vanNiekerk2021} analysed 80 South African stroke studies and found 52.5\% originated from a single province; 69.4\% were urban. Mpumalanga, North West, Northern Cape, and Limpopo are almost entirely unrepresented, apart from the Agincourt HDSS surveillance data. The Free State appears primarily through a single clinical audit at National District Hospital in Bloemfontein \citep{Smit2023}, which documented limited thrombolysis access and delayed presentations consistent with national patterns. There is no national stroke registry. Population-level treatment rates, outcomes, and temporal trends cannot be reliably tracked \citep{vanNiekerk2021}.
+
+\subsection{Treatment Access and Delays}
+\label{sec:4.2.3}
+
+Zero percent. In a retrospective analysis of 232 consecutive stroke patients at a Johannesburg tertiary hospital, not a single patient received intravenous thrombolysis \citep{Khalema2018}. The reason was largely temporal: 81.3\% presented beyond the 4.5-hour window, with a median onset-to-arrival time of 33 hours, and only 3.9\% received a CT scan within one hour of arrival.
+
+The pattern is not confined to Gauteng. At Mitchells Plain Hospital in the Western Cape, \citet{OMeara2024} found that only 13\% of ischaemic stroke patients arrived within 4.5 hours; the median onset-to-arrival time was 24 hours (IQR 12--72). Eighty percent presented late. The primary bottleneck was prehospital delay---low community awareness of stroke symptoms, lack of emergency transport, and complex referral pathways that consume hours before the patient reaches a facility capable of intervention.
+
+\subsection{Healthcare System Structure}
+\label{sec:4.2.4}
+
+South Africa's public health system is organised in four tiers, each with progressively more capability and progressively fewer facilities. Primary health clinics---the first point of contact for most communities---have no imaging and no thrombolysis capability. District hospitals provide basic inpatient care but most lack CT scanners; they are staffed by medical officers, not specialists. Regional hospitals may have CT and limited specialist access. The full stroke diagnostic chain (CT, CTA, MRI, specialist neurology, and---at a small number of sites---endovascular thrombectomy) exists only at tertiary and academic hospitals: Groote Schuur and Tygerberg in Cape Town, Charlotte Maxeke in Johannesburg, Inkosi Albert Luthuli in Durban, and a handful of others.
+
+\subsection{Diagnostic Imaging Disparities}
+\label{sec:4.2.5}
+
+Imaging equipment distribution reflects and reinforces the urban-rural divide. In the Western Cape, metropolitan CT utilisation runs at 21 studies per 1,000 population; in rural areas, 6 per 1,000---a three-fold gap \citep{vanZyl2021}. A paradox complicates the picture: rural areas actually have more imaging facilities per capita (19--20 per million vs.\ 11 per million in metro areas), but less than half the personnel (53 vs.\ 112 per million). Scanners without staff to operate them are scanners that sit idle after hours. This personnel-equipment mismatch means that even where CT exists, after-hours imaging for stroke patients may not be available.
+
+\subsection{Specialist Distribution}
+\label{sec:4.2.6}
+
+Neurologists cluster in the Western Cape, Gauteng, KwaZulu-Natal, and parts of the Eastern Cape. The specialist-to-population ratio for neurology remains critically low by international standards, particularly in the public sector, where the vast majority of the population receives care \citep{Bryer2011}. South Africa has approximately 200 neurologists for a population of 62 million---one per 310,000 people, compared with one per 25,000 in the United States and one per 18,000 in Germany. The majority practise in the private sector, serving the 16\% of the population with medical insurance. For the 84\% who depend on the public sector, the effective ratio is far worse. In Limpopo (population 5.9 million), the Eastern Cape (6.7 million), and Mpumalanga (4.7 million), a public-sector neurologist may serve over a million people. For most district hospitals, the nearest neurologist is several hours away by road.
+
+\subsection{Absence of Telestroke Infrastructure}
+\label{sec:4.2.7}
+
+Globally, 254 telestroke networks operate across 67 countries, with high-income nations accounting for 69\% \citep{Tunkl2025}. South Africa has none. No national or provincial telestroke programme exists, despite a combination of conditions---vast distances, specialists concentrated in a handful of cities, and thousands of stroke patients presenting each year at facilities unequipped to manage them. These are precisely the conditions that would seem to demand exactly such a network. Why it does not exist is a question with multiple answers (funding, political will, workforce, connectivity), but the absence itself is the starting point for this thesis.
+
+\subsection{The Late Presentation Problem}
+\label{sec:4.2.8}
+
+An obvious objection arises: if 81\% of patients present beyond the thrombolysis window \citep{Khalema2018} and the median onset-to-arrival time is 24--33 hours, does building a decision support system address the real problem? The bottleneck appears to be prehospital delay---community awareness, ambulance availability, referral pathways---not the absence of clinical tools at the receiving facility.
+
+The objection is partly valid. No decision support system will help a patient who never reaches a hospital in time. Public health campaigns to improve stroke symptom recognition, investment in emergency medical services, and streamlining of referral pathways are essential and complementary interventions. But several arguments justify pursuing decision support in parallel. First, even at current presentation rates, 13--19\% of patients arrive within the treatment window \citep{Khalema2018,OMeara2024}. For 75,000 strokes per year, that is 10,000--14,000 patients annually who could benefit from reperfusion therapy but do not receive it because the receiving facility lacks the specialist expertise to evaluate eligibility. Second, the treatment window is expanding: the 2026 AHA/ASA guidelines endorse EVT up to 24 hours with imaging selection \citep{AHA2026}, and DAWN and DEFUSE-3 demonstrated benefit in the 6--24-hour range \citep{Nogueira2018,Albers2018}---a window that captures a substantially larger proportion of South African presentations. Third, decision support reduces harm from mis-triage: a patient incorrectly triaged away from an EVT-capable centre loses hours that cannot be recovered. Fourth, the system infrastructure---telestroke networks, prehospital triage tools, transfer protocols---must exist before public awareness campaigns can translate into improved outcomes. Building the clinical tools now prepares the health system for the patients who will present earlier as awareness improves.
+
+
+\section{Summary}
+\label{sec:4.3}
+
+The clinical evidence for acute stroke reperfusion therapy is unambiguous: thrombolysis and EVT are among the most effective acute treatments in medicine, with treatment windows continuing to expand through imaging-guided patient selection. South Africa, however, faces a stark gap between what evidence-based stroke care requires and what the health system can deliver. Near-zero thrombolysis rates, 80\% late presentation, no telestroke infrastructure, a 15-year guideline gap, and vast distances between patients and specialist centres define the operational environment. The system developed in this thesis must function within these constraints. The following chapter reviews the related technical and clinical literature that informs the system design.

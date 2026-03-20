@@ -322,7 +322,7 @@ Inspired by Faure's approach: theory first, then components, then system, then d
 - **Notebook**: `experiments/notebooks/RSNA_ICH_Training.ipynb`
 - **Push**: `kaggle kernels push -p experiments/notebooks/`
 - **Expected outputs**: feature_importance.pdf, calibration_curve.pdf, gradcam_examples.pdf, delong_results.json
-- **Status**: [ ] Not started
+- **Status**: [~] Running on Kaggle (pushed 2026-03-20)
 
 ### 3.2 — Multi-Window Ablation (~6h GPU)
 - **What**: Compare brain-only vs brain+subdural vs all 3 windows
@@ -330,16 +330,16 @@ Inspired by Faure's approach: theory first, then components, then system, then d
 - **How**: Train 3 ResNet-50 variants, same hyperparameters, different input channels
 - **Infrastructure**: Code exists in `experiments/ml_training/models.py`, needs Kaggle notebook cells
 - **Expected outputs**: ablation_results.json, ablation_roc_comparison.pdf
-- **Status**: [ ] Not started
+- **Status**: [~] Running on Kaggle (included in RSNA notebook run)
 
 ### 3.3 — Architecture Comparison (~12h GPU)
 - **What**: Train EfficientNet-B4 and DenseNet-121 alongside ResNet-50
 - **Purpose**: Show model selection was informed, not arbitrary (like Faure tested 5 architectures)
 - **Infrastructure**: Code exists in `experiments/ml_training/models.py` — EfficientNet and DenseNet classes are implemented and tested
 - **Expected outputs**: architecture_comparison.json, architecture_roc_curves.pdf, architecture_comparison_table.tex
-- **Status**: [ ] Not started
+- **Status**: [~] Running on Kaggle (included in RSNA notebook run)
 
-### 3.4 — ISLES Ischemic Analysis
+### 3.4 — ISLES Ischemic Analysis ✅
 - **What**: Expand ISLES results with proper per-class analysis and failure case examination
 - **Current results**: slice-level AUROC 0.776, patient-level 0.811
 - **Additional analysis needed**:
@@ -348,7 +348,8 @@ Inspired by Faure's approach: theory first, then components, then system, then d
   - Effect of slice count per volume (8 vs 16 vs 32)
   - Dataset distribution analysis
 - **Notebook**: `experiments/notebooks/ISLES_Ischemic_Training.ipynb`
-- **Status**: [ ] Not started
+- **Status**: [x] Complete — Kaggle run finished, 5 figures downloaded
+- **Outputs**: `isles_roc.pdf`, `isles_confusion.pdf`, `isles_calibration.pdf`, `isles_failure_cases.pdf`, `isles_distribution.pdf` → `experiments/figures/`
 
 ### 3.5 — Generate All Thesis Figures
 - **What**: Produce publication-quality PDFs for every figure referenced in thesis
@@ -359,24 +360,27 @@ Inspired by Faure's approach: theory first, then components, then system, then d
   - [x] training_curves.pdf
   - [x] class_distribution.pdf
 - **Missing figures**:
-  - [ ] feature_importance.pdf — RF/SVM feature weights
-  - [ ] calibration_curve.pdf — reliability diagrams
-  - [ ] gradcam_examples.pdf — model attention on CT slices
-  - [ ] ablation_roc.pdf — multi-window comparison
-  - [ ] architecture_roc.pdf — ResNet vs EfficientNet vs DenseNet
-  - [ ] isles_roc.pdf — ischemic stroke ROC
-  - [ ] isles_confusion.pdf — ischemic confusion matrix
+  - [ ] feature_importance.pdf — RF/SVM feature weights (RSNA run in progress)
+  - [ ] calibration_curve.pdf — reliability diagrams (RSNA run in progress)
+  - [ ] gradcam_examples.pdf — model attention on CT slices (RSNA run in progress)
+  - [ ] ablation_roc.pdf — multi-window comparison (RSNA run in progress)
+  - [ ] architecture_roc.pdf — ResNet vs EfficientNet vs DenseNet (RSNA run in progress)
+  - [x] isles_roc.pdf — ischemic stroke ROC
+  - [x] isles_confusion.pdf — ischemic confusion matrix
+  - [x] isles_calibration.pdf — ischemic calibration curve
+  - [x] isles_failure_cases.pdf — ischemic failure case analysis
+  - [x] isles_distribution.pdf — ischemic dataset distribution
   - [ ] system_architecture.pdf — TikZ diagram (created in Phase 5)
   - [ ] research_strategy.pdf — TikZ diagram (created in Phase 5)
   - [ ] telestroke_screenshots/ — spoke and hub UI (created in Phase 5)
-- **Status**: [ ] Not started
+- **Status**: [~] Partially complete — ISLES figures done, RSNA figures pending Kaggle run
 
 ### Phase 3 Checklist
-- [ ] Feature importance, calibration, Grad-CAM, DeLong figures generated
-- [ ] Multi-window ablation complete with comparison figure
-- [ ] Architecture comparison complete (ResNet vs EfficientNet vs DenseNet)
-- [ ] ISLES analysis expanded with failure cases and confusion matrix
-- [ ] All thesis figure PDFs exist in `experiments/figures/`
+- [~] Feature importance, calibration, Grad-CAM, DeLong figures generated (RSNA running on Kaggle)
+- [~] Multi-window ablation complete with comparison figure (RSNA running on Kaggle)
+- [~] Architecture comparison complete (ResNet vs EfficientNet vs DenseNet) (RSNA running on Kaggle)
+- [x] ISLES analysis expanded with failure cases and confusion matrix
+- [~] All thesis figure PDFs exist in `experiments/figures/` (ISLES done, RSNA pending)
 
 ---
 
@@ -517,7 +521,7 @@ Capture from the running deployed system:
 |---|---|---|
 | Phase 1: Infrastructure | [x] Complete | PostgreSQL, Alembic, Supabase, Docker, Vercel, JWT auth |
 | Phase 2: Telestroke Platform | [x] Complete | Spoke + hub frontends, WebSockets, Jitsi, CT viewer, PWA, notifications |
-| Phase 3: ML Experiments | [ ] Not started | |
+| Phase 3: ML Experiments | [~] In progress | ISLES complete, RSNA running on Kaggle |
 | Phase 4: Thesis Restructure | [ ] Not started | |
 | Phase 5: Polish and Demo | [ ] Not started | |
 
