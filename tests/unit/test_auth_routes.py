@@ -17,14 +17,22 @@ class TestSpokeLogin:
         assert b"Spoke Clinician Login" in response.content
 
     def test_spoke_login_submission_redirects(self):
-        """POST /api/auth/spoke/login redirects to spoke dashboard."""
+        """POST /api/auth/spoke/login with valid demo creds redirects to spoke dashboard."""
         response = client.post(
             "/api/auth/spoke/login",
-            data={"email": "clinician@spoke.example", "password": "test123"},
+            data={"email": "spoke@demo.com", "password": "demo"},
             follow_redirects=False,
         )
         assert response.status_code == 303
         assert response.headers["location"] == "/spoke/"
+
+    def test_spoke_login_invalid_creds(self):
+        """POST /api/auth/spoke/login with bad creds returns 401."""
+        response = client.post(
+            "/api/auth/spoke/login",
+            data={"email": "wrong@example.com", "password": "wrong"},
+        )
+        assert response.status_code == 401
 
     def test_spoke_login_requires_email(self):
         """POST /api/auth/spoke/login requires email field."""
@@ -53,14 +61,22 @@ class TestHubLogin:
         assert b"Hub Specialist Login" in response.content
 
     def test_hub_login_submission_redirects(self):
-        """POST /api/auth/hub/login redirects to hub dashboard."""
+        """POST /api/auth/hub/login with valid demo creds redirects to hub dashboard."""
         response = client.post(
             "/api/auth/hub/login",
-            data={"email": "specialist@hub.example", "password": "test123"},
+            data={"email": "hub@demo.com", "password": "demo"},
             follow_redirects=False,
         )
         assert response.status_code == 303
         assert response.headers["location"] == "/hub/"
+
+    def test_hub_login_invalid_creds(self):
+        """POST /api/auth/hub/login with bad creds returns 401."""
+        response = client.post(
+            "/api/auth/hub/login",
+            data={"email": "wrong@example.com", "password": "wrong"},
+        )
+        assert response.status_code == 401
 
     def test_hub_login_requires_email(self):
         """POST /api/auth/hub/login requires email field."""
@@ -78,14 +94,14 @@ class TestHubLogin:
         )
         assert response.status_code == 422  # Validation error
 
-    def test_hub_login_rejects_non_specialist(self):
-        """POST /api/auth/hub/login rejects non-specialist roles."""
+    def test_hub_login_rejects_spoke_credentials(self):
+        """POST /api/auth/hub/login rejects spoke user credentials."""
         response = client.post(
             "/api/auth/hub/login",
-            data={"email": "clinician@spoke.example", "password": "test123"},
+            data={"email": "spoke@demo.com", "password": "demo"},
         )
         assert response.status_code == 403
-        assert b"specialist neurologists only" in response.content
+        assert b"hub access" in response.content
 
 
 class TestLogout:

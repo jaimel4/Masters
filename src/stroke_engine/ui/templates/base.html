@@ -290,14 +290,28 @@
 </head>
 <body>
     <header>
+        {% if user_role in ('clinician', 'paramedic') %}
+        <div class="logo" style="color: #3b82f6;">Spoke &mdash; {{ user_name or 'Clinician' }}</div>
+        <nav>
+            <a href="/spoke/">Dashboard</a>
+            <a href="/spoke/session/new">New Session</a>
+            <a href="/spoke/triage">Triage</a>
+            <a href="/api/auth/logout" onclick="event.preventDefault(); fetch('/api/auth/logout', {method:'POST'}).then(()=>location='/')">Logout</a>
+        </nav>
+        {% elif user_role == 'specialist' %}
+        <div class="logo" style="color: #6366f1;">Hub &mdash; {{ user_name or 'Specialist' }}</div>
+        <nav>
+            <a href="/hub/">Queue</a>
+            <a href="/docs" target="_blank">API</a>
+            <a href="/api/auth/logout" onclick="event.preventDefault(); fetch('/api/auth/logout', {method:'POST'}).then(()=>location='/')">Logout</a>
+        </nav>
+        {% else %}
         <div class="logo">Stroke Decision Support</div>
         <nav>
-            <a href="/">Dashboard</a>
-            <a href="/new-case">New Case</a>
-            <a href="/triage">Triage</a>
-            <a href="/telestroke">Telestroke</a>
-            <a href="/docs" target="_blank">API</a>
+            <a href="/spoke/login">Spoke Login</a>
+            <a href="/hub/login">Hub Login</a>
         </nav>
+        {% endif %}
     </header>
 
     <main>

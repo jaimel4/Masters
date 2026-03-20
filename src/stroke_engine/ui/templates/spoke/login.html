@@ -79,6 +79,12 @@
             <p>Access telestroke consultation platform</p>
         </div>
 
+        {% if error %}
+        <div style="background: #fef2f2; border: 1px solid #fca5a5; color: #991b1b; padding: 0.75rem; border-radius: 4px; margin-bottom: 1rem; font-size: 0.875rem;">
+            {{ error }}
+        </div>
+        {% endif %}
+
         <form method="POST" action="/api/auth/spoke/login">
             <div class="form-group">
                 <label for="email">Email</label>
@@ -97,8 +103,9 @@
             </div>
         </form>
 
-        <div style="text-align: center; margin-top: 1rem; font-size: 0.8125rem; color: var(--text-muted);">
-            <p>Need help? Contact your hub coordinator</p>
+        <div style="text-align: center; margin-top: 1rem; font-size: 0.75rem; color: var(--text-muted);">
+            <p style="margin-bottom: 0.5rem;">Demo: <strong>spoke@demo.com</strong> / demo</p>
+            <p><a href="/hub/login" style="color: var(--text-muted);">Hub specialist login &rarr;</a></p>
         </div>
     </div>
 </div>

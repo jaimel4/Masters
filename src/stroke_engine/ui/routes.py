@@ -33,11 +33,34 @@ def _ctx(request: Request, **kwargs) -> dict:
 
     Injects ``lowbw=True`` when the ``?lowbw=1`` query parameter is present,
     so that base.html can conditionally load the low-bandwidth stylesheet.
-    Also injects ``user_role`` from the X-User-Role header for multi-role UI.
+    Reads user_role and user_name from session cookies set at login.
     """
     lowbw = request.query_params.get("lowbw") == "1"
-    user_role = request.headers.get("X-User-Role", "clinician")
-    return {"request": request, "lowbw": lowbw, "user_role": user_role, **kwargs}
+    user_role = request.cookies.get("user_role", "")
+    user_name = request.cookies.get("user_name", "")
+    return {
+        "request": request,
+        "lowbw": lowbw,
+        "user_role": user_role,
+        "user_name": user_name,
+        **kwargs,
+    }
+
+
+def _require_spoke(request: Request):
+    """Redirect to spoke login if not authenticated as spoke user."""
+    role = request.cookies.get("user_role", "")
+    if role not in ("clinician", "paramedic"):
+        return RedirectResponse(url="/spoke/login", status_code=303)
+    return None
+
+
+def _require_hub(request: Request):
+    """Redirect to hub login if not authenticated as hub user."""
+    role = request.cookies.get("user_role", "")
+    if role != "specialist":
+        return RedirectResponse(url="/hub/login", status_code=303)
+    return None
 
 
 # --------------------------------------------------------------------------
@@ -63,12 +86,8 @@ async def service_worker():
 
 @router.get("/triage", response_class=HTMLResponse)
 async def triage_page(request: Request):
-    """Render the mobile triage PWA page.
-
-    This is a standalone HTML page (not extending base.html) so that it
-    can function as an installable PWA with its own service worker scope.
-    """
-    return templates.TemplateResponse("triage.html", {"request": request})
+    """Redirect to spoke triage. Kept for PWA service worker compatibility."""
+    return RedirectResponse(url="/spoke/triage", status_code=303)
 
 
 # --------------------------------------------------------------------------
@@ -430,6 +449,9 @@ async def spoke_login_page(request: Request):
 @router.get("/spoke/", response_class=HTMLResponse)
 async def spoke_dashboard(request: Request, db: Session = Depends(get_db)):
     """Render the spoke clinician dashboard."""
+    redirect = _require_spoke(request)
+    if redirect:
+        return redirect
     repo = TelestrokeSessionRepository(db)
     all_sessions_orm = repo.get_all(limit=1000)
     all_sessions = [repo.to_domain(s) for s in all_sessions_orm]
@@ -461,12 +483,18 @@ async def spoke_dashboard(request: Request, db: Session = Depends(get_db)):
 @router.get("/spoke/session/new", response_class=HTMLResponse)
 async def spoke_new_session(request: Request):
     """Render new session form (redirects to existing telestroke/new)."""
+    redirect = _require_spoke(request)
+    if redirect:
+        return redirect
     return RedirectResponse(url="/telestroke/new", status_code=303)
 
 
 @router.get("/spoke/session/{session_id}", response_class=HTMLResponse)
 async def spoke_session_detail(request: Request, session_id: UUID, db: Session = Depends(get_db)):
     """Render the spoke session detail page."""
+    redirect = _require_spoke(request)
+    if redirect:
+        return redirect
     repo = TelestrokeSessionRepository(db)
     db_session = repo.get(session_id)
     if db_session is None:
@@ -480,6 +508,15 @@ async def spoke_session_detail(request: Request, session_id: UUID, db: Session =
         "spoke/session.html",
         _ctx(request, session=session),
     )
+
+
+@router.get("/spoke/triage", response_class=HTMLResponse)
+async def spoke_triage(request: Request):
+    """Render offline triage tool for spoke clinicians."""
+    redirect = _require_spoke(request)
+    if redirect:
+        return redirect
+    return templates.TemplateResponse("triage.html", _ctx(request))
 
 
 @router.post("/spoke/session/{session_id}/clinical", response_class=HTMLResponse)
@@ -521,6 +558,9 @@ async def hub_login_page(request: Request):
 @router.get("/hub/", response_class=HTMLResponse)
 async def hub_dashboard(request: Request, db: Session = Depends(get_db)):
     """Render the hub specialist dashboard with prioritized session queue."""
+    redirect = _require_hub(request)
+    if redirect:
+        return redirect
     from datetime import datetime as dt
 
     repo = TelestrokeSessionRepository(db)
@@ -585,6 +625,9 @@ async def hub_dashboard(request: Request, db: Session = Depends(get_db)):
 @router.get("/hub/session/{session_id}", response_class=HTMLResponse)
 async def hub_session_detail(request: Request, session_id: UUID, db: Session = Depends(get_db)):
     """Render the hub session detail page."""
+    redirect = _require_hub(request)
+    if redirect:
+        return redirect
     repo = TelestrokeSessionRepository(db)
     db_session = repo.get(session_id)
     if db_session is None:
@@ -601,18 +644,14 @@ async def hub_session_detail(request: Request, session_id: UUID, db: Session = D
 
 
 @router.get("/", response_class=HTMLResponse)
-async def home(request: Request, db: Session = Depends(get_db)):
-    """Render the home page."""
-    repo = CaseRepository(db)
-    recent_cases = repo.get_all(limit=5)
-
-    return templates.TemplateResponse(
-        "index.html",
-        {
-            "request": request,
-            "recent_cases": recent_cases,
-        },
-    )
+async def home(request: Request):
+    """Landing page — redirect logged-in users to their dashboard, show chooser otherwise."""
+    role = request.cookies.get("user_role", "")
+    if role in ("clinician", "paramedic"):
+        return RedirectResponse(url="/spoke/", status_code=303)
+    if role == "specialist":
+        return RedirectResponse(url="/hub/", status_code=303)
+    return templates.TemplateResponse("landing.html", _ctx(request))
 
 
 @router.get("/new-case", response_class=HTMLResponse)

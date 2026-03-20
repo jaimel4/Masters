@@ -1,11 +1,41 @@
-"""Authentication routes for spoke and hub login flows."""
+"""Authentication routes for spoke and hub login flows.
+
+Demo credentials (for testing):
+    Spoke:  spoke@demo.com / demo
+    Hub:    hub@demo.com / demo
+
+In production, replace with Supabase signInWithPassword + JWT cookies.
+"""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Form, HTTPException, Request, status
+from pathlib import Path
+
+from fastapi import APIRouter, Form, Request, status
 from fastapi.responses import RedirectResponse
+from fastapi.templating import Jinja2Templates
+
+templates_dir = Path(__file__).parent.parent.parent / "ui" / "templates"
+templates = Jinja2Templates(directory=str(templates_dir))
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
+
+# Demo accounts — replace with Supabase Auth in production
+DEMO_ACCOUNTS = {
+    "spoke@demo.com": {"password": "demo", "role": "clinician", "name": "Dr. Thabo Molefe"},
+    "paramedic@demo.com": {"password": "demo", "role": "paramedic", "name": "Sipho Nkosi"},
+    "hub@demo.com": {"password": "demo", "role": "specialist", "name": "Prof. Lerato Ndaba"},
+}
+
+
+def get_current_role(request: Request) -> str | None:
+    """Read the user role from the session cookie."""
+    return request.cookies.get("user_role")
+
+
+def get_current_user_name(request: Request) -> str | None:
+    """Read the user display name from the session cookie."""
+    return request.cookies.get("user_name")
 
 
 @router.post("/spoke/login")
@@ -14,39 +44,27 @@ async def spoke_login(
     email: str = Form(...),
     password: str = Form(...),
 ):
-    """Handle spoke clinician login (paramedic or clinician roles only).
+    """Authenticate spoke clinician and set session cookie."""
+    account = DEMO_ACCOUNTS.get(email.lower())
 
-    Authenticates with Supabase and redirects to spoke dashboard on success.
-    Only allows paramedic and clinician roles to access the spoke interface.
-    """
-    # For demo purposes, we'll validate the email/password format
-    # In production, this would call Supabase Auth API
-    if not email or not password:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail="Email and password required"
+    if not account or account["password"] != password:
+        return templates.TemplateResponse(
+            "spoke/login.html",
+            {"request": request, "error": "Invalid email or password"},
+            status_code=401,
         )
 
-    # Mock: Extract role from email domain or default to clinician
-    # In production: Call Supabase signInWithPassword and get JWT
-    role = "clinician"  # Default for spoke users
-    if "paramedic" in email.lower():
-        role = "paramedic"
-
-    # Spoke users must be paramedic or clinician
-    if role not in ["paramedic", "clinician"]:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Access denied. Spoke interface is for district hospital staff only.",
+    if account["role"] not in ("clinician", "paramedic"):
+        return templates.TemplateResponse(
+            "spoke/login.html",
+            {"request": request, "error": "This account does not have spoke access"},
+            status_code=403,
         )
 
-    # In production with Supabase configured:
-    # - Call Supabase signInWithPassword
-    # - Get JWT token from response
-    # - Verify role from JWT claims
-    # - Set token as httponly cookie
-    # For now, just redirect to the spoke dashboard
     response = RedirectResponse(url="/spoke/", status_code=status.HTTP_303_SEE_OTHER)
-    # In production: response.set_cookie("access_token", jwt_token, httponly=True, secure=True)
+    response.set_cookie("user_role", account["role"], httponly=True, max_age=86400)
+    response.set_cookie("user_name", account["name"], httponly=True, max_age=86400)
+    response.set_cookie("user_email", email.lower(), httponly=True, max_age=86400)
     return response
 
 
@@ -56,49 +74,35 @@ async def hub_login(
     email: str = Form(...),
     password: str = Form(...),
 ):
-    """Handle hub specialist login (specialist role only).
+    """Authenticate hub specialist and set session cookie."""
+    account = DEMO_ACCOUNTS.get(email.lower())
 
-    Authenticates with Supabase and redirects to hub dashboard on success.
-    Only allows specialist role to access the hub interface.
-    """
-    # For demo purposes, we'll validate the email/password format
-    # In production, this would call Supabase Auth API
-    if not email or not password:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail="Email and password required"
+    if not account or account["password"] != password:
+        return templates.TemplateResponse(
+            "hub/login.html",
+            {"request": request, "error": "Invalid email or password"},
+            status_code=401,
         )
 
-    # Mock: Extract role from email domain or default to specialist
-    # In production: Call Supabase signInWithPassword and get JWT
-    role = "specialist"  # Hub users are specialists
-    if "clinician" in email.lower() or "paramedic" in email.lower():
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Access denied. Hub interface is for specialist neurologists only.",
+    if account["role"] != "specialist":
+        return templates.TemplateResponse(
+            "hub/login.html",
+            {"request": request, "error": "This account does not have hub access"},
+            status_code=403,
         )
 
-    # Hub users must be specialist
-    if role != "specialist":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Access denied. Hub interface is for specialist neurologists only.",
-        )
-
-    # In production with Supabase configured:
-    # - Call Supabase signInWithPassword
-    # - Get JWT token from response
-    # - Verify role from JWT claims
-    # - Set token as httponly cookie
-    # For now, just redirect to the hub dashboard
     response = RedirectResponse(url="/hub/", status_code=status.HTTP_303_SEE_OTHER)
-    # In production: response.set_cookie("access_token", jwt_token, httponly=True, secure=True)
+    response.set_cookie("user_role", account["role"], httponly=True, max_age=86400)
+    response.set_cookie("user_name", account["name"], httponly=True, max_age=86400)
+    response.set_cookie("user_email", email.lower(), httponly=True, max_age=86400)
     return response
 
 
 @router.post("/logout")
 async def logout(request: Request):
-    """Handle logout for both spoke and hub users."""
-    # Clear the authentication cookie
+    """Clear session cookies and redirect to landing page."""
     response = RedirectResponse(url="/", status_code=status.HTTP_303_SEE_OTHER)
-    # In production: response.delete_cookie("access_token")
+    response.delete_cookie("user_role")
+    response.delete_cookie("user_name")
+    response.delete_cookie("user_email")
     return response

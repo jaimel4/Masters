@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stroke Decision Support System</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: #0f172a;
+            color: #f8fafc;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .container {
+            text-align: center;
+            padding: 2rem;
+            max-width: 600px;
+        }
+        h1 {
+            font-size: 1.75rem;
+            margin-bottom: 0.5rem;
+        }
+        .subtitle {
+            color: #94a3b8;
+            margin-bottom: 2.5rem;
+            font-size: 0.95rem;
+        }
+        .cards {
+            display: flex;
+            gap: 1.5rem;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        .card {
+            background: #1e293b;
+            border: 2px solid #334155;
+            border-radius: 12px;
+            padding: 2rem 1.5rem;
+            width: 240px;
+            text-decoration: none;
+            color: #f8fafc;
+            transition: border-color 0.2s, transform 0.2s;
+        }
+        .card:hover { transform: translateY(-2px); }
+        .card-spoke { border-color: #3b82f6; }
+        .card-spoke:hover { border-color: #60a5fa; background: #1e3a5f; }
+        .card-hub { border-color: #6366f1; }
+        .card-hub:hover { border-color: #818cf8; background: #2e1065; }
+        .card h2 { font-size: 1.25rem; margin-bottom: 0.5rem; }
+        .card-spoke h2 { color: #60a5fa; }
+        .card-hub h2 { color: #a5b4fc; }
+        .card p { color: #94a3b8; font-size: 0.85rem; line-height: 1.5; }
+        .card .role { font-size: 0.75rem; color: #64748b; margin-top: 1rem; }
+        .disclaimer {
+            margin-top: 2.5rem;
+            font-size: 0.75rem;
+            color: #475569;
+            padding: 0.75rem;
+            border: 1px solid #334155;
+            border-radius: 6px;
+        }
+        @media (max-width: 520px) {
+            .cards { flex-direction: column; align-items: center; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Stroke Decision Support</h1>
+        <p class="subtitle">Telestroke consultation platform for South Africa</p>
+
+        <div class="cards">
+            <a href="/spoke/login" class="card card-spoke">
+                <h2>Spoke Clinician</h2>
+                <p>District hospital interface. Create sessions, enter clinical data, request specialist review, offline triage.</p>
+                <div class="role">Clinicians &amp; Paramedics</div>
+            </a>
+
+            <a href="/hub/login" class="card card-hub">
+                <h2>Hub Specialist</h2>
+                <p>Tertiary centre dashboard. Review sessions, view CT scans, run decision engine, make treatment decisions.</p>
+                <div class="role">Specialist Neurologists</div>
+            </a>
+        </div>
+
+        <div class="disclaimer">
+            Research prototype — NOT for clinical use. Stellenbosch University MSc thesis project.
+        </div>
+    </div>
+</body>
+</html>
