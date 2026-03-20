@@ -336,7 +336,7 @@
         {% if not session.specialist_recommendation %}
         <div class="decision-form">
             <h3>Specialist Decision</h3>
-            <form method="POST" action="/telestroke/session/{{ session.session_id }}/specialist-decision">
+            <form method="POST" action="/hub/session/{{ session.session_id }}/specialist-decision">
                 <div class="form-group">
                     <label>Treatment Recommendation</label>
                     <div class="radio-group">
@@ -415,7 +415,7 @@
             <h2>Quick Actions</h2>
             <a href="/hub/" class="btn btn-secondary" style="display: block; text-align: center; margin-bottom: 0.5rem;">Back to Queue</a>
             {% if session.status.value == 'decision_made' %}
-            <form method="POST" action="/telestroke/session/{{ session.session_id }}/complete">
+            <form method="POST" action="/hub/session/{{ session.session_id }}/complete">
                 <button type="submit" class="btn btn-primary" style="width: 100%;">Mark Complete</button>
             </form>
             {% endif %}

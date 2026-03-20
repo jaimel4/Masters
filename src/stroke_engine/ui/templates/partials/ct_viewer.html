@@ -1,100 +1,58 @@
 <!-- CT Image Viewer Partial -->
-<div id="ct-viewer-section" class="mt-4 bg-white rounded-lg shadow p-4">
-    <h3 class="text-lg font-semibold mb-3 text-gray-800">CT Brain Images</h3>
-
-    <!-- Upload area (spoke only) -->
-    {% if user_role != 'specialist' %}
-    <div class="mb-4 border-2 border-dashed border-gray-300 rounded-lg p-4">
-        <form id="ct-upload-form" enctype="multipart/form-data">
-            <label for="ct-file" class="block text-sm font-medium text-gray-700 mb-2">
-                Upload CT Brain Image
-            </label>
-            <input
-                type="file"
-                id="ct-file"
-                name="file"
-                accept="image/*,.dcm"
-                class="block w-full text-sm text-gray-500
-                       file:mr-4 file:py-2 file:px-4
-                       file:rounded file:border-0
-                       file:text-sm file:font-semibold
-                       file:bg-blue-50 file:text-blue-700
-                       hover:file:bg-blue-100
-                       cursor-pointer"
-                required
-            />
-            <button
-                type="submit"
-                id="upload-btn"
-                class="mt-3 bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700
-                       focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2
-                       disabled:bg-gray-400 disabled:cursor-not-allowed"
-            >
-                <span id="upload-btn-text">Upload CT Image</span>
-            </button>
-            <p id="upload-status" class="mt-2 text-sm text-gray-600"></p>
-        </form>
+<div id="ct-viewer-section" class="card" style="margin-top: 1rem;">
+    <div class="card-header">
+        <h3 style="margin: 0; font-size: 1rem; font-weight: 600;">CT Brain Images</h3>
     </div>
-    {% endif %}
-
-    <!-- Windowing presets -->
-    <div class="mb-3">
-        <label class="block text-sm font-medium text-gray-700 mb-2">
-            Windowing Presets:
-        </label>
-        <div class="flex flex-wrap gap-2">
-            <button
-                onclick="viewer.setPreset('brain')"
-                class="px-3 py-1 bg-gray-200 hover:bg-gray-300 rounded text-sm font-medium
-                       focus:outline-none focus:ring-2 focus:ring-blue-500"
-                title="Brain parenchyma (W: 80, L: 40)"
-            >
-                Brain
-            </button>
-            <button
-                onclick="viewer.setPreset('subdural')"
-                class="px-3 py-1 bg-gray-200 hover:bg-gray-300 rounded text-sm font-medium
-                       focus:outline-none focus:ring-2 focus:ring-blue-500"
-                title="Subdural collections (W: 200, L: 80)"
-            >
-                Subdural
-            </button>
-            <button
-                onclick="viewer.setPreset('bone')"
-                class="px-3 py-1 bg-gray-200 hover:bg-gray-300 rounded text-sm font-medium
-                       focus:outline-none focus:ring-2 focus:ring-blue-500"
-                title="Bone window (W: 2800, L: 600)"
-            >
-                Bone
-            </button>
-            <button
-                onclick="viewer.setPreset('stroke')"
-                class="px-3 py-1 bg-gray-200 hover:bg-gray-300 rounded text-sm font-medium
-                       focus:outline-none focus:ring-2 focus:ring-blue-500"
-                title="Stroke window (W: 40, L: 40)"
-            >
-                Stroke
-            </button>
-            <button
-                onclick="viewer.reset()"
-                class="px-3 py-1 bg-white border border-gray-300 hover:bg-gray-50 rounded text-sm font-medium
-                       focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-                Reset
-            </button>
+    <div class="card-body">
+        <!-- Upload area (spoke only) -->
+        {% if user_role != 'specialist' %}
+        <div style="margin-bottom: 1rem; border: 2px dashed var(--border); border-radius: 6px; padding: 1rem;">
+            <form id="ct-upload-form" enctype="multipart/form-data">
+                <label for="ct-file" style="font-size: 0.875rem; font-weight: 500; color: var(--text-muted); margin-bottom: 0.5rem; display: block;">
+                    Upload CT Brain Image
+                </label>
+                <input
+                    type="file"
+                    id="ct-file"
+                    name="file"
+                    accept="image/*,.dcm"
+                    style="font-size: 0.875rem; margin-bottom: 0.5rem;"
+                    required
+                />
+                <br>
+                <button type="submit" id="upload-btn" class="btn btn-primary" style="margin-top: 0.5rem;">
+                    <span id="upload-btn-text">Upload CT Image</span>
+                </button>
+                <p id="upload-status" style="margin-top: 0.5rem; font-size: 0.875rem; color: var(--text-muted);"></p>
+            </form>
         </div>
-    </div>
+        {% endif %}
 
-    <!-- Viewer viewport -->
-    <div
-        id="ct-viewport"
-        class="border-2 border-gray-300 rounded bg-black min-h-[400px] flex items-center justify-center"
-    >
-        <p class="text-gray-400" id="ct-placeholder">No CT images uploaded</p>
-    </div>
+        <!-- Windowing presets -->
+        <div style="margin-bottom: 0.75rem;">
+            <label style="font-size: 0.875rem; font-weight: 500; color: var(--text-muted); margin-bottom: 0.5rem; display: block;">
+                Windowing Presets:
+            </label>
+            <div style="display: flex; flex-wrap: wrap; gap: 0.5rem;">
+                <button onclick="viewer.setPreset('brain')" class="btn btn-secondary" style="padding: 0.25rem 0.75rem; font-size: 0.8125rem;" title="Brain parenchyma (W: 80, L: 40)">Brain</button>
+                <button onclick="viewer.setPreset('subdural')" class="btn btn-secondary" style="padding: 0.25rem 0.75rem; font-size: 0.8125rem;" title="Subdural collections (W: 200, L: 80)">Subdural</button>
+                <button onclick="viewer.setPreset('bone')" class="btn btn-secondary" style="padding: 0.25rem 0.75rem; font-size: 0.8125rem;" title="Bone window (W: 2800, L: 600)">Bone</button>
+                <button onclick="viewer.setPreset('stroke')" class="btn btn-secondary" style="padding: 0.25rem 0.75rem; font-size: 0.8125rem;" title="Stroke window (W: 40, L: 40)">Stroke</button>
+                <button onclick="viewer.reset()" class="btn btn-secondary" style="padding: 0.25rem 0.75rem; font-size: 0.8125rem;">Reset</button>
+            </div>
+        </div>
 
-    <!-- Image thumbnail list -->
-    <div id="ct-image-list" class="mt-3 flex gap-2 overflow-x-auto pb-2"></div>
+        <!-- Viewer viewport -->
+        <div
+            id="ct-viewport"
+            style="border: 2px solid var(--border); border-radius: 4px; background: #000; min-height: 400px; display: flex; align-items: center; justify-content: center;"
+        >
+            <p id="ct-placeholder" style="color: #6b7280;">No CT images uploaded</p>
+        </div>
+
+        <!-- Image thumbnail list -->
+        <div id="ct-image-list" style="margin-top: 0.75rem; display: flex; gap: 0.5rem; overflow-x: auto; padding-bottom: 0.5rem;"></div>
+    </div>
 </div>
 
 <!-- CT Viewer JavaScript -->
@@ -105,8 +63,8 @@
     let sessionId = null;
 
     document.addEventListener('DOMContentLoaded', () => {
-        // Extract session ID from URL if on telestroke session page
-        const match = window.location.pathname.match(/\/telestroke\/session\/([a-f0-9-]+)/);
+        // Extract session ID from URL (supports /spoke/session/, /hub/session/, /telestroke/session/)
+        const match = window.location.pathname.match(/\/(?:spoke|hub|telestroke)\/session\/([a-f0-9-]+)/);
         if (match) {
             sessionId = match[1];
             loadImages();
@@ -158,13 +116,13 @@
 
         images.forEach((img, idx) => {
             const thumb = document.createElement('button');
-            thumb.className = 'flex-shrink-0 w-20 h-20 border-2 border-gray-300 rounded overflow-hidden hover:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500';
+            thumb.style.cssText = 'flex-shrink: 0; width: 5rem; height: 5rem; border: 2px solid var(--border); border-radius: 4px; overflow: hidden; cursor: pointer; padding: 0; background: none;';
             thumb.onclick = () => loadImageIntoViewer(img.url);
             thumb.title = img.filename;
 
             const imgEl = document.createElement('img');
             imgEl.src = img.url;
-            imgEl.className = 'w-full h-full object-cover';
+            imgEl.style.cssText = 'width: 100%; height: 100%; object-fit: cover;';
             imgEl.alt = `CT ${idx + 1}`;
 
             thumb.appendChild(imgEl);
@@ -201,7 +159,7 @@
 
         if (!fileInput.files || fileInput.files.length === 0) {
             uploadStatus.textContent = 'Please select a file';
-            uploadStatus.className = 'mt-2 text-sm text-red-600';
+            uploadStatus.style.color = 'var(--danger)';
             return;
         }
 
@@ -212,7 +170,7 @@
         // Show uploading state
         uploadBtn.disabled = true;
         uploadStatus.textContent = 'Uploading...';
-        uploadStatus.className = 'mt-2 text-sm text-blue-600';
+        uploadStatus.style.color = 'var(--primary)';
 
         try {
             const response = await fetch(`/api/v1/imaging/upload/${sessionId}`, {
@@ -228,7 +186,7 @@
 
             // Success
             uploadStatus.textContent = 'Upload successful!';
-            uploadStatus.className = 'mt-2 text-sm text-green-600';
+            uploadStatus.style.color = 'var(--success)';
 
             // Clear file input
             fileInput.value = '';
@@ -246,7 +204,7 @@
         } catch (error) {
             console.error('Upload error:', error);
             uploadStatus.textContent = `Upload failed: ${error.message}`;
-            uploadStatus.className = 'mt-2 text-sm text-red-600';
+            uploadStatus.style.color = 'var(--danger)';
         } finally {
             uploadBtn.disabled = false;
         }

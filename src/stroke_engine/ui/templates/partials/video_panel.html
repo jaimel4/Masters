@@ -7,48 +7,31 @@
     - JavaScript integration with video.js
 
   Required context variables:
-    - session.id: UUID of the telestroke session
+    - session.session_id: UUID of the telestroke session
     - user_role: Role of the current user (default: "Clinician")
     - user_name: Display name for the video call (optional)
 #}
 
-<div id="video-section" class="mt-6 bg-white rounded-lg shadow p-6">
-  <div class="flex items-center justify-between mb-4">
-    <h3 class="text-lg font-semibold text-gray-900">Video Consultation</h3>
-    <div class="flex space-x-2">
-      <button
-        id="start-video"
-        onclick="startVideoCall()"
-        class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-md font-medium transition-colors"
-      >
-        <svg class="w-5 h-5 inline-block mr-1 -mt-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
-        </svg>
+<div id="video-section" class="card" style="margin-top: 1rem;">
+  <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
+    <h3 style="margin: 0; font-size: 1rem; font-weight: 600;">Video Consultation</h3>
+    <div style="display: flex; gap: 0.5rem;">
+      <button id="start-video" onclick="startVideoCall()" class="btn btn-primary" style="background: var(--success); padding: 0.375rem 0.75rem;">
         Start Video Call
       </button>
-      <button
-        id="stop-video"
-        onclick="stopVideoCall()"
-        class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-md font-medium transition-colors hidden"
-      >
-        <svg class="w-5 h-5 inline-block mr-1 -mt-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
-        </svg>
+      <button id="stop-video" onclick="stopVideoCall()" class="btn" style="background: var(--danger); color: var(--white); padding: 0.375rem 0.75rem; display: none;">
         End Call
       </button>
     </div>
   </div>
+  <div class="card-body">
+    <!-- Video container (hidden until call starts) -->
+    <div id="jitsi-container" style="display: none; border: 2px solid var(--border); border-radius: 4px; overflow: hidden; min-height: 400px;"></div>
 
-  <!-- Video container (hidden until call starts) -->
-  <div id="jitsi-container" class="rounded-lg overflow-hidden border-2 border-gray-200" style="display: none;"></div>
-
-  <!-- Connection status indicator -->
-  <div id="video-status" class="mt-3 text-sm text-gray-500 hidden">
-    <svg class="animate-spin inline-block w-4 h-4 mr-2" fill="none" viewBox="0 0 24 24">
-      <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-      <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-    </svg>
-    Connecting to video service...
+    <!-- Connection status indicator -->
+    <div id="video-status" style="display: none; margin-top: 0.75rem; font-size: 0.875rem; color: var(--text-muted);">
+      Connecting to video service...
+    </div>
   </div>
 </div>
 
@@ -60,11 +43,11 @@ let videoCall = null;
  * Start the video call with Jitsi Meet.
  */
 function startVideoCall() {
-  const sessionId = '{{ session.id }}';
+  const sessionId = '{{ session.session_id }}';
   const displayName = '{{ user_name|default(user_role|default("Clinician")) }}';
 
   // Show loading status
-  document.getElementById('video-status').classList.remove('hidden');
+  document.getElementById('video-status').style.display = 'block';
 
   // Initialize video consultation
   videoCall = new VideoConsultation(sessionId, 'jitsi-container');
@@ -72,12 +55,12 @@ function startVideoCall() {
 
   // Update UI
   document.getElementById('jitsi-container').style.display = 'block';
-  document.getElementById('start-video').classList.add('hidden');
-  document.getElementById('stop-video').classList.remove('hidden');
+  document.getElementById('start-video').style.display = 'none';
+  document.getElementById('stop-video').style.display = 'inline-block';
 
   // Hide loading status after 2 seconds
   setTimeout(() => {
-    document.getElementById('video-status').classList.add('hidden');
+    document.getElementById('video-status').style.display = 'none';
   }, 2000);
 }
 
@@ -92,8 +75,8 @@ function stopVideoCall() {
 
   // Update UI
   document.getElementById('jitsi-container').style.display = 'none';
-  document.getElementById('start-video').classList.remove('hidden');
-  document.getElementById('stop-video').classList.add('hidden');
+  document.getElementById('start-video').style.display = 'inline-block';
+  document.getElementById('stop-video').style.display = 'none';
 }
 
 // Clean up on page unload

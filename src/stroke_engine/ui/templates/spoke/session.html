@@ -315,14 +315,14 @@
 
     <!-- Action Buttons -->
     <div class="section">
-        <form method="POST" action="/telestroke/session/{{ session.session_id }}/run-engine">
+        <form method="POST" action="/spoke/session/{{ session.session_id }}/run-engine">
             <button type="submit" class="btn btn-primary btn-large">
                 Request Decision Support
             </button>
         </form>
 
         {% if session.status.value == 'decision_made' %}
-        <form method="POST" action="/telestroke/session/{{ session.session_id }}/complete" style="margin-top: 1rem;">
+        <form method="POST" action="/spoke/session/{{ session.session_id }}/complete" style="margin-top: 1rem;">
             <button type="submit" class="btn btn-secondary btn-large">
                 Complete Session
             </button>

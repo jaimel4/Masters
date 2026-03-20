@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+
+{% block title %}New Consultation — Spoke{% endblock %}
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+    <h1 style="margin: 0;">Initiate Telestroke Consultation</h1>
+    <a href="/spoke/" class="btn btn-secondary">Back</a>
+</div>
+
+<div class="alert alert-warning">
+    <strong>Spoke Clinician:</strong> Complete this form to request a remote consultation from the hub specialist.
+</div>
+
+<form method="POST" action="/spoke/session/new">
+    <div class="grid-2">
+        <!-- Spoke Facility -->
+        <div class="card">
+            <div class="card-header"><h3 style="margin:0;">Spoke Facility</h3></div>
+            <div class="card-body">
+                <div class="form-group">
+                    <label for="spoke_facility_name">Hospital Name *</label>
+                    <input type="text" id="spoke_facility_name" name="spoke_facility_name" required placeholder="e.g., Mthatha District Hospital">
+                </div>
+                <div class="form-group">
+                    <label for="spoke_facility_tier">Facility Type *</label>
+                    <select id="spoke_facility_tier" name="spoke_facility_tier" required>
+                        <option value="phc">Primary Health Care</option>
+                        <option value="district" selected>District Hospital</option>
+                        <option value="regional">Regional Hospital</option>
+                        <option value="tertiary">Tertiary Hospital</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="spoke_clinician_name">Your Name</label>
+                    <input type="text" id="spoke_clinician_name" name="spoke_clinician_name"
+                           value="{{ user_name }}" placeholder="e.g., Dr. Ndlovu">
+                </div>
+                <div class="form-group">
+                    <label for="spoke_clinician_role">Your Role</label>
+                    <select id="spoke_clinician_role" name="spoke_clinician_role">
+                        <option value="">—</option>
+                        <option value="medical officer">Medical Officer</option>
+                        <option value="registrar">Registrar</option>
+                        <option value="nurse">Professional Nurse</option>
+                        <option value="intern">Intern</option>
+                        <option value="other">Other</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- CT & Initial Assessment -->
+        <div class="card">
+            <div class="card-header"><h3 style="margin:0;">Imaging & Initial Assessment</h3></div>
+            <div class="card-body">
+                <div class="form-group">
+                    <label>CT Scanner Available?</label>
+                    <select id="ct_available" name="ct_available">
+                        <option value="false">No</option>
+                        <option value="true">Yes — CT performed</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>CT Images Sent to Hub?</label>
+                    <select id="ct_transmitted" name="ct_transmitted">
+                        <option value="false">Not yet / Not available</option>
+                        <option value="true">Yes — images transmitted</option>
+                    </select>
+                </div>
+
+                <hr style="margin: 1rem 0; border: none; border-top: 1px solid var(--border);">
+
+                <div class="form-group">
+                    <label for="patient_age">Patient Age</label>
+                    <input type="number" id="patient_age" name="patient_age" min="0" max="120" placeholder="e.g., 65">
+                </div>
+                <div class="form-group">
+                    <label for="initial_nihss">Initial NIHSS (if assessed)</label>
+                    <input type="number" id="initial_nihss" name="initial_nihss" min="0" max="42" placeholder="e.g., 14">
+                </div>
+                <div class="form-group">
+                    <label for="onset_description">Onset Description</label>
+                    <input type="text" id="onset_description" name="onset_description" placeholder="e.g., 2 hours ago, sudden left-side weakness">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div style="text-align: center; margin-top: 1rem;">
+        <button type="submit" class="btn btn-primary" style="padding: 0.75rem 2rem; font-size: 1rem;">
+            Request Telestroke Consultation
+        </button>
+    </div>
+</form>
+{% endblock %}
