@@ -1,16 +1,14 @@
 \chapter{Ischaemic Stroke Detection}
 \label{ch:ischaemic}
 
-This chapter presents the ischaemic stroke detection experiments on the ISLES 2022 dataset, complementing the haemorrhagic stroke detection pipeline described in Chapter~\ref{ch:haemorrhagic}. Where the RSNA experiments addressed the critical safety gate (excluding haemorrhage before thrombolysis), the ISLES experiments address a different clinical question: can a slice-level binary classifier detect ischaemic lesions on diffusion-weighted MRI, and what performance is achievable with a small, imbalanced, multi-centre dataset?
-
-The chapter covers the dataset characteristics (Section~\ref{sec:7.1}), preprocessing pipeline (Section~\ref{sec:7.2}), training configuration and the iterative debugging process that led to the final model (Section~\ref{sec:7.3}), results at both slice and patient level (Section~\ref{sec:7.4}), and the lessons learned from working with a challenging small dataset (Section~\ref{sec:7.5}).
+This chapter presents ischaemic stroke detection experiments on the ISLES 2022 dataset, complementing the haemorrhagic stroke detection pipeline in Chapter~\ref{ch:haemorrhagic}. The RSNA experiments addressed the critical safety gate (excluding haemorrhage before thrombolysis); the ISLES experiments address a different clinical question: can a slice-level binary classifier detect ischaemic lesions on diffusion-weighted MRI, and what performance is achievable with a small, imbalanced, multi-centre dataset?
 
 \section{The ISLES 2022 Dataset}
 \label{sec:7.1}
 
 The Ischaemic Stroke Lesion Segmentation (ISLES) 2022 challenge \citep{hernandez2022isles} assembled a multi-centre MRI collection of acute and sub-acute ischaemic stroke cases from four clinical institutions. Of the 400 total cases, 250 contained both DWI (diffusion-weighted imaging) and ADC (apparent diffusion coefficient) sequences required for the three-channel input representation. Binary classification labels were derived from expert lesion segmentation masks: cases with total lesion volume exceeding 100 voxels were classified as ischaemic-positive. This yielded 208 ischaemic-positive and 42 normal cases---a class ratio of approximately 5:1 (83\% positive prevalence).
 
-The dataset characteristics differ from the RSNA ICH dataset in several respects that directly affect model training:
+The dataset differs from the RSNA ICH dataset in several respects that affect model training:
 
 \begin{itemize}
 \item \textbf{Small sample size}: 250 patients versus 18,938 in RSNA. With only 175 patients in the training split, the effective training set is roughly 50$\times$ smaller than RSNA.
@@ -22,7 +20,7 @@ The dataset characteristics differ from the RSNA ICH dataset in several respects
 \section{Preprocessing and Data Pipeline}
 \label{sec:7.2}
 
-The preprocessing pipeline transforms raw NIfTI volumes into model-ready tensors, following the general approach described in Section~\ref{sec:3.6.2}.
+The preprocessing pipeline transforms raw NIfTI volumes into model-ready tensors, following the approach in Section~\ref{sec:3.6.2}.
 
 \subsection{Slice Extraction and Channel Construction}
 \label{sec:7.2.1}
@@ -32,7 +30,7 @@ Central axial slices were extracted from each volume (16 slices per patient, cen
 \begin{enumerate}
 \item \textbf{Channel 1} (DWI trace): The primary diagnostic sequence, showing hyperintense signal in regions of restricted diffusion (acute ischaemia).
 \item \textbf{Channel 2} (ADC map): The quantitative diffusion map, showing hypointense signal in true restricted diffusion and normal/elevated signal in T2 shine-through.
-\item \textbf{Channel 3} (DWI $\times$ ADC product): A derived channel computed as the element-wise product of the normalised DWI and ADC values, providing a complementary representation that highlights regions where both sequences contribute discriminative signal.
+\item \textbf{Channel 3} (DWI $\times$ ADC product): The element-wise product of the normalised DWI and ADC values, highlighting regions where both sequences contribute discriminative signal.
 \end{enumerate}
 
 Intensity normalisation followed a per-slice z-score approach (zero mean, unit variance) with clipping to $[-5, 5]$ standard deviations to remove outlier voxels. This approach accommodates the inter-scanner variability inherent in multi-centre MRI data, where absolute intensity values are not standardised across institutions.
@@ -45,7 +43,7 @@ Patient-level stratified splitting allocated 70\% to training (175 patients, 2,8
 \section{Training Configuration and Challenges}
 \label{sec:7.3}
 
-The final training configuration was reached through an iterative debugging process in which several standard techniques that worked well on the RSNA dataset failed on ISLES. This section documents the failed approaches and the reasoning that led to each correction, as these failures are instructive for practitioners working with small, imbalanced medical imaging datasets.
+The final training configuration was reached through iterative debugging. Several standard techniques that worked well on the RSNA dataset failed on ISLES. This section documents the failed approaches and the reasoning that led to each correction.
 
 \subsection{Failed Approach 1: Data Augmentation}
 \label{sec:7.3.1}
@@ -57,21 +55,21 @@ Standard augmentation (random horizontal flip, rotation, affine translation) cau
 
 The standard transfer learning strategy of freezing early ResNet-50 layers and fine-tuning only the later layers performed poorly, achieving validation AUROC below 0.70. The domain gap between ImageNet natural images and DWI/ADC MRI is substantially larger than the gap between ImageNet and CT (which the multi-window technique bridges). ImageNet features for edges, textures, and object parts do not directly correspond to the diffusion signal patterns in DWI. Unfreezing all layers and training with a low learning rate ($1 \times 10^{-4}$) allowed the network to adapt its entire feature hierarchy to the MRI domain.
 
-A related issue emerged with batch normalisation. When layers are frozen but batch normalisation layers remain in training mode (the PyTorch default for \texttt{model.train()}), the running statistics are updated using mini-batch statistics from the target domain while the convolutional weights remain fixed on ImageNet features. This mismatch between feature distributions and normalisation statistics degrades performance. The correct approach when freezing layers is to override the \texttt{train()} method to keep batch normalisation in evaluation mode, using the pretrained running statistics. With fully unfrozen training, this issue is moot, but it is a common pitfall in medical imaging transfer learning.
+Batch normalisation presents a related issue. When layers are frozen but batch normalisation layers remain in training mode (the PyTorch default for \texttt{model.train()}), running statistics are updated using mini-batch statistics from the target domain while convolutional weights remain fixed on ImageNet features. This mismatch between feature distributions and normalisation statistics degrades performance. The correct approach when freezing layers is to override the \texttt{train()} method to keep batch normalisation in evaluation mode, using the pretrained running statistics. With fully unfrozen training, this issue does not arise.
 
 \textbf{Resolution}: Fully unfrozen fine-tuning with all parameters trainable.
 
 \subsection{Failed Approach 3: Focal Loss with Positive Weight}
 \label{sec:7.3.3}
 
-The initial training combined focal loss ($\gamma = 2$, $\alpha = 0.25$) with PyTorch's \texttt{pos\_weight} parameter in \texttt{BCEWithLogitsLoss}. Both mechanisms address class imbalance: focal loss down-weights well-classified (easy) examples, while \texttt{pos\_weight} up-weights the positive class. When combined, the minority class (normal tissue, 17\%) was effectively double-downweighted---focal loss reduced the gradient contribution of the easily-classified normal examples, while \texttt{pos\_weight} further reduced it by weighting the positive (ischaemic) class more heavily. The result was a model that predicted ischaemic for virtually every slice, achieving 83\% accuracy by matching the class prior but learning no discriminative features.
+The initial training combined focal loss ($\gamma = 2$, $\alpha = 0.25$) with PyTorch's \texttt{pos\_weight} parameter in \texttt{BCEWithLogitsLoss}. Both mechanisms address class imbalance: focal loss down-weights well-classified examples, while \texttt{pos\_weight} up-weights the positive class. When combined, the minority class (normal tissue, 17\%) was double-downweighted: focal loss reduced the gradient contribution of the easily-classified normal examples, while \texttt{pos\_weight} further reduced it by weighting the positive (ischaemic) class more heavily. The model predicted ischaemic for virtually every slice, achieving 83\% accuracy by matching the class prior but learning no discriminative features.
 
 \textbf{Resolution}: Standard \texttt{BCEWithLogitsLoss} with \texttt{pos\_weight} set to the inverse prevalence ratio (0.20), without focal loss. This finding is consistent with the general principle noted in Section~\ref{sec:2.4.2}: focal loss and \texttt{pos\_weight} should not be combined, as both address imbalance through different mechanisms and their interaction is counterproductive.
 
 \subsection{Final Training Configuration}
 \label{sec:7.3.4}
 
-The final model used the following configuration, arrived at through the iterative process described above:
+The final model used the following configuration:
 
 \begin{itemize}
 \item \textbf{Architecture}: ResNet-50 with ImageNet V2 pretrained weights, fully fine-tuned. A dropout layer ($p = 0.3$) was inserted before the final classification head.
@@ -120,7 +118,7 @@ Training epochs completed & 9 (early stopped) \\
 \end{tabular}
 \end{table}
 
-The slice-level test AUROC of 0.776 [0.736, 0.819] indicates moderate discriminative ability, substantially below the 0.973 achieved by ResNet-50 on the RSNA ICH task but within a reasonable range given the dataset constraints. Patient-level aggregation via mean-pooling improved discrimination to 0.811 [0.632, 0.949], a +3.5\% gain consistent with the pooling benefit observed in the ICH pipeline (Chapter~\ref{ch:haemorrhagic}). The wide patient-level confidence interval (0.317 width) reflects the small test set (38 patients).
+The slice-level test AUROC of 0.776 [0.736, 0.819] indicates moderate discriminative ability, substantially below the 0.973 achieved by ResNet-50 on the RSNA ICH task. Patient-level aggregation via mean-pooling improved discrimination to 0.811 [0.632, 0.949], a +3.5\% gain consistent with the pooling benefit observed in the ICH pipeline (Chapter~\ref{ch:haemorrhagic}). The wide patient-level confidence interval (0.317 width) reflects the small test set (38 patients).
 
 \subsection{Confusion Matrices}
 \label{sec:7.4.2}
@@ -150,9 +148,9 @@ Table~\ref{tab:7.2} presents the confusion matrices at optimal operating thresho
 \end{tabular}
 \end{table}
 
-At the slice level, the model correctly identifies 314 of 496 ischaemic slices (sensitivity 0.633) while maintaining specificity of 0.839 (94 of 112 normal slices correctly classified). The 182 false negatives (36.7\% of ischaemic slices missed) represent the primary limitation: slices with small or peripheral lesions that produce insufficient DWI signal change for the model to detect. The 18 false positives (16.1\% of normal slices) are clinically less concerning, as they would trigger further review rather than inappropriate treatment.
+At the slice level, the model correctly identifies 314 of 496 ischaemic slices (sensitivity 0.633) while maintaining specificity of 0.839 (94 of 112 normal slices correctly classified). The 182 false negatives (36.7\% of ischaemic slices missed) are primarily slices with small or peripheral lesions that produce insufficient DWI signal change. The 18 false positives (16.1\% of normal slices) are clinically less concerning, as they would trigger further review rather than inappropriate treatment.
 
-At the patient level, the confusion matrix shows 9 false negatives out of 31 ischaemic patients---patients with confirmed stroke whose mean slice-level probability fell below the 0.614 threshold. Only 1 of 7 normal patients was incorrectly classified as ischaemic. The pattern of errors---high specificity, moderate sensitivity---indicates a conservative model that reliably identifies normal cases but misses a substantial proportion of stroke patients, particularly those with small lesions.
+At the patient level, the confusion matrix shows 9 false negatives out of 31 ischaemic patients: patients with confirmed stroke whose mean slice-level probability fell below the 0.614 threshold. Only 1 of 7 normal patients was incorrectly classified as ischaemic. The pattern of errors (high specificity, moderate sensitivity) indicates a conservative model that reliably identifies normal cases but misses a substantial proportion of stroke patients, particularly those with small lesions.
 
 \subsection{Figures}
 \label{sec:7.4.3}
@@ -200,14 +198,14 @@ Figure~\ref{fig:7.1} shows the ROC curve for both slice-level and patient-level 
 \subsection{Overfitting Dynamics}
 \label{sec:7.5.1}
 
-The training history reveals severe overfitting. Training loss dropped from 0.186 to 0.010 within three epochs, while validation loss increased from 0.162 to 0.995 over the same period---a textbook divergence pattern. Validation AUROC peaked at 0.839 in epoch 1 and fluctuated between 0.632 and 0.771 thereafter, never recovering. Early stopping correctly selected the epoch-1 checkpoint, but the inability to improve beyond the first epoch indicates that the model exhausted the useful signal in the training set almost immediately.
+The training history reveals severe overfitting. Training loss dropped from 0.186 to 0.010 within three epochs, while validation loss increased from 0.162 to 0.995 over the same period. Validation AUROC peaked at 0.839 in epoch 1 and fluctuated between 0.632 and 0.771 thereafter, never recovering. Early stopping selected the epoch-1 checkpoint, but the model's inability to improve beyond the first epoch indicates that it exhausted the useful signal in the training set almost immediately.
 
 The root cause is the training set size: 175 patients (2,800 slices) provide insufficient diversity for the 23.5-million-parameter ResNet-50 backbone. The effective parameter-to-sample ratio is approximately 8,400:1, far above the range where deep networks generalise reliably. Dropout ($p = 0.3$) and gradient clipping (max norm 1.0) provided partial regularisation but could not compensate for the fundamental data deficit.
 
 \subsection{Comparison with Haemorrhagic Pipeline}
 \label{sec:7.5.2}
 
-The performance gap between the ischaemic (AUROC 0.776) and haemorrhagic (AUROC 0.973) pipelines is substantial but explicable by differences in dataset size, task difficulty, and imaging modality:
+The performance gap between the ischaemic (AUROC 0.776) and haemorrhagic (AUROC 0.973) pipelines reflects differences in dataset size, task difficulty, and imaging modality:
 
 \begin{itemize}
 \item \textbf{Dataset size}: RSNA provides 18,938 patients (752,803 slices) versus 250 patients (4,000 slices) for ISLES---a 75$\times$ difference in patient count.
@@ -219,10 +217,10 @@ The performance gap between the ischaemic (AUROC 0.776) and haemorrhagic (AUROC 
 \subsection{Practical Lessons for Small Medical Datasets}
 \label{sec:7.5.3}
 
-The iterative debugging process yielded several lessons applicable to medical imaging practitioners working with small datasets:
+The iterative debugging process yielded several lessons applicable to medical imaging with small datasets:
 
 \begin{enumerate}
-\item \textbf{Augmentation is not always beneficial}. Standard augmentation techniques assume that transformed versions of training images provide useful diversity. On small, imbalanced datasets where the minority class has very few unique examples, augmentation may reinforce the limited variation rather than expanding it.
+\item \textbf{Augmentation is not always beneficial}. Standard augmentation techniques assume transformed versions of training images provide useful diversity. On small, imbalanced datasets where the minority class has few unique examples, augmentation may reinforce limited variation rather than expand it.
 
 \item \textbf{Frozen layers require careful batch normalisation handling}. When freezing pretrained layers for transfer learning, batch normalisation layers must be explicitly set to evaluation mode to use pretrained running statistics rather than mini-batch statistics from the (mismatched) target domain.
 
@@ -236,6 +234,6 @@ The iterative debugging process yielded several lessons applicable to medical im
 \section{Summary}
 \label{sec:7.6}
 
-This chapter presented the ischaemic stroke detection experiments on the ISLES 2022 dataset. A ResNet-50 model fine-tuned on DWI/ADC MRI achieved a slice-level AUROC of 0.776 [0.736, 0.819] and patient-level AUROC of 0.811 [0.632, 0.949]. Performance was limited by the small dataset (250 patients), severe class imbalance (83\% positive), and multi-centre variability. The iterative debugging process documented the failure of standard techniques (augmentation, frozen layers, focal loss with positive weight) on this dataset, yielding practical lessons for small medical imaging tasks.
+A ResNet-50 model fine-tuned on DWI/ADC MRI achieved a slice-level AUROC of 0.776 [0.736, 0.819] and patient-level AUROC of 0.811 [0.632, 0.949]. Performance was limited by the small dataset (250 patients), severe class imbalance (83\% positive), and multi-centre variability. The iterative debugging process documented the failure of standard techniques (augmentation, frozen layers, focal loss with positive weight) on this dataset.
 
-The ischaemic detection pipeline complements the haemorrhagic detection pipeline in Chapter~\ref{ch:haemorrhagic}: together, they address the two major stroke subtypes---haemorrhagic and ischaemic---using CT and MRI respectively. The clinical decision engines described in Chapter~\ref{ch:decision-engines} integrate the outputs of both pipelines to generate treatment recommendations.
+The ischaemic detection pipeline complements the haemorrhagic detection pipeline in Chapter~\ref{ch:haemorrhagic}: together, they address the two major stroke subtypes (haemorrhagic and ischaemic) using CT and MRI respectively. The clinical decision engines in Chapter~\ref{ch:decision-engines} integrate the outputs of both pipelines to generate treatment recommendations.

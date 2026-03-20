@@ -1,0 +1,56 @@
+% Hub-and-spoke telestroke architecture diagram for Chapter 9
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  node distance=2.5cm,
+  spoke/.style={rectangle, draw, fill=blue!15, text width=3cm, align=center, minimum height=2.2cm, thick, rounded corners=3pt},
+  hub/.style={rectangle, draw, fill=blue!30, text width=3cm, align=center, minimum height=2.2cm, thick, rounded corners=3pt},
+  platform/.style={rectangle, draw, fill=green!15, text width=4cm, align=center, minimum height=4cm, thick, rounded corners=3pt},
+  component/.style={rectangle, draw, fill=white, text width=3.5cm, align=center, minimum height=0.7cm, font=\small},
+  arrow/.style={-{Stealth[length=3mm]}, thick},
+  bidiarrow/.style={{Stealth[length=3mm]}-{Stealth[length=3mm]}, thick}
+]
+
+% Spoke (left)
+\node[spoke] (spoke) at (0,0) {
+  \textbf{Spoke}\\[0.3cm]
+  District Hospital\\
+  Medical Officer\\[0.2cm]
+  {\small Session initiation}\\
+  {\small Clinical data entry}\\
+  {\small CT upload}
+};
+
+% Hub (right)
+\node[hub] (hub) at (10,0) {
+  \textbf{Hub}\\[0.3cm]
+  Tertiary Centre\\
+  Specialist Neurologist\\[0.2cm]
+  {\small Urgency queue}\\
+  {\small Remote review}\\
+  {\small Treatment decision}
+};
+
+% Platform (center)
+\node[platform] (platform) at (5,0) {
+  \textbf{Telestroke Platform}\\[0.3cm]
+  {\small WebSocket sync}\\
+  {\small Jitsi video}\\
+  {\small CT viewer}\\
+  {\small Decision engine}\\
+  {\small Audit trail}
+};
+
+% Connections
+\draw[bidiarrow, blue!70] (spoke.east) -- node[above, text width=2cm, align=center, font=\footnotesize] {Real-time\\session data} (platform.west);
+\draw[bidiarrow, blue!70] (platform.east) -- node[above, text width=2cm, align=center, font=\footnotesize] {Specialist\\recommendations} (hub.west);
+
+% Session lifecycle (below)
+\node[component, fill=gray!10, text width=9cm] at (5,-3.5) {
+  \textbf{Session Lifecycle:} INITIATED $\rightarrow$ CONNECTED $\rightarrow$ ASSESSING $\rightarrow$ DECISION\_MADE $\rightarrow$ COMPLETED
+};
+
+\end{tikzpicture}
+\caption{Hub-and-spoke telestroke architecture. District hospital clinicians at spoke sites initiate telestroke sessions that are routed to specialist neurologists at hub centres. The platform provides real-time WebSocket synchronisation, Jitsi video consultation, CT image viewing, and decision engine integration.}
+\label{fig:telestroke-hubspoke}
+\end{figure}

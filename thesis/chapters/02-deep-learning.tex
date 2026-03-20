@@ -1,7 +1,7 @@
 \chapter{Foundations of Deep Learning}
 \label{ch:deep-learning}
 
-This chapter provides the theoretical foundations for the deep learning methods applied in Chapters~\ref{ch:haemorrhagic} and~\ref{ch:ischaemic}. It introduces convolutional neural networks (Section~\ref{sec:2.1}), transfer learning (Section~\ref{sec:2.2}), the specific architectures used in the experimental work (Section~\ref{sec:2.3}), loss functions for imbalanced medical data (Section~\ref{sec:2.4}), training techniques (Section~\ref{sec:2.5}), and evaluation metrics for medical image classification (Section~\ref{sec:2.6}).
+This chapter establishes the theoretical foundations for the deep learning methods applied in Chapters~\ref{ch:haemorrhagic} and~\ref{ch:ischaemic}. Section~\ref{sec:2.1} introduces convolutional neural networks; Section~\ref{sec:2.2} covers transfer learning; Section~\ref{sec:2.3} describes the three architectures used in the experimental work (ResNet-50, EfficientNet-B4, DenseNet-121); Section~\ref{sec:2.4} examines loss functions for imbalanced medical data; Section~\ref{sec:2.5} presents training techniques; Section~\ref{sec:2.6} defines evaluation metrics for medical image classification.
 
 \section{Convolutional Neural Networks}
 \label{sec:2.1}
@@ -20,16 +20,16 @@ where $\sigma$ is a non-linear activation function and $b_k$ is a bias term.
 
 \textbf{Pooling layers} reduce spatial dimensions by summarising local regions, typically via max-pooling (selecting the maximum value in each window) or average pooling. A $2 \times 2$ max-pool with stride 2 halves the spatial dimensions, reducing computation and introducing a degree of translation invariance.
 
-The \textbf{rectified linear unit} (ReLU), defined as $\text{ReLU}(x) = \max(0, x)$, is the standard activation function. It introduces non-linearity while avoiding the vanishing gradient problem that affects sigmoid and tanh activations in deep networks.
+The \textbf{rectified linear unit} (ReLU), defined as $\text{ReLU}(x) = \max(0, x)$, avoids the vanishing gradient problem that affects sigmoid and tanh activations in deep networks.
 
-\textbf{Batch normalisation} \citep{Ioffe2015} normalises layer inputs to zero mean and unit variance within each mini-batch, then applies learnable scale and shift parameters. It stabilises training, permits higher learning rates, and acts as a mild regulariser. In medical imaging with small batch sizes, batch normalisation statistics can be noisy; this is particularly relevant when fine-tuning pretrained models on small datasets, as discussed in Section~\ref{sec:2.5}.
+\textbf{Batch normalisation} \citep{Ioffe2015} normalises layer inputs to zero mean and unit variance within each mini-batch, then applies learnable scale and shift parameters. It stabilises training, permits higher learning rates, and acts as a mild regulariser. In medical imaging with small batch sizes, batch normalisation statistics can be noisy, which affects fine-tuning pretrained models on small datasets (Section~\ref{sec:2.5}).
 
 After the convolutional and pooling layers extract spatial features, one or more \textbf{fully connected layers} map the resulting feature vector to class probabilities. For binary classification, the final layer applies a sigmoid activation to produce a probability in $[0, 1]$.
 
 \section{Transfer Learning and Fine-Tuning}
 \label{sec:2.2}
 
-Medical imaging datasets are typically small relative to the capacity of modern CNNs. Training a deep network from scratch on a few thousand images risks severe overfitting. Transfer learning addresses this by initialising the network with weights pretrained on a large source dataset---typically ImageNet (1.2 million images, 1,000 classes)---and adapting them to the target task \citep{tajbakhsh2016convolutional}.
+Medical imaging datasets are small relative to the capacity of modern CNNs. Training a deep network from scratch on a few thousand images causes severe overfitting. Transfer learning initialises the network with weights pretrained on a large source dataset---typically ImageNet (1.2 million images, 1,000 classes)---and adapts them to the target task \citep{tajbakhsh2016convolutional}.
 
 Two strategies exist. \textbf{Feature extraction} freezes all pretrained layers and trains only a new classification head, using the CNN as a fixed feature extractor. This is effective when the target dataset is very small (hundreds of images) or the source and target domains are similar. \textbf{Fine-tuning} unfreezes some or all pretrained layers and trains them with a reduced learning rate, allowing the network to adapt its learned representations to the target domain. Fine-tuning generally outperforms feature extraction when sufficient target data is available \citep{raghu2019transfusion}.
 
@@ -43,7 +43,7 @@ The experimental work in Chapters~\ref{ch:haemorrhagic} and~\ref{ch:ischaemic} e
 \subsection{ResNet-50}
 \label{sec:2.3.1}
 
-The Residual Network (ResNet) architecture \citep{He2016} introduced skip connections that add the input of a block directly to its output, enabling the network to learn residual mappings $F(x) = H(x) - x$ rather than the full transformation $H(x)$. This formulation addresses the degradation problem---the observation that deeper plain networks achieve higher training error than shallower ones---by providing gradient highways through which information flows unimpeded. ResNet-50 comprises 48 convolutional layers, one max-pool layer, and one average-pool layer, organised into four stages of bottleneck blocks. Each bottleneck block uses $1 \times 1$, $3 \times 3$, and $1 \times 1$ convolutions to reduce dimensionality, apply spatial filtering, and restore dimensionality, respectively. The architecture contains approximately 25.6 million parameters. ResNet-50 is the most widely used architecture in medical image classification due to its balance of depth, accuracy, and computational efficiency.
+The Residual Network (ResNet) architecture \citep{He2016} introduced skip connections that add the input of a block directly to its output, enabling the network to learn residual mappings $F(x) = H(x) - x$ rather than the full transformation $H(x)$. This formulation solves the degradation problem---deeper plain networks achieve higher training error than shallower ones---by providing gradient highways that allow unimpeded information flow. ResNet-50 comprises 48 convolutional layers, one max-pool layer, and one average-pool layer, organised into four stages of bottleneck blocks. Each bottleneck block uses $1 \times 1$, $3 \times 3$, and $1 \times 1$ convolutions to reduce dimensionality, apply spatial filtering, and restore dimensionality, respectively. The architecture contains approximately 25.6 million parameters. ResNet-50 is the most widely used architecture in medical image classification due to its balance of depth, accuracy, and computational efficiency.
 
 \subsection{EfficientNet-B4}
 \label{sec:2.3.2}
@@ -153,14 +153,14 @@ where $b$ is the number of cases correctly classified by model~1 but not model~2
 
 A model is \textbf{well-calibrated} if its predicted probabilities reflect true outcome frequencies: among all predictions of 0.8, approximately 80\% should be positive. Discrimination (AUROC) and calibration are independent properties---a model can rank examples perfectly while assigning poorly calibrated probabilities.
 
-The \textbf{expected calibration error} (ECE) \citep{Guo2017} partitions predictions into $M$ equal-width bins by predicted probability and computes the weighted average absolute difference between predicted confidence and observed accuracy:
+The \textbf{expected calibration error} (ECE) \citep{Guo2017} partitions predictions into $M$ equal-width bins by predicted probability and computes the weighted mean absolute difference between predicted confidence and observed accuracy:
 \begin{equation}
 \text{ECE} = \sum_{m=1}^{M} \frac{|B_m|}{N} \left|\text{acc}(B_m) - \text{conf}(B_m)\right|
 \label{eq:ece}
 \end{equation}
 where $B_m$ is the set of predictions in bin $m$, $\text{acc}(B_m)$ is the fraction of positive cases in the bin, and $\text{conf}(B_m)$ is the mean predicted probability. Lower ECE indicates better calibration. \textbf{Temperature scaling}---dividing the logits by a scalar $T > 0$ optimised on a validation set---is the simplest post-hoc calibration method and is applied when ECE exceeds 0.05 in the experimental results.
 
-Calibration is particularly important for clinical decision support, where predicted probabilities feed directly into downstream decision logic. An overconfident ICH detection probability of 0.95 when the true positive rate at that threshold is 0.70 could lead to inappropriate treatment decisions.
+Calibration matters for clinical decision support, where predicted probabilities feed directly into downstream decision logic. An overconfident ICH detection probability of 0.95 when the true positive rate at that threshold is 0.70 leads to inappropriate treatment decisions.
 
 \subsection{Slice-Level and Patient-Level Evaluation}
 \label{sec:2.6.4}
@@ -170,4 +170,4 @@ CT and MRI studies contain multiple slices per patient. Models typically classif
 \section{Summary}
 \label{sec:2.7}
 
-This chapter introduced the deep learning foundations underlying the experimental work in this thesis: convolutional neural networks for feature learning, transfer learning for adapting ImageNet-pretrained models to medical imaging, three architectures with complementary design principles (ResNet-50, EfficientNet-B4, DenseNet-121), loss functions for class-imbalanced data, training techniques for small medical datasets, and evaluation metrics that account for clinical requirements. Chapter~\ref{ch:brain-imaging} describes the medical imaging modalities and preprocessing techniques that transform raw CT and MRI data into inputs suitable for these models.
+This chapter covered convolutional neural networks, transfer learning for medical imaging, three architectures with complementary design principles (ResNet-50, EfficientNet-B4, DenseNet-121), loss functions for class-imbalanced data, training techniques for small medical datasets, and evaluation metrics for clinical classification. Chapter~\ref{ch:brain-imaging} describes the medical imaging modalities and preprocessing techniques that transform raw CT and MRI data into inputs for these models.

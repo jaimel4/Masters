@@ -1,24 +1,26 @@
 \chapter{The Telestroke Platform}
 \label{ch:telestroke}
 
-This chapter describes the telestroke platform that implements the hub-and-spoke consultation model introduced in Section~\ref{sec:8.4}. No telestroke network currently exists in South Africa \citep{Tunkl2025}; the platform demonstrates how such a network could integrate algorithmic decision support with real-time clinical collaboration. The chapter covers the platform architecture (Section~\ref{sec:9.1}), the spoke interface for district hospital clinicians (Section~\ref{sec:9.2}), the hub interface for specialist neurologists (Section~\ref{sec:9.3}), real-time communication via WebSockets (Section~\ref{sec:9.4}), video consultation (Section~\ref{sec:9.5}), the CT image viewer (Section~\ref{sec:9.6}), and offline triage capability (Section~\ref{sec:9.7}).
+No telestroke network currently exists in South Africa \citep{Tunkl2025}. This chapter describes a telestroke platform that implements the hub-and-spoke consultation model introduced in Section~\ref{sec:8.4}, demonstrating how such a network could integrate algorithmic decision support with real-time clinical collaboration.
 
 \section{Platform Overview}
 \label{sec:9.1}
 
-The telestroke platform comprises two distinct web interfaces---spoke and hub---connected by WebSocket channels for real-time communication. The separation reflects the fundamentally different workflows of the two user types: a district hospital medical officer initiating a consultation (spoke) and a tertiary centre neurologist providing remote specialist review (hub). Each interface is tailored to its user's role, clinical context, and information needs.
+The telestroke platform comprises two distinct web interfaces (spoke and hub) connected by WebSocket channels for real-time communication. The separation reflects the different workflows of the two user types: a district hospital medical officer initiating a consultation (spoke) and a tertiary centre neurologist providing remote specialist review (hub). Each interface is tailored to its user's role, clinical context, and information needs.
 
-The platform is built as a server-rendered web application using Jinja2 templates with vanilla JavaScript for client-side interactivity. This architecture avoids heavy JavaScript framework dependencies (React, Vue) that would increase bundle size and degrade performance on the mid-range Android devices common in South African healthcare settings. The server renders HTML pages with embedded data; JavaScript handles real-time updates, video, and the CT viewer.
+The platform is built as a server-rendered web application using Jinja2 templates with vanilla JavaScript for client-side interactivity, avoiding heavy JavaScript framework dependencies (React, Vue) that would increase bundle size and degrade performance on mid-range Android devices. The server renders HTML pages with embedded data; JavaScript handles real-time updates, video, and the CT viewer. Figure~\ref{fig:telestroke-hubspoke} illustrates the hub-and-spoke architecture and session workflow.
+
+\input{figures/telestroke-hubspoke.tex}
 
 \subsection{Design Principles}
 \label{sec:9.1.1}
 
-Three principles guided the platform design. First, \textbf{role-appropriate interfaces}: spoke and hub users see different dashboards, different session layouts, and different action sets. A spoke clinician needs to enter clinical data and request consultation; a hub specialist needs to review data, view imaging, and issue recommendations. Combining both workflows into a single interface would create cognitive overload for both user types. Second, \textbf{real-time awareness}: both parties must see the same clinical data simultaneously, with updates propagated instantly via WebSockets rather than requiring page refreshes. Third, \textbf{progressive enhancement}: core functionality (session creation, data entry, decision engine invocation) works without JavaScript-dependent features (video, CT viewer), ensuring the platform degrades gracefully on low-bandwidth connections.
+Three principles guided the platform design. \textbf{Role-appropriate interfaces}: spoke and hub users see different dashboards, session layouts, and action sets. A spoke clinician enters clinical data and requests consultation; a hub specialist reviews data, views imaging, and issues recommendations. \textbf{Real-time awareness}: both parties see the same clinical data simultaneously, with updates propagated instantly via WebSockets. \textbf{Progressive enhancement}: core functionality (session creation, data entry, decision engine invocation) works without JavaScript-dependent features (video, CT viewer), ensuring the platform degrades gracefully on low-bandwidth connections.
 
 \section{Spoke Interface}
 \label{sec:9.2}
 
-The spoke interface serves district hospital clinicians---medical officers, registrars, and nursing staff---who initiate telestroke consultations. The interface uses a blue colour scheme to visually distinguish it from the hub interface.
+The spoke interface serves district hospital clinicians (medical officers, registrars, and nursing staff) who initiate telestroke consultations. The interface uses a blue colour scheme to distinguish it from the hub interface.
 
 \subsection{Authentication and Dashboard}
 \label{sec:9.2.1}
@@ -40,7 +42,7 @@ The hub interface serves specialist neurologists at tertiary academic centres wh
 \subsection{Urgency Queue Dashboard}
 \label{sec:9.3.1}
 
-The hub dashboard presents an urgency-sorted queue of pending telestroke consultations. Sessions are colour-coded by urgency: \textbf{red} for emergent cases (suspected LVO within the treatment window), \textbf{amber} for urgent cases (stroke suspected, within the treatment window), and \textbf{green} for routine cases (outside the treatment window or observation). This triage-style display enables the specialist to prioritise cases by clinical urgency rather than chronological order---critical when multiple spoke sites request consultation simultaneously.
+The hub dashboard presents an urgency-sorted queue of pending telestroke consultations. Sessions are colour-coded by urgency: \textbf{red} for emergent cases (suspected LVO within the treatment window), \textbf{amber} for urgent cases (stroke suspected, within the treatment window), and \textbf{green} for routine cases (outside the treatment window or observation). This display enables the specialist to prioritise cases by clinical urgency rather than chronological order, critical when multiple spoke sites request consultation simultaneously.
 
 Each queue entry displays the patient's age, NIHSS (if available), time since onset, spoke facility name, and session status. The specialist joins a session by selecting it from the queue, transitioning the session status from INITIATED to CONNECTED.
 
@@ -49,7 +51,7 @@ Each queue entry displays the patient's age, NIHSS (if available), time since on
 
 The hub session page uses a two-column layout: clinical data and decision engine output on the left, video and CT viewer on the right. This layout enables the specialist to review imaging while simultaneously examining clinical data, mirroring the dual-monitor workflow common in stroke centres. The specialist can update clinical data (e.g., after performing a remote NIHSS via video), invoke the decision engine, and submit their treatment recommendation.
 
-When the specialist's recommendation differs from the engine's recommendation, the interface requires a mandatory rationale field before submission. This override mechanism, described in Section~\ref{sec:8.4.3}, ensures that disagreements are documented for audit purposes.
+When the specialist's recommendation differs from the engine's recommendation, the interface requires a mandatory rationale field before submission. This override mechanism (Section~\ref{sec:8.4.3}) documents disagreements for audit purposes.
 
 \section{Real-Time Communication}
 \label{sec:9.4}
@@ -74,14 +76,14 @@ Network interruptions are expected in the South African context, where mobile co
 \section{Video Consultation}
 \label{sec:9.5}
 
-Video consultation enables the hub specialist to perform a remote neurological examination, including visual assessment of facial droop, arm drift, and speech---components of the NIHSS that require direct observation. The platform integrates Jitsi Meet, an open-source video conferencing framework, via an embedded iframe.
+Video consultation enables the hub specialist to perform a remote neurological examination, including visual assessment of facial droop, arm drift, and speech (components of the NIHSS that require direct observation). The platform integrates Jitsi Meet, an open-source video conferencing framework, via an embedded iframe.
 
 \subsection{Integration Approach}
 \label{sec:9.5.1}
 
-Each telestroke session generates a unique Jitsi room name derived from the session identifier. Both spoke and hub session pages include a video panel that loads the Jitsi iframe when the user activates the video consultation. The integration uses the Jitsi Meet external API (\texttt{JitsiMeetExternalAPI}), which provides programmatic control over the video session: muting, camera toggling, and participant management.
+Each telestroke session generates a unique Jitsi room name derived from the session identifier. Both spoke and hub session pages include a video panel that loads the Jitsi iframe when the user activates the video consultation. The integration uses the Jitsi Meet external API (\texttt{JitsiMeetExternalAPI}), providing programmatic control over muting, camera toggling, and participant management.
 
-Jitsi was selected over proprietary alternatives (Zoom, Microsoft Teams) for three reasons: it is open-source and self-hostable (eliminating dependency on third-party services and their data residency policies), it operates in-browser without requiring application installation (critical for the zero-installation deployment model), and it supports low-bandwidth optimisation through adaptive bitrate and audio-only fallback modes.
+Jitsi was selected over proprietary alternatives (Zoom, Microsoft Teams) because it is open-source and self-hostable (eliminating dependency on third-party services and their data residency policies), operates in-browser without requiring application installation, and supports low-bandwidth optimisation through adaptive bitrate and audio-only fallback modes.
 
 \subsection{Bandwidth Considerations}
 \label{sec:9.5.2}
@@ -91,28 +93,28 @@ Video consultation on South African mobile networks requires bandwidth adaptatio
 \section{CT Image Viewer}
 \label{sec:9.6}
 
-The CT image viewer enables the hub specialist to review the patient's CT imaging directly within the telestroke session, eliminating the need for separate PACS access or image file transfer.
+The CT image viewer enables the hub specialist to review CT imaging directly within the telestroke session, eliminating separate PACS access or image file transfer.
 
 \subsection{Architecture}
 \label{sec:9.6.1}
 
-The viewer comprises a server-side imaging API (\texttt{api/routes/imaging.py}) that serves CT slice data, and a client-side canvas-based viewer (\texttt{dicom-viewer.js}) that renders slices with interactive windowing controls. The imaging API accepts DICOM or NIfTI uploads, extracts individual slices, applies windowing, and serves them as PNG images via REST endpoints. The client-side viewer renders slices on an HTML5 canvas element with controls for slice navigation (scroll through axial slices), window preset selection, and zoom/pan.
+The viewer comprises a server-side imaging API (\texttt{api/routes/imaging.py}) that serves CT slice data, and a client-side canvas-based viewer (\texttt{dicom-viewer.js}) that renders slices with interactive windowing controls. The imaging API accepts DICOM or NIfTI uploads, extracts slices, applies windowing, and serves them as PNG images via REST endpoints. The client-side viewer renders slices on an HTML5 canvas element with controls for slice navigation, window preset selection, and zoom/pan.
 
 \subsection{Windowing Presets}
 \label{sec:9.6.2}
 
-The viewer provides the three standard neuroradiology window presets described in Section~\ref{sec:3.2}: brain (W80/L40), subdural (W200/L80), and bone (W2800/L600). The specialist can switch between presets via toolbar buttons, with the active preset applied server-side before the slice image is rendered. This approach ensures consistent windowing regardless of the client device's display capabilities, at the cost of requiring a server round-trip for each window change.
+The viewer provides three standard neuroradiology window presets (Section~\ref{sec:3.2}): brain (W80/L40), subdural (W200/L80), and bone (W2800/L600). The specialist can switch between presets via toolbar buttons, with the active preset applied server-side before rendering. This approach ensures consistent windowing regardless of client device display capabilities, at the cost of a server round-trip for each window change.
 
 \section{Offline Triage Capability}
 \label{sec:9.7}
 
-The progressive web application (PWA) described in Section~\ref{sec:10.4} provides offline triage capability for prehospital and primary care settings where network connectivity is unavailable. The PWA is architecturally distinct from the telestroke platform---it operates independently of the spoke/hub session model---but complements it by enabling triage assessment before the patient reaches a facility with connectivity for a full telestroke consultation.
+The progressive web application (PWA) in Section~\ref{sec:10.4} provides offline triage capability for prehospital and primary care settings where network connectivity is unavailable. The PWA operates independently of the spoke/hub session model but complements it by enabling triage assessment before the patient reaches a facility with connectivity.
 
-The offline triage workflow proceeds as follows. A paramedic or clinic nurse opens the PWA on their smartphone (after initial installation via a URL visit). They perform a RACE, LAMS, or FAST assessment and enter the results along with basic clinical data (age, onset time, blood pressure). The client-side JavaScript triage engine evaluates the case immediately, producing an urgency level, destination recommendation, and pre-notification message. The case and result are stored in IndexedDB. When the device regains connectivity, background synchronisation uploads the case to the server, where it is re-evaluated for audit purposes and persisted to the database.
+A paramedic or clinic nurse opens the PWA on their smartphone (after initial installation via a URL visit). They perform a RACE, LAMS, or FAST assessment and enter the results along with basic clinical data (age, onset time, blood pressure). The client-side JavaScript triage engine evaluates the case immediately, producing an urgency level, destination recommendation, and pre-notification message. The case and result are stored in IndexedDB. When the device regains connectivity, background synchronisation uploads the case to the server for re-evaluation and persistence.
 
-The key architectural property is that the triage engine executes entirely in client-side JavaScript with zero network dependency for producing recommendations. The clinical logic, LVO probability curves, and urgency thresholds are embedded in the JavaScript at build time from the same \texttt{clinical\_parameters.yaml} source used by the server-side Python engine, ensuring behavioural parity between online and offline evaluations.
+The triage engine executes entirely in client-side JavaScript with zero network dependency. The clinical logic, LVO probability curves, and urgency thresholds are embedded in the JavaScript at build time from the same \texttt{clinical\_parameters.yaml} source used by the server-side Python engine, ensuring behavioural parity between online and offline evaluations.
 
 \section{Summary}
 \label{sec:9.8}
 
-This chapter described the telestroke platform that implements a hub-and-spoke consultation model for South African stroke care. The platform provides role-specific interfaces for spoke clinicians and hub specialists, real-time WebSocket communication with automatic reconnection, Jitsi-based video consultation with bandwidth adaptation, and a canvas-based CT image viewer with standard neuroradiology windowing presets. The offline triage PWA complements the platform by enabling prehospital assessment without connectivity. Chapter~\ref{ch:architecture} describes the system architecture and deployment infrastructure that supports this platform.
+The telestroke platform provides role-specific interfaces for spoke clinicians and hub specialists, real-time WebSocket communication with automatic reconnection, Jitsi-based video consultation with bandwidth adaptation, and a canvas-based CT image viewer with standard neuroradiology windowing presets. The offline triage PWA enables prehospital assessment without connectivity. Chapter~\ref{ch:architecture} describes the system architecture and deployment infrastructure.

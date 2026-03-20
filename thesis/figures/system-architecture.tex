@@ -1,0 +1,63 @@
+% System architecture layered diagram for Chapter 10
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  node distance=0.15cm,
+  layer/.style={rectangle, draw, thick, text width=11cm, align=center, minimum height=1.5cm, rounded corners=2pt},
+  component/.style={rectangle, draw, fill=white, text width=2.8cm, align=center, minimum height=0.8cm, font=\small, rounded corners=1pt}
+]
+
+% Layers (from top to bottom)
+\node[layer, fill=blue!15] (presentation) at (0,0) {
+  \textbf{Presentation Layer}
+};
+
+\node[layer, fill=green!15, below=of presentation] (api) {
+  \textbf{API Layer}
+};
+
+\node[layer, fill=orange!15, below=of api] (business) {
+  \textbf{Business Logic Layer}
+};
+
+\node[layer, fill=red!15, below=of business] (data) {
+  \textbf{Data Layer}
+};
+
+\node[layer, fill=yellow!15, below=of data] (config) {
+  \textbf{Configuration Layer}
+};
+
+% Components for Presentation Layer
+\node[component] at (-3.5, 0) {\small Spoke UI\\(blue theme)};
+\node[component] at (0, 0) {\small Hub UI\\(navy theme)};
+\node[component] at (3.5, 0) {\small Offline PWA\\(triage)};
+
+% Components for API Layer
+\node[component] at (-3.5, -1.65) {\small FastAPI\\REST routes};
+\node[component] at (0, -1.65) {\small WebSocket\\manager};
+\node[component] at (3.5, -1.65) {\small JWT auth\\middleware};
+
+% Components for Business Logic Layer
+\node[component] at (-3.5, -3.3) {\small Standard\\decision engine};
+\node[component] at (0, -3.3) {\small Triage\\engine};
+\node[component] at (3.5, -3.3) {\small ICH/LVO\\ML inference};
+
+% Components for Data Layer
+\node[component] at (-3.5, -4.95) {\small PostgreSQL\\(Supabase)};
+\node[component] at (0, -4.95) {\small SQLAlchemy\\ORM + Alembic};
+\node[component] at (3.5, -4.95) {\small Supabase\\Storage};
+
+% Components for Configuration Layer
+\node[component, text width=10.5cm] at (0, -6.6) {\small \texttt{clinical\_parameters.yaml} (all thresholds with AHA/ASA citations)};
+
+% Arrows between layers
+\draw[-{Stealth[length=2mm]}, thick, gray] (presentation.south) -- (api.north);
+\draw[-{Stealth[length=2mm]}, thick, gray] (api.south) -- (business.north);
+\draw[-{Stealth[length=2mm]}, thick, gray] (business.south) -- (data.north);
+\draw[-{Stealth[length=2mm]}, thick, gray] (data.south) -- (config.north);
+
+\end{tikzpicture}
+\caption{System architecture showing the five-layer design. The presentation layer provides three interfaces (spoke, hub, PWA). The API layer handles REST and WebSocket communication with authentication. The business logic layer implements clinical decision engines and ML inference. The data layer persists cases and sessions using PostgreSQL and Supabase Storage. The configuration layer externalises clinical thresholds with evidence citations.}
+\label{fig:system-architecture}
+\end{figure}

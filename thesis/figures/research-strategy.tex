@@ -1,0 +1,36 @@
+% Research strategy flow diagram for Chapter 1
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  node distance=1.8cm,
+  box/.style={rectangle, draw, fill=blue!10, text width=3.2cm, align=center, minimum height=1.2cm, rounded corners=2pt, thick},
+  arrow/.style={-{Stealth[length=3mm]}, thick}
+]
+
+% Nodes
+\node[box] (problem) {Problem\\Identification};
+\node[box, below=of problem] (literature) {Literature\\Review};
+\node[box, below=of literature] (design) {System\\Design};
+\node[box, below=of design] (implement) {Implementation};
+\node[box, below=of implement] (evaluation) {Evaluation};
+\node[box, below=of evaluation] (conclusion) {Conclusion};
+
+% Arrows
+\draw[arrow] (problem) -- (literature);
+\draw[arrow] (literature) -- (design);
+\draw[arrow] (design) -- (implement);
+\draw[arrow] (implement) -- (evaluation);
+\draw[arrow] (evaluation) -- (conclusion);
+
+% Chapter labels (right side)
+\node[right=0.8cm of problem, text=gray] {\small Chapter 1};
+\node[right=0.8cm of literature, text=gray] {\small Chapters 2--5};
+\node[right=0.8cm of design, text=gray] {\small Chapters 6--9};
+\node[right=0.8cm of implement, text=gray] {\small Chapter 10};
+\node[right=0.8cm of evaluation, text=gray] {\small Chapter 11};
+\node[right=0.8cm of conclusion, text=gray] {\small Chapter 11};
+
+\end{tikzpicture}
+\caption{Research methodology flow. The thesis follows a structured progression from problem identification through system design and implementation to evaluation and discussion.}
+\label{fig:research-strategy}
+\end{figure}
