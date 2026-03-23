@@ -265,6 +265,144 @@ class TestPreTransferChecklist:
             assert "anticoagulation" in checklist_text
 
 
+class TestRouteComparison:
+    """Tests for mothership vs drip-and-ship route comparison."""
+
+    def test_close_hub_prefers_mothership(self, engine: TransferEngine, early_lvo_case: StrokeCase):
+        """Hub 15 min direct, spoke transfer 90 min — mothership should win."""
+        result = engine.evaluate(
+            early_lvo_case,
+            transfer_minutes=90,
+            direct_to_hub_minutes=15,
+        )
+        assert result.recommended_route == "mothership"
+        assert result.mothership_utility > result.drip_and_ship_utility
+        assert result.route_advantage_pct > 0
+
+    def test_distant_hub_prefers_drip_and_ship(self, engine: TransferEngine):
+        """Hub 120 min direct, spoke 5 min + 60 min transfer — DS wins (early tPA)."""
+        case = StrokeCase(
+            symptom_onset=datetime.now() - timedelta(hours=1),
+            nihss=16,
+            center_type=CenterType.PRIMARY,
+            lvo_detected=True,
+            ich_detected=False,
+        )
+        result = engine.evaluate(
+            case,
+            transfer_minutes=60,
+            direct_to_hub_minutes=120,
+        )
+        assert result.recommended_route == "drip_and_ship"
+        assert result.drip_and_ship_utility > result.mothership_utility
+
+    def test_equal_distance_drip_and_ship_wins(self, engine: TransferEngine):
+        """Same transfer time — DS wins because tPA is given earlier."""
+        case = StrokeCase(
+            symptom_onset=datetime.now() - timedelta(hours=1),
+            nihss=16,
+            center_type=CenterType.PRIMARY,
+            lvo_detected=True,
+            ich_detected=False,
+        )
+        result = engine.evaluate(
+            case,
+            transfer_minutes=30,
+            direct_to_hub_minutes=30,
+        )
+        # With same transfer distance, DS gives tPA NOW vs mothership delays it
+        assert result.recommended_route == "drip_and_ship"
+
+    def test_no_direct_hub_time_no_comparison(
+        self, engine: TransferEngine, early_lvo_case: StrokeCase
+    ):
+        """When direct_to_hub_minutes is None, route comparison fields are None."""
+        result = engine.evaluate(early_lvo_case, transfer_minutes=60)
+        assert result.drip_and_ship_utility is None
+        assert result.mothership_utility is None
+        assert result.recommended_route is None
+        assert result.route_advantage_pct is None
+        assert result.direct_to_hub_minutes is None
+
+    def test_route_comparison_only_when_transfer_recommended(self, engine: TransferEngine):
+        """NOT_INDICATED recommendation → no route comparison even with direct_to_hub."""
+        case = StrokeCase(
+            symptom_onset=datetime.now() - timedelta(hours=5),
+            nihss=14,
+            center_type=CenterType.PRIMARY,
+            lvo_detected=True,
+            ich_detected=False,
+        )
+        result = engine.evaluate(
+            case,
+            transfer_minutes=300,
+            direct_to_hub_minutes=30,
+        )
+        assert result.recommendation in (
+            TransferRecommendation.NOT_INDICATED,
+            TransferRecommendation.TREAT_IN_PLACE,
+        )
+        assert result.recommended_route is None
+
+    def test_tpa_benefit_decay(self, engine: TransferEngine):
+        """Verify _calculate_tpa_benefit at 0, 90, 180 minutes."""
+        b0 = engine._calculate_tpa_benefit(0)
+        b90 = engine._calculate_tpa_benefit(90)
+        b180 = engine._calculate_tpa_benefit(180)
+
+        # At time 0, benefit = baseline (0.35)
+        assert abs(b0 - 0.35) < 0.01
+
+        # At 90 min (one half-life), benefit ≈ 0.175
+        assert abs(b90 - 0.175) < 0.02
+
+        # At 180 min (two half-lives), benefit ≈ 0.0875
+        assert abs(b180 - 0.0875) < 0.01
+
+        # Monotonic decay
+        assert b0 > b90 > b180
+
+    def test_sa_scenario_cape_town(self, engine: TransferEngine):
+        """Khayelitsha → Tygerberg: 20 min direct, 15 min spoke + 30 min transfer."""
+        case = StrokeCase(
+            symptom_onset=datetime.now() - timedelta(hours=1),
+            nihss=18,
+            center_type=CenterType.PRIMARY,
+            lvo_detected=True,
+            ich_detected=False,
+        )
+        result = engine.evaluate(
+            case,
+            transfer_minutes=30,
+            direct_to_hub_minutes=20,
+        )
+        # With such short distances, both routes viable; mothership likely wins
+        # because hub is very close (20 min) so tPA delay is minimal
+        assert result.recommended_route in ("drip_and_ship", "mothership")
+        assert result.drip_and_ship_utility is not None
+        assert result.mothership_utility is not None
+        assert result.route_advantage_pct >= 0
+
+    def test_sa_scenario_rural(self, engine: TransferEngine):
+        """Rural spoke 5 min, hub 240 min direct — DS wins (tPA now >> tPA delayed 4h)."""
+        case = StrokeCase(
+            symptom_onset=datetime.now() - timedelta(minutes=30),
+            nihss=16,
+            center_type=CenterType.PRIMARY,
+            lvo_detected=True,
+            ich_detected=False,
+        )
+        result = engine.evaluate(
+            case,
+            transfer_minutes=60,
+            direct_to_hub_minutes=240,
+        )
+        # Even if transfer is recommended, DS should dominate over 4h direct drive
+        if result.recommended_route is not None:
+            assert result.recommended_route == "drip_and_ship"
+            assert result.drip_and_ship_utility > result.mothership_utility
+
+
 class TestOriginFacility:
     """Tests for origin facility tracking."""
 

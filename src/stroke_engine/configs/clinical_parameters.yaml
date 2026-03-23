@@ -191,6 +191,21 @@ transfer_logic:
     source: "Holodinsky et al. 2018; Psychogios et al. JNIS 2025"
     notes: "Estimated door-in-door-out time at spoke before transfer"
 
+  mothership_door_to_needle_minutes:
+    value: 30
+    source: "Holodinsky et al. JAMA Neurology 2018"
+    notes: "Typical door-to-needle time at comprehensive stroke centre for tPA"
+
+  tpa_benefit_baseline:
+    value: 0.35
+    source: "Emberson et al. Lancet 2014 meta-analysis"
+    notes: "Baseline probability of good outcome with tPA at time 0"
+
+  tpa_benefit_half_life_minutes:
+    value: 90
+    source: "Emberson et al. Lancet 2014; Lees et al. Lancet 2010"
+    notes: "Half-life for tPA benefit decay"
+
   sa_transfer_estimates:
     # Rough estimates for South African inter-hospital transfer times by route type
     # These should be overridden with actual facility-pair data when available

@@ -60,6 +60,14 @@ class TransferEngine:
             "drip_and_ship_door_overhead_minutes", {}
         ).get("value", 60)
 
+        self._mothership_dtn: int = transfer_cfg.get("mothership_door_to_needle_minutes", {}).get(
+            "value", 30
+        )
+        self._tpa_baseline: float = transfer_cfg.get("tpa_benefit_baseline", {}).get("value", 0.35)
+        self._tpa_half_life: float = transfer_cfg.get("tpa_benefit_half_life_minutes", {}).get(
+            "value", 90
+        )
+
         # EVT config
         evt_cfg = self._config.get("evt_eligibility", {})
         self._evt_standard_window_hours: float = evt_cfg.get("time_window_hours_standard", {}).get(
@@ -78,6 +86,7 @@ class TransferEngine:
         case: StrokeCase,
         transfer_minutes: int | None = None,
         origin_facility: FacilityTier | None = None,
+        direct_to_hub_minutes: int | None = None,
     ) -> TransferDecision:
         """Evaluate whether transfer for EVT is beneficial.
 
@@ -86,6 +95,9 @@ class TransferEngine:
             transfer_minutes: Override estimated transfer time (minutes).
                 Falls back to case.transfer_time_minutes.
             origin_facility: Tier of the current facility.
+            direct_to_hub_minutes: Optional direct transport time to hub
+                (bypassing spoke). When provided, enables mothership vs
+                drip-and-ship route comparison.
 
         Returns:
             TransferDecision with recommendation, benefit analysis, and checklist.
@@ -179,6 +191,24 @@ class TransferEngine:
             warnings=warnings,
         )
 
+        # Route comparison: mothership vs drip-and-ship
+        route_fields: dict = {}
+        if (
+            direct_to_hub_minutes is not None
+            and recommendation == TransferRecommendation.TREAT_AND_TRANSFER
+        ):
+            route_fields = self._compare_routes(
+                time_since_onset=time_since_onset,
+                est_transfer=est_transfer,
+                direct_to_hub_minutes=direct_to_hub_minutes,
+            )
+            rationale += (
+                f" Route comparison: drip-and-ship utility {route_fields['drip_and_ship_utility']:.3f}"
+                f" vs mothership {route_fields['mothership_utility']:.3f}"
+                f" — {route_fields['recommended_route'].replace('_', '-')}"
+                f" preferred by {route_fields['route_advantage_pct']:.1f}%."
+            )
+
         return TransferDecision(
             case_id=case.case_id,
             recommendation=recommendation,
@@ -194,6 +224,7 @@ class TransferEngine:
             origin_facility=origin_facility,
             warnings=warnings,
             pre_transfer_checklist=checklist,
+            **route_fields,
         )
 
     # ------------------------------------------------------------------
@@ -222,9 +253,71 @@ class TransferEngine:
 
         return max(0.0, min(1.0, benefit))
 
+    def _calculate_tpa_benefit(self, minutes_since_onset: float) -> float:
+        """Calculate expected tPA benefit at a given time from onset.
+
+        Based on Emberson et al. (2014) meta-analysis: the odds of a good
+        outcome with tPA decay with a half-life of ~90 minutes.
+
+        Args:
+            minutes_since_onset: Time from symptom onset to tPA administration.
+
+        Returns:
+            Expected tPA utility (0.0 to 1.0).
+        """
+        benefit = self._tpa_baseline * math.exp(-0.693 * minutes_since_onset / self._tpa_half_life)
+        return max(0.0, min(1.0, benefit))
+
     # ------------------------------------------------------------------
     # Helper Methods
     # ------------------------------------------------------------------
+
+    def _compare_routes(
+        self,
+        time_since_onset: float,
+        est_transfer: int,
+        direct_to_hub_minutes: int,
+    ) -> dict:
+        """Compare drip-and-ship vs mothership route utilities.
+
+        Drip-and-ship: tPA given now at spoke, EVT after DIDO + spoke transfer + DTP.
+        Mothership: bypass spoke, tPA delayed until hub arrival, EVT at hub.
+
+        Returns:
+            Dict with drip_and_ship_utility, mothership_utility,
+            recommended_route, route_advantage_pct, direct_to_hub_minutes.
+        """
+        door_to_puncture_at_hub = 45  # same assumption as main evaluate()
+
+        # Drip-and-ship: tPA now + EVT after spoke transfer
+        ds_tpa = self._calculate_tpa_benefit(time_since_onset)
+        ds_evt_time = (
+            time_since_onset + self._dido_overhead_minutes + est_transfer + door_to_puncture_at_hub
+        )
+        ds_evt = self._calculate_evt_benefit(ds_evt_time)
+        ds_utility = ds_tpa + ds_evt
+
+        # Mothership: tPA at hub + EVT at hub
+        ms_tpa_time = time_since_onset + direct_to_hub_minutes + self._mothership_dtn
+        ms_tpa = self._calculate_tpa_benefit(ms_tpa_time)
+        ms_evt_time = time_since_onset + direct_to_hub_minutes + door_to_puncture_at_hub
+        ms_evt = self._calculate_evt_benefit(ms_evt_time)
+        ms_utility = ms_tpa + ms_evt
+
+        if ds_utility >= ms_utility:
+            route = "drip_and_ship"
+            advantage = ((ds_utility - ms_utility) / ms_utility * 100) if ms_utility > 0 else 100.0
+        else:
+            route = "mothership"
+            advantage = ((ms_utility - ds_utility) / ds_utility * 100) if ds_utility > 0 else 100.0
+
+        return {
+            "drip_and_ship_utility": round(ds_utility, 4),
+            "mothership_utility": round(ms_utility, 4),
+            "recommended_route": route,
+            "route_advantage_pct": round(advantage, 1),
+            "direct_to_hub_minutes": direct_to_hub_minutes,
+        }
 
     def _get_time_since_onset(self, case: StrokeCase) -> float | None:
         """Get time since onset in minutes from the case data."""
@@ -327,6 +420,7 @@ def evaluate_transfer(
     case: StrokeCase,
     transfer_minutes: int | None = None,
     origin_facility: FacilityTier | None = None,
+    direct_to_hub_minutes: int | None = None,
 ) -> TransferDecision:
     """Module-level convenience function for transfer evaluation.
 
@@ -334,9 +428,10 @@ def evaluate_transfer(
         case: The stroke case to evaluate for transfer.
         transfer_minutes: Override estimated transfer time.
         origin_facility: Current facility tier.
+        direct_to_hub_minutes: Optional direct transport to hub for route comparison.
 
     Returns:
         TransferDecision with recommendation and benefit analysis.
     """
     engine = TransferEngine()
-    return engine.evaluate(case, transfer_minutes, origin_facility)
+    return engine.evaluate(case, transfer_minutes, origin_facility, direct_to_hub_minutes)

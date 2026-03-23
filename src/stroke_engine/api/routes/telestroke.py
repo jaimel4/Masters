@@ -666,6 +666,9 @@ async def evaluate_transfer(
     transfer_minutes: int | None = Query(
         None, ge=0, le=600, description="Override transfer time estimate"
     ),
+    direct_to_hub_minutes: int | None = Query(
+        None, ge=0, le=600, description="Direct transport time to hub (enables route comparison)"
+    ),
     db: Session = Depends(get_db),
 ) -> TransferEvaluationResponse:
     """Evaluate whether transfer for EVT is beneficial."""
@@ -686,6 +689,7 @@ async def evaluate_transfer(
             case=case,
             transfer_minutes=transfer_minutes,
             origin_facility=origin_tier,
+            direct_to_hub_minutes=direct_to_hub_minutes,
         )
 
         # Attach to session

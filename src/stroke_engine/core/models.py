@@ -683,6 +683,21 @@ class TransferDecision(BaseModel):
         description="Actions before transfer (e.g., 'Administer tenecteplase', 'Secure airway')",
     )
 
+    # Route comparison (mothership vs drip-and-ship) — populated when direct_to_hub provided
+    drip_and_ship_utility: float | None = Field(
+        None, ge=0.0, description="Combined tPA+EVT utility for drip-and-ship route"
+    )
+    mothership_utility: float | None = Field(
+        None, ge=0.0, description="Combined tPA+EVT utility for mothership route"
+    )
+    recommended_route: str | None = Field(None, description="'drip_and_ship' or 'mothership'")
+    route_advantage_pct: float | None = Field(
+        None, description="Percentage advantage of recommended route"
+    )
+    direct_to_hub_minutes: int | None = Field(
+        None, ge=0, description="Estimated direct transport to EVT-capable hub"
+    )
+
 
 # ---------------------------------------------------------------------------
 # Telestroke Models (Mode 2: Hub-and-Spoke)
@@ -728,6 +743,14 @@ class TelestrokeSession(BaseModel):
     nihss_assessed_by: Literal["spoke", "hub", "joint"] | None = Field(
         None, description="Who performed the NIHSS"
     )
+
+    # Vitals captured during session
+    sbp_mmhg: int | None = Field(None, ge=50, le=300, description="Systolic blood pressure in mmHg")
+    dbp_mmhg: int | None = Field(
+        None, ge=30, le=200, description="Diastolic blood pressure in mmHg"
+    )
+    heart_rate: int | None = Field(None, ge=30, le=250, description="Heart rate in bpm")
+    glucose_mmol: float | None = Field(None, ge=1.0, le=50.0, description="Blood glucose in mmol/L")
 
     # AI analysis (if available)
     ai_ich_detected: bool | None = Field(None, description="DeepBleed ICH detection result")

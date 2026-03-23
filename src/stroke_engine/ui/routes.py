@@ -1,7 +1,9 @@
 """Web UI routes for the Stroke Decision Engine."""
 
+import logging
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import quote_plus
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Form, Request
@@ -21,6 +23,8 @@ from stroke_engine.core.models import (
 from stroke_engine.db import CaseRepository, DecisionRepository, TelestrokeSessionRepository, get_db
 from stroke_engine.decision import evaluate_case
 
+logger = logging.getLogger(__name__)
+
 # Set up templates
 templates_dir = Path(__file__).parent / "templates"
 templates = Jinja2Templates(directory=str(templates_dir))
@@ -38,11 +42,13 @@ def _ctx(request: Request, **kwargs) -> dict:
     lowbw = request.query_params.get("lowbw") == "1"
     user_role = request.cookies.get("user_role", "")
     user_name = request.cookies.get("user_name", "")
+    user_facility = request.cookies.get("user_facility", "")
     return {
         "request": request,
         "lowbw": lowbw,
         "user_role": user_role,
         "user_name": user_name,
+        "user_facility": user_facility,
         **kwargs,
     }
 
@@ -323,7 +329,7 @@ async def telestroke_run_engine(session_id: UUID, db: Session = Depends(get_db))
         )
         repo.update(session_id, updated)
     except Exception:
-        pass  # Silently fail — user will see "not yet generated"
+        logger.exception("Decision engine failed for telestroke session %s", session_id)
 
     return RedirectResponse(url=f"/telestroke/session/{session_id}", status_code=303)
 
@@ -382,6 +388,7 @@ async def telestroke_eval_transfer(
     session_id: UUID,
     db: Session = Depends(get_db),
     transfer_minutes: int = Form(None),
+    direct_to_hub_minutes: int = Form(None),
 ):
     """Run the transfer evaluation engine."""
     repo = TelestrokeSessionRepository(db)
@@ -401,11 +408,12 @@ async def telestroke_eval_transfer(
             case=case,
             transfer_minutes=transfer_minutes,
             origin_facility=session.spoke_facility_tier,
+            direct_to_hub_minutes=direct_to_hub_minutes,
         )
         updated = session.model_copy(update={"transfer_decision": decision})
         repo.update(session_id, updated)
     except Exception:
-        pass
+        logger.exception("Transfer evaluation failed for telestroke session %s", session_id)
 
     return RedirectResponse(url=f"/telestroke/session/{session_id}", status_code=303)
 
@@ -557,9 +565,10 @@ async def spoke_session_detail(request: Request, session_id: UUID, db: Session =
             status_code=404,
         )
     session = repo.to_domain(db_session)
+    error = request.query_params.get("error")
     return templates.TemplateResponse(
         "spoke/session.html",
-        _ctx(request, session=session),
+        _ctx(request, session=session, error=error),
     )
 
 
@@ -597,10 +606,17 @@ async def spoke_update_clinical(
         updates["nihss_score"] = nihss_score
     if nihss_assessed_by and nihss_assessed_by != "":
         updates["nihss_assessed_by"] = nihss_assessed_by
-    if ct_available and ct_available != "":
-        updates["ct_available"] = ct_available.lower() == "true"
-    if ct_transmitted and ct_transmitted != "":
-        updates["ct_transmitted"] = ct_transmitted.lower() == "true"
+    # Checkboxes: unchecked = not sent = None, so default to False when absent
+    updates["ct_available"] = ct_available is not None and ct_available.lower() == "true"
+    updates["ct_transmitted"] = ct_transmitted is not None and ct_transmitted.lower() == "true"
+    if sbp_mmhg is not None:
+        updates["sbp_mmhg"] = sbp_mmhg
+    if dbp_mmhg is not None:
+        updates["dbp_mmhg"] = dbp_mmhg
+    if heart_rate is not None:
+        updates["heart_rate"] = heart_rate
+    if glucose_mmol is not None:
+        updates["glucose_mmol"] = glucose_mmol
 
     if session.status == TelestrokeSessionStatus.CONNECTED:
         updates["status"] = TelestrokeSessionStatus.ASSESSING
@@ -636,9 +652,34 @@ async def spoke_run_engine(session_id: UUID, db: Session = Depends(get_db)):
         )
         repo.update(session_id, updated)
     except Exception:
-        pass
+        logger.exception("Decision engine failed for session %s", session_id)
+        error = quote_plus("Decision engine failed. Please check clinical data and try again.")
+        return RedirectResponse(url=f"/spoke/session/{session_id}?error={error}", status_code=303)
 
     return RedirectResponse(url=f"/spoke/session/{session_id}", status_code=303)
+
+
+@router.post("/spoke/session/{session_id}/abandon", response_class=HTMLResponse)
+async def spoke_abandon(session_id: UUID, db: Session = Depends(get_db)):
+    """Abandon session — redirects back to /spoke/ dashboard."""
+    repo = TelestrokeSessionRepository(db)
+    db_session = repo.get(session_id)
+    if db_session is None:
+        return RedirectResponse(url="/spoke/", status_code=303)
+
+    session = repo.to_domain(db_session)
+    now = datetime.now()
+    duration = int((now - session.initiated_at).total_seconds() / 60)
+    updated = session.model_copy(
+        update={
+            "status": TelestrokeSessionStatus.ABANDONED,
+            "completed_at": now,
+            "session_duration_minutes": duration,
+        }
+    )
+    repo.update(session_id, updated)
+
+    return RedirectResponse(url="/spoke/", status_code=303)
 
 
 @router.post("/spoke/session/{session_id}/complete", response_class=HTMLResponse)
@@ -757,9 +798,10 @@ async def hub_session_detail(request: Request, session_id: UUID, db: Session = D
             status_code=404,
         )
     session = repo.to_domain(db_session)
+    error = request.query_params.get("error")
     return templates.TemplateResponse(
         "hub/session.html",
-        _ctx(request, session=session),
+        _ctx(request, session=session, error=error),
     )
 
 
@@ -857,7 +899,9 @@ async def hub_run_engine(session_id: UUID, db: Session = Depends(get_db)):
         )
         repo.update(session_id, updated)
     except Exception:
-        pass
+        logger.exception("Decision engine failed for hub session %s", session_id)
+        error = quote_plus("Decision engine failed. Please check clinical data and try again.")
+        return RedirectResponse(url=f"/hub/session/{session_id}?error={error}", status_code=303)
 
     return RedirectResponse(url=f"/hub/session/{session_id}", status_code=303)
 
@@ -890,6 +934,7 @@ async def hub_eval_transfer(
     session_id: UUID,
     db: Session = Depends(get_db),
     transfer_minutes: int = Form(None),
+    direct_to_hub_minutes: int = Form(None),
 ):
     """Run the transfer evaluation engine — redirects back to /hub/session/{id}."""
     repo = TelestrokeSessionRepository(db)
@@ -909,11 +954,14 @@ async def hub_eval_transfer(
             case=case,
             transfer_minutes=transfer_minutes,
             origin_facility=session.spoke_facility_tier,
+            direct_to_hub_minutes=direct_to_hub_minutes,
         )
         updated = session.model_copy(update={"transfer_decision": decision})
         repo.update(session_id, updated)
     except Exception:
-        pass
+        logger.exception("Transfer evaluation failed for session %s", session_id)
+        error = quote_plus("Transfer evaluation failed. Please try again.")
+        return RedirectResponse(url=f"/hub/session/{session_id}?error={error}", status_code=303)
 
     return RedirectResponse(url=f"/hub/session/{session_id}", status_code=303)
 
