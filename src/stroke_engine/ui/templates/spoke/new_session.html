@@ -19,8 +19,33 @@
             <div class="card-header"><h3 style="margin:0;">Spoke Facility</h3></div>
             <div class="card-body">
                 <div class="form-group">
-                    <label for="spoke_facility_name">Hospital Name *</label>
-                    <input type="text" id="spoke_facility_name" name="spoke_facility_name" required placeholder="e.g., Mthatha District Hospital">
+                    <label for="spoke_facility_name">Hospital *</label>
+                    <select id="spoke_facility_name" name="spoke_facility_name" required onchange="updateTier()">
+                        <option value="">Select hospital...</option>
+                        <optgroup label="Western Cape">
+                            <option value="Khayelitsha District Hospital" data-tier="district" {% if user_facility == 'Khayelitsha District Hospital' %}selected{% endif %}>Khayelitsha District Hospital</option>
+                            <option value="Mitchells Plain District Hospital" data-tier="district" {% if user_facility == 'Mitchells Plain District Hospital' %}selected{% endif %}>Mitchells Plain District Hospital</option>
+                            <option value="Karl Bremer Hospital" data-tier="regional" {% if user_facility == 'Karl Bremer Hospital' %}selected{% endif %}>Karl Bremer Hospital</option>
+                            <option value="New Somerset Hospital" data-tier="district" {% if user_facility == 'New Somerset Hospital' %}selected{% endif %}>New Somerset Hospital</option>
+                            <option value="Victoria Hospital" data-tier="district" {% if user_facility == 'Victoria Hospital' %}selected{% endif %}>Victoria Hospital</option>
+                            <option value="Paarl Hospital" data-tier="regional" {% if user_facility == 'Paarl Hospital' %}selected{% endif %}>Paarl Hospital</option>
+                            <option value="Worcester Hospital" data-tier="regional" {% if user_facility == 'Worcester Hospital' %}selected{% endif %}>Worcester Hospital</option>
+                            <option value="George Hospital" data-tier="regional" {% if user_facility == 'George Hospital' %}selected{% endif %}>George Hospital</option>
+                        </optgroup>
+                        <optgroup label="Eastern Cape">
+                            <option value="Mthatha General Hospital" data-tier="regional">Mthatha General Hospital</option>
+                            <option value="Frere Hospital" data-tier="regional">Frere Hospital</option>
+                        </optgroup>
+                        <optgroup label="North West">
+                            <option value="Tshepong Hospital" data-tier="regional">Tshepong Hospital</option>
+                        </optgroup>
+                        <optgroup label="Mpumalanga">
+                            <option value="Rob Ferreira Hospital" data-tier="regional">Rob Ferreira Hospital</option>
+                        </optgroup>
+                        <optgroup label="Limpopo">
+                            <option value="Mankweng Hospital" data-tier="regional">Mankweng Hospital</option>
+                        </optgroup>
+                    </select>
                 </div>
                 <div class="form-group">
                     <label for="spoke_facility_tier">Facility Type *</label>
@@ -31,6 +56,16 @@
                         <option value="tertiary">Tertiary Hospital</option>
                     </select>
                 </div>
+                <script>
+                function updateTier() {
+                    var sel = document.getElementById('spoke_facility_name');
+                    var opt = sel.options[sel.selectedIndex];
+                    var tier = opt.getAttribute('data-tier');
+                    if (tier) document.getElementById('spoke_facility_tier').value = tier;
+                }
+                // Auto-set tier on page load if hospital pre-selected
+                document.addEventListener('DOMContentLoaded', updateTier);
+                </script>
                 <div class="form-group">
                     <label for="spoke_clinician_name">Your Name</label>
                     <input type="text" id="spoke_clinician_name" name="spoke_clinician_name"

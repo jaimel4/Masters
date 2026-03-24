@@ -90,6 +90,8 @@
             const response = await fetch(`/api/v1/imaging/${sessionId}`);
             if (!response.ok) {
                 console.error('Failed to load images:', response.statusText);
+                const placeholder = document.getElementById('ct-placeholder');
+                if (placeholder) placeholder.textContent = 'Failed to load CT images. Please refresh to try again.';
                 return;
             }
 
@@ -102,6 +104,11 @@
             }
         } catch (error) {
             console.error('Error loading images:', error);
+            const placeholder = document.getElementById('ct-placeholder');
+            if (placeholder) {
+                placeholder.style.color = '#dc2626';
+                placeholder.textContent = 'Error loading CT images. Check your connection.';
+            }
         }
     }
 

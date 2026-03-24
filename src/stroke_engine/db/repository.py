@@ -362,6 +362,10 @@ class TelestrokeSessionRepository:
             ct_transmitted=session.ct_transmitted,
             nihss_score=session.nihss_score,
             nihss_assessed_by=session.nihss_assessed_by,
+            sbp_mmhg=session.sbp_mmhg,
+            dbp_mmhg=session.dbp_mmhg,
+            heart_rate=session.heart_rate,
+            glucose_mmol=session.glucose_mmol,
             ai_ich_detected=session.ai_ich_detected,
             ai_ich_volume_ml=session.ai_ich_volume_ml,
             ai_ich_confidence=session.ai_ich_confidence,
@@ -441,6 +445,10 @@ class TelestrokeSessionRepository:
         db_session.ct_transmitted = session.ct_transmitted
         db_session.nihss_score = session.nihss_score
         db_session.nihss_assessed_by = session.nihss_assessed_by
+        db_session.sbp_mmhg = session.sbp_mmhg
+        db_session.dbp_mmhg = session.dbp_mmhg
+        db_session.heart_rate = session.heart_rate
+        db_session.glucose_mmol = session.glucose_mmol
         db_session.ai_ich_detected = session.ai_ich_detected
         db_session.ai_ich_volume_ml = session.ai_ich_volume_ml
         db_session.ai_ich_confidence = session.ai_ich_confidence
@@ -502,6 +510,10 @@ class TelestrokeSessionRepository:
             ct_transmitted=orm.ct_transmitted,
             nihss_score=orm.nihss_score,
             nihss_assessed_by=orm.nihss_assessed_by,
+            sbp_mmhg=orm.sbp_mmhg,
+            dbp_mmhg=orm.dbp_mmhg,
+            heart_rate=orm.heart_rate,
+            glucose_mmol=orm.glucose_mmol,
             ai_ich_detected=orm.ai_ich_detected,
             ai_ich_volume_ml=orm.ai_ich_volume_ml,
             ai_ich_confidence=orm.ai_ich_confidence,

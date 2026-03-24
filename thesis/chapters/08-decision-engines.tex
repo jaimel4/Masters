@@ -454,6 +454,53 @@ Time Since Onset & Transfer 30 min & Transfer 90 min & Transfer 180 min & Transf
 
 When transfer is recommended, the engine generates a structured pre-transfer checklist covering: confirming receiving facility acceptance, administering thrombolysis if eligible (tenecteplase 0.25 mg/kg IV bolus preferred for its single-bolus advantage in drip-and-ship settings), securing IV access, documenting NIHSS, transmitting CT images, preparing transfer documentation, maintaining NPO status, monitoring blood pressure, readying airway management equipment, and pre-notifying the receiving facility. For anticoagulated patients, documentation of anticoagulation status and last dose time is inserted into the checklist.
 
+\subsection{Mothership vs Drip-and-Ship Route Comparison}
+\label{sec:8.3.5}
+
+When direct transport to a thrombectomy-capable hub is geographically feasible, the transfer engine implements a route comparison model to determine whether the patient should bypass the nearest spoke facility (mothership model) or receive immediate treatment at the spoke before transfer (drip-and-ship model). The optimal strategy is not universally determined by transport time alone; it depends on the relative benefit of early thrombolysis versus faster access to EVT \cite{Milne2017, Holodinsky2018, Lieschke2025}.
+
+\subsubsection{Mathematical Model}
+
+The engine models the total clinical utility of each route as the sum of thrombolysis benefit and thrombectomy benefit, each calculated using time-dependent decay functions calibrated to meta-analysis data.
+
+\paragraph{Thrombolysis Benefit.} tPA benefit decays exponentially with a half-life of 90 minutes, reflecting the time-dependent odds of good outcome observed in pooled trial data. The benefit function is:
+\begin{equation}
+\text{benefit}_{\text{tPA}}(t) = 0.35 \times \exp\left(-\frac{0.693 \times t}{90}\right)
+\end{equation}
+where $t$ is the time from symptom onset to tPA administration in minutes. The half-life of 90 minutes and exponential decay form derive from the individual patient data meta-analysis by \citet{Emberson2014}, which pooled 6756 patients across nine alteplase trials. At 90 minutes, benefit halves to 0.175; at 180 minutes (the edge of the standard window), benefit is approximately 0.088.
+
+\paragraph{Thrombectomy Benefit.} EVT benefit follows the exponential decay model described in Section~\ref{sec:8.3.1}. The benefit decays at 0.5\% per minute, producing an approximate 1\% reduction in relative benefit per minute of delay:
+\begin{equation}
+\text{benefit}_{\text{EVT}}(t) = 0.38 \times \exp(-0.005 \times t)
+\end{equation}
+where $t$ is the time from symptom onset to groin puncture in minutes. This function is derived from the HERMES meta-analysis \cite{Saver2016}, which found that EVT benefit persists substantially longer than tPA benefit but continues to decay throughout the treatment window.
+
+\subsubsection{Route Strategies}
+
+The engine evaluates two mutually exclusive strategies for eligible LVO patients:
+
+\paragraph{Drip-and-Ship.} The patient is treated at the spoke facility with immediate tPA administration (at current time since onset), then transferred to the hub for EVT. The total utility is:
+\begin{equation}
+U_{\text{DS}} = \text{benefit}_{\text{tPA}}(t_{\text{onset}}) + \text{benefit}_{\text{EVT}}(t_{\text{onset}} + t_{\text{DIDO}} + t_{\text{transfer}} + t_{\text{DTP}})
+\end{equation}
+where $t_{\text{onset}}$ is the current time since symptom onset, $t_{\text{DIDO}}$ is the door-in-door-out overhead at the spoke (default 60 minutes), $t_{\text{transfer}}$ is the spoke-to-hub transport time, and $t_{\text{DTP}}$ is the door-to-puncture time at the hub (45 minutes). The tPA is given immediately, maximizing its time-dependent benefit, but EVT is delayed by the spoke processing time, transfer, and hub processing time.
+
+\paragraph{Mothership.} The patient bypasses the spoke facility and is transported directly to the hub. Both tPA and EVT are administered at the hub. The total utility is:
+\begin{equation}
+U_{\text{MS}} = \text{benefit}_{\text{tPA}}(t_{\text{onset}} + t_{\text{direct}} + t_{\text{DTN}}) + \text{benefit}_{\text{EVT}}(t_{\text{onset}} + t_{\text{direct}} + t_{\text{DTP}})
+\end{equation}
+where $t_{\text{direct}}$ is the direct transport time to the hub (bypassing the spoke) and $t_{\text{DTN}}$ is the door-to-needle time at the hub for tPA administration (default 30 minutes). In this strategy, tPA is delayed until hub arrival, reducing its benefit, but EVT access is faster than in the drip-and-ship model because the spoke overhead is eliminated.
+
+The engine recommends the route with higher total utility. Neither strategy is universally superior. When the spoke is close to the patient and far from the hub, drip-and-ship is typically preferred because the loss in EVT benefit from the detour is offset by earlier tPA administration. When the hub is accessible via direct transport and the spoke represents a substantial detour, the mothership route dominates by minimizing onset-to-puncture time. At intermediate transport geometries, the optimal route depends on the precise time values.
+
+\subsubsection{South African Context}
+
+The route comparison is particularly relevant for urban and peri-urban South African patients. For example, a patient in Khayelitsha (a township in Cape Town) might reach Tygerberg Hospital (a tertiary EVT centre) in 20 minutes via direct transport, but the nearest district hospital may be 10 minutes away. In this scenario, bypassing the district hospital (mothership route) would be preferred if the spoke processing time exceeds the benefit of immediate tPA. Conversely, a patient at a rural spoke hospital 240 minutes from the nearest hub would receive substantially greater total utility from immediate tPA at the spoke (drip-and-ship) even if EVT is delayed, because the alternative of delaying both treatments for 240 minutes yields near-zero benefit for both modalities.
+
+The RACECAT trial in Catalonia demonstrated the feasibility of prehospital triage to thrombectomy-capable centres, showing non-inferior outcomes with mothership routing when LVO probability is high and geography permits \cite{PerezdelaOssa2022}. However, no such triage system exists in South Africa, where the vast majority of stroke patients present first to district or regional hospitals. The route comparison model allows the transfer engine to provide evidence-based recommendations when both routes are logistically feasible, accounting for local transport infrastructure and facility capabilities.
+
+When the route comparison is performed (i.e., when \texttt{direct\_to\_hub\_minutes} is provided), the engine appends the recommended route and the percentage advantage to the transfer decision rationale. For example: "Route comparison: drip-and-ship utility 0.542 vs mothership 0.481 --- drip-and-ship preferred by 12.7\%." This quantitative comparison allows clinicians and emergency medical services to make informed routing decisions based on local geography and time constraints.
+
 
 \section{Telestroke Integration}
 \label{sec:8.4}

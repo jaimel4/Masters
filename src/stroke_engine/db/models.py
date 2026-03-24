@@ -190,6 +190,12 @@ class TelestrokeSessionORM(Base):
     nihss_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
     nihss_assessed_by: Mapped[str | None] = mapped_column(String(10), nullable=True)
 
+    # Vitals
+    sbp_mmhg: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    dbp_mmhg: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    heart_rate: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    glucose_mmol: Mapped[float | None] = mapped_column(Float, nullable=True)
+
     # AI analysis
     ai_ich_detected: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     ai_ich_volume_ml: Mapped[float | None] = mapped_column(Float, nullable=True)

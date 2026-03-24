@@ -41,32 +41,15 @@ class RoleAccessMiddleware(BaseHTTPMiddleware):
         # Check protected routes
         for route_prefix, allowed_roles in self.PROTECTED_ROUTES.items():
             if path.startswith(route_prefix):
-                # In production: Extract role from JWT token in cookie
-                # For now: Check X-User-Role header (set by login)
-                user_role = request.headers.get("X-User-Role", None)
+                # Check role from cookie (set at login)
+                user_role = request.cookies.get("user_role", None)
+
+                # Determine login page for this route
+                login_url = "/spoke/login" if route_prefix == "/spoke/" else "/hub/login"
 
                 # If no role and trying to access protected route, redirect to login
-                if not user_role:
-                    if route_prefix == "/spoke/":
-                        return RedirectResponse(
-                            url="/spoke/login", status_code=status.HTTP_303_SEE_OTHER
-                        )
-                    elif route_prefix == "/hub/":
-                        return RedirectResponse(
-                            url="/hub/login", status_code=status.HTTP_303_SEE_OTHER
-                        )
-
-                # Check if user's role is allowed
-                if user_role not in allowed_roles:
-                    # Wrong role for this interface
-                    if route_prefix == "/spoke/":
-                        return RedirectResponse(
-                            url="/spoke/login", status_code=status.HTTP_303_SEE_OTHER
-                        )
-                    elif route_prefix == "/hub/":
-                        return RedirectResponse(
-                            url="/hub/login", status_code=status.HTTP_303_SEE_OTHER
-                        )
+                if not user_role or user_role not in allowed_roles:
+                    return RedirectResponse(url=login_url, status_code=status.HTTP_303_SEE_OTHER)
 
         # Allow the request to proceed
         return await call_next(request)

@@ -14,11 +14,12 @@ Supervisor reviewed Faure's thesis and directed Jaime to use it as a structural 
 4. **Separate architecture from deployment** — design is one chapter, running it in production is another
 5. **Production-grade system** — not a localhost demo, actually deployed and tested
 
-## What Has Been Built (updated 2026-03-20)
+## What Has Been Built (updated 2026-03-24)
 
-- 3 decision engines (standard, triage, transfer) — 542 tests, 85% coverage
+- 3 decision engines (standard, triage, transfer) — 552 tests, 82% coverage
+- **Transfer engine route comparison**: Mothership vs drip-and-ship utility model (Emberson 2014 tPA decay + HERMES EVT decay)
 - ICH detection pipeline — ResNet-50 AUROC 0.973 RSNA, 0.856 CQ500
-- ISLES ischemic pipeline — 0.811 patient-level AUROC
+- ISLES ischemic pipeline — 0.811 patient-level AUROC, 5 figures downloaded and integrated into Ch7
 - REST API with auth routes, telestroke, triage, decision, imaging endpoints
 - Spoke frontend (mobile-first, blue) + Hub frontend (desktop, navy) with separate login flows
 - WebSocket real-time sync (per-session + hub-feed broadcast)
@@ -27,10 +28,12 @@ Supervisor reviewed Faure's thesis and directed Jaime to use it as a structural 
 - Offline triage PWA (service worker + IndexedDB + background sync)
 - PostgreSQL on Supabase, Alembic migrations, Docker, deployed to Vercel
 - JWT auth (Supabase) + API key fallback, 3 roles (paramedic, clinician, specialist)
-- Thesis — 11 chapters in LaTeX, 3 TikZ diagrams, PDF builds via GitHub Actions
+- Thesis — 11 chapters in LaTeX, 3 TikZ diagrams, 105 bib entries, PDF builds via GitHub Actions
 
 ### Still Missing
-- **RSNA ML figures**: Feature importance, calibration, Grad-CAM, ablation, architecture comparison (Kaggle run in progress)
+- **RSNA ML figures**: Feature importance, calibration, Grad-CAM, DeLong (analysis notebook ready, waiting on main notebook completion on Kaggle)
+- **Multi-window ablation**: rsna-ablation notebook ready but not yet pushed to Kaggle (~6h GPU)
+- **Architecture comparison**: rsna-densenet notebook ready but not yet pushed to Kaggle (~8h GPU)
 - **Real screenshots**: Placeholders in Ch9/Ch10, need actual captures from running system
 - **Production testing**: Measured latency, sync delay, offline performance on real devices
 - **Supervisor name**: TBD on title page
@@ -247,24 +250,32 @@ Inspired by Faure's approach: theory first, then components, then system, then d
 - **Notebook**: `experiments/notebooks/RSNA_ICH_Training.ipynb`
 - **Push**: `kaggle kernels push -p experiments/notebooks/`
 - **Expected outputs**: feature_importance.pdf, calibration_curve.pdf, gradcam_examples.pdf, delong_results.json
-- **Status**: [~] Running on Kaggle (pushed 2026-03-20)
+- **Status**: [~] v19 running on Kaggle (2026-03-24). Split from original 12h-timeout notebook: EfficientNet/DenseNet removed, self-contained evaluation cells, CQ500 discovery fixed.
+- **Depends on**: This must complete successfully before analysis notebook can use its outputs as kernel source.
 
-### 3.2 — Multi-Window Ablation (~6h GPU)
+### 3.2 — RSNA Analysis Figures (separate notebook, ~2h GPU)
+- **What**: Feature importance, calibration curves, Grad-CAM, DeLong tests
+- **Notebook**: `experiments/notebooks/rsna-analysis/RSNA_Analysis_Figures.ipynb`
+- **Depends on**: Main RSNA notebook (3.1) must complete first — uses its outputs as Kaggle kernel source
+- **Expected outputs**: feature_importance.pdf, calibration_curve.pdf, gradcam_examples.pdf, delong_results.json
+- **Status**: [ ] Ready to push after 3.1 completes. Audited: DICOM ID_ prefix fixed, CQ500 recursive discovery, None-safe model loading.
+
+### 3.3 — Multi-Window Ablation (~6h GPU)
 - **What**: Compare brain-only vs brain+subdural vs all 3 windows
 - **Purpose**: Justify the 3-window approach with empirical evidence
 - **How**: Train 3 ResNet-50 variants, same hyperparameters, different input channels
-- **Infrastructure**: Code exists in `experiments/ml_training/models.py`, needs Kaggle notebook cells
+- **Notebook**: `experiments/notebooks/rsna-ablation/` (separate notebook)
 - **Expected outputs**: ablation_results.json, ablation_roc_comparison.pdf
-- **Status**: [~] Running on Kaggle (included in RSNA notebook run)
+- **Status**: [ ] Notebook created but not yet pushed to Kaggle
 
-### 3.3 — Architecture Comparison (~12h GPU)
+### 3.4 — Architecture Comparison (~8h GPU)
 - **What**: Train EfficientNet-B4 and DenseNet-121 alongside ResNet-50
 - **Purpose**: Show model selection was informed, not arbitrary (like Faure tested 5 architectures)
-- **Infrastructure**: Code exists in `experiments/ml_training/models.py` — EfficientNet and DenseNet classes are implemented and tested
+- **Notebook**: `experiments/notebooks/rsna-densenet/` (separate notebook)
 - **Expected outputs**: architecture_comparison.json, architecture_roc_curves.pdf, architecture_comparison_table.tex
-- **Status**: [~] Running on Kaggle (included in RSNA notebook run)
+- **Status**: [ ] Notebook created but not yet pushed to Kaggle
 
-### 3.4 — ISLES Ischemic Analysis ✅
+### 3.5 — ISLES Ischemic Analysis ✅
 - **What**: Expand ISLES results with proper per-class analysis and failure case examination
 - **Current results**: slice-level AUROC 0.776, patient-level 0.811
 - **Additional analysis needed**:
@@ -276,7 +287,7 @@ Inspired by Faure's approach: theory first, then components, then system, then d
 - **Status**: [x] Complete — Kaggle run finished, 5 figures downloaded
 - **Outputs**: `isles_roc.pdf`, `isles_confusion.pdf`, `isles_calibration.pdf`, `isles_failure_cases.pdf`, `isles_distribution.pdf` → `experiments/figures/`
 
-### 3.5 — Generate All Thesis Figures
+### 3.6 — Generate All Thesis Figures
 - **What**: Produce publication-quality PDFs for every figure referenced in thesis
 - **Existing figures** (in `experiments/figures/`):
   - [x] roc_any_ich.pdf — RSNA ROC curves
@@ -285,11 +296,11 @@ Inspired by Faure's approach: theory first, then components, then system, then d
   - [x] training_curves.pdf
   - [x] class_distribution.pdf
 - **Missing figures**:
-  - [ ] feature_importance.pdf — RF/SVM feature weights (RSNA run in progress)
-  - [ ] calibration_curve.pdf — reliability diagrams (RSNA run in progress)
-  - [ ] gradcam_examples.pdf — model attention on CT slices (RSNA run in progress)
-  - [ ] ablation_roc.pdf — multi-window comparison (RSNA run in progress)
-  - [ ] architecture_roc.pdf — ResNet vs EfficientNet vs DenseNet (RSNA run in progress)
+  - [ ] feature_importance.pdf — RF/SVM feature weights (analysis notebook, after main completes)
+  - [ ] calibration_curve.pdf — reliability diagrams (analysis notebook)
+  - [ ] gradcam_examples.pdf — model attention on CT slices (analysis notebook)
+  - [ ] ablation_roc.pdf — multi-window comparison (ablation notebook, not yet pushed)
+  - [ ] architecture_roc.pdf — ResNet vs EfficientNet vs DenseNet (densenet notebook, not yet pushed)
   - [x] isles_roc.pdf — ischemic stroke ROC
   - [x] isles_confusion.pdf — ischemic confusion matrix
   - [x] isles_calibration.pdf — ischemic calibration curve
@@ -302,10 +313,11 @@ Inspired by Faure's approach: theory first, then components, then system, then d
 - **Status**: [~] Partially complete — ISLES figures done, RSNA figures pending Kaggle run
 
 ### Phase 3 Checklist
-- [~] Feature importance, calibration, Grad-CAM, DeLong figures generated (RSNA running on Kaggle)
-- [~] Multi-window ablation complete with comparison figure (RSNA running on Kaggle)
-- [~] Architecture comparison complete (ResNet vs EfficientNet vs DenseNet) (RSNA running on Kaggle)
-- [x] ISLES analysis expanded with failure cases and confusion matrix
+- [~] RSNA main notebook v19 running on Kaggle (ROC, confusion, baselines, checkpoint)
+- [ ] RSNA analysis notebook ready to push after main completes (feature importance, calibration, Grad-CAM, DeLong)
+- [ ] Multi-window ablation notebook created, not yet pushed (~6h GPU)
+- [ ] Architecture comparison notebook created, not yet pushed (~8h GPU)
+- [x] ISLES analysis complete — 5 figures downloaded and integrated into Ch7
 - [~] All thesis figure PDFs exist in `experiments/figures/` (ISLES done, RSNA pending)
 
 ---
@@ -322,7 +334,7 @@ Inspired by Faure's approach: theory first, then components, then system, then d
 - [x] Ch9 (Telestroke Platform) written with screenshot placeholders
 - [x] Ch10 (Architecture & Deployment) written
 - [x] Cross-reference audit: 0 broken refs, 0 missing citations
-- [x] Bibliography updated (104 entries)
+- [x] Bibliography updated (105 entries)
 - [x] De-AI pass on Ch2, Ch3, Ch7, Ch9, Ch10
 - [x] PDF builds via GitHub Actions
 
@@ -375,9 +387,9 @@ Inspired by Faure's approach: theory first, then components, then system, then d
 |---|---|---|
 | Phase 1: Infrastructure | [x] Complete | PostgreSQL, Alembic, Supabase, Docker, Vercel, JWT auth |
 | Phase 2: Telestroke Platform | [x] Complete | Spoke + hub frontends, WebSockets, Jitsi, CT viewer, PWA, notifications |
-| Phase 3: ML Experiments | [~] In progress | ISLES complete, RSNA running on Kaggle (12h limit risk) |
+| Phase 3: ML Experiments | [~] In progress | ISLES complete. RSNA split into 4 notebooks (main v19 running, analysis/ablation/densenet ready) |
 | Phase 4: Thesis Restructure | [x] Complete | 11 chapters, cross-ref/citation audit clean, de-AI done |
-| Phase 5: Polish and Demo | [~] In progress | TikZ done, placeholders done, login separated. Need: real screenshots, production testing, supervisor name |
+| Phase 5: Polish and Demo | [~] In progress | TikZ done, placeholders done, login separated, Ch8 route comparison documented. Need: real screenshots, production testing, supervisor name |
 
 ### Current Session Log
 <!-- Update this section at the end of each session -->
@@ -389,6 +401,8 @@ Inspired by Faure's approach: theory first, then components, then system, then d
 **Session 2 continued (2026-03-19)**: Completed Phase 2 telestroke platform using 3-agent team (frontend-dev, realtime-dev, media-dev). Built spoke frontend (mobile-first, blue, 3 templates), hub frontend (desktop, navy, urgency queue, 2-column session), WebSocket real-time sync (per-session + hub-feed), Jitsi video consultation, CT image viewer (canvas + windowing), PWA icons + manifest fix, browser notifications with audio alerts. 529 tests pass, 85% coverage, +4,666 lines across 26 files. User noted spoke/hub should have truly separate login flows. Next: Phase 3 (ML experiments) or manual testing.
 
 **Session 3 (2026-03-20)**: Phase 4 complete — 11 chapters written and migrated, cross-ref/citation audit clean (0 broken refs, 0 missing cites), old chapter duplicates removed. De-AI pass on Ch2/Ch3/Ch7/Ch9/Ch10 (~70 edits). 3 TikZ diagrams (research strategy, hub-spoke, system architecture). Spoke/hub login separation (/api/auth/spoke/login, /api/auth/hub/login, role middleware, 13 new tests). Screenshot placeholders (7 in Ch9, 4 in Ch10). Updated REALIGNMENT_PLAN. 542 tests pass, 85% coverage. RSNA Kaggle run still in progress.
+
+**Session 4 (2026-03-24)**: Mothership vs drip-and-ship route comparison implemented in transfer engine (8 files, 8 new tests, committed df2802c). RSNA notebook split into 4: main v19 pushed (self-contained eval, no experiments.ml_training imports), analysis/ablation/densenet notebooks created. ISLES outputs downloaded from Kaggle (5 figure PDFs + results JSON), integrated into Ch7 (figure paths fixed for LaTeX). Ch8 §8.3.5 written documenting route comparison with Emberson/HERMES utility model. Emberson2014 added to references.bib. Analysis notebook audited and CQ500 discovery fixed. 552 tests pass, 82% coverage. RSNA main v19 running on Kaggle.
 
 ---
 

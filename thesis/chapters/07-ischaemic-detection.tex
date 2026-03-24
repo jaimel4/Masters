@@ -159,35 +159,35 @@ Figure~\ref{fig:7.1} shows the ROC curve for both slice-level and patient-level 
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.8\textwidth]{../experiments/figures/isles_roc.pdf}
+\includegraphics[width=0.8\textwidth]{isles_roc.pdf}
 \caption{ROC curves for ischaemic stroke detection on ISLES 2022. Slice-level AUROC = 0.776 [0.736, 0.819]; patient-level AUROC = 0.811 [0.632, 0.949]. The patient-level curve shows greater variability due to the small test set (38 patients).}
 \label{fig:7.1}
 \end{figure}
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.7\textwidth]{../experiments/figures/isles_confusion.pdf}
+\includegraphics[width=0.7\textwidth]{isles_confusion.pdf}
 \caption{Confusion matrix heatmap for slice-level ischaemic stroke detection at the optimal threshold (0.724). The 182 false negatives reflect slices with small or peripheral lesions below the detection threshold.}
 \label{fig:7.2}
 \end{figure}
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.8\textwidth]{../experiments/figures/isles_distribution.pdf}
+\includegraphics[width=0.8\textwidth]{isles_distribution.pdf}
 \caption{Distribution of predicted probabilities for ischaemic and normal slices. The distributions overlap substantially in the 0.4--0.8 range, reflecting the difficulty of the classification task on this dataset.}
 \label{fig:7.3}
 \end{figure}
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.7\textwidth]{../experiments/figures/isles_calibration.pdf}
+\includegraphics[width=0.7\textwidth]{isles_calibration.pdf}
 \caption{Calibration reliability diagram for ischaemic stroke detection. The model shows moderate calibration, with predicted probabilities broadly tracking observed frequencies but with systematic overconfidence in high-probability bins.}
 \label{fig:7.4}
 \end{figure}
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.9\textwidth]{../experiments/figures/isles_failure_cases.pdf}
+\includegraphics[width=0.9\textwidth]{isles_failure_cases.pdf}
 \caption{Representative failure cases: slices where the model predicted normal but ground truth was ischaemic. These typically involve small, peripheral, or low-contrast lesions that produce insufficient DWI signal for reliable detection.}
 \label{fig:7.5}
 \end{figure}

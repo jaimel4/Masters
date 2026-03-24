@@ -21,11 +21,100 @@ templates = Jinja2Templates(directory=str(templates_dir))
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 # Demo accounts — replace with Supabase Auth in production
+# Hospitals and names are fictional but representative of SA public health system.
 DEMO_ACCOUNTS = {
-    "spoke@demo.com": {"password": "demo", "role": "clinician", "name": "Dr. Thabo Molefe"},
-    "paramedic@demo.com": {"password": "demo", "role": "paramedic", "name": "Sipho Nkosi"},
-    "hub@demo.com": {"password": "demo", "role": "specialist", "name": "Prof. Lerato Ndaba"},
+    # Spoke clinicians (district/regional hospitals)
+    "molefe@khayelitsha.demo": {
+        "password": "demo",
+        "role": "clinician",
+        "name": "Dr. Thabo Molefe",
+        "facility": "Khayelitsha District Hospital",
+    },
+    "davids@mitchells.demo": {
+        "password": "demo",
+        "role": "clinician",
+        "name": "Dr. Fatima Davids",
+        "facility": "Mitchells Plain District Hospital",
+    },
+    "mkhize@george.demo": {
+        "password": "demo",
+        "role": "clinician",
+        "name": "Dr. Nompumelelo Mkhize",
+        "facility": "George Hospital",
+    },
+    "botha@paarl.demo": {
+        "password": "demo",
+        "role": "clinician",
+        "name": "Dr. Johan Botha",
+        "facility": "Paarl Hospital",
+    },
+    # Paramedic
+    "nkosi@wc-ems.demo": {
+        "password": "demo",
+        "role": "paramedic",
+        "name": "Sipho Nkosi",
+        "facility": "Western Cape EMS",
+    },
+    # Hub specialists (academic/tertiary hospitals)
+    "ndaba@tygerberg.demo": {
+        "password": "demo",
+        "role": "specialist",
+        "name": "Prof. Lerato Ndaba",
+        "facility": "Tygerberg Hospital",
+    },
+    "roux@grooteschuur.demo": {
+        "password": "demo",
+        "role": "specialist",
+        "name": "Dr. Pieter le Roux",
+        "facility": "Groote Schuur Hospital",
+    },
+    # Legacy accounts (kept for backward compat)
+    "spoke@demo.com": {
+        "password": "demo",
+        "role": "clinician",
+        "name": "Dr. Thabo Molefe",
+        "facility": "Khayelitsha District Hospital",
+    },
+    "paramedic@demo.com": {
+        "password": "demo",
+        "role": "paramedic",
+        "name": "Sipho Nkosi",
+        "facility": "Western Cape EMS",
+    },
+    "hub@demo.com": {
+        "password": "demo",
+        "role": "specialist",
+        "name": "Prof. Lerato Ndaba",
+        "facility": "Tygerberg Hospital",
+    },
 }
+
+# South African hospitals for the telestroke network
+SA_SPOKE_HOSPITALS = [
+    {"name": "Khayelitsha District Hospital", "tier": "district", "province": "Western Cape"},
+    {"name": "Mitchells Plain District Hospital", "tier": "district", "province": "Western Cape"},
+    {"name": "Karl Bremer Hospital", "tier": "regional", "province": "Western Cape"},
+    {"name": "New Somerset Hospital", "tier": "district", "province": "Western Cape"},
+    {"name": "Victoria Hospital", "tier": "district", "province": "Western Cape"},
+    {"name": "Paarl Hospital", "tier": "regional", "province": "Western Cape"},
+    {"name": "Worcester Hospital", "tier": "regional", "province": "Western Cape"},
+    {"name": "George Hospital", "tier": "regional", "province": "Western Cape"},
+    {"name": "Mthatha General Hospital", "tier": "regional", "province": "Eastern Cape"},
+    {"name": "Frere Hospital", "tier": "regional", "province": "Eastern Cape"},
+    {"name": "Tshepong Hospital", "tier": "regional", "province": "North West"},
+    {"name": "Rob Ferreira Hospital", "tier": "regional", "province": "Mpumalanga"},
+    {"name": "Mankweng Hospital", "tier": "regional", "province": "Limpopo"},
+]
+
+SA_HUB_HOSPITALS = [
+    {"name": "Tygerberg Hospital", "province": "Western Cape"},
+    {"name": "Groote Schuur Hospital", "province": "Western Cape"},
+    {"name": "Charlotte Maxeke Johannesburg Academic Hospital", "province": "Gauteng"},
+    {"name": "Chris Hani Baragwanath Academic Hospital", "province": "Gauteng"},
+    {"name": "Steve Biko Academic Hospital", "province": "Gauteng"},
+    {"name": "Inkosi Albert Luthuli Central Hospital", "province": "KwaZulu-Natal"},
+    {"name": "Universitas Academic Hospital", "province": "Free State"},
+]
 
 
 def get_current_role(request: Request) -> str | None:
@@ -65,6 +154,7 @@ async def spoke_login(
     response.set_cookie("user_role", account["role"], httponly=True, max_age=86400)
     response.set_cookie("user_name", account["name"], httponly=True, max_age=86400)
     response.set_cookie("user_email", email.lower(), httponly=True, max_age=86400)
+    response.set_cookie("user_facility", account.get("facility", ""), httponly=True, max_age=86400)
     return response
 
 
@@ -95,6 +185,7 @@ async def hub_login(
     response.set_cookie("user_role", account["role"], httponly=True, max_age=86400)
     response.set_cookie("user_name", account["name"], httponly=True, max_age=86400)
     response.set_cookie("user_email", email.lower(), httponly=True, max_age=86400)
+    response.set_cookie("user_facility", account.get("facility", ""), httponly=True, max_age=86400)
     return response
 
 
@@ -105,4 +196,5 @@ async def logout(request: Request):
     response.delete_cookie("user_role")
     response.delete_cookie("user_name")
     response.delete_cookie("user_email")
+    response.delete_cookie("user_facility")
     return response

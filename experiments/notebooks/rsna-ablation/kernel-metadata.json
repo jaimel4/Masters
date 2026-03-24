@@ -1,0 +1,12 @@
+{
+  "id": "jaimekruger/rsna-ich-window-ablation",
+  "title": "RSNA ICH Window Ablation",
+  "code_file": "RSNA_Window_Ablation.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": true,
+  "competition_sources": ["rsna-intracranial-hemorrhage-detection"],
+  "kernel_sources": ["jaimekruger/rsna-ich-classical-ml-vs-deep-learning"]
+}

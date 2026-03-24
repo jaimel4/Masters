@@ -256,6 +256,12 @@
 
     <!-- Main Content -->
     <div class="hub-main">
+        {% if request.query_params.get('error') %}
+        <div style="background: #fef2f2; border: 1px solid #fca5a5; color: #991b1b; padding: 0.75rem 1rem; border-radius: 6px; margin-bottom: 1rem; font-size: 0.875rem;">
+            {{ request.query_params.get('error') }}
+        </div>
+        {% endif %}
+
         <div class="hub-header">
             <h1>Consultation Queue</h1>
             <button class="refresh-btn" onclick="window.location.reload();">
@@ -366,7 +372,7 @@
     // Initialize hub dashboard with real-time notifications
     document.addEventListener('DOMContentLoaded', function() {
         if (typeof TelestrokeHub !== 'undefined') {
-            const hub = new TelestrokeHub();
+            const hub = new TelestrokeHub({ baseUrl: '/hub/session' });
             hub.initialize();
         }
     });

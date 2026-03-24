@@ -33,7 +33,13 @@ class TelestrokeRealtime {
    */
   connect() {
     const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const url = `${protocol}//${location.host}/api/v1/telestroke/sessions/${this.sessionId}/ws`;
+    let url = `${protocol}//${location.host}/api/v1/telestroke/sessions/${this.sessionId}/ws`;
+
+    // Pass auth token via query param (cookies aren't sent with WebSocket upgrades in all browsers)
+    const role = document.cookie.split('; ').find(c => c.startsWith('user_role='));
+    if (role) {
+      url += `?role=${encodeURIComponent(role.split('=')[1])}`;
+    }
 
     console.log('[Realtime] Connecting to', url);
     this.ws = new WebSocket(url);

@@ -46,6 +46,8 @@ class VideoConsultation {
       await this.loadJitsiScript();
     } catch (error) {
       console.error('[Video] Failed to load Jitsi API:', error);
+      const statusEl = this.container.querySelector('.video-status') || this.container;
+      statusEl.innerHTML = '<p style="color: #dc2626; padding: 1rem; text-align: center;">Video unavailable — could not load Jitsi. Check your internet connection and try again.</p>';
       return;
     }
 

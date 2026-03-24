@@ -274,16 +274,18 @@ class TelestrokeNotifier {
 
     // Create banner element
     const banner = document.createElement('div');
-    const bgColor = urgency === 'high' ? 'bg-red-600' : 'bg-blue-600';
-    banner.className = `${bgColor} text-white p-4 rounded-lg shadow-lg mb-4 cursor-pointer hover:opacity-90 transition-opacity`;
+    const bgColor = urgency === 'high' ? '#dc2626' : '#2563eb';
+    banner.style.cssText = `background: ${bgColor}; color: #fff; padding: 1rem; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); margin-bottom: 1rem; cursor: pointer; transition: opacity 0.2s;`;
+    banner.onmouseenter = () => { banner.style.opacity = '0.9'; };
+    banner.onmouseleave = () => { banner.style.opacity = '1'; };
     banner.innerHTML = `
-      <div class="flex items-start justify-between">
-        <div class="flex-1">
-          <h4 class="font-semibold text-lg mb-1">${content.title}</h4>
-          <p class="text-sm">${content.body}</p>
+      <div style="display: flex; align-items: flex-start; justify-content: space-between;">
+        <div style="flex: 1;">
+          <h4 style="font-weight: 600; font-size: 1.125rem; margin: 0 0 0.25rem 0;">${content.title}</h4>
+          <p style="font-size: 0.875rem; margin: 0;">${content.body}</p>
         </div>
-        <button onclick="this.parentElement.parentElement.remove()" class="ml-4 text-white hover:text-gray-200">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <button onclick="this.parentElement.parentElement.remove()" style="margin-left: 1rem; background: none; border: none; color: #fff; cursor: pointer; padding: 0;">
+          <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
           </svg>
         </button>
