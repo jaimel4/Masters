@@ -1,0 +1,13 @@
+{
+  "id": "jaimekruger/stroke-outcome-prediction-ist",
+  "title": "Stroke Outcome Prediction: Clinical Scores vs ML (IST)",
+  "code_file": "Stroke_Outcome_Prediction.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": false,
+  "enable_gpu": false,
+  "enable_internet": true,
+  "keywords": ["stroke", "clinical prediction", "machine learning", "IST", "outcome prediction"],
+  "dataset_sources": [],
+  "competition_sources": []
+}

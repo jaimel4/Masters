@@ -28,6 +28,23 @@ from experiments.ml_training.features import (
 )
 from experiments.ml_training.models import MultiWindowResNet50, get_device
 
+# Outcome prediction imports (at end to avoid import errors if sklearn not installed)
+try:
+    from experiments.ml_training.datasets_outcome import (
+        create_synthetic_outcome_data,
+    )
+    from experiments.ml_training.datasets_outcome import (
+        split_data as split_outcome_data,
+    )
+    from experiments.ml_training.features_outcome import (
+        compute_plan_score,
+        standardize_features,
+    )
+
+    OUTCOME_IMPORTS_AVAILABLE = True
+except ImportError:
+    OUTCOME_IMPORTS_AVAILABLE = False
+
 
 class TestCTWindowing:
     """Tests for CT windowing functions."""
@@ -1314,3 +1331,141 @@ class TestVisualizationExtras:
 
         assert output_path.exists()
         assert output_path.stat().st_size > 0
+
+
+# ---------------------------------------------------------------------------
+# Outcome Prediction Tests
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.skipif(not OUTCOME_IMPORTS_AVAILABLE, reason="sklearn not installed")
+class TestOutcomeSyntheticData:
+    """Tests for synthetic outcome data generation."""
+
+    def test_creates_expected_shapes(self):
+        """Synthetic outcome data has correct shapes."""
+        X, y = create_synthetic_outcome_data(n_samples=100, seed=42)
+        assert X.shape[0] == 100
+        assert y.shape[0] == 100
+        assert X.shape[1] > 10  # Should have multiple features
+
+    def test_labels_binary(self):
+        """Outcome labels are 0 or 1."""
+        _, y = create_synthetic_outcome_data(n_samples=200, seed=42)
+        assert set(y.unique()).issubset({0, 1})
+
+    def test_reproducible(self):
+        """Same seed produces identical data."""
+        X1, y1 = create_synthetic_outcome_data(n_samples=50, seed=7)
+        X2, y2 = create_synthetic_outcome_data(n_samples=50, seed=7)
+        assert X1.equals(X2)
+        assert y1.equals(y2)
+
+    def test_different_seeds_differ(self):
+        """Different seeds produce different data."""
+        X1, y1 = create_synthetic_outcome_data(n_samples=50, seed=1)
+        X2, y2 = create_synthetic_outcome_data(n_samples=50, seed=2)
+        assert not X1.equals(X2)
+
+
+@pytest.mark.skipif(not OUTCOME_IMPORTS_AVAILABLE, reason="sklearn not installed")
+class TestOutcomeFeatures:
+    """Tests for outcome feature extraction."""
+
+    def test_standardize_features_zero_mean(self):
+        """Standardized training features have near-zero mean."""
+        X, y = create_synthetic_outcome_data(n_samples=300, seed=42)
+        splits = split_outcome_data(X, y, seed=42)
+        X_train, _ = splits["train"]
+        X_test, _ = splits["test"]
+
+        X_train_scaled, X_test_scaled = standardize_features(X_train, X_test)
+        assert abs(X_train_scaled.mean().mean()) < 0.1
+
+    def test_standardize_features_unit_variance(self):
+        """Standardized training features have near-unit std."""
+        X, y = create_synthetic_outcome_data(n_samples=300, seed=42)
+        splits = split_outcome_data(X, y, seed=42)
+        X_train, _ = splits["train"]
+        X_test, _ = splits["test"]
+
+        X_train_scaled, X_test_scaled = standardize_features(X_train, X_test)
+        assert abs(X_train_scaled.std().mean() - 1.0) < 0.2
+
+    def test_plan_score_in_range(self):
+        """PLAN score is in [0, 14] range."""
+        import pandas as pd
+
+        # Create minimal synthetic data
+        rng = np.random.default_rng(42)
+        df = pd.DataFrame(
+            {
+                "AGE": rng.integers(18, 100, size=100),
+                "RCONSC": rng.choice(["F", "D", "U"], size=100),
+                "RDEF1": rng.choice(["Y", "N"], size=100),
+                "RDEF2": rng.choice(["Y", "N"], size=100),
+                "RDEF3": rng.choice(["Y", "N"], size=100),
+            }
+        )
+
+        plan = compute_plan_score(df)
+        assert plan.min() >= 0
+        assert plan.max() <= 14
+
+
+@pytest.mark.skipif(not OUTCOME_IMPORTS_AVAILABLE, reason="sklearn not installed")
+class TestOutcomeSplits:
+    """Tests for outcome data splitting."""
+
+    def test_split_creates_three_sets(self):
+        """split_data creates train/val/test."""
+        X, y = create_synthetic_outcome_data(n_samples=300, seed=42)
+        splits = split_outcome_data(X, y, seed=42)
+        assert "train" in splits
+        assert "val" in splits
+        assert "test" in splits
+
+    def test_split_no_leakage(self):
+        """No index overlap between train/val/test."""
+        X, y = create_synthetic_outcome_data(n_samples=300, seed=42)
+        splits = split_outcome_data(X, y, seed=42)
+
+        X_train, _ = splits["train"]
+        X_val, _ = splits["val"]
+        X_test, _ = splits["test"]
+
+        train_idx = set(X_train.index)
+        val_idx = set(X_val.index)
+        test_idx = set(X_test.index)
+
+        assert len(train_idx & val_idx) == 0
+        assert len(train_idx & test_idx) == 0
+        assert len(val_idx & test_idx) == 0
+
+    def test_split_covers_all_samples(self):
+        """Train + val + test = total samples."""
+        X, y = create_synthetic_outcome_data(n_samples=300, seed=42)
+        splits = split_outcome_data(X, y, seed=42)
+
+        n_train = len(splits["train"][0])
+        n_val = len(splits["val"][0])
+        n_test = len(splits["test"][0])
+
+        assert n_train + n_val + n_test == 300
+
+    def test_split_stratified(self):
+        """Positive rates are similar across splits."""
+        X, y = create_synthetic_outcome_data(n_samples=500, seed=42)
+        splits = split_outcome_data(X, y, seed=42)
+
+        _, y_train = splits["train"]
+        _, y_val = splits["val"]
+        _, y_test = splits["test"]
+
+        rate_train = y_train.mean()
+        rate_val = y_val.mean()
+        rate_test = y_test.mean()
+
+        # All rates should be reasonably similar (within 10%)
+        assert abs(rate_train - rate_val) < 0.10
+        assert abs(rate_train - rate_test) < 0.10

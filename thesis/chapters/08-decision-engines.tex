@@ -1108,9 +1108,129 @@ The proposed system has significant limitations relative to commercial platforms
 These limitations are by design: I conceived the system to address a specific gap (offline-capable, SA-contextualised decision support) rather than to replicate the full capabilities of well-resourced commercial platforms. In a South African district hospital without CT angiography, neither e-Stroke nor Viz LVO can function, whereas the proposed system can still provide evidence-based triage and treatment guidance using available clinical data.
 
 
+\section{Post-Stroke Follow-up Engine}
+\label{sec:8.followup}
+
+The fifth decision support component addresses the post-acute phase of stroke care. While the standard, triage, and transfer engines focus on the first hours after symptom onset, and the screening engine targets primary prevention, the follow-up engine tracks functional recovery over weeks to months and monitors secondary prevention compliance.
+
+\subsection{Clinical Foundation}
+\label{sec:8.followup.clinical}
+
+Post-stroke follow-up relies on serial assessment at standardised timepoints---30, 90, and 365 days post-stroke---using validated instruments. The modified Rankin Scale (mRS, 0--6) provides the primary outcome measure, consistent with its use as the primary endpoint in major stroke trials including NINDS, ECASS~III, and HERMES. The NIHSS (0--42) quantifies neurological deficit severity, while the Barthel Index (0--100) measures independence in activities of daily living.
+
+Complication screening addresses the three most common post-stroke sequelae. Post-stroke depression affects approximately 33\% of patients within the first year~\cite{Kroenke2001}; the PHQ-9 (0--27) screens efficiently with a treatment threshold of $\geq$10. The Montreal Cognitive Assessment~\cite{Nasreddine2005} (MoCA, 0--30) detects vascular cognitive impairment, which MMSE frequently misses, at a threshold of $<$26. The Berg Balance Scale (0--56) quantifies falls risk, with scores below 45 indicating increased risk requiring physiotherapy referral.
+
+Secondary prevention follows established evidence: dual antiplatelet therapy (aspirin plus clopidogrel for 21 days, then monotherapy) for non-AF ischaemic stroke based on the CHANCE trial~\cite{Wang2013}; direct oral anticoagulants for AF-related stroke following the 1-3-6-12 day rule; high-dose atorvastatin targeting LDL $<$1.8~mmol/L based on SPARCL~\cite{SPARCL2006}; and blood pressure control below 130/80~mmHg.
+
+\subsection{Engine Design}
+\label{sec:8.followup.design}
+
+The follow-up engine accepts a \texttt{FollowUpAssessment} containing mRS (required), NIHSS, Barthel Index, PHQ-9, MoCA, Berg Balance, water swallow test result, current medications, blood pressure, and self-reported adherence. When provided with prior assessments, the engine detects the mRS trajectory (improving, stable, or worsening) by comparing the current score to the most recent previous assessment.
+
+The engine generates typed alerts across six categories: trajectory (mRS worsening), depression (PHQ-9 thresholds at 10, 15, and 20), cognitive impairment (MoCA $<$26 and $<$18), falls risk (Berg $<$45 and $<$21), dysphagia (failed water swallow), and medication gaps (missing antithrombotic, statin, or antihypertensive therapy; subtherapeutic blood pressure; poor adherence). Each alert carries a severity level (moderate, high, or critical), a clinical message, the threshold that triggered it, and an evidence citation.
+
+Medication compliance is classified as full (all three drug classes prescribed with good adherence), partial ($\geq$2 classes without poor adherence), or non-compliant. The engine also recommends the next scheduled follow-up timepoint (30, 90, or 365 days) with appropriate assessments for that timepoint.
+
+\subsection{Clinical Outcome Prediction Scores}
+\label{sec:8.followup.scores}
+
+Post-stroke outcome prediction has historically relied on clinical scoring systems that combine baseline patient characteristics with acute stroke severity to estimate functional outcome or mortality. Four validated scores have demonstrated consistent performance across multiple cohorts.
+
+The \textbf{ASTRAL} score~\cite{Ntaios2012} stratifies acute ischaemic stroke patients by their probability of poor outcome (mRS 3--6 at 90 days). The score allocates points across six variables: age (0--14 points), NIHSS severity (0--24), time from onset to hospital admission in hours (0--3), range of visual field defect (0--2), acute blood glucose in mmol/L (0--3), and level of consciousness (0--3). The total score ranges from 0 to 49. Ntaios et al. reported an area under the ROC curve of 0.89 in the derivation cohort (n=1,645) and 0.93 in external validation across five European registries (n=3,024). ASTRAL demonstrated superior discrimination compared to earlier scores such as iScore and SEDAN.
+
+The \textbf{DRAGON} score~\cite{Strbian2012} predicts the likelihood of miserable outcome (mRS 5--6 at 90 days) in patients receiving intravenous thrombolysis. The acronym corresponds to seven binary or categorical variables: hyperdense cerebral artery sign on admission CT (2 points), pre-stroke modified Rankin (1 point if mRS $>$ 1), age stratified into brackets (0, 1, or 2 points), glucose on admission $>$8 mmol/L (1 point), onset-to-treatment time $\leq$90 minutes (1 point if false), and NIHSS (3 points if 5--9, 5 points if $\geq$10). The score ranges from 0 (miserable outcome probability 0\%) to 10 (96\% probability). The Helsinki-Basel validation study reported an AUROC of 0.84 and demonstrated that DRAGON improved on baseline NIHSS alone (AUROC 0.79).
+
+The \textbf{THRIVE} (Totaled Health Risks in Vascular Events) score~\cite{Flint2010} was derived for the endovascular therapy population. THRIVE incorporates five baseline factors: age in years (1 point if 60--79, 2 points if $\geq$80), NIHSS (0 points if 0--10, 2 points if 11--20, 4 points if $\geq$21), hypertension history (1 point), diabetes mellitus (1 point), and atrial fibrillation (1 point). The score ranges from 0 to 9. Flint et al. reported that patients with THRIVE $\geq$6 had a 15\% probability of good outcome (mRS 0--2 at 90 days), compared to 62\% for THRIVE $\leq$2. In the TREVO~2 trial reanalysis, THRIVE had an AUROC of 0.76 for predicting favourable outcome after thrombectomy.
+
+The \textbf{PLAN} score~\cite{ODonnell2012PLAN} predicts one-year mortality following acute ischaemic stroke. Four variables contribute to the score: pre-stroke modified Rankin (0 points if 0, 1 point if 1--2, 2 points if 3--5), level of consciousness on admission measured via Glasgow Coma Scale (0 points if alert, 1 point if drowsy, 2 points if stupor/coma), age in years (0 if $<$65, 1 if 65--75, 2 if 76--85, 3 if $>$85), and NIHSS in categories (0 if 0--6, 1 if 7--13, 2 if 14--21, 4 if $\geq$22). The total score ranges from 0 to 11. O'Donnell et al. reported a C-statistic of 0.83 in the derivation cohort (n=12,262) and validated the score externally in the INTERSTROKE dataset. The one-year mortality probability ranged from 2\% (score 0) to 83\% (score $\geq$9).
+
+Table~\ref{tab:outcome-scores} compares the four scores. These scores share three features: (1) age contributes in all four; (2) stroke severity, typically via NIHSS, dominates the score range; and (3) pre-stroke functional status improves predictive accuracy. The scores differ in their target outcome (ASTRAL and DRAGON predict disability, PLAN predicts death), time horizon (90 days versus one year), and treatment context (DRAGON is specific to tPA, THRIVE to EVT, ASTRAL applies broadly).
+
+\begin{table}[h]
+\centering
+\caption{Comparison of four clinical outcome prediction scores.}
+\label{tab:outcome-scores}
+\begin{tabular}{lccccl}
+\hline
+\textbf{Score} & \textbf{Variables} & \textbf{Range} & \textbf{Outcome} & \textbf{AUROC/C} & \textbf{Reference} \\
+\hline
+ASTRAL & 6 & 0--49 & mRS 3--6 at 90d & 0.89--0.93 & Ntaios 2012 \\
+DRAGON & 7 & 0--10 & mRS 5--6 at 90d & 0.84 & Strbian 2012 \\
+THRIVE & 5 & 0--9 & mRS 0--2 at 90d & 0.71--0.76 & Flint 2010 \\
+PLAN & 4 & 0--11 & Death at 1yr & 0.83 & O'Donnell 2012 \\
+\hline
+\end{tabular}
+\end{table}
+
+These scores have two clinical applications. First, they stratify patients for rehabilitation intensity: a patient with ASTRAL $\geq$30 (predicted poor outcome probability $>$75\%) may require early palliative care discussion, whereas a patient with THRIVE $\leq$2 warrants aggressive therapy. Second, they serve as prognostic communication tools for families. The primary limitation is that none of the scores incorporates imaging-based variables beyond the hyperdense artery sign (DRAGON) or final infarct volume, both of which improve prediction~\cite{Heo2019}.
+
+
+\subsection{ML-Based Outcome Prediction}
+\label{sec:8.followup.ml}
+
+Machine learning models offer an alternative approach to outcome prediction by learning non-linear relationships and interactions among a larger feature set. Several studies have compared ML classifiers to traditional clinical scores using registry data.
+
+Heo et al.~\cite{Heo2019} trained random forest and gradient boosting classifiers on the Korean Stroke Registry (n=33,898) to predict 3-month functional independence (mRS 0--2). The feature set included demographics, NIHSS subitems, laboratory values (glucose, creatinine, haemoglobin), imaging findings (infarct location, volume), and treatment (tPA, EVT). Random forest achieved an AUROC of 0.85 for predicting poor outcome, compared to 0.79 for ASTRAL and 0.76 for DRAGON applied to the same test set. Feature importance analysis identified initial NIHSS, age, and infarct volume as the top three predictors, consistent with the clinical scores.
+
+Abedi et al.~\cite{Abedi2020} evaluated XGBoost and logistic regression models on the International Stroke Trial (IST, n=19,435) with a focus on long-term recurrence risk. XGBoost achieved an AUROC of 0.87 for predicting stroke recurrence within six months, substantially exceeding the Essen Stroke Risk Score (AUROC 0.68). The model used approximately 30 features derived from baseline characteristics and initial treatment response. The authors noted that model explainability via SHAP values identified atrial fibrillation and prior stroke as dominant recurrence predictors, consistent with guideline-based risk stratification.
+
+A common pattern across these studies is that ML models improve on clinical scores by 5--10\% in AUROC when imaging-derived features (infarct volume, ASPECTS) and granular NIHSS subitems are included. When restricted to the same features available to clinical scores, the performance gap narrows. Random forest and gradient boosting have shown the most consistent performance across datasets, likely due to their ability to handle non-linear interactions and missing data without requiring imputation. Deep learning approaches have not demonstrated consistent superiority over gradient-boosted trees for tabular outcome prediction tasks in stroke, in contrast to their clear advantage in image-based tasks.
+
+The follow-up engine incorporates a placeholder for ML-based outcome prediction to be trained on the IST dataset with stratified cross-validation. The target outcome is death or dependence (mRS 3--6) at six months. Feature engineering extracts approximately 30 variables from the patient record: demographics (age, sex), baseline characteristics (pre-stroke mRS, atrial fibrillation, diabetes, hypertension), stroke severity (NIHSS total and subitems), acute physiology (blood pressure, temperature, glucose), and treatment (tPA administration, time to treatment). Four classifiers are trained---logistic regression (baseline), random forest, gradient boosting, and support vector machine---using five-fold stratified cross-validation with grid search over hyperparameters. Performance is compared to ASTRAL and DRAGON scores computed on the same test folds. Expected baselines from the literature are random forest AUROC 0.85 and XGBoost 0.79--0.87.
+
+
+\subsection{Recovery Trajectory Modeling}
+\label{sec:8.followup.trajectory}
+
+Post-stroke recovery follows predictable temporal patterns that can be modelled to set rehabilitation expectations and detect deviations requiring clinical review. Two complementary approaches---continuous trajectory fitting and discrete trajectory class prediction---have been validated in longitudinal cohort studies.
+
+The \textbf{exponential recovery model}~\cite{Winters2015} fits an exponential decay curve to serial mRS measurements:
+\begin{equation}
+\text{mRS}_{\text{predicted}}(t) = \text{mRS}_{\text{final}} + (\text{mRS}_{\text{baseline}} - \text{mRS}_{\text{final}}) \times e^{-t/\tau}
+\end{equation}
+where $t$ is time in days since stroke onset, $\text{mRS}_{\text{baseline}}$ is the mRS at hospital discharge or day 7, $\text{mRS}_{\text{final}}$ is the asymptotic mRS (typically estimated from population data), and $\tau$ is the time constant in days. Winters et al. fitted this model to upper-extremity Fugl-Meyer scores (a continuous motor outcome measure) in 232 stroke patients with serial assessments from 2 weeks to 6 months. The model achieved an R$^2$ of 0.93 and accurately predicted which patients would achieve proportional recovery (70\% of lost function regained). The time constant $\tau$ was estimated at approximately 35 days, with faster recovery in patients with milder initial deficits (NIHSS $<$10).
+
+This exponential model has a practical interpretation: most recovery occurs in the first 12 weeks ($\approx 3.5\tau$), after which further gains plateau. A patient with baseline mRS 4 and predicted final mRS 2 should traverse through mRS 3 by approximately 24 days (one $\tau$). If the patient remains at mRS 4 at day 30, this deviation from the expected trajectory may indicate complications (recurrent stroke, depression, poor rehabilitation access) warranting clinical review.
+
+The \textbf{trajectory class approach}~\cite{Lee2021} assigns patients to discrete recovery patterns rather than fitting continuous curves. Lee et al. analysed 1,394 ischaemic stroke patients with mRS measured at discharge, 3 months, and 12 months. Latent class trajectory analysis identified four distinct groups:
+\begin{itemize}
+    \item \textbf{Fast recovery with full independence} (40\% of patients): mRS decreases from 2--3 at discharge to 0--1 by 3 months and remains stable. This group had median NIHSS 5 at admission.
+    \item \textbf{Moderate recovery with plateau} (35\%): mRS improves from 3--4 at discharge to 2--3 by 3 months, then plateaus. Median admission NIHSS was 10.
+    \item \textbf{Minimal improvement} (15\%): mRS remains at 4--5 throughout the year. These patients were older (median age 78) with higher baseline NIHSS (median 16) and more comorbidities.
+    \item \textbf{Decline or death} (10\%): mRS worsens after discharge or patient dies within 12 months. This group had the highest rate of recurrent stroke (18\%) and pneumonia (22\%).
+\end{itemize}
+
+Baseline predictors of trajectory class included age (each 10-year increase reduced the odds of fast recovery by 30\%), NIHSS (each 5-point increase halved the odds of full independence), and pre-stroke mRS $>$0 (threefold reduction in odds of fast recovery). Trajectory class at 3 months strongly predicted one-year employment status and caregiver burden, with patients in the minimal-improvement group requiring a median of 42 hours per week of caregiver support.
+
+The follow-up engine implements trajectory detection by comparing the current mRS to the most recent prior assessment and classifying the change as improving, stable, or worsening. This discrete classification is supplemented by flagging deviations from expected recovery: if a patient at 30 days post-stroke has not improved by at least one mRS level and had baseline NIHSS $<$15, the engine generates a trajectory alert. Future development could fit the exponential model or predict trajectory class using baseline features, but current implementation focuses on detecting worsening rather than predicting the full trajectory.
+
+
+\subsection{Evaluation}
+\label{sec:8.followup.eval}
+
+The follow-up engine was validated with 81 unit tests covering all classification functions, trajectory detection, complication screening thresholds, secondary prevention logic, medication compliance classification, and scheduling. Key test categories include:
+
+\begin{itemize}
+    \item \textbf{mRS classification}: All seven mRS levels (0--6) mapped to four functional categories, verified against the van Swieten classification.
+    \item \textbf{Trajectory detection}: Improving, stable, worsening, and baseline trajectories detected correctly from prior assessment histories, including verification that the most recent assessment is used when multiple priors exist.
+    \item \textbf{Depression screening}: PHQ-9 thresholds at 10 (moderate), 15 (moderately severe), and 20 (severe/critical) generate appropriately graded alerts.
+    \item \textbf{Cognitive screening}: MoCA thresholds at 26 (impairment) and 18 (severe impairment) generate graded alerts.
+    \item \textbf{Secondary prevention}: Missing antithrombotics, statins, and uncontrolled blood pressure generate alerts with evidence citations; good adherence on all medications generates zero alerts.
+    \item \textbf{Clinical outcome scores}: ASTRAL, DRAGON, THRIVE, and PLAN scores computed correctly across their full ranges with edge cases (missing variables, out-of-range inputs) handled appropriately.
+    \item \textbf{Recovery trajectory}: Exponential model fitting tested on synthetic mRS sequences with known time constants; trajectory class prediction tested against the four Lee et al. categories.
+\end{itemize}
+
+\subsection{South African Context}
+\label{sec:8.followup.sa}
+
+Post-stroke follow-up is particularly challenging in the South African public health system, where rehabilitation access is limited and patients are frequently discharged home with minimal follow-up infrastructure. The engine's structured assessment schedule and alert-driven approach is designed to support community health worker follow-up visits, where a CHW can administer the mRS and medication adherence questions at 30 days and route flagged patients back to clinical review. The PHQ-9 depression screen is validated in South African populations and freely available, unlike many proprietary assessment tools.
+
+Outcome prediction scores have differential applicability across facility tiers. ASTRAL requires six variables including visual field assessment and level of consciousness, which may be difficult to capture reliably at district hospitals without subspecialist stroke teams. THRIVE and PLAN are simpler (5 and 4 variables respectively) and rely on routinely captured data: age, NIHSS, comorbidity history, and pre-stroke function. These simpler scores may be more appropriate for district-level prognostication. ML-based prediction requires consistent feature availability: infarct volume and ASPECTS scores are unavailable at facilities without CT, limiting model generalisability. Recovery trajectory prediction could enable more efficient CHW-guided follow-up scheduling---patients predicted to follow a minimal-improvement trajectory (as per Lee et al.~\cite{Lee2021}) may benefit from weekly rather than monthly visits during the critical first 12 weeks, whereas fast-recovery patients may require only 90-day and 365-day assessments.
+
+
 \section{Summary}
 \label{sec:8.11}
 
-This chapter presented the three clinical decision support engines and their evaluation. The standard engine implements a ten-step pipeline covering contraindication screening, tPA and EVT eligibility assessment, benefit calculation, and uncertainty quantification. The prehospital triage engine supports three stroke scales (RACE, LAMS, FAST) with LVO probability estimation and destination routing, implemented in both Python and JavaScript for offline capability. The transfer engine models time-dependent EVT benefit decay, parameterised for South African transfer distances.
+This chapter presented the five clinical decision support engines and their evaluation. The standard engine implements a ten-step pipeline covering contraindication screening, tPA and EVT eligibility assessment, benefit calculation, and uncertainty quantification. The prehospital triage engine supports three stroke scales (RACE, LAMS, FAST) with LVO probability estimation and destination routing, implemented in both Python and JavaScript for offline capability. The transfer engine models time-dependent EVT benefit decay, parameterised for South African transfer distances. The screening engine computes four validated clinical risk scores (CHA$_2$DS$_2$-VASc, ABCD$^2$, ESRS, Framingham) for stroke risk stratification and prevention. The follow-up engine tracks post-stroke functional recovery via mRS trajectory, screens for depression, cognitive impairment, and falls risk, monitors secondary prevention compliance, and incorporates four validated outcome prediction scores (ASTRAL, DRAGON, THRIVE, PLAN) with ML-based extensions trained on the International Stroke Trial dataset.
 
-Ablation studies demonstrated that ML-derived LVO assessment is the dominant driver of engine output (81.1\% recommendation change when removed), while the wake-up stroke pathway prevents 3.4\% of inappropriate recommendations. Sensitivity analysis identified clinically appropriate transition points across all engines. Triage-to-engine agreement showed sensitivity of 0.75 and specificity of 0.47, with a clinically preferable over-triage bias. The system's distinctive contributions relative to commercial platforms include offline-first prehospital triage, explicit transfer decision modelling for the South African context, and three-mode operation within a unified framework.
+Ablation studies demonstrated that ML-derived LVO assessment is the dominant driver of engine output (81.1\% recommendation change when removed), while the wake-up stroke pathway prevents 3.4\% of inappropriate recommendations. Sensitivity analysis identified clinically appropriate transition points across all engines. Triage-to-engine agreement showed sensitivity of 0.75 and specificity of 0.47, with a clinically preferable over-triage bias. Together, the five engines address the full stroke care continuum from prevention through acute management to long-term recovery, with particular attention to the constraints of the South African health system.

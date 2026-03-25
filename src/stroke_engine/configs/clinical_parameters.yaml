@@ -321,3 +321,140 @@ screening:
     moderate_risk_threshold:
       value: 0.15
       source: "Trained on Kaggle stroke prediction dataset"
+
+# --- Follow-Up Parameters (Mode 5: Post-Stroke Follow-up) ---
+
+followup:
+  timepoints:
+    # Standard follow-up schedule (days post-stroke)
+    days: [30, 90, 365]
+    source: "AHA/ASA 2019; trial endpoints (NINDS 90-day, IST-3 6-month)"
+
+  depression:
+    phq9_moderate_threshold:
+      value: 10
+      source: "Kroenke et al. J Gen Intern Med 2001; 16:606-613"
+    phq9_moderately_severe_threshold:
+      value: 15
+      source: "Kroenke et al. 2001"
+    phq9_severe_threshold:
+      value: 20
+      source: "Kroenke et al. 2001"
+    notes: "33% of stroke patients develop depression within 1 year. SSRIs safe post-stroke."
+
+  cognitive:
+    moca_impairment_threshold:
+      value: 26
+      source: "Nasreddine et al. J Am Geriatr Soc 2005; 53:695-699"
+    moca_severe_threshold:
+      value: 18
+      source: "Nasreddine et al. 2005"
+    notes: "MoCA more sensitive than MMSE for vascular cognitive impairment"
+
+  falls:
+    berg_moderate_risk:
+      value: 45
+      source: "Berg et al. Scand J Rehabil Med 1992"
+    berg_high_risk:
+      value: 21
+      source: "Berg et al. 1992"
+
+  blood_pressure:
+    target_sbp:
+      value: 130
+      source: "SPRINT; SPS3"
+    target_dbp:
+      value: 80
+      source: "SPRINT; SPS3"
+    notes: "Start antihypertensive 24-72h post-acute phase"
+
+  secondary_prevention:
+    statin:
+      value: "atorvastatin 80mg, LDL <1.8 mmol/L"
+      source: "SPARCL (Amarenco et al. NEJM 2006; 355:549-559)"
+    antiplatelet:
+      value: "aspirin + clopidogrel 21 days (minor stroke/TIA), then monotherapy"
+      source: "CHANCE (Wang et al. NEJM 2013; 369:11-19); POINT trial"
+    anticoagulation_af:
+      value: "DOACs preferred; 1-3-6-12 day rule post-stroke"
+      source: "ESC 2020; AHA/ASA 2019"
+
+# --- Outcome Prediction Parameters (Post-Stroke Follow-up) ---
+
+outcome_prediction:
+  astral:
+    description: "ASTRAL score: predicts mRS 3-6 at 90 days"
+    score_range: [0, 49]
+    variables: 6
+    outcome: "mRS 3-6 at 90 days"
+    auc: 0.91
+    source: "Ntaios et al. 2012, Stroke 43:1617-1622"
+    doi: "10.1161/STROKEAHA.111.646208"
+    notes: "Derivation AUC 0.93, validation AUC 0.89. Uses age, NIHSS, onset-to-admission time, visual field, glucose, consciousness."
+
+  dragon:
+    description: "DRAGON score: predicts mRS 5-6 after IV tPA"
+    score_range: [0, 10]
+    variables: 7
+    outcome: "mRS 5-6 after thrombolysis"
+    auc: 0.84
+    source: "Strbian et al. 2012, Stroke 43:2293-2297"
+    doi: "10.1161/STROKEAHA.111.644484"
+    notes: "Specific to tPA-treated patients. Uses hyperdense artery, pre-mRS, age, glucose, onset-to-treatment, NIHSS."
+
+  thrive:
+    description: "THRIVE score: predicts outcome after EVT"
+    score_range: [0, 9]
+    variables: 5
+    outcome: "mRS 0-2 after endovascular treatment"
+    auc: 0.74
+    source: "Flint et al. 2010, AJNR 31:1192-1196"
+    doi: "10.3174/ajnr.A2050"
+    notes: "AUC 0.71-0.76 across validation studies. Uses age, NIHSS, hypertension, diabetes, AF."
+
+  plan:
+    description: "PLAN score: predicts 1-year mortality"
+    score_range: [0, 11]
+    variables: 4
+    outcome: "1-year mortality"
+    c_statistic: 0.83
+    source: "O'Donnell et al. 2012, Arch Intern Med 172:1548-1556"
+    doi: "10.1001/2013.jamainternmed.30"
+    notes: "Uses pre-stroke disability, consciousness, age, NIHSS. Simplest score — computable from IST data."
+
+  recovery_trajectory:
+    model: "exponential"
+    formula: "mrs(t) = mrs_final + (mrs_baseline - mrs_final) × exp(-t/τ)"
+    source: "Winters et al. 2015, Neurorehabil Neural Repair 29:614-622"
+    doi: "10.1177/1545968314562115"
+    r_squared: 0.93
+    trajectory_classes:
+      source: "Lee et al. 2021, Sci Rep 11:22249"
+      doi: "10.1038/s41598-021-01745-3"
+      classes:
+        fast_recovery:
+          proportion: 0.40
+          description: "mRS drops 2+ points by day 30"
+          tau_days: 30
+        moderate_plateau:
+          proportion: 0.35
+          description: "mRS drops 1 point, plateaus by day 90"
+          tau_days: 60
+        minimal_improvement:
+          proportion: 0.15
+          description: "mRS drops 0-1 points over 365 days"
+          tau_days: 180
+        decline:
+          proportion: 0.10
+          description: "mRS increases or patient dies"
+          tau_days: null
+
+  ml_baselines:
+    # Expected performance from literature
+    random_forest_auc: 0.85
+    xgboost_auc: 0.83
+    ensemble_auc: 0.87
+    sources:
+      - "Heo et al. 2019, Stroke 50:1263-1265"
+      - "Abedi et al. 2020, Ther Adv Neurol Disord 13:1-16"
+    notes: "Tabular ML on clinical features. IST dataset (19,435 patients) provides training data."

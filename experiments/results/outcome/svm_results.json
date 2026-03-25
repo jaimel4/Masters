@@ -1,0 +1,36 @@
+{
+  "model": "svm",
+  "best_params": {
+    "C": "0.1",
+    "class_weight": "balanced",
+    "gamma": "scale",
+    "kernel": "rbf",
+    "probability": "True"
+  },
+  "cv_auroc": 0.5968,
+  "test_auroc": 0.515,
+  "test_auroc_ci_lower": 0.4327,
+  "test_auroc_ci_upper": 0.5959,
+  "test_auprc": 0.8341,
+  "test_auprc_ci_lower": 0.7798,
+  "test_auprc_ci_upper": 0.8935,
+  "test_accuracy": 0.5567,
+  "test_f1": 0.6841,
+  "test_sensitivity": 0.5854,
+  "test_specificity": 0.4259,
+  "confusion_matrix": [
+    [
+      23,
+      31
+    ],
+    [
+      102,
+      144
+    ]
+  ],
+  "train_time_seconds": 3.9,
+  "n_train": 1400,
+  "n_test": 300,
+  "train_positive_rate": 0.82,
+  "test_positive_rate": 0.82
+}

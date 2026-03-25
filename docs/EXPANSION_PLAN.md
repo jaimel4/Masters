@@ -775,101 +775,158 @@ This is the analytics/reporting layer built on top of Module 3.
 ### Phase A: Risk Screening Engine (April 2026)
 
 #### A1. Data Models (`core/models.py`)
-- [ ] `ScreeningCase` — input model (demographics, comorbidities, vitals, AF status, TIA fields)
-- [ ] `ScreeningResult` — output model (scores, risk levels, recommendations, rationale)
-- [ ] Add `ScreeningCase` / `ScreeningResult` to `__init__.py` exports
-- [ ] Pydantic validators (age ranges, BP ranges, mutual exclusivity checks)
+- [x] `ScreeningCase` — input model (demographics, comorbidities, vitals, AF status, TIA fields)
+- [x] `ScreeningResult` — output model (scores, risk levels, recommendations, rationale)
+- [x] Add `ScreeningCase` / `ScreeningResult` to `__init__.py` exports
+- [x] Pydantic validators (age ranges, BP ranges, mutual exclusivity checks)
 
 #### A2. Screening Engine (`decision/screening.py`)
-- [ ] `ScreeningEngine` class skeleton (config loader, version)
-- [ ] `calculate_cha2ds2_vasc(case) -> int` — CHA₂DS₂-VASc scoring (Lip 2010)
-- [ ] `get_anticoagulation_recommendation(score, sex) -> str` — AHA/ACC/HRS 2019 thresholds
-- [ ] `get_annual_stroke_risk(score) -> float` — lookup table from Lip 2010
-- [ ] `calculate_abcd2(case) -> int` — ABCD² scoring (Johnston 2007)
-- [ ] `get_tia_risk_level(score) -> tuple[str, str]` — risk category + urgency
-- [ ] `calculate_esrs(case) -> int` — Essen Stroke Risk Score (Weimar 2009)
-- [ ] `calculate_framingham(case) -> float` — 10-year stroke probability (Wolf 1991)
-- [ ] `evaluate(case) -> ScreeningResult` — comprehensive evaluation (runs all applicable scores)
-- [ ] INTERSTROKE modifiable risk factor checklist (O'Donnell 2016)
+- [x] `ScreeningEngine` class skeleton (config loader, version)
+- [x] `calculate_cha2ds2_vasc(case) -> int` — CHA₂DS₂-VASc scoring (Lip 2010)
+- [x] `get_anticoagulation_recommendation(score, sex) -> str` — AHA/ACC/HRS 2019 thresholds
+- [x] `get_annual_stroke_risk(score) -> float` — lookup table from Lip 2010
+- [x] `calculate_abcd2(case) -> int` — ABCD² scoring (Johnston 2007)
+- [x] `get_tia_risk_level(score) -> tuple[str, str]` — risk category + urgency
+- [x] `calculate_esrs(case) -> int` — Essen Stroke Risk Score (Weimar 2009)
+- [x] `calculate_framingham(case) -> float` — 10-year stroke probability (Wolf 1991)
+- [x] `evaluate(case) -> ScreeningResult` — comprehensive evaluation (runs all applicable scores)
+- [x] INTERSTROKE modifiable risk factor checklist (O'Donnell 2016)
 
 #### A3. Clinical Config (`configs/clinical_parameters.yaml`)
-- [ ] Add `screening` section with CHA₂DS₂-VASc thresholds + evidence refs
-- [ ] Add ABCD² risk strata + evidence refs
-- [ ] Add ESRS high-risk cutoff + evidence ref
-- [ ] Add Framingham coefficients (sex-specific) + evidence ref
+- [x] Add `screening` section with CHA₂DS₂-VASc thresholds + evidence refs
+- [x] Add ABCD² risk strata + evidence refs
+- [x] Add ESRS high-risk cutoff + evidence ref
+- [x] Add Framingham coefficients (sex-specific) + evidence ref
 
 #### A4. API Endpoints (`api/routes/screening.py`)
-- [ ] `POST /api/screening/cha2ds2-vasc` — single score endpoint
-- [ ] `POST /api/screening/abcd2` — single score endpoint
-- [ ] `POST /api/screening/esrs` — single score endpoint
-- [ ] `POST /api/screening/comprehensive` — all applicable scores
-- [ ] Register router in `api/main.py`
+- [x] `POST /api/screening/cha2ds2-vasc` — single score endpoint
+- [x] `POST /api/screening/abcd2` — single score endpoint
+- [x] `POST /api/screening/esrs` — single score endpoint
+- [x] `POST /api/screening/comprehensive` — all applicable scores
+- [x] Register router in `api/main.py`
 
 #### A5. Tests (`tests/unit/test_screening_engine.py`)
-- [ ] CHA₂DS₂-VASc: score 0 (young male, no risk factors)
-- [ ] CHA₂DS₂-VASc: score 9 (max — all risk factors)
-- [ ] CHA₂DS₂-VASc: anticoag recommended (male ≥2, female ≥3)
-- [ ] CHA₂DS₂-VASc: consider anticoag (male 1, female 2)
-- [ ] CHA₂DS₂-VASc: no anticoag (score 0)
-- [ ] CHA₂DS₂-VASc: female sex category scoring (1 point only with other factors)
-- [ ] ABCD²: score 0 (low risk)
-- [ ] ABCD²: score 7 (max — all components)
-- [ ] ABCD²: low/moderate/high risk thresholds
-- [ ] ABCD²: duration scoring (0/<10, 1/10-59, 2/≥60 min)
-- [ ] ESRS: score 0 (low risk)
-- [ ] ESRS: score ≥3 (high recurrence risk)
-- [ ] ESRS: age band scoring (0/<65, 1/65-75, 2/>75)
-- [ ] Framingham: male vs female coefficient paths
-- [ ] Framingham: 10-year probability within [0, 1]
-- [ ] Comprehensive: runs all applicable scores
-- [ ] Comprehensive: TIA → includes ABCD², non-TIA → skips ABCD²
-- [ ] Comprehensive: AF → includes CHA₂DS₂-VASc, no AF → skips it
-- [ ] INTERSTROKE risk factor count
-- [ ] Edge cases: missing optional fields, boundary values
+- [x] CHA₂DS₂-VASc: score 0 (young male, no risk factors)
+- [x] CHA₂DS₂-VASc: score 9 (max — all risk factors)
+- [x] CHA₂DS₂-VASc: anticoag recommended (male ≥2, female ≥3)
+- [x] CHA₂DS₂-VASc: consider anticoag (male 1, female 2)
+- [x] CHA₂DS₂-VASc: no anticoag (score 0)
+- [x] CHA₂DS₂-VASc: female sex category scoring (1 point only with other factors)
+- [x] ABCD²: score 0 (low risk)
+- [x] ABCD²: score 7 (max — all components)
+- [x] ABCD²: low/moderate/high risk thresholds
+- [x] ABCD²: duration scoring (0/<10, 1/10-59, 2/≥60 min)
+- [x] ESRS: score 0 (low risk)
+- [x] ESRS: score ≥3 (high recurrence risk)
+- [x] ESRS: age band scoring (0/<65, 1/65-75, 2/>75)
+- [x] Framingham: male vs female coefficient paths
+- [x] Framingham: 10-year probability within [0, 1]
+- [x] Comprehensive: runs all applicable scores
+- [x] Comprehensive: TIA → includes ABCD², non-TIA → skips ABCD²
+- [x] Comprehensive: AF → includes CHA₂DS₂-VASc, no AF → skips it
+- [x] INTERSTROKE risk factor count
+- [x] Edge cases: missing optional fields, boundary values
 
 #### A6. UI (if time permits this phase)
-- [ ] Screening wizard template (`ui/templates/screening/`)
-- [ ] Risk report with traffic-light visualisation
-- [ ] Route in `ui/routes.py`
+- [x] Screening wizard template (`ui/templates/spoke/screening.html`)
+- [x] Risk report with traffic-light visualisation (`ui/templates/spoke/screening_result.html`)
+- [x] Route in `ui/routes.py`
 
 #### A7. Thesis
-- [ ] Add §8.4 Risk Screening Engine to Ch8
-- [ ] Add BibTeX entries (Lip2010, Johnston2007, Weimar2009, Wolf1991, ODonnell2016) to `references.bib`
+- [x] Add §8.4 Risk Screening Engine to Ch8
+- [x] Add BibTeX entries (Lip2010, Johnston2007, Weimar2009, Wolf1991, ODonnell2016) to `references.bib`
 
 ---
 
 ### Phase B: Follow-up Tracking (May 2026)
 
 #### B1. Data Models (`core/models.py`)
-- [ ] `FollowUpAssessment` — mRS, NIHSS, Barthel, PHQ-9, MoCA, Berg, medication adherence
-- [ ] `FollowUpResult` — trajectory analysis, alerts, secondary prevention compliance
-- [ ] Validators for score ranges (mRS 0-6, NIHSS 0-42, Barthel 0-100, PHQ-9 0-27, MoCA 0-30)
+- [x] `FollowUpAssessment` — mRS, NIHSS, Barthel, PHQ-9, MoCA, Berg, medication adherence
+- [x] `FollowUpResult` — trajectory analysis, alerts, secondary prevention compliance
+- [x] Validators for score ranges (mRS 0-6, NIHSS 0-42, Barthel 0-100, PHQ-9 0-27, MoCA 0-30)
 
 #### B2. Follow-up Engine (`decision/followup.py`)
-- [ ] `FollowUpEngine` class skeleton
-- [ ] mRS trajectory tracking (30/90/365 day assessments)
-- [ ] Secondary prevention compliance checker (DAPT, statins, BP, DOACs)
-- [ ] Depression screening (PHQ-9 ≥10 → flag)
-- [ ] Cognitive screening (MoCA <26 → flag)
-- [ ] Falls risk (Berg Balance <45 → flag)
-- [ ] `evaluate(assessment) -> FollowUpResult`
+- [x] `FollowUpEngine` class skeleton
+- [x] mRS trajectory tracking (30/90/365 day assessments)
+- [x] Secondary prevention compliance checker (DAPT, statins, BP, DOACs)
+- [x] Depression screening (PHQ-9 ≥10 → flag)
+- [x] Cognitive screening (MoCA <26 → flag)
+- [x] Falls risk (Berg Balance <45 → flag)
+- [x] `evaluate(assessment) -> FollowUpResult`
 
 #### B3. API Endpoints (`api/routes/followup.py`)
-- [ ] `POST /api/followup/assess` — submit follow-up assessment
-- [ ] `GET /api/followup/patient/{id}/trajectory` — mRS over time
-- [ ] Register router in `api/main.py`
+- [x] `POST /api/followup/assess` — submit follow-up assessment
+- [x] `POST /api/followup/assess-with-history` — evaluate with trajectory
+- [x] Register router in `api/main.py`
 
 #### B4. Tests (`tests/unit/test_followup_engine.py`)
-- [ ] mRS trajectory detection (improving, stable, worsening)
-- [ ] Secondary prevention flags (missing meds, subtherapeutic BP)
-- [ ] PHQ-9 depression threshold
-- [ ] MoCA cognitive threshold
-- [ ] Scheduling logic (30/90/365 day windows)
-- [ ] Edge cases
+- [x] mRS trajectory detection (improving, stable, worsening)
+- [x] Secondary prevention flags (missing meds, subtherapeutic BP)
+- [x] PHQ-9 depression threshold
+- [x] MoCA cognitive threshold
+- [x] Scheduling logic (30/90/365 day windows)
+- [x] Edge cases
 
 #### B5. Thesis
-- [ ] Add §8.5 Follow-up Engine to Ch8
-- [ ] Add BibTeX entries (SPARCL2006, Wang2013, Kroenke2001, Nasreddine2005)
+- [x] Add §8.5 Follow-up Engine to Ch8
+- [x] Add BibTeX entries (SPARCL2006, Wang2013, Kroenke2001, Nasreddine2005)
+
+#### B6. Outcome Prediction (Added March 2026)
+
+##### B6.1 Models (`core/models.py`)
+- [x] `TrajectoryClass` enum — 4 recovery trajectory classes (Lee et al. 2021)
+- [x] `OutcomePrediction` model — clinical scores, ML prediction, trajectory prediction
+- [x] Export in `core/__init__.py`
+
+##### B6.2 Clinical Prediction Scores (`decision/followup.py`)
+- [x] `compute_astral()` — ASTRAL score 0-49 (Ntaios et al. 2012, AUC 0.89-0.93)
+- [x] `compute_dragon()` — DRAGON score 0-10 (Strbian et al. 2012, AUC 0.84)
+- [x] `compute_thrive()` — THRIVE score 0-9 (Flint et al. 2010, AUC 0.71-0.76)
+- [x] `compute_plan()` — PLAN score 0-11 (O'Donnell et al. 2012, C-stat 0.83)
+- [x] `compute_outcome_prediction()` — computes all available scores + trajectory
+
+##### B6.3 Recovery Trajectory Prediction (`decision/followup.py`)
+- [x] `predict_recovery_trajectory()` — 4-class prediction from baseline features
+- [x] `predict_mrs_at_time()` — exponential recovery model (Winters et al. 2015, R²=0.93)
+
+##### B6.4 Clinical Config (`configs/clinical_parameters.yaml`)
+- [x] Outcome prediction section with ASTRAL, DRAGON, THRIVE, PLAN parameters
+- [x] Recovery trajectory parameters with evidence references
+- [x] ML baseline performance from literature
+
+##### B6.5 API Endpoint (`api/routes/followup.py`)
+- [x] `POST /api/v1/followup/predict-outcome` — outcome prediction endpoint
+
+##### B6.6 Tests (`tests/unit/test_outcome_prediction.py`)
+- [x] ASTRAL score: 10 tests (boundary values, all components, glucose bands, consciousness)
+- [x] DRAGON score: 8 tests (all components, age/NIHSS bands, tPA-specific features)
+- [x] THRIVE score: 5 tests (NIHSS/age bands, comorbidities)
+- [x] PLAN score: 6 tests (pre-mRS, consciousness, age bands, NIHSS bands)
+- [x] Trajectory class: 9 tests (all 4 classes, edge cases, missing data handling)
+- [x] Exponential recovery: 7 tests (monotonicity, clamping, tau values)
+- [x] Integration: 10 tests (full data, missing data, probability ranges, Pydantic model)
+- [x] Edge cases: 8 tests (extreme values, case-insensitive consciousness, synonyms)
+- [x] 65 total tests, all passing
+
+##### B6.7 ML Training Pipeline (`experiments/`)
+- [x] `datasets_outcome.py` — IST data loader + synthetic data generator
+- [x] `features_outcome.py` — feature engineering for tabular data (~30 features)
+- [x] `train_outcome.py` — LR, RF, Gradient Boosting, SVM with GridSearchCV
+- [x] `evaluate_outcome.py` — ROC, calibration, confusion matrices, feature importance
+- [x] `run_outcome_comparison.py` — clinical scores vs ML comparison + DeLong tests
+
+##### B6.8 Kaggle Notebook
+- [x] `experiments/notebooks/stroke-outcome/kernel-metadata.json`
+- [x] `experiments/notebooks/stroke-outcome/Stroke_Outcome_Prediction.ipynb`
+- [ ] Push to Kaggle and verify execution
+
+##### B6.9 Thesis
+- [x] §8.followup.scores: Clinical Outcome Prediction Scores (~650 words)
+- [x] §8.followup.ml: ML-Based Outcome Prediction (~550 words)
+- [x] §8.followup.trajectory: Recovery Trajectory Modeling (~650 words)
+- [x] Updated §8.followup.sa with score availability at different facility tiers
+- [x] Updated §8.11 Summary with outcome prediction
+- [x] 9 new BibTeX entries (Ntaios2012, Strbian2012, Flint2010, ODonnell2012PLAN, Winters2015, Lee2021, Sandercock2011IST, Heo2019, Abedi2020)
 
 ---
 
