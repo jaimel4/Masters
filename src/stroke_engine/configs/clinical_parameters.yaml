@@ -270,3 +270,54 @@ aha_asa_2026:
     value: true
     source: "AHA/ASA 2026; AcT, TASTE, ATTEST-2 trials"
     notes: "Tenecteplase now endorsed alongside alteplase for IV thrombolysis"
+
+# --- Screening Parameters (Mode 4: Stroke Risk Screening) ---
+
+screening:
+  cha2ds2_vasc:
+    anticoag_threshold_male:
+      value: 2
+      source: "Lip et al. Chest 2010; 2019 AHA/ACC/HRS Focused Update"
+    anticoag_threshold_female:
+      value: 3
+      source: "Lip et al. Chest 2010; 2019 AHA/ACC/HRS Focused Update"
+    consider_threshold_male:
+      value: 1
+      source: "2019 AHA/ACC/HRS Focused Update"
+    consider_threshold_female:
+      value: 2
+      source: "2019 AHA/ACC/HRS Focused Update"
+    annual_risk_by_score:
+      # Annual stroke risk (%) by CHA₂DS₂-VASc score (Lip et al. 2010)
+      0: 0.0
+      1: 1.3
+      2: 2.2
+      3: 3.2
+      4: 4.0
+      5: 6.7
+      6: 9.8
+      7: 9.6
+      8: 6.7
+      9: 15.2
+  abcd2:
+    low_max:
+      value: 3
+      source: "Johnston et al. Lancet 2007"
+    moderate_max:
+      value: 5
+      source: "Johnston et al. Lancet 2007"
+    two_day_risk_by_level:
+      low: 1.0
+      moderate: 4.1
+      high: 8.1
+  esrs:
+    high_risk_cutoff:
+      value: 3
+      source: "Weimar et al. Stroke 2009"
+  ml_prediction:
+    high_risk_threshold:
+      value: 0.3
+      source: "Trained on Kaggle stroke prediction dataset"
+    moderate_risk_threshold:
+      value: 0.15
+      source: "Trained on Kaggle stroke prediction dataset"

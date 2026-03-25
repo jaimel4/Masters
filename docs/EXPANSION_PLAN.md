@@ -773,30 +773,190 @@ This is the analytics/reporting layer built on top of Module 3.
 ## Implementation Roadmap
 
 ### Phase A: Risk Screening Engine (April 2026)
-- **Week 1–2**: Data models + `ScreeningEngine` (CHA₂DS₂-VASc, ABCD², ESRS, Framingham)
-- **Week 3**: API endpoints + UI wizard
-- **Week 4**: Tests (aim for 50+ new tests) + thesis section in Ch8
+
+#### A1. Data Models (`core/models.py`)
+- [ ] `ScreeningCase` — input model (demographics, comorbidities, vitals, AF status, TIA fields)
+- [ ] `ScreeningResult` — output model (scores, risk levels, recommendations, rationale)
+- [ ] Add `ScreeningCase` / `ScreeningResult` to `__init__.py` exports
+- [ ] Pydantic validators (age ranges, BP ranges, mutual exclusivity checks)
+
+#### A2. Screening Engine (`decision/screening.py`)
+- [ ] `ScreeningEngine` class skeleton (config loader, version)
+- [ ] `calculate_cha2ds2_vasc(case) -> int` — CHA₂DS₂-VASc scoring (Lip 2010)
+- [ ] `get_anticoagulation_recommendation(score, sex) -> str` — AHA/ACC/HRS 2019 thresholds
+- [ ] `get_annual_stroke_risk(score) -> float` — lookup table from Lip 2010
+- [ ] `calculate_abcd2(case) -> int` — ABCD² scoring (Johnston 2007)
+- [ ] `get_tia_risk_level(score) -> tuple[str, str]` — risk category + urgency
+- [ ] `calculate_esrs(case) -> int` — Essen Stroke Risk Score (Weimar 2009)
+- [ ] `calculate_framingham(case) -> float` — 10-year stroke probability (Wolf 1991)
+- [ ] `evaluate(case) -> ScreeningResult` — comprehensive evaluation (runs all applicable scores)
+- [ ] INTERSTROKE modifiable risk factor checklist (O'Donnell 2016)
+
+#### A3. Clinical Config (`configs/clinical_parameters.yaml`)
+- [ ] Add `screening` section with CHA₂DS₂-VASc thresholds + evidence refs
+- [ ] Add ABCD² risk strata + evidence refs
+- [ ] Add ESRS high-risk cutoff + evidence ref
+- [ ] Add Framingham coefficients (sex-specific) + evidence ref
+
+#### A4. API Endpoints (`api/routes/screening.py`)
+- [ ] `POST /api/screening/cha2ds2-vasc` — single score endpoint
+- [ ] `POST /api/screening/abcd2` — single score endpoint
+- [ ] `POST /api/screening/esrs` — single score endpoint
+- [ ] `POST /api/screening/comprehensive` — all applicable scores
+- [ ] Register router in `api/main.py`
+
+#### A5. Tests (`tests/unit/test_screening_engine.py`)
+- [ ] CHA₂DS₂-VASc: score 0 (young male, no risk factors)
+- [ ] CHA₂DS₂-VASc: score 9 (max — all risk factors)
+- [ ] CHA₂DS₂-VASc: anticoag recommended (male ≥2, female ≥3)
+- [ ] CHA₂DS₂-VASc: consider anticoag (male 1, female 2)
+- [ ] CHA₂DS₂-VASc: no anticoag (score 0)
+- [ ] CHA₂DS₂-VASc: female sex category scoring (1 point only with other factors)
+- [ ] ABCD²: score 0 (low risk)
+- [ ] ABCD²: score 7 (max — all components)
+- [ ] ABCD²: low/moderate/high risk thresholds
+- [ ] ABCD²: duration scoring (0/<10, 1/10-59, 2/≥60 min)
+- [ ] ESRS: score 0 (low risk)
+- [ ] ESRS: score ≥3 (high recurrence risk)
+- [ ] ESRS: age band scoring (0/<65, 1/65-75, 2/>75)
+- [ ] Framingham: male vs female coefficient paths
+- [ ] Framingham: 10-year probability within [0, 1]
+- [ ] Comprehensive: runs all applicable scores
+- [ ] Comprehensive: TIA → includes ABCD², non-TIA → skips ABCD²
+- [ ] Comprehensive: AF → includes CHA₂DS₂-VASc, no AF → skips it
+- [ ] INTERSTROKE risk factor count
+- [ ] Edge cases: missing optional fields, boundary values
+
+#### A6. UI (if time permits this phase)
+- [ ] Screening wizard template (`ui/templates/screening/`)
+- [ ] Risk report with traffic-light visualisation
+- [ ] Route in `ui/routes.py`
+
+#### A7. Thesis
+- [ ] Add §8.4 Risk Screening Engine to Ch8
+- [ ] Add BibTeX entries (Lip2010, Johnston2007, Weimar2009, Wolf1991, ODonnell2016) to `references.bib`
+
+---
 
 ### Phase B: Follow-up Tracking (May 2026)
-- **Week 1–2**: `FollowUpAssessment` model + `FollowUpEngine` + scheduling logic
-- **Week 3**: Outcome tracking (mRS trajectory, complication alerts, PHQ-9/MoCA)
-- **Week 4**: UI dashboard + tests + thesis updates
+
+#### B1. Data Models (`core/models.py`)
+- [ ] `FollowUpAssessment` — mRS, NIHSS, Barthel, PHQ-9, MoCA, Berg, medication adherence
+- [ ] `FollowUpResult` — trajectory analysis, alerts, secondary prevention compliance
+- [ ] Validators for score ranges (mRS 0-6, NIHSS 0-42, Barthel 0-100, PHQ-9 0-27, MoCA 0-30)
+
+#### B2. Follow-up Engine (`decision/followup.py`)
+- [ ] `FollowUpEngine` class skeleton
+- [ ] mRS trajectory tracking (30/90/365 day assessments)
+- [ ] Secondary prevention compliance checker (DAPT, statins, BP, DOACs)
+- [ ] Depression screening (PHQ-9 ≥10 → flag)
+- [ ] Cognitive screening (MoCA <26 → flag)
+- [ ] Falls risk (Berg Balance <45 → flag)
+- [ ] `evaluate(assessment) -> FollowUpResult`
+
+#### B3. API Endpoints (`api/routes/followup.py`)
+- [ ] `POST /api/followup/assess` — submit follow-up assessment
+- [ ] `GET /api/followup/patient/{id}/trajectory` — mRS over time
+- [ ] Register router in `api/main.py`
+
+#### B4. Tests (`tests/unit/test_followup_engine.py`)
+- [ ] mRS trajectory detection (improving, stable, worsening)
+- [ ] Secondary prevention flags (missing meds, subtherapeutic BP)
+- [ ] PHQ-9 depression threshold
+- [ ] MoCA cognitive threshold
+- [ ] Scheduling logic (30/90/365 day windows)
+- [ ] Edge cases
+
+#### B5. Thesis
+- [ ] Add §8.5 Follow-up Engine to Ch8
+- [ ] Add BibTeX entries (SPARCL2006, Wang2013, Kroenke2001, Nasreddine2005)
+
+---
 
 ### Phase C: Registry & Analytics (June 2026)
-- **Week 1–2**: Data aggregation layer + KPI calculation from existing session data
-- **Week 3**: Dashboard UI (Chart.js visualisations, benchmarking views)
-- **Week 4**: Export functionality + POPIA compliance + tests
+
+#### C1. Data Aggregation (`db/analytics.py`)
+- [ ] KPI calculation from existing session data (DTN, DTP, thrombolysis rate)
+- [ ] Time-series aggregation (monthly/quarterly trends)
+- [ ] Cohort filtering (by facility, time period, stroke type)
+
+#### C2. API Endpoints (`api/routes/analytics.py`)
+- [ ] `GET /api/analytics/kpis` — facility KPIs
+- [ ] `GET /api/analytics/benchmarks` — comparison with GWTG-S/SSNAP targets
+- [ ] `GET /api/analytics/export` — CSV/JSON export
+- [ ] Register router in `api/main.py`
+
+#### C3. Dashboard UI
+- [ ] Analytics dashboard template with Chart.js
+- [ ] KPI cards (DTN, DTP, thrombolysis rate, 90-day mRS)
+- [ ] Trend charts (monthly volumes, time metrics)
+- [ ] Benchmarking view (facility vs national targets)
+
+#### C4. Tests (`tests/unit/test_analytics.py`)
+- [ ] KPI calculation from mock session data
+- [ ] Time-series aggregation correctness
+- [ ] Export format validation
+
+#### C5. Thesis
+- [ ] Update Ch9 or Ch10 with registry/analytics section
+- [ ] Add BibTeX entries (Fonarow2010, Cadilhac2014, Asplund2011)
+
+---
 
 ### Phase D: CHW Mobile Tool (July 2026)
-- **Week 1–2**: CHW screening engine + BEFAST UI + offline PWA
-- **Week 3**: Multi-language support (en/af/xh/zu) + sync protocol
-- **Week 4**: Integration testing with main system
+
+#### D1. Data Models (`core/models.py`)
+- [ ] `CHWScreeningCase` — BEFAST components, vitals, risk factors, consent, GPS
+- [ ] `CHWScreeningResult` — urgency, referral recommendation, education materials
+
+#### D2. CHW Engine (`decision/chw_engine.py`)
+- [ ] `CHWScreeningEngine` class
+- [ ] BEFAST scoring (≥1 positive → urgent referral)
+- [ ] BP/glucose risk flags (hypertension, diabetes screening)
+- [ ] Referral urgency logic (immediate/24h/routine)
+- [ ] `evaluate(case) -> CHWScreeningResult`
+
+#### D3. Offline PWA (`ui/static/js/chw-app.js`)
+- [ ] Service worker for offline CHW screening
+- [ ] IndexedDB storage for offline cases
+- [ ] Background sync when connectivity restored
+- [ ] PIN-based offline auth
+
+#### D4. Multi-language (`ui/static/i18n/`)
+- [ ] English (`en.json`)
+- [ ] Afrikaans (`af.json`)
+- [ ] isiXhosa (`xh.json`)
+- [ ] isiZulu (`zu.json`)
+
+#### D5. API Endpoints (`api/routes/chw.py`)
+- [ ] `POST /api/chw/screen` — submit CHW screening
+- [ ] `POST /api/chw/sync` — batch sync offline cases
+- [ ] Register router in `api/main.py`
+
+#### D6. Tests (`tests/unit/test_chw_engine.py`)
+- [ ] BEFAST positive → urgent referral
+- [ ] BEFAST all normal → routine
+- [ ] BP threshold flags
+- [ ] Glucose threshold flags
+- [ ] Offline case creation + sync
+
+#### D7. Thesis
+- [ ] Add §8.6 CHW Screening Engine to Ch8
+- [ ] Add §9.x CHW Mobile Tool to Ch9
+- [ ] Add BibTeX entries (Harbison2003, Aroor2017, Gaziano2015, Surka2014)
+
+---
 
 ### Phase E: Integration & Thesis (August 2026)
-- Cross-module integration testing
-- Production testing on real devices
-- Final thesis chapters + figures + screenshots
-- Submission preparation
+
+- [ ] Cross-module integration testing (screening → acute → follow-up → registry)
+- [ ] Production testing on real devices (phone as spoke/CHW, laptop as hub)
+- [ ] Measured latency, sync delay, offline performance documented
+- [ ] Update Ch10 architecture diagram with all 4 new modules
+- [ ] Update Ch11 conclusion — expanded scope, updated future work
+- [ ] Stroke care continuum diagram (TikZ)
+- [ ] All new UI screenshots captured and placed
+- [ ] Final thesis review + submission preparation
 
 ---
 

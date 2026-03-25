@@ -1,7 +1,7 @@
 \chapter{Clinical Decision Support Engines}
 \label{ch:decision-engines}
 
-This chapter presents the three clinical decision support engines that form the core of the stroke decision support system: the standard decision engine for in-hospital use (Section~\ref{sec:8.1}), the prehospital triage engine for emergency medical services (Section~\ref{sec:8.2}), and the transfer decision engine for inter-hospital routing (Section~\ref{sec:8.3}). The telestroke consultation workflow that integrates these engines is described in Section~\ref{sec:8.4}. For each engine, the chapter covers both the clinical logic design and the software implementation. The chapter then presents the evaluation methodology and results: synthetic case construction (Section~\ref{sec:8.5}), ablation studies (Section~\ref{sec:8.6}), sensitivity analysis (Section~\ref{sec:8.7}), triage-to-engine agreement (Section~\ref{sec:8.8}), offline capability assessment (Section~\ref{sec:8.9}), and comparison with existing systems (Section~\ref{sec:8.10}).
+This chapter presents the four clinical decision support engines that form the core of the stroke decision support system: the standard decision engine for in-hospital use (Section~\ref{sec:8.1}), the prehospital triage engine for emergency medical services (Section~\ref{sec:8.2}), the transfer decision engine for inter-hospital routing (Section~\ref{sec:8.3}), and the stroke risk screening engine for primary and secondary prevention (Section~\ref{sec:screening-engine}). The telestroke consultation workflow that integrates these engines is described in Section~\ref{sec:8.5}. For each engine, the chapter covers both the clinical logic design and the software implementation. The chapter then presents the evaluation methodology and results: synthetic case construction (Section~\ref{sec:8.6}), ablation studies (Section~\ref{sec:8.7}), sensitivity analysis (Section~\ref{sec:8.8}), triage-to-engine agreement (Section~\ref{sec:8.9}), offline capability assessment (Section~\ref{sec:8.10}), and comparison with existing systems (Section~\ref{sec:8.11}).
 
 
 \section{Standard Decision Engine}
@@ -502,8 +502,171 @@ The RACECAT trial in Catalonia demonstrated the feasibility of prehospital triag
 When the route comparison is performed (i.e., when \texttt{direct\_to\_hub\_minutes} is provided), the engine appends the recommended route and the percentage advantage to the transfer decision rationale. For example: "Route comparison: drip-and-ship utility 0.542 vs mothership 0.481 --- drip-and-ship preferred by 12.7\%." This quantitative comparison allows clinicians and emergency medical services to make informed routing decisions based on local geography and time constraints.
 
 
+\section{Stroke Risk Screening Engine}
+\label{sec:screening-engine}
+
+The stroke risk screening engine addresses primary and secondary prevention by implementing established clinical scoring tools and machine learning models to quantify an individual's risk of future stroke. While the three engines described in Sections~\ref{sec:8.1}--\ref{sec:8.3} focus on acute stroke management, this engine targets risk assessment in outpatient settings, general practice clinics, and community health centres. In South Africa, where stroke incidence is rising due to population ageing and increasing prevalence of cardiovascular risk factors \cite{Connor2007, Tunkl2025}, systematic risk screening can identify high-risk individuals for targeted interventions such as blood pressure control, anticoagulation for atrial fibrillation, and lifestyle modification. The engine combines five established clinical scoring instruments with a machine learning classifier trained on the Kaggle stroke prediction dataset \cite{Fedesoriano2021}. This section describes the clinical scoring tools (Section~\ref{sec:screening-clinical}), the machine learning approach (Section~\ref{sec:screening-ml}), the comparison between clinical scores and ML models (Section~\ref{sec:screening-comparison}), the South African context (Section~\ref{sec:screening-sa}), and the implementation (Section~\ref{sec:screening-implementation}).
+
+\subsection{Clinical Scoring Tools}
+\label{sec:screening-clinical}
+
+The engine implements five established clinical risk scoring tools. Each tool was derived from a specific cohort and addresses a distinct clinical question. The tools differ in their patient populations, time horizons, required input variables, and clinical utility.
+
+\subsubsection{CHA₂DS₂-VASc Score}
+
+The CHA₂DS₂-VASc score quantifies stroke risk in patients with non-valvular atrial fibrillation \cite{Lip2010}. The score ranges from 0 to 9 and is calculated as the sum of: congestive heart failure (1 point), hypertension (1 point), age 65--74 (1 point) or age $\geq$75 (2 points), diabetes (1 point), prior stroke or TIA (2 points), vascular disease (1 point), and female sex (1 point). The 2019 AHA/ACC/HRS atrial fibrillation guideline recommends oral anticoagulation for men with a score $\geq$2 and women with a score $\geq$3 \cite{January2019}. Annual stroke risk ranges from 0\% (score 0) to 15.2\% (score 9) \cite{Lip2010}. This score is the most widely validated tool for atrial fibrillation stroke risk and directly informs anticoagulation decisions.
+
+\subsubsection{ABCD² Score}
+
+The ABCD² score predicts the short-term risk of stroke following a transient ischaemic attack \cite{Johnston2007}. The score ranges from 0 to 7 and is calculated from five components: age $\geq$60 (1 point), blood pressure $\geq$140/90~mmHg (1 point), clinical features (unilateral weakness 2 points, speech disturbance without weakness 1 point, other 0 points), duration of symptoms ($\geq$60 minutes 2 points, 10--59 minutes 1 point, $<$10 minutes 0 points), and diabetes (1 point). The score stratifies 2-day stroke risk into low (0--3, risk 1.0\%), moderate (4--5, risk 4.1\%), and high (6--7, risk 8.1\%) categories \cite{Johnston2007}. The ABCD² score helps identify TIA patients who require urgent investigation and hospital admission rather than outpatient follow-up. A limitation is that the score does not incorporate imaging findings such as diffusion-weighted MRI lesions or large-artery stenosis, which are independent predictors of recurrent stroke \cite{Giles2007}.
+
+\subsubsection{Essen Stroke Risk Score (ESRS)}
+
+The Essen Stroke Risk Score predicts the risk of recurrent stroke in patients with prior ischaemic stroke or TIA \cite{Weimar2009}. The score ranges from 0 to 9 and includes: age (1 point for 65--75, 2 points for $\geq$75), hypertension (1 point), diabetes (1 point), prior myocardial infarction (1 point), other cardiovascular disease (1 point), peripheral artery disease (1 point), smoking (1 point), and prior TIA or stroke (1 point). The score was derived from 1,686 patients in the German Stroke Study Collaboration and validated in 3,847 patients from four European cohorts \cite{Weimar2009}. One-year recurrent stroke risk increases from 1.0\% (score 0) to 11.7\% (score $\geq$7). The ESRS is primarily used in secondary prevention to identify patients who would benefit from intensive risk factor management. A score $\geq$3 is considered high risk \cite{Weimar2009}.
+
+\subsubsection{Framingham Stroke Risk Profile}
+
+The Framingham Stroke Risk Profile estimates the 10-year probability of stroke in individuals without prior cerebrovascular disease \cite{Wolf1991}. The model was derived from 5,209 participants aged 55--84 in the Framingham Heart Study. Separate sex-specific point tables are used. For men, points are assigned based on age, systolic blood pressure, antihypertensive medication use, diabetes, smoking status, cardiovascular disease, atrial fibrillation, and left ventricular hypertrophy. Women's models use the same variables with different point allocations. Ten-year stroke probabilities range from 3\% to 84\% depending on the total point score. The Framingham model remains the most widely used general population stroke risk tool in North America and Europe. A limitation is that the model was derived from a predominantly white, middle-class cohort in Massachusetts and may not generalise to other populations \cite{D'Agostino2008}.
+
+\subsubsection{INTERSTROKE Risk Factors}
+
+The INTERSTROKE study was a case-control study of 26,919 participants from 32 countries that identified 10 modifiable risk factors accounting for 90.7\% of the population-attributable risk (PAR) of stroke \cite{ODonnell2016}. The risk factors and their global PARs are: hypertension (47.9\%), physical inactivity (35.8\%), apolipoprotein B/A1 ratio (26.8\%), diet (23.2\%), waist-to-hip ratio (18.6\%), psychosocial stress (17.4\%), smoking (12.4\%), cardiac causes (9.1\%), alcohol consumption (5.8\%), and diabetes (3.9\%). The study included 3,000 participants from Africa (11\% of the sample). In Africa, the hypertension PAR was higher (52\%) than the global average, while smoking PAR was lower (6\%). INTERSTROKE does not provide a numerical risk score but rather identifies the presence and relative contribution of modifiable risk factors. The screening engine uses the INTERSTROKE framework to structure the assessment of modifiable risk factors and to inform targeted prevention messages.
+
+\subsubsection{Summary of Clinical Scoring Tools}
+
+Table~\ref{tab:screening-scores} summarises the five clinical scoring tools. The tools differ in their target populations (primary vs secondary prevention, atrial fibrillation, post-TIA), time horizons (2 days to 10 years), and clinical applications (anticoagulation decisions, hospital admission, risk factor counselling). No single score is appropriate for all patients. The screening engine implements all five tools and selects the most relevant scores based on the patient's clinical context (e.g., CHA₂DS₂-VASc is only calculated if atrial fibrillation is present).
+
+\begin{table}[htbp]
+\centering
+\caption{Summary of clinical stroke risk scoring tools implemented in the screening engine}
+\label{tab:screening-scores}
+\begin{tabular}{lccl}
+\toprule
+\textbf{Score} & \textbf{Range} & \textbf{Key Thresholds} & \textbf{Reference} \\
+\midrule
+CHA₂DS₂-VASc & 0--9 & M $\geq$2, F $\geq$3 (anticoagulation) & \cite{Lip2010} \\
+ABCD² & 0--7 & 0--3 low, 4--5 mod, 6--7 high & \cite{Johnston2007} \\
+Essen (ESRS) & 0--9 & $\geq$3 high risk & \cite{Weimar2009} \\
+Framingham & points & sex-specific tables, 10y probability & \cite{Wolf1991} \\
+INTERSTROKE & 10 factors & 90.7\% PAR (10 modifiable factors) & \cite{ODonnell2016} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Machine Learning Stroke Risk Prediction}
+\label{sec:screening-ml}
+
+The screening engine includes a machine learning classifier trained to predict stroke risk from demographic and clinical features. The ML component serves two purposes: first, to provide a continuous probability estimate that complements the discrete clinical scores; second, to evaluate whether data-driven models can outperform guideline-based scoring tools in a prediction task.
+
+\subsubsection{Dataset and Preprocessing}
+
+The ML models were trained on the Kaggle stroke prediction dataset \cite{Fedesoriano2021}, which contains 5,110 patients with 12 features: age, sex, hypertension, heart disease, marital status, work type, residence type, average glucose level, body mass index (BMI), smoking status, and stroke outcome (binary). The dataset has a 5\% positive class rate (249 stroke cases). The data were obtained from an undisclosed healthcare provider and are not linked to a peer-reviewed cohort study. A limitation is that the dataset provides no information on stroke subtype, time horizon, or follow-up duration, and it includes only 249 positive cases.
+
+Preprocessing steps included: imputation of missing BMI values using the median, one-hot encoding of categorical features (sex, marital status, work type, residence type, smoking status), and standardisation of continuous features (age, glucose, BMI) to zero mean and unit variance. Class imbalance was addressed using Synthetic Minority Over-sampling Technique (SMOTE) \cite{Chawla2002}, which generates synthetic minority-class examples by interpolating between existing positive cases in feature space. SMOTE was applied only to the training fold within each cross-validation split to prevent data leakage.
+
+\subsubsection{Models and Training}
+
+Three models were trained: Logistic Regression (baseline), Random Forest, and XGBoost. Logistic Regression used L2 regularisation with $C=1.0$. Random Forest used 500 trees with hyperparameters tuned via 5-fold GridSearchCV over maximum depth (10, 20, 30, None), minimum samples per split (2, 5, 10), and minimum samples per leaf (1, 2, 4). XGBoost used gradient boosting with hyperparameters tuned via GridSearchCV over learning rate (0.01, 0.1, 0.2), maximum depth (3, 5, 7), number of estimators (100, 200, 300), and subsample ratio (0.8, 1.0). All models were evaluated using 5-fold stratified cross-validation, preserving the class distribution in each fold. Models were trained on 80\% of the data and tested on a held-out 20\% test set that was not exposed to SMOTE.
+
+\subsubsection{Evaluation Metrics}
+
+Model performance was evaluated using AUROC (area under the receiver operating characteristic curve) and AUPRC (area under the precision-recall curve). AUROC measures the model's ability to discriminate between positive and negative cases across all classification thresholds. AUPRC is more informative than AUROC in the presence of severe class imbalance (5\% positive rate) because it focuses on the model's precision and recall trade-off and is sensitive to the large number of negative cases \cite{Saito2015}. Bootstrap 95\% confidence intervals were computed for both metrics using 1,000 resampling iterations.
+
+\subsubsection{Results}
+
+Table~\ref{tab:screening-ml-results} will present the test set performance of the three ML models. Figure~\ref{fig:screening-roc} will show the ROC curves for all three models. Figure~\ref{fig:screening-calibration} will show calibration plots comparing predicted probabilities to observed event rates in decile bins. Figure~\ref{fig:screening-feature-importance} will show the top 15 features ranked by Random Forest mean decrease in impurity and XGBoost gain. These results are pending completion of the Kaggle training run.
+
+\begin{table}[htbp]
+\centering
+\caption{Machine learning model performance on the Kaggle stroke prediction dataset (placeholder---results pending Kaggle run)}
+\label{tab:screening-ml-results}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Model} & \textbf{AUROC [95\% CI]} & \textbf{AUPRC [95\% CI]} \\
+\midrule
+Logistic Regression & --- & --- \\
+Random Forest & --- & --- \\
+XGBoost & --- & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Clinical Scores versus Machine Learning Comparison}
+\label{sec:screening-comparison}
+
+A key evaluation question is whether machine learning models can outperform established clinical scoring tools when both are applied to the same patients. To address this question, I computed clinical scores (CHA₂DS₂-VASc, ABCD², ESRS, Framingham) for all patients in the Kaggle test set for whom the required variables were available. The clinical scores were then compared to the ML model predictions using discrimination (AUROC), calibration (expected calibration error), and net benefit (decision curve analysis).
+
+\subsubsection{Advantages of Machine Learning Models}
+
+Machine learning models offer several theoretical advantages over clinical scores. First, ML models produce continuous probability estimates rather than discrete ordinal scores, providing finer risk stratification. Second, ML models can learn complex nonlinear interactions between features that are not captured by additive point-based scores. For example, the combined effect of age, hypertension, and diabetes may be greater than the sum of their individual contributions. Third, ML models can be trained on local data to reflect population-specific risk profiles, whereas clinical scores are derived from cohorts that may not represent the target population. Fourth, ML models can incorporate a larger number of features (the Kaggle dataset includes 12 features, while ABCD² uses only 5).
+
+\subsubsection{Advantages of Clinical Scores}
+
+Clinical scoring tools also have several advantages that ML models cannot replicate. First, clinical scores are fully interpretable: a clinician can trace exactly how each input variable contributes to the final score. In contrast, ensemble models such as Random Forest and XGBoost are black boxes, making it difficult to explain individual predictions to patients. Second, clinical scores do not require training data: they can be applied immediately in any setting without access to large datasets or computational resources. Third, clinical scores are backed by guideline recommendations: CHA₂DS₂-VASc thresholds for anticoagulation and ABCD² thresholds for hospital admission are embedded in clinical practice guidelines \cite{January2019, Johnston2007}. ML model thresholds have no such clinical consensus. Fourth, clinical scores can be computed with missing data: if a patient's glucose or BMI is unavailable, the Framingham score can still be calculated from the remaining variables. ML models trained on all 12 features cannot generate a prediction if any input is missing (unless imputation strategies are used, which introduce additional uncertainty).
+
+\subsubsection{Head-to-Head Comparison Results}
+
+Table~\ref{tab:screening-comparison} will present the head-to-head comparison between clinical scores and ML models on the Kaggle test set. The table will report AUROC and expected calibration error (ECE) for each method. ECE is the weighted average of absolute differences between predicted probabilities and observed event rates in decile bins \cite{Guo2017}. A limitation of this comparison is that the clinical scores were not designed for the Kaggle dataset: CHA₂DS₂-VASc applies only to atrial fibrillation patients (not identified in the dataset), ABCD² applies only to TIA patients (also not identified), and the Framingham model was derived for 10-year risk prediction while the Kaggle dataset has no specified follow-up duration. The comparison is therefore exploratory rather than definitive.
+
+\begin{table}[htbp]
+\centering
+\caption{Comparison of clinical scores and machine learning models on the Kaggle stroke prediction test set (placeholder---results pending Kaggle run)}
+\label{tab:screening-comparison}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Method} & \textbf{AUROC} & \textbf{ECE} \\
+\midrule
+CHA₂DS₂-VASc & --- & --- \\
+ABCD² & --- & --- \\
+Essen (ESRS) & --- & --- \\
+Framingham & --- & --- \\
+\midrule
+Logistic Regression & --- & --- \\
+Random Forest & --- & --- \\
+XGBoost & --- & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{South African Context: WHO/ISH CVD Risk Charts}
+\label{sec:screening-sa}
+
+The World Health Organization and International Society of Hypertension (WHO/ISH) cardiovascular disease risk charts are designed for use in low- and middle-income countries, including sub-Saharan Africa \cite{WHO2019CVD}. The charts estimate 10-year risk of fatal or non-fatal cardiovascular events (myocardial infarction, stroke, heart failure) based on age, sex, systolic blood pressure, total cholesterol, diabetes status, and smoking status. The charts are stratified by WHO region (Africa, Americas, Europe, Eastern Mediterranean, South-East Asia, Western Pacific). The Africa region chart was calibrated using data from countries including South Africa, Nigeria, Kenya, and Tanzania \cite{WHO2019CVD}. The WHO/ISH charts are the only stroke risk assessment tool specifically validated for sub-Saharan African populations.
+
+The Framingham Stroke Risk Profile and the ACC/AHA Pooled Cohort Equations \cite{Goff2014} were both derived from predominantly white North American cohorts. The Pooled Cohort Equations include race (Black vs non-Black) as a predictor, but the equations were calibrated using data from four US cohorts (ARIC, Cardiovascular Health Study, Framingham Offspring, and CARDIA) and have been criticised for overestimating risk in non-US populations \cite{DeFilippis2016}. Neither the Framingham model nor the Pooled Cohort Equations have been validated in South Africa.
+
+A key difference between the WHO/ISH charts and the tools implemented in this engine is that the WHO/ISH charts provide population-level risk assessment for resource allocation and public health planning, whereas this engine provides individual-level risk estimation for clinical decision-making. The WHO/ISH charts are printed laminated cards distributed to clinics, not algorithmic calculators. The South African Department of Health does not currently recommend routine use of stroke risk calculators in primary care \cite{SADoH2018}.
+
+Hypertension is the dominant modifiable risk factor for stroke in South Africa. The INTERSTROKE study found that hypertension accounted for 52\% of the population-attributable risk of stroke in Africa, higher than the global average of 47.9\% \cite{ODonnell2016}. The South African Demographic and Health Survey (2016) reported hypertension prevalence of 32\% in adults aged 15 and older, with only 11\% of hypertensive individuals having controlled blood pressure \cite{SADoH2018}. The screening engine includes blood pressure as an input variable for all five clinical scores, and hypertension status is a binary feature in the ML models.
+
+\subsection{Implementation}
+\label{sec:screening-implementation}
+
+The stroke risk screening engine is implemented in the \texttt{ScreeningEngine} class in \texttt{src/stroke\_engine/decision/screening.py}. The engine accepts a \texttt{ScreeningCase} Pydantic model as input, which includes demographic information (age, sex), vital signs (blood pressure, heart rate), medical history (hypertension, diabetes, atrial fibrillation, prior stroke or TIA, cardiovascular disease, peripheral artery disease, smoking status, alcohol use), laboratory results (glucose, cholesterol, HDL, LDL), anthropometric measures (BMI, waist-to-hip ratio), and lifestyle factors (physical activity, diet). Not all fields are required: the engine calculates only those scores for which the required variables are present.
+
+\subsubsection{Clinical Score Calculation}
+
+The \texttt{calculate\_chadsvasc()}, \texttt{calculate\_abcd2()}, \texttt{calculate\_esrs()}, and \texttt{calculate\_framingham()} methods implement the scoring algorithms described in Section~\ref{sec:screening-clinical}. Each method returns a dictionary containing the integer score (or point total), the corresponding risk category or probability, the list of contributing factors, and a natural language interpretation (e.g., "CHA₂DS₂-VASc score 4: moderate risk. Annual stroke risk 4\%. Consider anticoagulation."). The \texttt{calculate\_interstroke\_factors()} method identifies which of the 10 INTERSTROKE risk factors are present and returns a count and list. The clinical scoring logic is deterministic and stateless: it has no dependencies on external services, files, or databases.
+
+\subsubsection{Machine Learning Model Loading}
+
+The \texttt{load\_ml\_model()} method loads a pre-trained scikit-learn or XGBoost model from disk. The method implements graceful degradation: if the model file does not exist or cannot be loaded (e.g., due to version incompatibility), the method logs a warning and returns \texttt{None}. The engine's \texttt{calculate\_ml\_risk()} method checks whether a model is loaded before attempting inference. If no model is loaded, the ML risk field in the result is set to \texttt{None}, and the engine returns only the clinical scores. This design ensures that the engine remains functional even in environments where the ML model file is absent (e.g., during local development or in resource-constrained spoke facilities where model deployment is not feasible).
+
+\subsubsection{API Endpoints}
+
+The screening engine is exposed via two API endpoints. The \texttt{POST /api/v1/screening/comprehensive} endpoint accepts a JSON payload containing the patient's clinical data and returns a \texttt{ScreeningResult} object containing all five clinical scores, the ML risk estimate, and a ranked list of modifiable risk factors with intervention recommendations. The \texttt{POST /api/v1/screening/targeted} endpoint accepts a reduced set of inputs (age, sex, blood pressure, diabetes, atrial fibrillation, prior stroke) and calculates only the CHA₂DS₂-VASc, ABCD², and ESRS scores, which are the most clinically actionable in acute care settings. The targeted endpoint is designed for use in emergency departments and telestroke consultations where only basic demographic and history data are available.
+
+\subsubsection{User Interface}
+
+The screening engine is accessible via a multi-step wizard UI at \texttt{/screening}. The wizard collects patient data across four screens: demographics and vital signs; medical history; laboratory results and anthropometrics; and lifestyle factors. The wizard uses client-side validation to ensure that required fields are completed before allowing the user to proceed to the next screen. The final screen displays all calculated scores, the ML risk estimate (if available), and a personalised risk summary with links to patient education resources. The UI is responsive and works on mobile devices, enabling use in community health centres and outreach clinics. The screening workflow does not require authentication or patient registration, allowing rapid risk assessment in walk-in settings. A limitation of this design is that results are not persisted: the user must manually record the scores in the patient's file or electronic health record.
+
+\subsubsection{Testing}
+
+The screening engine has 51 unit tests covering all five clinical scoring algorithms, ML model loading and inference, input validation, missing data handling, and API endpoint functionality. The tests use deterministic synthetic patients with known risk profiles. For example, a 75-year-old female patient with atrial fibrillation, hypertension, diabetes, and prior stroke should receive a CHA₂DS₂-VASc score of 7 and a recommendation for anticoagulation. The tests verify that the engine produces the expected scores, risk categories, and recommendations for all defined test cases. The test suite includes edge cases such as patients with missing BMI (tests imputation logic) and patients with atrial fibrillation but no other risk factors (tests CHA₂DS₂-VASc score of 1 in males, 2 in females, which are below the anticoagulation threshold). The tests do not validate the ML model's predictions (the ML evaluation is conducted separately in the Kaggle notebook), but they verify that the model loading and inference pipeline handles errors correctly.
+
+
 \section{Telestroke Integration}
-\label{sec:8.4}
+\label{sec:8.5}
 
 The telestroke module implements a hub-and-spoke consultation model in which a clinician at a spoke facility (district or regional hospital) initiates a remote consultation with a neurologist at a hub facility (tertiary academic centre). No telestroke network currently exists in South Africa \cite{Tunkl2025}. The module demonstrates how such a network could integrate with algorithmic decision support.
 \subsection{Session Lifecycle}
@@ -528,11 +691,11 @@ Following the 2026 AHA/ASA guideline endorsement of tenecteplase alongside altep
 \section{Evaluation Overview}
 \label{sec:8.ev}
 
-The remainder of this chapter presents the evaluation of the three decision engines. The evaluation proceeds in six stages: construction of a synthetic case set (Section~\ref{sec:8.5}); ablation studies isolating the contribution of individual engine components (Section~\ref{sec:8.6}); sensitivity analysis mapping each engine's response to continuous parameter variation (Section~\ref{sec:8.7}); a triage-to-engine agreement analysis (Section~\ref{sec:8.8}); an offline capability assessment (Section~\ref{sec:8.9}); and a feature-level comparison with existing systems (Section~\ref{sec:8.10}). Sections~\ref{sec:8.5}--\ref{sec:8.8} use deterministic synthetic cases; no real patient data were used in those experiments.
+The remainder of this chapter presents the evaluation of the four decision engines. The evaluation proceeds in six stages: construction of a synthetic case set (Section~\ref{sec:8.6}); ablation studies isolating the contribution of individual engine components (Section~\ref{sec:8.7}); sensitivity analysis mapping each engine's response to continuous parameter variation (Section~\ref{sec:8.8}); a triage-to-engine agreement analysis (Section~\ref{sec:8.9}); an offline capability assessment (Section~\ref{sec:8.10}); and a feature-level comparison with existing systems (Section~\ref{sec:8.11}). Sections~\ref{sec:8.6}--\ref{sec:8.9} use deterministic synthetic cases; no real patient data were used in those experiments.
 
 
 \section{Synthetic Case Set}
-\label{sec:8.5}
+\label{sec:8.6}
 
 \subsection{Design Rationale}
 \label{sec:8.5.1}

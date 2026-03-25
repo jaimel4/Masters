@@ -804,3 +804,158 @@ class TelestrokeSession(BaseModel):
         if self.completed_at and self.initiated_at and self.completed_at < self.initiated_at:
             raise ValueError("completed_at cannot be before initiated_at")
         return self
+
+
+# ---------------------------------------------------------------------------
+# Screening Models (Mode 4: Stroke Risk Screening & Prevention)
+# ---------------------------------------------------------------------------
+
+
+class AnticoagulationAdvice(str, Enum):
+    """Anticoagulation recommendation based on CHA₂DS₂-VASc score."""
+
+    RECOMMENDED = "recommended"
+    CONSIDER = "consider"
+    NOT_INDICATED = "not_indicated"
+
+
+class TIARiskLevel(str, Enum):
+    """TIA-to-stroke risk level based on ABCD² score."""
+
+    LOW = "low"  # 0-3, 1.0% 2-day risk
+    MODERATE = "moderate"  # 4-5, 4.1% 2-day risk
+    HIGH = "high"  # 6-7, 8.1% 2-day risk
+
+
+class RecurrenceRisk(str, Enum):
+    """Stroke recurrence risk level based on ESRS."""
+
+    LOW = "low"  # 0-2
+    HIGH = "high"  # ≥3
+
+
+class ScreeningCase(BaseModel):
+    """Stroke risk screening assessment input.
+
+    Collects demographics, comorbidities, and clinical data needed
+    to compute CHA₂DS₂-VASc, ABCD², ESRS, and Framingham scores,
+    plus ML-based stroke risk prediction.
+    """
+
+    case_id: UUID = Field(default_factory=uuid4)
+    created_at: datetime = Field(default_factory=datetime.now)
+
+    # Demographics
+    patient_age: int = Field(ge=18, le=120)
+    patient_sex: Literal["male", "female"]
+
+    # Shared comorbidities
+    has_hypertension: bool = False
+    has_diabetes: bool = False
+    has_af: bool = False
+    current_smoker: bool = False
+    prior_cvd: bool = False
+
+    # CHA₂DS₂-VASc specific
+    has_chf: bool = False
+    prior_stroke_tia: bool = False
+    has_vascular_disease: bool = False
+
+    # ABCD² specific
+    is_tia_presentation: bool = False
+    sbp_mmhg: int | None = Field(None, ge=50, le=300)
+    dbp_mmhg: int | None = Field(None, ge=30, le=200)
+    tia_unilateral_weakness: bool = False
+    tia_speech_impairment: bool = False
+    tia_duration_minutes: int | None = Field(None, ge=0)
+
+    # Framingham specific
+    on_hypertension_treatment: bool = False
+    has_lvh: bool = False
+
+    # ESRS specific
+    prior_mi: bool = False
+    has_pad: bool = False
+    other_cvd_not_mi_stroke: bool = False
+    prior_tia_additional: bool = False
+
+    # ML features (Kaggle dataset alignment)
+    avg_glucose_level: float | None = Field(None, ge=50, le=400)
+    bmi: float | None = Field(None, ge=10, le=80)
+    ever_married: bool | None = None
+    work_type: str | None = None
+    residence_type: str | None = None
+
+
+class CHA2DS2VAScResult(BaseModel):
+    """CHA₂DS₂-VASc score result with anticoagulation recommendation."""
+
+    score: int = Field(ge=0, le=9)
+    annual_stroke_risk_pct: float = Field(ge=0.0)
+    anticoagulation: AnticoagulationAdvice
+    rationale: str
+
+
+class ABCD2Result(BaseModel):
+    """ABCD² score result with TIA risk stratification."""
+
+    score: int = Field(ge=0, le=7)
+    risk_level: TIARiskLevel
+    two_day_stroke_risk_pct: float = Field(ge=0.0)
+    urgency: str
+
+
+class ESRSResult(BaseModel):
+    """Essen Stroke Risk Score result."""
+
+    score: int = Field(ge=0, le=9)
+    risk_level: RecurrenceRisk
+    rationale: str
+
+
+class FraminghamResult(BaseModel):
+    """Framingham Stroke Risk Profile result."""
+
+    points: int
+    ten_year_risk_pct: float = Field(ge=0.0, le=100.0)
+    risk_category: str
+
+
+class MLPredictionResult(BaseModel):
+    """ML-based stroke risk prediction result."""
+
+    stroke_probability: float = Field(ge=0.0, le=1.0)
+    model_name: str
+    risk_category: str
+    top_features: list[str] = Field(default_factory=list)
+
+
+class ScreeningResult(BaseModel):
+    """Complete stroke risk screening output.
+
+    Contains results from all applicable clinical scores,
+    optional ML prediction, and INTERSTROKE risk factor count.
+    """
+
+    screening_id: UUID = Field(default_factory=uuid4)
+    case_id: UUID
+    timestamp: datetime = Field(default_factory=datetime.now)
+
+    # Clinical scores (None if not applicable)
+    cha2ds2_vasc: CHA2DS2VAScResult | None = None
+    abcd2: ABCD2Result | None = None
+    esrs: ESRSResult | None = None
+    framingham: FraminghamResult | None = None
+
+    # ML prediction (None if model not available)
+    ml_prediction: MLPredictionResult | None = None
+
+    # INTERSTROKE modifiable risk factors
+    interstroke_risk_factors: list[str] = Field(default_factory=list)
+    interstroke_count: int = 0
+
+    # Summary
+    scores_computed: list[str] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    guidelines_referenced: list[str] = Field(default_factory=list)
+    engine_version: str = "0.1.0"

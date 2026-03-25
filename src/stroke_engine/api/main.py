@@ -95,7 +95,16 @@ def create_app() -> FastAPI:
     app.add_middleware(AuditMiddleware)
 
     # Include API routers
-    from stroke_engine.api.routes import auth, cases, decisions, health, imaging, telestroke, triage
+    from stroke_engine.api.routes import (
+        auth,
+        cases,
+        decisions,
+        health,
+        imaging,
+        screening,
+        telestroke,
+        triage,
+    )
 
     app.include_router(health.router, tags=["Health"])
     app.include_router(auth.router, tags=["Auth"])
@@ -103,6 +112,7 @@ def create_app() -> FastAPI:
     app.include_router(decisions.router, prefix="/api/v1/decisions", tags=["Decisions"])
     app.include_router(triage.router, prefix="/api/v1/triage", tags=["Triage"])
     app.include_router(telestroke.router, prefix="/api/v1/telestroke", tags=["Telestroke"])
+    app.include_router(screening.router, prefix="/api/v1/screening", tags=["Screening"])
     app.include_router(imaging.router, prefix="/api/v1", tags=["Imaging"])
 
     # ML routes — only available when numpy/torch are installed

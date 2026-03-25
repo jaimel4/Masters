@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+
+{% block title %}Screening Results — Spoke{% endblock %}
+
+{% block content %}
+<style>
+    .result-header {
+        background: linear-gradient(135deg, #065f46 0%, #10b981 100%);
+        color: var(--white);
+        padding: 1.5rem;
+        margin: -1.5rem -1.5rem 1.5rem;
+    }
+    .result-header h1 { color: var(--white); font-size: 1.5rem; margin-bottom: 0.25rem; }
+    .result-header p { color: rgba(255,255,255,0.9); font-size: 0.875rem; margin: 0; }
+    .score-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+    .score-card {
+        background: var(--white); border: 1px solid var(--border);
+        border-radius: 8px; padding: 1.25rem; border-left: 4px solid var(--primary);
+    }
+    .score-card h3 { margin: 0 0 0.5rem; font-size: 1rem; }
+    .score-value { font-size: 2rem; font-weight: 700; margin: 0.25rem 0; }
+    .score-detail { font-size: 0.8125rem; color: var(--text-muted); margin: 0.25rem 0; }
+    .risk-low { border-left-color: #10b981; }
+    .risk-low .score-value { color: #065f46; }
+    .risk-moderate { border-left-color: #f59e0b; }
+    .risk-moderate .score-value { color: #b45309; }
+    .risk-high { border-left-color: #ef4444; }
+    .risk-high .score-value { color: #991b1b; }
+    .badge {
+        display: inline-block; padding: 0.25rem 0.625rem; border-radius: 12px;
+        font-size: 0.75rem; font-weight: 600; text-transform: uppercase;
+    }
+    .badge-low { background: #d1fae5; color: #065f46; }
+    .badge-moderate { background: #fef3c7; color: #b45309; }
+    .badge-high { background: #fee2e2; color: #991b1b; }
+    .badge-recommended { background: #fee2e2; color: #991b1b; }
+    .badge-consider { background: #fef3c7; color: #b45309; }
+    .badge-not_indicated { background: #d1fae5; color: #065f46; }
+    .interstroke-section { margin-bottom: 1.5rem; }
+    .interstroke-list { list-style: none; padding: 0; }
+    .interstroke-list li {
+        padding: 0.5rem 0.75rem; margin-bottom: 0.375rem;
+        background: #fef2f2; border-radius: 4px; font-size: 0.875rem;
+        border-left: 3px solid #ef4444;
+    }
+    .ml-gauge {
+        width: 100%; height: 12px; background: #e5e7eb; border-radius: 6px;
+        overflow: hidden; margin: 0.5rem 0;
+    }
+    .ml-gauge-fill { height: 100%; border-radius: 6px; transition: width 0.5s; }
+    .ml-low { background: #10b981; }
+    .ml-moderate { background: #f59e0b; }
+    .ml-high { background: #ef4444; }
+    .guidelines-list { font-size: 0.8125rem; color: var(--text-muted); }
+    .guidelines-list li { margin-bottom: 0.25rem; }
+    .disclaimer {
+        background: #fef2f2; border: 1px solid #fca5a5; color: #991b1b;
+        padding: 0.75rem 1rem; border-radius: 6px; margin-top: 1.5rem; font-size: 0.8125rem;
+    }
+    .action-bar { display: flex; gap: 1rem; margin-top: 1.5rem; }
+    .action-bar a {
+        padding: 0.75rem 1.5rem; border-radius: 6px; text-decoration: none;
+        font-weight: 600; font-size: 0.875rem;
+    }
+    .btn-primary-green { background: #065f46; color: var(--white); }
+    .btn-secondary-outline { background: var(--white); color: var(--text); border: 1px solid var(--border); }
+    @media (max-width: 768px) { .score-grid { grid-template-columns: 1fr; } }
+</style>
+
+<div class="result-header">
+    <h1>Screening Results</h1>
+    <p>{{ result.scores_computed | join(' &middot; ') }}</p>
+</div>
+
+<div class="score-grid">
+    {% if result.cha2ds2_vasc %}
+    <div class="score-card {% if result.cha2ds2_vasc.anticoagulation.value == 'recommended' %}risk-high{% elif result.cha2ds2_vasc.anticoagulation.value == 'consider' %}risk-moderate{% else %}risk-low{% endif %}">
+        <h3>CHA&#8322;DS&#8322;-VASc</h3>
+        <div class="score-value">{{ result.cha2ds2_vasc.score }} / 9</div>
+        <div class="score-detail">Annual stroke risk: {{ "%.1f"|format(result.cha2ds2_vasc.annual_stroke_risk_pct) }}%</div>
+        <span class="badge badge-{{ result.cha2ds2_vasc.anticoagulation.value }}">
+            {{ result.cha2ds2_vasc.anticoagulation.value.replace('_', ' ') }}
+        </span>
+        <div class="score-detail" style="margin-top: 0.5rem;">{{ result.cha2ds2_vasc.rationale }}</div>
+    </div>
+    {% endif %}
+
+    {% if result.abcd2 %}
+    <div class="score-card risk-{{ result.abcd2.risk_level.value }}">
+        <h3>ABCD&#178;</h3>
+        <div class="score-value">{{ result.abcd2.score }} / 7</div>
+        <div class="score-detail">2-day stroke risk: {{ "%.1f"|format(result.abcd2.two_day_stroke_risk_pct) }}%</div>
+        <span class="badge badge-{{ result.abcd2.risk_level.value }}">{{ result.abcd2.risk_level.value }} risk</span>
+        <div class="score-detail" style="margin-top: 0.5rem;">{{ result.abcd2.urgency }}</div>
+    </div>
+    {% endif %}
+
+    {% if result.esrs %}
+    <div class="score-card risk-{{ result.esrs.risk_level.value }}">
+        <h3>Essen Stroke Risk Score</h3>
+        <div class="score-value">{{ result.esrs.score }} / 9</div>
+        <span class="badge badge-{{ result.esrs.risk_level.value }}">{{ result.esrs.risk_level.value }} recurrence risk</span>
+        <div class="score-detail" style="margin-top: 0.5rem;">{{ result.esrs.rationale }}</div>
+    </div>
+    {% endif %}
+
+    {% if result.framingham %}
+    <div class="score-card {% if result.framingham.risk_category == 'High' %}risk-high{% elif result.framingham.risk_category == 'Moderate' %}risk-moderate{% else %}risk-low{% endif %}">
+        <h3>Framingham 10-Year Risk</h3>
+        <div class="score-value">{{ "%.1f"|format(result.framingham.ten_year_risk_pct) }}%</div>
+        <div class="score-detail">Points: {{ result.framingham.points }}</div>
+        <span class="badge {% if result.framingham.risk_category == 'High' %}badge-high{% elif result.framingham.risk_category == 'Moderate' %}badge-moderate{% else %}badge-low{% endif %}">
+            {{ result.framingham.risk_category }}
+        </span>
+    </div>
+    {% endif %}
+
+    {% if result.ml_prediction %}
+    <div class="score-card {% if result.ml_prediction.risk_category == 'high' %}risk-high{% elif result.ml_prediction.risk_category == 'moderate' %}risk-moderate{% else %}risk-low{% endif %}">
+        <h3>ML Prediction ({{ result.ml_prediction.model_name.replace('_', ' ').title() }})</h3>
+        <div class="score-value">{{ "%.1f"|format(result.ml_prediction.stroke_probability * 100) }}%</div>
+        <div class="ml-gauge">
+            <div class="ml-gauge-fill ml-{{ result.ml_prediction.risk_category }}"
+                 style="width: {{ (result.ml_prediction.stroke_probability * 100)|int }}%"></div>
+        </div>
+        <span class="badge badge-{{ result.ml_prediction.risk_category }}">{{ result.ml_prediction.risk_category }} risk</span>
+        {% if result.ml_prediction.top_features %}
+        <div class="score-detail" style="margin-top: 0.5rem;">
+            Top factors: {{ result.ml_prediction.top_features[:3] | join(', ') }}
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+
+{% if result.interstroke_count > 0 %}
+<div class="interstroke-section">
+    <div class="card">
+        <div class="card-header">
+            <h3 style="margin:0;">INTERSTROKE Modifiable Risk Factors ({{ result.interstroke_count }})</h3>
+        </div>
+        <div class="card-body">
+            <p style="font-size: 0.875rem; color: var(--text-muted); margin-bottom: 0.75rem;">
+                These 10 factors account for 90.7% of stroke risk globally (O'Donnell et al. 2016).
+            </p>
+            <ul class="interstroke-list">
+                {% for factor in result.interstroke_risk_factors %}
+                <li>{{ factor }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% if result.guidelines_referenced %}
+<div class="card" style="margin-bottom: 1rem;">
+    <div class="card-header"><h3 style="margin:0;">Guidelines Referenced</h3></div>
+    <div class="card-body">
+        <ul class="guidelines-list">
+            {% for ref in result.guidelines_referenced %}
+            <li>{{ ref }}</li>
+            {% endfor %}
+        </ul>
+    </div>
+</div>
+{% endif %}
+
+<div class="disclaimer">
+    <strong>Research &amp; education only.</strong> This screening tool is not for clinical decision-making.
+    All scores require interpretation by a qualified healthcare professional.
+    Clinical guidelines should be consulted for treatment decisions.
+</div>
+
+<div class="action-bar">
+    <a href="/spoke/screening" class="btn-primary-green">New Screening</a>
+    <a href="/spoke/" class="btn-secondary-outline">Back to Dashboard</a>
+</div>
+{% endblock %}

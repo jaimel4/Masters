@@ -15,6 +15,7 @@ from stroke_engine.api.routes.telestroke import _transfer_engine
 from stroke_engine.core.models import (
     CenterType,
     FacilityTier,
+    ScreeningCase,
     StrokeCase,
     TelestrokeSession,
     TelestrokeSessionStatus,
@@ -22,6 +23,7 @@ from stroke_engine.core.models import (
 )
 from stroke_engine.db import CaseRepository, DecisionRepository, TelestrokeSessionRepository, get_db
 from stroke_engine.decision import evaluate_case
+from stroke_engine.decision.screening import ScreeningEngine
 
 logger = logging.getLogger(__name__)
 
@@ -579,6 +581,81 @@ async def spoke_triage(request: Request):
     if redirect:
         return redirect
     return templates.TemplateResponse("triage.html", _ctx(request))
+
+
+@router.get("/spoke/screening", response_class=HTMLResponse)
+async def spoke_screening_form(request: Request):
+    """Render the stroke risk screening wizard."""
+    redirect = _require_spoke(request)
+    if redirect:
+        return redirect
+    return templates.TemplateResponse("spoke/screening.html", _ctx(request))
+
+
+@router.post("/spoke/screening", response_class=HTMLResponse)
+async def spoke_screening_submit(
+    request: Request,
+    patient_age: int = Form(...),
+    patient_sex: str = Form(...),
+    sbp_mmhg: int = Form(None),
+    dbp_mmhg: int = Form(None),
+    bmi: float = Form(None),
+    avg_glucose_level: float = Form(None),
+    has_hypertension: str = Form(None),
+    has_diabetes: str = Form(None),
+    has_af: str = Form(None),
+    has_chf: str = Form(None),
+    prior_stroke_tia: str = Form(None),
+    has_vascular_disease: str = Form(None),
+    current_smoker: str = Form(None),
+    prior_cvd: str = Form(None),
+    on_hypertension_treatment: str = Form(None),
+    has_lvh: str = Form(None),
+    is_tia_presentation: str = Form(None),
+    tia_unilateral_weakness: str = Form(None),
+    tia_speech_impairment: str = Form(None),
+    tia_duration_minutes: int = Form(None),
+    prior_mi: str = Form(None),
+    has_pad: str = Form(None),
+    other_cvd_not_mi_stroke: str = Form(None),
+    prior_tia_additional: str = Form(None),
+):
+    """Process screening form and display results."""
+    redirect = _require_spoke(request)
+    if redirect:
+        return redirect
+
+    case = ScreeningCase(
+        patient_age=patient_age,
+        patient_sex=patient_sex,
+        sbp_mmhg=sbp_mmhg,
+        dbp_mmhg=dbp_mmhg,
+        bmi=bmi,
+        avg_glucose_level=avg_glucose_level,
+        has_hypertension=has_hypertension == "true",
+        has_diabetes=has_diabetes == "true",
+        has_af=has_af == "true",
+        has_chf=has_chf == "true",
+        prior_stroke_tia=prior_stroke_tia == "true",
+        has_vascular_disease=has_vascular_disease == "true",
+        current_smoker=current_smoker == "true",
+        prior_cvd=prior_cvd == "true",
+        on_hypertension_treatment=on_hypertension_treatment == "true",
+        has_lvh=has_lvh == "true",
+        is_tia_presentation=is_tia_presentation == "true",
+        tia_unilateral_weakness=tia_unilateral_weakness == "true",
+        tia_speech_impairment=tia_speech_impairment == "true",
+        tia_duration_minutes=tia_duration_minutes,
+        prior_mi=prior_mi == "true",
+        has_pad=has_pad == "true",
+        other_cvd_not_mi_stroke=other_cvd_not_mi_stroke == "true",
+        prior_tia_additional=prior_tia_additional == "true",
+    )
+
+    engine = ScreeningEngine()
+    result = engine.evaluate(case)
+
+    return templates.TemplateResponse("spoke/screening_result.html", _ctx(request, result=result))
 
 
 @router.post("/spoke/session/{session_id}/clinical", response_class=HTMLResponse)

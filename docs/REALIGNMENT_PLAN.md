@@ -31,12 +31,19 @@ Supervisor reviewed Faure's thesis and directed Jaime to use it as a structural 
 - Thesis — 11 chapters in LaTeX, 3 TikZ diagrams, 105 bib entries, PDF builds via GitHub Actions
 
 ### Still Missing
-- **RSNA ML figures**: Feature importance, calibration, Grad-CAM, DeLong (analysis notebook ready, waiting on main notebook completion on Kaggle)
+- **RSNA ML figures**: Main notebook v20 pushed (fixed pat_auroc NameError). Analysis notebook v5 pushed (feature importance, calibration, Grad-CAM, DeLong). Both running on Kaggle.
 - **Multi-window ablation**: rsna-ablation notebook ready but not yet pushed to Kaggle (~6h GPU)
 - **Architecture comparison**: rsna-densenet notebook ready but not yet pushed to Kaggle (~8h GPU)
 - **Real screenshots**: Placeholders in Ch9/Ch10, need actual captures from running system
 - **Production testing**: Measured latency, sync delay, offline performance on real devices
 - **Supervisor name**: TBD on title page
+
+### Expansion (April–August 2026)
+See `docs/EXPANSION_PLAN.md` for full details and checklists. 4 new modules:
+1. **Risk Screening Engine** (CHA₂DS₂-VASc, ABCD², ESRS, Framingham) — Phase A, April
+2. **Post-Stroke Follow-up** (mRS trajectory, secondary prevention, PHQ-9/MoCA) — Phase B, May
+3. **Registry & Analytics** (KPIs, benchmarking, DHIS2 export) — Phase C, June
+4. **CHW Mobile Tool** (BEFAST, offline PWA, multi-language) — Phase D, July
 
 ---
 
