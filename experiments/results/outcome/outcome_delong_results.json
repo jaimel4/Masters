@@ -2,113 +2,113 @@
   {
     "model1": "logistic_regression",
     "model2": "PLAN",
-    "z_statistic": -0.2953,
-    "p_value": 0.7678,
-    "auroc1": 0.5173893405600722,
-    "auroc2": 0.5307889190003011
+    "z_statistic": 10.0682,
+    "p_value": 0.0,
+    "auroc1": 0.7855683285165996,
+    "auroc2": 0.7172495375218954
   },
   {
     "model1": "logistic_regression",
     "model2": "iScore",
-    "z_statistic": -0.6861,
-    "p_value": 0.4926,
-    "auroc1": 0.5173893405600722,
-    "auroc2": 0.5519045468232461
+    "z_statistic": 6.1409,
+    "p_value": 0.0,
+    "auroc1": 0.7855683285165996,
+    "auroc2": 0.755569700338758
   },
   {
     "model1": "random_forest",
     "model2": "PLAN",
-    "z_statistic": -0.2006,
-    "p_value": 0.841,
-    "auroc1": 0.5213791026799157,
-    "auroc2": 0.5307889190003011
+    "z_statistic": 9.9061,
+    "p_value": 0.0,
+    "auroc1": 0.7839390337662764,
+    "auroc2": 0.7172495375218954
   },
   {
     "model1": "random_forest",
     "model2": "iScore",
-    "z_statistic": -0.6223,
-    "p_value": 0.5337,
-    "auroc1": 0.5213791026799157,
-    "auroc2": 0.5519045468232461
+    "z_statistic": 5.202,
+    "p_value": 0.0,
+    "auroc1": 0.7839390337662764,
+    "auroc2": 0.755569700338758
   },
   {
     "model1": "xgboost",
     "model2": "PLAN",
-    "z_statistic": -0.6882,
-    "p_value": 0.4913,
-    "auroc1": 0.49977416440831074,
-    "auroc2": 0.5307889190003011
+    "z_statistic": 10.6158,
+    "p_value": 0.0,
+    "auroc1": 0.7853228849624745,
+    "auroc2": 0.7172495375218954
   },
   {
     "model1": "xgboost",
     "model2": "iScore",
-    "z_statistic": -1.0806,
-    "p_value": 0.2799,
-    "auroc1": 0.49977416440831074,
-    "auroc2": 0.5519045468232461
+    "z_statistic": 5.8684,
+    "p_value": 0.0,
+    "auroc1": 0.7853228849624745,
+    "auroc2": 0.755569700338758
   },
   {
     "model1": "svm",
     "model2": "PLAN",
-    "z_statistic": -0.3241,
-    "p_value": 0.7459,
-    "auroc1": 0.5149804275820536,
-    "auroc2": 0.5307889190003011
+    "z_statistic": 7.765,
+    "p_value": 0.0,
+    "auroc1": 0.777684702033061,
+    "auroc2": 0.7172495375218954
   },
   {
     "model1": "svm",
     "model2": "iScore",
-    "z_statistic": -0.6892,
-    "p_value": 0.4907,
-    "auroc1": 0.5149804275820536,
-    "auroc2": 0.5519045468232461
+    "z_statistic": 4.0986,
+    "p_value": 0.0,
+    "auroc1": 0.777684702033061,
+    "auroc2": 0.755569700338758
   },
   {
     "model1": "logistic_regression",
     "model2": "random_forest",
-    "z_statistic": -0.2042,
-    "p_value": 0.8382,
-    "auroc1": 0.5173893405600722,
-    "auroc2": 0.5213791026799157
+    "z_statistic": 0.637,
+    "p_value": 0.5241,
+    "auroc1": 0.7855683285165996,
+    "auroc2": 0.7839390337662764
   },
   {
     "model1": "logistic_regression",
     "model2": "xgboost",
-    "z_statistic": 0.7728,
-    "p_value": 0.4397,
-    "auroc1": 0.5173893405600722,
-    "auroc2": 0.49977416440831074
+    "z_statistic": 0.1399,
+    "p_value": 0.8888,
+    "auroc1": 0.7855683285165996,
+    "auroc2": 0.7853228849624745
   },
   {
     "model1": "logistic_regression",
     "model2": "svm",
-    "z_statistic": 0.119,
-    "p_value": 0.9053,
-    "auroc1": 0.5173893405600722,
-    "auroc2": 0.5149804275820536
+    "z_statistic": 2.7106,
+    "p_value": 0.0067,
+    "auroc1": 0.7855683285165996,
+    "auroc2": 0.777684702033061
   },
   {
     "model1": "random_forest",
     "model2": "xgboost",
-    "z_statistic": 0.9367,
-    "p_value": 0.3489,
-    "auroc1": 0.5213791026799157,
-    "auroc2": 0.49977416440831074
+    "z_statistic": -0.7111,
+    "p_value": 0.477,
+    "auroc1": 0.7839390337662764,
+    "auroc2": 0.7853228849624745
   },
   {
     "model1": "random_forest",
     "model2": "svm",
-    "z_statistic": 0.3324,
-    "p_value": 0.7396,
-    "auroc1": 0.5213791026799157,
-    "auroc2": 0.5149804275820536
+    "z_statistic": 1.9966,
+    "p_value": 0.0459,
+    "auroc1": 0.7839390337662764,
+    "auroc2": 0.777684702033061
   },
   {
     "model1": "xgboost",
     "model2": "svm",
-    "z_statistic": -0.4951,
-    "p_value": 0.6206,
-    "auroc1": 0.49977416440831074,
-    "auroc2": 0.5149804275820536
+    "z_statistic": 2.4889,
+    "p_value": 0.0128,
+    "auroc1": 0.7853228849624745,
+    "auroc2": 0.777684702033061
   }
 ]

@@ -61,10 +61,16 @@ def load_ist_data(data_dir: str | Path) -> pd.DataFrame:
     data_dir = Path(data_dir)
 
     # Try common IST filenames
-    for filename in ["ist_corrected.csv", "ist.csv", "IST.csv"]:
+    for filename in [
+        "IST_corrected.csv",
+        "ist_corrected.csv",
+        "ist.csv",
+        "IST.csv",
+    ]:
         csv_path = data_dir / filename
         if csv_path.exists():
-            df = pd.read_csv(csv_path)
+            # IST CSV uses latin-1 encoding (non-ASCII chars in hospital names)
+            df = pd.read_csv(csv_path, encoding="latin-1")
             print(f"Loaded IST data from {csv_path}: {len(df)} patients")
             return df
 
