@@ -91,6 +91,8 @@ dmypy.json
 # Data files (large, should be downloaded separately)
 data/raw/*
 data/processed/*
+data/ct_uploads/
+data/ist/
 !data/raw/.gitkeep
 !data/processed/.gitkeep
 !data/synthetic/.gitkeep
@@ -101,6 +103,7 @@ models/
 # ML training checkpoints and cached data
 experiments/results/checkpoints/*.pth
 experiments/results/checkpoints/*.pt
+experiments/results/checkpoints/*.joblib
 experiments/results/kaggle/*.pth
 experiments/results/ischemic/*.pth
 data/cache/

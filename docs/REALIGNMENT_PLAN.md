@@ -14,13 +14,15 @@ Supervisor reviewed Faure's thesis and directed Jaime to use it as a structural 
 4. **Separate architecture from deployment** — design is one chapter, running it in production is another
 5. **Production-grade system** — not a localhost demo, actually deployed and tested
 
-## What Has Been Built (updated 2026-03-24)
+## What Has Been Built (updated 2026-03-26)
 
-- 3 decision engines (standard, triage, transfer) — 552 tests, 82% coverage
+- 3 decision engines (standard, triage, transfer) — 760 tests pass, 82% coverage
 - **Transfer engine route comparison**: Mothership vs drip-and-ship utility model (Emberson 2014 tPA decay + HERMES EVT decay)
 - ICH detection pipeline — ResNet-50 AUROC 0.973 RSNA, 0.856 CQ500
 - ISLES ischemic pipeline — 0.811 patient-level AUROC, 5 figures downloaded and integrated into Ch7
-- REST API with auth routes, telestroke, triage, decision, imaging endpoints
+- **Stroke outcome prediction module**: 4 clinical scores (ASTRAL, DRAGON, THRIVE, PLAN, iScore) + 4 ML models (LR 0.786, RF 0.784, GB 0.785, SVM 0.778) trained on real IST data (19,435 patients), recovery trajectory prediction (exponential model + 4 trajectory classes), 146 tests, 5 thesis-ready figures
+- **Stroke risk screening engine**: CHA₂DS₂-VASc, ABCD², ESRS, Framingham + risk-stratified follow-up scheduling
+- REST API with auth routes, telestroke, triage, decision, imaging, risk-screening, follow-up endpoints
 - Spoke frontend (mobile-first, blue) + Hub frontend (desktop, navy) with separate login flows
 - WebSocket real-time sync (per-session + hub-feed broadcast)
 - Jitsi video consultation integration
@@ -28,10 +30,10 @@ Supervisor reviewed Faure's thesis and directed Jaime to use it as a structural 
 - Offline triage PWA (service worker + IndexedDB + background sync)
 - PostgreSQL on Supabase, Alembic migrations, Docker, deployed to Vercel
 - JWT auth (Supabase) + API key fallback, 3 roles (paramedic, clinician, specialist)
-- Thesis — 11 chapters in LaTeX, 3 TikZ diagrams, 105 bib entries, PDF builds via GitHub Actions
+- Thesis — 11 chapters in LaTeX, 3 TikZ diagrams, ~115 bib entries, PDF builds via GitHub Actions
 
 ### Still Missing
-- **RSNA ML figures**: Main notebook v20 pushed (fixed pat_auroc NameError). Analysis notebook v5 pushed (feature importance, calibration, Grad-CAM, DeLong). Both running on Kaggle.
+- **RSNA ML figures**: Main notebook v22 running on Kaggle (comprehensive fix: bridge variables, NumpyEncoder, ndim guards). Previous v20/v21 errored. Awaiting completion.
 - **Multi-window ablation**: rsna-ablation notebook ready but not yet pushed to Kaggle (~6h GPU)
 - **Architecture comparison**: rsna-densenet notebook ready but not yet pushed to Kaggle (~8h GPU)
 - **Real screenshots**: Placeholders in Ch9/Ch10, need actual captures from running system
@@ -40,8 +42,8 @@ Supervisor reviewed Faure's thesis and directed Jaime to use it as a structural 
 
 ### Expansion (April–August 2026)
 See `docs/EXPANSION_PLAN.md` for full details and checklists. 4 new modules:
-1. **Risk Screening Engine** (CHA₂DS₂-VASc, ABCD², ESRS, Framingham) — Phase A, April
-2. **Post-Stroke Follow-up** (mRS trajectory, secondary prevention, PHQ-9/MoCA) — Phase B, May
+1. **Risk Screening Engine** (CHA₂DS₂-VASc, ABCD², ESRS, Framingham) — Phase A ✅ COMPLETE
+2. **Post-Stroke Follow-up** (mRS trajectory, secondary prevention, PHQ-9/MoCA + outcome prediction with ASTRAL/DRAGON/THRIVE/PLAN/iScore + ML on IST data) — Phase B ✅ COMPLETE
 3. **Registry & Analytics** (KPIs, benchmarking, DHIS2 export) — Phase C, June
 4. **CHW Mobile Tool** (BEFAST, offline PWA, multi-language) — Phase D, July
 
@@ -257,7 +259,7 @@ Inspired by Faure's approach: theory first, then components, then system, then d
 - **Notebook**: `experiments/notebooks/RSNA_ICH_Training.ipynb`
 - **Push**: `kaggle kernels push -p experiments/notebooks/`
 - **Expected outputs**: feature_importance.pdf, calibration_curve.pdf, gradcam_examples.pdf, delong_results.json
-- **Status**: [~] v19 running on Kaggle (2026-03-24). Split from original 12h-timeout notebook: EfficientNet/DenseNet removed, self-contained evaluation cells, CQ500 discovery fixed.
+- **Status**: [~] v22 running on Kaggle (2026-03-26). v20 errored (float32 JSON), v21 errored (same cell). v22: comprehensive fix with _NumpyEncoder, bridge variables (all_results, FIGURES_DIR, rf_model, resnet_model, test_datasets), name mapping (SVM→svm etc.), None/empty guards, ndim-safe array handling.
 - **Depends on**: This must complete successfully before analysis notebook can use its outputs as kernel source.
 
 ### 3.2 — RSNA Analysis Figures (separate notebook, ~2h GPU)
@@ -319,13 +321,25 @@ Inspired by Faure's approach: theory first, then components, then system, then d
   - [ ] telestroke_screenshots/ — spoke and hub UI (need real captures)
 - **Status**: [~] Partially complete — ISLES figures done, RSNA figures pending Kaggle run
 
+### 3.7 — Stroke Outcome Prediction (IST data) ✅
+- **What**: Clinical prediction scores + ML models for 6-month stroke outcome, trained on real IST data (19,435 patients)
+- **Clinical scores**: ASTRAL, DRAGON, THRIVE, PLAN, iScore — all implemented in `src/stroke_engine/decision/followup.py`
+- **ML models**: LR (0.786), RF (0.784), GB (0.785), SVM (0.778) — trained via `experiments/ml_training/train_outcome.py`
+- **Recovery trajectory**: Exponential model + 4 trajectory classes (fast recovery, moderate plateau, minimal improvement, decline)
+- **Evaluation**: DeLong tests (all ML > PLAN p<0.001, all ML > iScore p<0.001), calibration, feature importance
+- **Outputs**: 5 thesis-ready PDFs in `experiments/figures/` (outcome_roc_comparison, outcome_score_comparison, outcome_calibration, outcome_confusion_matrices, outcome_feature_importance)
+- **Tests**: 146 tests in `tests/unit/test_outcome_prediction.py`
+- **Thesis**: Ch8 §8.5 expanded with outcome prediction (scores, ML comparison, trajectory modelling)
+- **Status**: [x] Complete
+
 ### Phase 3 Checklist
-- [~] RSNA main notebook v19 running on Kaggle (ROC, confusion, baselines, checkpoint)
-- [ ] RSNA analysis notebook ready to push after main completes (feature importance, calibration, Grad-CAM, DeLong)
+- [~] RSNA main notebook v22 running on Kaggle (ROC, confusion, baselines, checkpoint, feature importance, calibration, Grad-CAM, DeLong)
+- [ ] RSNA analysis notebook ready to push after main completes (supplementary analyses)
 - [ ] Multi-window ablation notebook created, not yet pushed (~6h GPU)
 - [ ] Architecture comparison notebook created, not yet pushed (~8h GPU)
 - [x] ISLES analysis complete — 5 figures downloaded and integrated into Ch7
-- [~] All thesis figure PDFs exist in `experiments/figures/` (ISLES done, RSNA pending)
+- [x] Stroke outcome prediction complete — 5 figures generated, 146 tests, IST data
+- [~] All thesis figure PDFs exist in `experiments/figures/` (ISLES + outcome done, RSNA pending)
 
 ---
 
@@ -394,9 +408,9 @@ Inspired by Faure's approach: theory first, then components, then system, then d
 |---|---|---|
 | Phase 1: Infrastructure | [x] Complete | PostgreSQL, Alembic, Supabase, Docker, Vercel, JWT auth |
 | Phase 2: Telestroke Platform | [x] Complete | Spoke + hub frontends, WebSockets, Jitsi, CT viewer, PWA, notifications |
-| Phase 3: ML Experiments | [~] In progress | ISLES complete. RSNA split into 4 notebooks (main v19 running, analysis/ablation/densenet ready) |
+| Phase 3: ML Experiments | [~] In progress | ISLES complete. Outcome prediction complete (IST data, 146 tests). RSNA v22 running on Kaggle. Ablation/architecture notebooks ready but not pushed. |
 | Phase 4: Thesis Restructure | [x] Complete | 11 chapters, cross-ref/citation audit clean, de-AI done |
-| Phase 5: Polish and Demo | [~] In progress | TikZ done, placeholders done, login separated, Ch8 route comparison documented. Need: real screenshots, production testing, supervisor name |
+| Phase 5: Polish and Demo | [~] In progress | TikZ done, placeholders done, login separated, Ch8 route comparison + outcome prediction documented. Need: real screenshots, production testing, supervisor name |
 
 ### Current Session Log
 <!-- Update this section at the end of each session -->
@@ -410,6 +424,8 @@ Inspired by Faure's approach: theory first, then components, then system, then d
 **Session 3 (2026-03-20)**: Phase 4 complete — 11 chapters written and migrated, cross-ref/citation audit clean (0 broken refs, 0 missing cites), old chapter duplicates removed. De-AI pass on Ch2/Ch3/Ch7/Ch9/Ch10 (~70 edits). 3 TikZ diagrams (research strategy, hub-spoke, system architecture). Spoke/hub login separation (/api/auth/spoke/login, /api/auth/hub/login, role middleware, 13 new tests). Screenshot placeholders (7 in Ch9, 4 in Ch10). Updated REALIGNMENT_PLAN. 542 tests pass, 85% coverage. RSNA Kaggle run still in progress.
 
 **Session 4 (2026-03-24)**: Mothership vs drip-and-ship route comparison implemented in transfer engine (8 files, 8 new tests, committed df2802c). RSNA notebook split into 4: main v19 pushed (self-contained eval, no experiments.ml_training imports), analysis/ablation/densenet notebooks created. ISLES outputs downloaded from Kaggle (5 figure PDFs + results JSON), integrated into Ch7 (figure paths fixed for LaTeX). Ch8 §8.3.5 written documenting route comparison with Emberson/HERMES utility model. Emberson2014 added to references.bib. Analysis notebook audited and CQ500 discovery fixed. 552 tests pass, 82% coverage. RSNA main v19 running on Kaggle.
+
+**Session 5 (2026-03-25 to 2026-03-26)**: Stroke risk screening engine (CHA₂DS₂-VASc, ABCD², ESRS, Framingham) with UI, API, tests, thesis section (committed 5374280). Complete stroke outcome prediction module: IST dataset loader (19,435 patients), 5 clinical scores (ASTRAL, DRAGON, THRIVE, PLAN, iScore) in followup.py, 4 ML models (LR 0.786, RF 0.784, GB 0.785, SVM 0.778) trained on real IST data, recovery trajectory prediction (exponential + 4 classes), DeLong statistical comparison (all ML > clinical scores p<0.001), 5 thesis-ready PDFs, 146 new tests, Ch8 §8.5 expanded (~1500 words). RSNA notebook v20/v21 errored on Kaggle; comprehensive audit found 5 undefined bridge variables causing silent figure skips; v22 pushed with 12 fixes (_NumpyEncoder, bridge variables, name mapping, None guards, ndim handling). .gitignore updated (data/ct_uploads/, data/ist/, *.joblib). Stale files cleaned. 760 tests pass. RSNA v22 still running.
 
 ---
 
@@ -435,7 +451,7 @@ Inspired by Faure's approach: theory first, then components, then system, then d
 | `docs/ML_EXPERIMENT_LOG.md` | ML experiment results |
 | `thesis/main.tex` | Thesis master file |
 | `thesis/chapters/` | Chapter LaTeX files |
-| `thesis/references.bib` | Bibliography (104 entries) |
+| `thesis/references.bib` | Bibliography (~115 entries) |
 | `experiments/notebooks/RSNA_ICH_Training.ipynb` | RSNA Kaggle notebook |
 | `experiments/notebooks/ISLES_Ischemic_Training.ipynb` | ISLES Kaggle notebook |
 | `experiments/figures/` | Thesis-ready figure PDFs |
