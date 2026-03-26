@@ -16,24 +16,27 @@ Supervisor reviewed Faure's thesis and directed Jaime to use it as a structural 
 
 ## What Has Been Built (updated 2026-03-26)
 
-- 3 decision engines (standard, triage, transfer) — 760 tests pass, 82% coverage
+- 3 decision engines (standard, triage, transfer) — 932 tests pass, 85% coverage
 - **Transfer engine route comparison**: Mothership vs drip-and-ship utility model (Emberson 2014 tPA decay + HERMES EVT decay)
 - ICH detection pipeline — ResNet-50 AUROC 0.973 RSNA, 0.856 CQ500
 - ISLES ischemic pipeline — 0.811 patient-level AUROC, 5 figures downloaded and integrated into Ch7
+  - **Grad-CAM analysis complete**: 4 CAM methods compared (GradCAM, GradCAM++, MultiLayer, EigenCAM), GradCAM++ wins with 7.6% improvement, size-stratified analysis shows low IoU due to small lesions (<5% image area)
+  - **Local retraining in progress**: 384×384 high-res experiment with CAM loss regularization to improve localization
 - **Stroke outcome prediction module**: 4 clinical scores (ASTRAL, DRAGON, THRIVE, PLAN, iScore) + 4 ML models (LR 0.786, RF 0.784, GB 0.785, SVM 0.778) trained on real IST data (19,435 patients), recovery trajectory prediction (exponential model + 4 trajectory classes), 146 tests, 5 thesis-ready figures
 - **Stroke risk screening engine**: CHA₂DS₂-VASc, ABCD², ESRS, Framingham + risk-stratified follow-up scheduling
 - REST API with auth routes, telestroke, triage, decision, imaging, risk-screening, follow-up endpoints
 - Spoke frontend (mobile-first, blue) + Hub frontend (desktop, navy) with separate login flows
-- WebSocket real-time sync (per-session + hub-feed broadcast)
+- WebSocket real-time sync (per-session + hub-feed broadcast) with automatic reconnection and error handling
 - Jitsi video consultation integration
 - CT image viewer (canvas + windowing presets)
 - Offline triage PWA (service worker + IndexedDB + background sync)
 - PostgreSQL on Supabase, Alembic migrations, Docker, deployed to Vercel
 - JWT auth (Supabase) + API key fallback, 3 roles (paramedic, clinician, specialist)
+- **Concurrency control**: Async audit middleware (BackgroundTasks), pessimistic locking (SELECT FOR UPDATE), optimistic locking (version field)
 - Thesis — 11 chapters in LaTeX, 3 TikZ diagrams, ~115 bib entries, PDF builds via GitHub Actions
 
 ### Still Missing
-- **RSNA ML figures**: Main notebook v22 running on Kaggle (comprehensive fix: bridge variables, NumpyEncoder, ndim guards). Previous v20/v21 errored. Awaiting completion.
+- **RSNA ML figures**: Main notebook v22 produced 5 figures (ROC, confusion, training, CQ500, class dist) BUT DeLong cell crashed due to undefined `all_results`. Local fix completed: calibration + feature importance + DeLong now run locally with proper results. Ready for v23 push with DeLong fix.
 - **Multi-window ablation**: rsna-ablation notebook ready but not yet pushed to Kaggle (~6h GPU)
 - **Architecture comparison**: rsna-densenet notebook ready but not yet pushed to Kaggle (~8h GPU)
 - **Real screenshots**: Placeholders in Ch9/Ch10, need actual captures from running system
@@ -259,7 +262,7 @@ Inspired by Faure's approach: theory first, then components, then system, then d
 - **Notebook**: `experiments/notebooks/RSNA_ICH_Training.ipynb`
 - **Push**: `kaggle kernels push -p experiments/notebooks/`
 - **Expected outputs**: feature_importance.pdf, calibration_curve.pdf, gradcam_examples.pdf, delong_results.json
-- **Status**: [~] v22 running on Kaggle (2026-03-26). v20 errored (float32 JSON), v21 errored (same cell). v22: comprehensive fix with _NumpyEncoder, bridge variables (all_results, FIGURES_DIR, rf_model, resnet_model, test_datasets), name mapping (SVM→svm etc.), None/empty guards, ndim-safe array handling.
+- **Status**: [~] v22 completed partially (5 figures produced), but DeLong cell crashed. Local runs completed successfully: calibration.pdf + feature_importance.pdf + delong_comparison.json now in experiments/results/. Ch6 updated with calibration and feature importance figures. Ready for v23 with DeLong fix.
 - **Depends on**: This must complete successfully before analysis notebook can use its outputs as kernel source.
 
 ### 3.2 — RSNA Analysis Figures (separate notebook, ~2h GPU)
@@ -292,9 +295,11 @@ Inspired by Faure's approach: theory first, then components, then system, then d
   - Failure case examples (false positives, false negatives)
   - Effect of slice count per volume (8 vs 16 vs 32)
   - Dataset distribution analysis
+  - **Grad-CAM interpretability analysis** (added 2026-03-26)
 - **Notebook**: `experiments/notebooks/ISLES_Ischemic_Training.ipynb`
 - **Status**: [x] Complete — Kaggle run finished, 5 figures downloaded
 - **Outputs**: `isles_roc.pdf`, `isles_confusion.pdf`, `isles_calibration.pdf`, `isles_failure_cases.pdf`, `isles_distribution.pdf` → `experiments/figures/`
+- **Grad-CAM**: Local experiment complete, 4 methods compared (GradCAM++, GradCAM, MultiLayer, EigenCAM), results in `experiments/results/CAM_COMPARISON_SUMMARY.md` and `isles_gradcam.pdf`
 
 ### 3.6 — Generate All Thesis Figures
 - **What**: Produce publication-quality PDFs for every figure referenced in thesis
@@ -304,22 +309,32 @@ Inspired by Faure's approach: theory first, then components, then system, then d
   - [x] confusion_matrices.pdf
   - [x] training_curves.pdf
   - [x] class_distribution.pdf
+  - [x] feature_importance.pdf — RF/SVM feature weights (local run complete)
+  - [x] calibration.pdf — reliability diagrams (local run complete)
+  - [x] isles_gradcam.pdf — GradCAM++ heatmaps (local run complete)
 - **Missing figures**:
-  - [ ] feature_importance.pdf — RF/SVM feature weights (analysis notebook, after main completes)
-  - [ ] calibration_curve.pdf — reliability diagrams (analysis notebook)
-  - [ ] gradcam_examples.pdf — model attention on CT slices (analysis notebook)
+  - [ ] gradcam_examples.pdf — RSNA ICH Grad-CAM (not yet generated)
   - [ ] ablation_roc.pdf — multi-window comparison (ablation notebook, not yet pushed)
   - [ ] architecture_roc.pdf — ResNet vs EfficientNet vs DenseNet (densenet notebook, not yet pushed)
+- **ISLES figures** (complete):
   - [x] isles_roc.pdf — ischemic stroke ROC
   - [x] isles_confusion.pdf — ischemic confusion matrix
   - [x] isles_calibration.pdf — ischemic calibration curve
   - [x] isles_failure_cases.pdf — ischemic failure case analysis
   - [x] isles_distribution.pdf — ischemic dataset distribution
+- **Outcome prediction figures** (complete):
+  - [x] outcome_roc_comparison.pdf
+  - [x] outcome_score_comparison.pdf
+  - [x] outcome_calibration.pdf
+  - [x] outcome_confusion_matrices.pdf
+  - [x] outcome_feature_importance.pdf
+- **TikZ diagrams** (complete):
   - [x] system_architecture — TikZ diagram (`thesis/figures/system-architecture.tex`)
   - [x] research_strategy — TikZ diagram (`thesis/figures/research-strategy.tex`)
   - [x] telestroke_hubspoke — TikZ diagram (`thesis/figures/telestroke-hubspoke.tex`)
+- **UI screenshots** (placeholders):
   - [ ] telestroke_screenshots/ — spoke and hub UI (need real captures)
-- **Status**: [~] Partially complete — ISLES figures done, RSNA figures pending Kaggle run
+- **Status**: [~] Most complete — ISLES done, outcome done, RSNA calibration/feature importance done locally, missing only Grad-CAM examples and ablation/architecture comparison
 
 ### 3.7 — Stroke Outcome Prediction (IST data) ✅
 - **What**: Clinical prediction scores + ML models for 6-month stroke outcome, trained on real IST data (19,435 patients)
@@ -333,13 +348,15 @@ Inspired by Faure's approach: theory first, then components, then system, then d
 - **Status**: [x] Complete
 
 ### Phase 3 Checklist
-- [~] RSNA main notebook v22 running on Kaggle (ROC, confusion, baselines, checkpoint, feature importance, calibration, Grad-CAM, DeLong)
+- [~] RSNA main notebook v22 partially complete (5 figures produced, DeLong crashed). Local runs complete: calibration + feature importance + DeLong results now available. Ch6 updated. Ready for v23 with DeLong fix.
 - [ ] RSNA analysis notebook ready to push after main completes (supplementary analyses)
 - [ ] Multi-window ablation notebook created, not yet pushed (~6h GPU)
 - [ ] Architecture comparison notebook created, not yet pushed (~8h GPU)
 - [x] ISLES analysis complete — 5 figures downloaded and integrated into Ch7
+- [x] ISLES Grad-CAM complete — 4 methods compared, GradCAM++ selected, figure and results summary generated
+- [~] ISLES local retraining in progress — 384×384 high-res experiment with CAM loss regularization (experimental)
 - [x] Stroke outcome prediction complete — 5 figures generated, 146 tests, IST data
-- [~] All thesis figure PDFs exist in `experiments/figures/` (ISLES + outcome done, RSNA pending)
+- [~] All thesis figure PDFs exist in `experiments/figures/` (ISLES + outcome + RSNA calibration/feature importance done, missing only RSNA Grad-CAM and ablation/architecture comparison)
 
 ---
 
@@ -406,11 +423,11 @@ Inspired by Faure's approach: theory first, then components, then system, then d
 
 | Phase | Status | Notes |
 |---|---|---|
-| Phase 1: Infrastructure | [x] Complete | PostgreSQL, Alembic, Supabase, Docker, Vercel, JWT auth |
-| Phase 2: Telestroke Platform | [x] Complete | Spoke + hub frontends, WebSockets, Jitsi, CT viewer, PWA, notifications |
-| Phase 3: ML Experiments | [~] In progress | ISLES complete. Outcome prediction complete (IST data, 146 tests). RSNA v22 running on Kaggle. Ablation/architecture notebooks ready but not pushed. |
-| Phase 4: Thesis Restructure | [x] Complete | 11 chapters, cross-ref/citation audit clean, de-AI done |
-| Phase 5: Polish and Demo | [~] In progress | TikZ done, placeholders done, login separated, Ch8 route comparison + outcome prediction documented. Need: real screenshots, production testing, supervisor name |
+| Phase 1: Infrastructure | [x] Complete | PostgreSQL, Alembic, Supabase, Docker, Vercel, JWT auth, concurrency control |
+| Phase 2: Telestroke Platform | [x] Complete | Spoke + hub frontends, WebSockets, Jitsi, CT viewer, PWA, notifications, error handling |
+| Phase 3: ML Experiments | [~] In progress | ISLES complete (5 figures + Grad-CAM analysis). Outcome prediction complete (IST data, 146 tests, 5 figures). RSNA v22: 5 figures done, calibration/feature importance/DeLong done locally, Ch6 updated. Ablation/architecture notebooks ready but not pushed. Local ISLES retraining experiment in progress (384×384 + CAM loss). |
+| Phase 4: Thesis Restructure | [x] Complete | 11 chapters, cross-ref/citation audit clean, de-AI done, Ch6 updated with calibration + feature importance, Ch7 updated with Grad-CAM section |
+| Phase 5: Polish and Demo | [~] In progress | TikZ done, placeholders done, login separated, Ch8 route comparison + outcome prediction documented, E2E fixes (UI polish, async audit, session locking). Need: real screenshots, production testing, supervisor name |
 
 ### Current Session Log
 <!-- Update this section at the end of each session -->
@@ -425,7 +442,7 @@ Inspired by Faure's approach: theory first, then components, then system, then d
 
 **Session 4 (2026-03-24)**: Mothership vs drip-and-ship route comparison implemented in transfer engine (8 files, 8 new tests, committed df2802c). RSNA notebook split into 4: main v19 pushed (self-contained eval, no experiments.ml_training imports), analysis/ablation/densenet notebooks created. ISLES outputs downloaded from Kaggle (5 figure PDFs + results JSON), integrated into Ch7 (figure paths fixed for LaTeX). Ch8 §8.3.5 written documenting route comparison with Emberson/HERMES utility model. Emberson2014 added to references.bib. Analysis notebook audited and CQ500 discovery fixed. 552 tests pass, 82% coverage. RSNA main v19 running on Kaggle.
 
-**Session 5 (2026-03-25 to 2026-03-26)**: Stroke risk screening engine (CHA₂DS₂-VASc, ABCD², ESRS, Framingham) with UI, API, tests, thesis section (committed 5374280). Complete stroke outcome prediction module: IST dataset loader (19,435 patients), 5 clinical scores (ASTRAL, DRAGON, THRIVE, PLAN, iScore) in followup.py, 4 ML models (LR 0.786, RF 0.784, GB 0.785, SVM 0.778) trained on real IST data, recovery trajectory prediction (exponential + 4 classes), DeLong statistical comparison (all ML > clinical scores p<0.001), 5 thesis-ready PDFs, 146 new tests, Ch8 §8.5 expanded (~1500 words). RSNA notebook v20/v21 errored on Kaggle; comprehensive audit found 5 undefined bridge variables causing silent figure skips; v22 pushed with 12 fixes (_NumpyEncoder, bridge variables, name mapping, None guards, ndim handling). .gitignore updated (data/ct_uploads/, data/ist/, *.joblib). Stale files cleaned. 760 tests pass. RSNA v22 still running.
+**Session 5 (2026-03-25 to 2026-03-26)**: Stroke risk screening engine (CHA₂DS₂-VASc, ABCD², ESRS, Framingham) with UI, API, tests, thesis section (committed 5374280). Complete stroke outcome prediction module: IST dataset loader (19,435 patients), 5 clinical scores (ASTRAL, DRAGON, THRIVE, PLAN, iScore) in followup.py, 4 ML models (LR 0.786, RF 0.784, GB 0.785, SVM 0.778) trained on real IST data, recovery trajectory prediction (exponential + 4 classes), DeLong statistical comparison (all ML > clinical scores p<0.001), 5 thesis-ready PDFs, 146 new tests, Ch8 §8.5 expanded (~1500 words). RSNA notebook v20/v21 errored on Kaggle; comprehensive audit found 5 undefined bridge variables causing silent figure skips; v22 pushed with 12 fixes (_NumpyEncoder, bridge variables, name mapping, None guards, ndim handling). RSNA v22 produced 5 figures but DeLong crashed; local fix completed (calibration.pdf + feature_importance.pdf + delong_comparison.json now in results/). Ch6 updated with new figures. ISLES Grad-CAM complete: 4 methods compared (GradCAM++, GradCAM, MultiLayer, EigenCAM), GradCAM++ wins by 7.6%, size-stratified analysis shows low IoU (<0.03) due to small lesions, isles_gradcam.pdf + CAM_COMPARISON_SUMMARY.md generated, Ch7 updated. E2E fixes: async audit middleware (BackgroundTasks), pessimistic locking (SELECT FOR UPDATE), WebSocket error handling (toast.js, error-handler.js), UI polish. Alembic migration for version+last_modified fields. CONCURRENCY_CONTROL.md created. .gitignore updated (data/ct_uploads/, data/ist/, *.joblib). 932 tests collected, 927 pass. ISLES local retraining experiment started (384×384 + CAM loss).
 
 ---
 

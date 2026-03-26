@@ -71,6 +71,9 @@ class TelestrokeRealtime {
 
     this.ws.onerror = (error) => {
       console.error('[Realtime] WebSocket error:', error);
+      if (typeof Toast !== 'undefined' && this.reconnectAttempts === 0) {
+        Toast.warning('Real-time connection lost. Attempting to reconnect...');
+      }
     };
 
     this.ws.onclose = () => {
@@ -98,6 +101,9 @@ class TelestrokeRealtime {
   reconnect() {
     if (this.reconnectAttempts >= this.maxReconnectAttempts) {
       console.error('[Realtime] Max reconnect attempts reached');
+      if (typeof Toast !== 'undefined') {
+        Toast.error('Unable to establish real-time connection. Please refresh the page.', 0);
+      }
       return;
     }
 

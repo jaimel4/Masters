@@ -91,8 +91,38 @@ manager = ConnectionManager()
 
 
 # ---------------------------------------------------------------------------
-# WebSocket Endpoint
+# WebSocket Endpoints
 # ---------------------------------------------------------------------------
+
+
+# Hub-feed must be registered BEFORE {session_id} to avoid path parameter capture
+@router.websocket("/sessions/hub-feed/ws")
+async def hub_feed_websocket(websocket: WebSocket):
+    """WebSocket endpoint for hub-wide session feed.
+
+    Hub specialists connect to this endpoint to receive notifications about:
+    - New sessions created (from any spoke)
+    - Urgent session updates across all active sessions
+    - Session completions
+
+    This is a broadcast channel for dashboard-level events, separate from
+    individual session updates.
+
+    Supports ping/pong for keepalive.
+    """
+    hub_feed_id = "hub-feed-global"
+    await manager.connect(hub_feed_id, websocket)
+    try:
+        while True:
+            data = await websocket.receive_json()
+            # Handle ping/pong for keepalive
+            if data.get("type") == "ping":
+                await websocket.send_json({"type": "pong"})
+    except WebSocketDisconnect:
+        manager.disconnect(hub_feed_id, websocket)
+    except Exception as e:
+        logger.error("WebSocket error on hub feed", error=str(e))
+        manager.disconnect(hub_feed_id, websocket)
 
 
 @router.websocket("/sessions/{session_id}/ws")
@@ -121,35 +151,6 @@ async def session_websocket(websocket: WebSocket, session_id: UUID):
     except Exception as e:
         logger.error("WebSocket error", session_id=session_id_str, error=str(e))
         manager.disconnect(session_id_str, websocket)
-
-
-@router.websocket("/sessions/hub-feed/ws")
-async def hub_feed_websocket(websocket: WebSocket):
-    """WebSocket endpoint for hub-wide session feed.
-
-    Hub specialists connect to this endpoint to receive notifications about:
-    - New sessions created (from any spoke)
-    - Urgent session updates across all active sessions
-    - Session completions
-
-    This is a broadcast channel for dashboard-level events, separate from
-    individual session updates.
-
-    Supports ping/pong for keepalive.
-    """
-    hub_feed_id = "hub-feed-global"
-    await manager.connect(hub_feed_id, websocket)
-    try:
-        while True:
-            data = await websocket.receive_json()
-            # Handle ping/pong for keepalive
-            if data.get("type") == "ping":
-                await websocket.send_json({"type": "pong"})
-    except WebSocketDisconnect:
-        manager.disconnect(hub_feed_id, websocket)
-    except Exception as e:
-        logger.error("WebSocket error on hub feed", error=str(e))
-        manager.disconnect(hub_feed_id, websocket)
 
 
 # ---------------------------------------------------------------------------

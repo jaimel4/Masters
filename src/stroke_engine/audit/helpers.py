@@ -2,7 +2,19 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
+
 from stroke_engine.db.session import SessionLocal
+
+
+@contextmanager
+def get_audit_db():
+    """Context manager for audit database sessions."""
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
 
 
 def log_decision(
@@ -12,10 +24,14 @@ def log_decision(
     processing_time_ms: int | None = None,
     detail: dict | None = None,
 ) -> None:
-    """Log a decision engine evaluation to the audit trail."""
+    """Log a decision engine evaluation to the audit trail.
+
+    This function writes synchronously but uses a context manager
+    to ensure proper resource cleanup. For async contexts, consider
+    scheduling this as a background task.
+    """
     try:
-        db = SessionLocal()
-        try:
+        with get_audit_db() as db:
             from stroke_engine.db.repository import AuditLogRepository
 
             repo = AuditLogRepository(db)
@@ -28,8 +44,6 @@ def log_decision(
                 processing_time_ms=processing_time_ms,
                 detail=detail,
             )
-        finally:
-            db.close()
     except Exception:
         pass
 
@@ -41,10 +55,14 @@ def log_ml_inference(
     confidence: float | None = None,
     detail: dict | None = None,
 ) -> None:
-    """Log an ML model inference call to the audit trail."""
+    """Log an ML model inference call to the audit trail.
+
+    This function writes synchronously but uses a context manager
+    to ensure proper resource cleanup. For async contexts, consider
+    scheduling this as a background task.
+    """
     try:
-        db = SessionLocal()
-        try:
+        with get_audit_db() as db:
             from stroke_engine.db.repository import AuditLogRepository
 
             repo = AuditLogRepository(db)
@@ -57,8 +75,6 @@ def log_ml_inference(
                 confidence=confidence,
                 detail=detail,
             )
-        finally:
-            db.close()
     except Exception:
         pass
 
@@ -70,10 +86,14 @@ def log_override(
     override_rationale: str | None = None,
     detail: dict | None = None,
 ) -> None:
-    """Log a specialist override to the audit trail."""
+    """Log a specialist override to the audit trail.
+
+    This function writes synchronously but uses a context manager
+    to ensure proper resource cleanup. For async contexts, consider
+    scheduling this as a background task.
+    """
     try:
-        db = SessionLocal()
-        try:
+        with get_audit_db() as db:
             from stroke_engine.db.repository import AuditLogRepository
 
             repo = AuditLogRepository(db)
@@ -86,7 +106,5 @@ def log_override(
                 override_rationale=override_rationale,
                 detail=detail,
             )
-        finally:
-            db.close()
     except Exception:
         pass

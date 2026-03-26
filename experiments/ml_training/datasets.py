@@ -707,10 +707,10 @@ class ISLESDataset(Dataset):
         """Find the first NIfTI file matching a suffix pattern."""
         if not directory.exists():
             return None
+        # Strip .nii/.nii.gz from suffix to avoid double-extension bugs
+        base = suffix.replace(".nii.gz", "").replace(".nii", "")
         for ext in [".nii.gz", ".nii"]:
-            matches = list(
-                directory.glob(f"*{suffix}{ext}" if suffix.endswith(".nii") else f"*{suffix}")
-            )
+            matches = list(directory.glob(f"*{base}{ext}"))
             if matches:
                 return matches[0]
         return None

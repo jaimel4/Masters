@@ -397,8 +397,31 @@ class TelestrokeSessionRepository:
         self.db.refresh(db_session)
         return db_session
 
-    def get(self, session_id: UUID) -> TelestrokeSessionORM | None:
-        """Get a telestroke session by ID."""
+    def get(self, session_id: UUID, for_update: bool = False) -> TelestrokeSessionORM | None:
+        """Get a telestroke session by ID.
+
+        Args:
+            session_id: The session UUID
+            for_update: If True, acquire pessimistic lock (SELECT ... FOR UPDATE)
+                       Use this when you intend to update the session immediately
+                       to prevent concurrent modifications.
+
+        Returns:
+            The session ORM object or None if not found.
+
+        Raises:
+            sqlalchemy.exc.OperationalError: If lock cannot be acquired (timeout)
+        """
+        if for_update:
+            # Pessimistic locking: SELECT ... FOR UPDATE
+            # This blocks other transactions from reading/writing this row
+            # until the current transaction commits or rolls back
+            stmt = (
+                select(TelestrokeSessionORM)
+                .where(TelestrokeSessionORM.id == str(session_id))
+                .with_for_update()
+            )
+            return self.db.scalars(stmt).first()
         return self.db.get(TelestrokeSessionORM, str(session_id))
 
     def get_all(
@@ -421,12 +444,39 @@ class TelestrokeSessionRepository:
             stmt = stmt.where(TelestrokeSessionORM.status == status.value)
         return self.db.scalar(stmt) or 0
 
-    def update(self, session_id: UUID, session: TelestrokeSession) -> TelestrokeSessionORM | None:
-        """Update an existing telestroke session."""
+    def update(
+        self,
+        session_id: UUID,
+        session: TelestrokeSession,
+        expected_version: int | None = None,
+    ) -> TelestrokeSessionORM | None:
+        """Update an existing telestroke session.
+
+        Args:
+            session_id: The session UUID
+            session: The updated session domain model
+            expected_version: Optional version for optimistic concurrency control.
+                            If provided, the update will fail if the DB version
+                            doesn't match (indicates concurrent modification).
+
+        Returns:
+            The updated ORM object or None if not found or version mismatch.
+
+        Note:
+            For critical updates where race conditions must be prevented,
+            call get(session_id, for_update=True) before calling update()
+            to acquire a pessimistic lock.
+        """
         db_session = self.get(session_id)
         if db_session is None:
             return None
 
+        # Optimistic concurrency check
+        if expected_version is not None and db_session.version != expected_version:
+            # Version mismatch: another transaction modified the session
+            return None
+
+        # Update all fields
         db_session.case_id = str(session.case_id)
         db_session.status = session.status.value
         db_session.initiated_at = session.initiated_at
@@ -471,6 +521,90 @@ class TelestrokeSessionRepository:
         db_session.transfer_destination = session.transfer_destination
         db_session.session_duration_minutes = session.session_duration_minutes
 
+        # Increment version for optimistic concurrency control
+        db_session.version += 1
+
+        self.db.commit()
+        self.db.refresh(db_session)
+        return db_session
+
+    def update_with_lock(
+        self,
+        session_id: UUID,
+        session: TelestrokeSession,
+    ) -> TelestrokeSessionORM | None:
+        """Update a telestroke session with pessimistic locking.
+
+        This method acquires a database-level lock (SELECT ... FOR UPDATE)
+        before updating, preventing concurrent modifications. Use this for
+        critical updates where race conditions must be prevented, such as:
+        - Status transitions (initiated → connected → completed)
+        - Recording specialist decisions
+        - Marking transfer decisions
+
+        Args:
+            session_id: The session UUID
+            session: The updated session domain model
+
+        Returns:
+            The updated ORM object or None if not found.
+
+        Raises:
+            sqlalchemy.exc.OperationalError: If lock cannot be acquired (timeout)
+        """
+        # Acquire pessimistic lock
+        db_session = self.get(session_id, for_update=True)
+        if db_session is None:
+            return None
+
+        # Perform update with lock held
+        db_session.case_id = str(session.case_id)
+        db_session.status = session.status.value
+        db_session.initiated_at = session.initiated_at
+        db_session.connected_at = session.connected_at
+        db_session.decision_at = session.decision_at
+        db_session.completed_at = session.completed_at
+        db_session.spoke_facility_name = session.spoke_facility_name
+        db_session.spoke_facility_tier = (
+            session.spoke_facility_tier.value if session.spoke_facility_tier else None
+        )
+        db_session.spoke_clinician_name = session.spoke_clinician_name
+        db_session.spoke_clinician_role = session.spoke_clinician_role
+        db_session.hub_facility_name = session.hub_facility_name
+        db_session.hub_specialist_name = session.hub_specialist_name
+        db_session.ct_available = session.ct_available
+        db_session.ct_transmitted = session.ct_transmitted
+        db_session.nihss_score = session.nihss_score
+        db_session.nihss_assessed_by = session.nihss_assessed_by
+        db_session.sbp_mmhg = session.sbp_mmhg
+        db_session.dbp_mmhg = session.dbp_mmhg
+        db_session.heart_rate = session.heart_rate
+        db_session.glucose_mmol = session.glucose_mmol
+        db_session.ai_ich_detected = session.ai_ich_detected
+        db_session.ai_ich_volume_ml = session.ai_ich_volume_ml
+        db_session.ai_ich_confidence = session.ai_ich_confidence
+        db_session.engine_recommendation = (
+            session.engine_recommendation.value if session.engine_recommendation else None
+        )
+        db_session.engine_confidence = session.engine_confidence
+        db_session.transfer_decision = (
+            session.transfer_decision.model_dump(mode="json") if session.transfer_decision else None
+        )
+        db_session.specialist_recommendation = (
+            session.specialist_recommendation.value if session.specialist_recommendation else None
+        )
+        db_session.specialist_agrees_with_engine = session.specialist_agrees_with_engine
+        db_session.override_rationale = session.override_rationale
+        db_session.specialist_notes = session.specialist_notes
+        db_session.thrombolysis_administered = session.thrombolysis_administered
+        db_session.thrombolytic_agent = session.thrombolytic_agent
+        db_session.transfer_initiated = session.transfer_initiated
+        db_session.transfer_destination = session.transfer_destination
+        db_session.session_duration_minutes = session.session_duration_minutes
+
+        # Increment version
+        db_session.version += 1
+
         self.db.commit()
         self.db.refresh(db_session)
         return db_session
@@ -485,7 +619,12 @@ class TelestrokeSessionRepository:
         return True
 
     def to_domain(self, orm: TelestrokeSessionORM) -> TelestrokeSession:
-        """Convert ORM model to domain model."""
+        """Convert ORM model to domain model.
+
+        Note: version and last_modified are stored in the ORM but not
+        included in the domain model. They are used for concurrency control
+        at the repository layer.
+        """
         transfer_decision = None
         if orm.transfer_decision is not None:
             transfer_decision = TransferDecision.model_validate(orm.transfer_decision)

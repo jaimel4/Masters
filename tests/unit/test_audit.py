@@ -269,3 +269,45 @@ class TestAuditHelpers:
             assert entries[0].override_rationale == "Patient has undocumented allergy"
         finally:
             db.close()
+
+
+class TestAuditMiddleware:
+    """Tests for async audit middleware."""
+
+    def test_log_audit_entry_function(self):
+        """Test the background task function directly."""
+        from stroke_engine.audit.middleware import log_audit_entry
+
+        log_audit_entry(
+            method="GET",
+            path="/api/v1/cases",
+            status_code=200,
+            client_ip="127.0.0.1",
+            user_role="clinician",
+            elapsed_ms=42,
+        )
+
+        db = SessionLocal()
+        try:
+            repo = AuditLogRepository(db)
+            entries = repo.get_recent(event_type="api_request", limit=1)
+            assert len(entries) == 1
+            assert entries[0].method == "GET"
+            assert entries[0].path == "/api/v1/cases"
+            assert entries[0].status_code == 200
+            assert entries[0].processing_time_ms == 42
+        finally:
+            db.close()
+
+    def test_get_audit_db_context_manager(self):
+        """Test the audit DB context manager."""
+        from stroke_engine.audit.middleware import get_audit_db
+
+        with get_audit_db() as db:
+            assert db is not None
+            repo = AuditLogRepository(db)
+            entry = repo.create(
+                event_type="test",
+                action="context_manager_test",
+            )
+            assert entry.id is not None

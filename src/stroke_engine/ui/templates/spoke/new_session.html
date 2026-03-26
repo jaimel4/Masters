@@ -123,9 +123,28 @@
     </div>
 
     <div style="text-align: center; margin-top: 1rem;">
-        <button type="submit" class="btn btn-primary" style="padding: 0.75rem 2rem; font-size: 1rem;">
+        <button
+            type="submit"
+            class="btn btn-primary"
+            style="padding: 0.75rem 2rem; font-size: 1rem;"
+            data-loading-text="Requesting Consultation..."
+            data-success-message="Consultation request submitted"
+        >
             Request Telestroke Consultation
         </button>
     </div>
 </form>
+
+<script>
+// Add form submission handling
+document.addEventListener('DOMContentLoaded', () => {
+    const form = document.querySelector('form');
+    const submitBtn = form.querySelector('button[type="submit"]');
+
+    form.addEventListener('submit', (event) => {
+        // Let the form submit normally, but disable button to prevent double-submit
+        ErrorHandler.setButtonLoading(submitBtn, true, submitBtn.dataset.loadingText);
+    });
+});
+</script>
 {% endblock %}

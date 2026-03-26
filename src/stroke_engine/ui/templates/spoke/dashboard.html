@@ -212,8 +212,8 @@
 
 {% if completed_sessions %}
 <h2 style="margin-top: 2rem;">Recent Completed Sessions</h2>
-<div class="session-list">
-    {% for session in completed_sessions[:5] %}
+<div class="session-list" id="completed-sessions-list">
+    {% for session in completed_sessions[:10] %}
     <a href="/spoke/session/{{ session.session_id }}" class="session-card">
         <div class="session-header">
             <span class="session-id">Session {{ session.session_id.hex[:8] }}</span>
@@ -237,6 +237,99 @@
     </a>
     {% endfor %}
 </div>
+
+{% if completed_sessions|length > 10 %}
+<div style="text-align: center; margin-top: 1rem;">
+    <button
+        id="load-more-btn"
+        class="btn btn-secondary"
+        style="padding: 0.75rem 1.5rem;"
+        data-offset="10"
+        onclick="loadMoreSessions(this)"
+    >
+        Load More Sessions
+    </button>
+</div>
+
+<script>
+async function loadMoreSessions(button) {
+    const offset = parseInt(button.dataset.offset);
+    ErrorHandler.setButtonLoading(button, true, 'Loading...');
+
+    try {
+        const response = await ErrorHandler.fetchWithRetry(
+            `/api/v1/telestroke/sessions?status=completed&limit=10&offset=${offset}`,
+            { method: 'GET' }
+        );
+
+        if (!response.sessions || response.sessions.length === 0) {
+            button.textContent = 'No More Sessions';
+            button.disabled = true;
+            return;
+        }
+
+        // Append new sessions to the list
+        const listContainer = document.getElementById('completed-sessions-list');
+        response.sessions.forEach(session => {
+            const sessionCard = createSessionCard(session);
+            listContainer.appendChild(sessionCard);
+        });
+
+        // Update offset
+        button.dataset.offset = offset + response.sessions.length;
+
+        // Hide button if no more sessions
+        if (response.sessions.length < 10) {
+            button.textContent = 'All Sessions Loaded';
+            button.disabled = true;
+        }
+    } catch (error) {
+        console.error('Failed to load more sessions:', error);
+        ErrorHandler.handleError(error);
+    } finally {
+        ErrorHandler.setButtonLoading(button, false);
+    }
+}
+
+function createSessionCard(session) {
+    const card = document.createElement('a');
+    card.href = `/spoke/session/${session.session_id}`;
+    card.className = 'session-card';
+
+    const statusClass = `status-${session.status.replace('_', '-')}`;
+    const completedAt = session.completed_at ? new Date(session.completed_at).toLocaleString('en-GB', {
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit'
+    }) : 'N/A';
+
+    card.innerHTML = `
+        <div class="session-header">
+            <span class="session-id">Session ${session.session_id.substring(0, 8)}</span>
+            <span class="status-badge ${statusClass}">
+                ${session.status.replace('_', ' ')}
+            </span>
+        </div>
+        <div class="session-info">
+            <div>
+                <strong>Completed:</strong> ${completedAt}
+            </div>
+            <div>
+                <strong>Duration:</strong> ${session.session_duration_minutes || 'N/A'}min
+            </div>
+            ${session.specialist_recommendation ? `
+            <div>
+                <strong>Decision:</strong> ${session.specialist_recommendation.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase())}
+            </div>
+            ` : ''}
+        </div>
+    `;
+
+    return card;
+}
+</script>
+{% endif %}
 {% endif %}
 
 {% endblock %}

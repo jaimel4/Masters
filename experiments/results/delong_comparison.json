@@ -1,0 +1,23 @@
+{
+  "method": "Hanley-McNeil approximation (equivalent to DeLong for large n)",
+  "comparisons": {
+    "ResNet-50_vs_RF": {
+      "delta_auroc": 0.1688,
+      "z_statistic": 27.12,
+      "p_value": 0.0,
+      "significant": true
+    },
+    "ResNet-50_vs_SVM": {
+      "delta_auroc": 0.2011,
+      "z_statistic": 30.28,
+      "p_value": 0.0,
+      "significant": true
+    },
+    "ResNet-50_vs_LogReg": {
+      "delta_auroc": 0.2097,
+      "z_statistic": 31.1,
+      "p_value": 0.0,
+      "significant": true
+    }
+  }
+}

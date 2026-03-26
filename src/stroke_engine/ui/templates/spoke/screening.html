@@ -215,12 +215,39 @@
         </div>
         <div class="nav-buttons">
             <button type="button" class="btn-prev" onclick="goStep(2)">Previous</button>
-            <button type="submit" class="btn-submit">Run Screening</button>
+            <button
+                type="submit"
+                class="btn-submit"
+                data-loading-text="Running Screening..."
+            >
+                Run Screening
+            </button>
         </div>
     </div>
 </form>
 
 <script>
+// Add form validation and loading state
+document.addEventListener('DOMContentLoaded', () => {
+    const form = document.getElementById('screening-form');
+    const submitBtn = form.querySelector('button[type="submit"]');
+
+    form.addEventListener('submit', (event) => {
+        // Validate required fields
+        const age = document.getElementById('patient_age').value;
+        const sex = document.getElementById('patient_sex').value;
+
+        if (!age || !sex) {
+            event.preventDefault();
+            Toast.error('Please complete all required fields (Age and Sex)');
+            return false;
+        }
+
+        // Set loading state
+        ErrorHandler.setButtonLoading(submitBtn, true, submitBtn.dataset.loadingText);
+    });
+});
+
 function goStep(n) {
     document.querySelectorAll('.step-section').forEach(s => s.classList.remove('active'));
     document.querySelectorAll('.step-btn').forEach(b => b.classList.remove('active'));

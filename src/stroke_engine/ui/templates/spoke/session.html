@@ -288,7 +288,11 @@
                 </label>
             </div>
 
-            <button type="submit" class="btn btn-primary btn-large" onclick="this.disabled=true; this.textContent='Saving...'; this.form.submit();">
+            <button
+                type="submit"
+                class="btn btn-primary btn-large"
+                data-loading-text="Saving..."
+            >
                 Update Clinical Data
             </button>
         </form>
@@ -373,15 +377,23 @@
 
     <!-- Action Buttons -->
     <div class="section">
-        <form method="POST" action="/spoke/session/{{ session.session_id }}/run-engine">
-            <button type="submit" class="btn btn-primary btn-large" onclick="this.disabled=true; this.textContent='Running Engine...'; this.form.submit();">
+        <form method="POST" action="/spoke/session/{{ session.session_id }}/run-engine" id="engine-form">
+            <button
+                type="submit"
+                class="btn btn-primary btn-large"
+                data-loading-text="Running Engine..."
+            >
                 Request Decision Support
             </button>
         </form>
 
         {% if session.status.value == 'decision_made' %}
-        <form method="POST" action="/spoke/session/{{ session.session_id }}/complete" style="margin-top: 1rem;">
-            <button type="submit" class="btn btn-secondary btn-large">
+        <form method="POST" action="/spoke/session/{{ session.session_id }}/complete" style="margin-top: 1rem;" id="complete-form">
+            <button
+                type="submit"
+                class="btn btn-secondary btn-large"
+                data-loading-text="Completing Session..."
+            >
                 Complete Session
             </button>
         </form>
@@ -407,21 +419,62 @@
 <!-- Real-time session updates -->
 <script src="/static/js/realtime.js"></script>
 <script>
-    const realtime = new TelestrokeRealtime('{{ session.session_id }}');
+    document.addEventListener('DOMContentLoaded', () => {
+        // Add loading state handlers to all forms
+        const forms = document.querySelectorAll('form');
+        forms.forEach(form => {
+            const submitBtn = form.querySelector('button[type="submit"]');
+            if (submitBtn && submitBtn.dataset.loadingText) {
+                form.addEventListener('submit', () => {
+                    ErrorHandler.setButtonLoading(submitBtn, true, submitBtn.dataset.loadingText);
+                });
+            }
+        });
 
-    realtime.on('specialist_connected', function(data) {
-        document.querySelector('.status-badge-large').className = 'status-badge-large status-connected';
-        document.querySelector('.status-badge-large').textContent = 'CONNECTED';
-    });
+        // Initialize real-time connection
+        try {
+            const realtime = new TelestrokeRealtime('{{ session.session_id }}');
 
-    realtime.on('decision_made', function(data) {
-        // Reload to show the decision results
-        window.location.reload();
-    });
+            realtime.on('connected', function() {
+                console.log('[Session] Real-time connection established');
+            });
 
-    realtime.on('session_completed', function() {
-        document.querySelector('.status-badge-large').className = 'status-badge-large status-completed';
-        document.querySelector('.status-badge-large').textContent = 'COMPLETED';
+            realtime.on('specialist_connected', function(data) {
+                Toast.success('Specialist connected to session');
+                const badge = document.querySelector('.status-badge-large');
+                if (badge) {
+                    badge.className = 'status-badge-large status-connected';
+                    badge.textContent = 'CONNECTED';
+                }
+            });
+
+            realtime.on('clinical_updated', function(data) {
+                Toast.info('Clinical data updated by specialist');
+                // Could update UI here instead of full reload
+            });
+
+            realtime.on('decision_made', function(data) {
+                Toast.success('Decision support analysis complete');
+                // Reload to show the decision results
+                setTimeout(() => window.location.reload(), 1000);
+            });
+
+            realtime.on('session_completed', function() {
+                Toast.success('Session completed');
+                const badge = document.querySelector('.status-badge-large');
+                if (badge) {
+                    badge.className = 'status-badge-large status-completed';
+                    badge.textContent = 'COMPLETED';
+                }
+            });
+
+            realtime.on('disconnected', function() {
+                console.log('[Session] Real-time connection lost');
+            });
+        } catch (error) {
+            console.error('[Session] Failed to initialize real-time connection:', error);
+            // Don't show toast - connection may not be available
+        }
     });
 </script>
 {% endblock %}

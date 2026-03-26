@@ -155,6 +155,9 @@ class TelestrokeSessionORM(Base):
 
     Stores the full hub-and-spoke session lifecycle including clinical data,
     engine recommendations, specialist decisions, and transfer evaluations.
+
+    Includes optimistic concurrency control via version field and supports
+    pessimistic locking via with_for_update() for critical updates.
     """
 
     __tablename__ = "telestroke_sessions"
@@ -173,6 +176,12 @@ class TelestrokeSessionORM(Base):
     connected_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     decision_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    last_modified: Mapped[datetime] = mapped_column(
+        DateTime, default=datetime.now, onupdate=datetime.now
+    )
+
+    # Optimistic concurrency control (version increments on each update)
+    version: Mapped[int] = mapped_column(Integer, default=1)
 
     # Spoke information
     spoke_facility_name: Mapped[str | None] = mapped_column(String(200), nullable=True)

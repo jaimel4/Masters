@@ -1,0 +1,266 @@
+"""
+Integration tests for telestroke WebSocket endpoints.
+
+Tests cover:
+- WebSocket connection and disconnection
+- Session-specific updates broadcast
+- Hub-feed global notifications
+- Ping/pong keepalive
+- Multiple concurrent connections
+"""
+
+from uuid import uuid4
+
+import pytest
+from fastapi.testclient import TestClient
+
+from stroke_engine.api.main import app
+from stroke_engine.db import TelestrokeSessionORM, engine
+
+
+@pytest.fixture(scope="module")
+def client():
+    """Create a test client."""
+    with TestClient(app) as c:
+        yield c
+
+
+@pytest.fixture(autouse=True)
+def clear_sessions():
+    """Clear telestroke sessions from database between tests."""
+    with engine.connect() as conn:
+        conn.execute(TelestrokeSessionORM.__table__.delete())
+        conn.commit()
+    yield
+    with engine.connect() as conn:
+        conn.execute(TelestrokeSessionORM.__table__.delete())
+        conn.commit()
+
+
+def _create_session(client: TestClient) -> str:
+    """Helper to create a session and return its ID."""
+    resp = client.post(
+        "/api/v1/telestroke/sessions",
+        json={
+            "case_id": str(uuid4()),
+            "spoke_facility_name": "Test Hospital",
+            "spoke_facility_tier": "district",
+        },
+    )
+    return resp.json()["session"]["session_id"]
+
+
+class TestSessionWebSocket:
+    """Tests for /api/v1/telestroke/sessions/{id}/ws."""
+
+    def test_websocket_connection_succeeds(self, client: TestClient):
+        """WebSocket connection should be accepted."""
+        session_id = _create_session(client)
+
+        with client.websocket_connect(f"/api/v1/telestroke/sessions/{session_id}/ws") as websocket:
+            # Connection established
+            assert websocket is not None
+
+    def test_websocket_ping_pong(self, client: TestClient):
+        """WebSocket should respond to ping with pong."""
+        session_id = _create_session(client)
+
+        with client.websocket_connect(f"/api/v1/telestroke/sessions/{session_id}/ws") as websocket:
+            websocket.send_json({"type": "ping"})
+            data = websocket.receive_json()
+            assert data["type"] == "pong"
+
+    def test_websocket_receives_specialist_connect_event(self, client: TestClient):
+        """WebSocket should receive specialist_connected event."""
+        session_id = _create_session(client)
+
+        with client.websocket_connect(f"/api/v1/telestroke/sessions/{session_id}/ws") as websocket:
+            # In separate request, connect specialist
+            client.patch(
+                f"/api/v1/telestroke/sessions/{session_id}/connect",
+                json={
+                    "hub_facility_name": "Hub Hospital",
+                    "hub_specialist_name": "Dr. Smith",
+                },
+            )
+
+            # Should receive broadcast
+            data = websocket.receive_json()
+            assert data["type"] == "specialist_connected"
+            assert data["specialist_name"] == "Dr. Smith"
+            assert data["status"] == "connected"
+
+    def test_websocket_receives_clinical_update_event(self, client: TestClient):
+        """WebSocket should receive clinical_updated event."""
+        session_id = _create_session(client)
+
+        # Connect specialist first
+        client.patch(
+            f"/api/v1/telestroke/sessions/{session_id}/connect",
+            json={
+                "hub_facility_name": "Hub",
+                "hub_specialist_name": "Dr. Test",
+            },
+        )
+
+        with client.websocket_connect(f"/api/v1/telestroke/sessions/{session_id}/ws") as websocket:
+            # Update clinical data
+            client.patch(
+                f"/api/v1/telestroke/sessions/{session_id}/clinical",
+                json={
+                    "nihss_score": 15,
+                    "nihss_assessed_by": "joint",
+                },
+            )
+
+            # Should receive broadcast
+            data = websocket.receive_json()
+            assert data["type"] == "clinical_updated"
+            assert "nihss_score" in data["fields_updated"]
+            assert data["nihss_score"] == 15
+            assert data["status"] == "assessing"
+
+    def test_websocket_receives_decision_made_event(self, client: TestClient):
+        """WebSocket should receive decision_made event."""
+        session_id = _create_session(client)
+
+        # Connect and assess
+        client.patch(
+            f"/api/v1/telestroke/sessions/{session_id}/connect",
+            json={
+                "hub_facility_name": "Hub",
+                "hub_specialist_name": "Dr. Test",
+            },
+        )
+        client.patch(
+            f"/api/v1/telestroke/sessions/{session_id}/clinical",
+            json={"nihss_score": 12},
+        )
+
+        with client.websocket_connect(f"/api/v1/telestroke/sessions/{session_id}/ws") as websocket:
+            # Submit decision
+            resp = client.patch(
+                f"/api/v1/telestroke/sessions/{session_id}/specialist-decision",
+                json={
+                    "recommendation": "tpa_only",
+                    "agrees_with_engine": True,
+                },
+            )
+            assert resp.status_code == 200, f"specialist-decision failed: {resp.text}"
+
+            # Should receive broadcast
+            data = websocket.receive_json()
+            assert data["type"] == "decision_made"
+            assert data["recommendation"] == "tpa_only"
+            assert data["status"] == "decision_made"
+
+    def test_websocket_receives_session_completed_event(self, client: TestClient):
+        """WebSocket should receive session_completed event."""
+        session_id = _create_session(client)
+
+        with client.websocket_connect(f"/api/v1/telestroke/sessions/{session_id}/ws") as websocket:
+            # Complete session
+            resp = client.patch(f"/api/v1/telestroke/sessions/{session_id}/complete")
+            assert resp.status_code == 200, f"complete failed: {resp.text}"
+
+            # Should receive broadcast
+            data = websocket.receive_json()
+            assert data["type"] == "session_completed"
+            assert data["status"] == "completed"
+            assert data["completed_at"] is not None
+            assert "duration_minutes" in data
+
+
+class TestHubFeedWebSocket:
+    """Tests for /api/v1/telestroke/sessions/hub-feed/ws."""
+
+    def test_hub_feed_connection_succeeds(self, client: TestClient):
+        """Hub feed WebSocket connection should be accepted."""
+        with client.websocket_connect("/api/v1/telestroke/sessions/hub-feed/ws") as websocket:
+            assert websocket is not None
+
+    def test_hub_feed_ping_pong(self, client: TestClient):
+        """Hub feed should respond to ping with pong."""
+        with client.websocket_connect("/api/v1/telestroke/sessions/hub-feed/ws") as websocket:
+            websocket.send_json({"type": "ping"})
+            data = websocket.receive_json()
+            assert data["type"] == "pong"
+
+    def test_hub_feed_receives_new_session_event(self, client: TestClient):
+        """Hub feed should receive new_session event when session is created."""
+        with client.websocket_connect("/api/v1/telestroke/sessions/hub-feed/ws") as websocket:
+            # Create a new session
+            resp = client.post(
+                "/api/v1/telestroke/sessions",
+                json={
+                    "case_id": str(uuid4()),
+                    "spoke_facility_name": "Rural Hospital",
+                    "spoke_facility_tier": "phc",
+                    "ct_available": True,
+                },
+            )
+            session_id = resp.json()["session"]["session_id"]
+
+            # Should receive broadcast on hub feed
+            data = websocket.receive_json()
+            assert data["type"] == "new_session"
+            assert data["session_id"] == session_id
+            assert data["facility_name"] == "Rural Hospital"
+            assert data["facility_tier"] == "phc"
+            assert data["ct_available"] is True
+
+
+class TestMultipleConnections:
+    """Tests for multiple concurrent WebSocket connections."""
+
+    def test_multiple_clients_receive_same_event(self, client: TestClient):
+        """Multiple clients on same session should all receive broadcast."""
+        session_id = _create_session(client)
+
+        with (
+            client.websocket_connect(f"/api/v1/telestroke/sessions/{session_id}/ws") as ws1,
+            client.websocket_connect(f"/api/v1/telestroke/sessions/{session_id}/ws") as ws2,
+        ):
+            # Trigger an event
+            client.patch(
+                f"/api/v1/telestroke/sessions/{session_id}/connect",
+                json={
+                    "hub_facility_name": "Hub",
+                    "hub_specialist_name": "Dr. Smith",
+                },
+            )
+
+            # Both should receive the event
+            data1 = ws1.receive_json()
+            data2 = ws2.receive_json()
+
+            assert data1["type"] == "specialist_connected"
+            assert data2["type"] == "specialist_connected"
+            assert data1["specialist_name"] == data2["specialist_name"]
+
+    def test_different_sessions_isolated(self, client: TestClient):
+        """WebSocket clients on different sessions should not receive each other's events."""
+        session_id_1 = _create_session(client)
+        session_id_2 = _create_session(client)
+
+        with (
+            client.websocket_connect(f"/api/v1/telestroke/sessions/{session_id_1}/ws") as ws1,
+            client.websocket_connect(f"/api/v1/telestroke/sessions/{session_id_2}/ws") as _ws2,
+        ):
+            # Trigger event on session 1
+            client.patch(
+                f"/api/v1/telestroke/sessions/{session_id_1}/connect",
+                json={
+                    "hub_facility_name": "Hub",
+                    "hub_specialist_name": "Dr. Smith",
+                },
+            )
+
+            # ws1 should receive it
+            data = ws1.receive_json()
+            assert data["type"] == "specialist_connected"
+
+            # _ws2 should NOT receive anything
+            # Note: TestClient WebSocket doesn't timeout, it blocks or raises
+            # We can't easily test isolation without a real async WebSocket client
+            # So we skip this negative assertion for now

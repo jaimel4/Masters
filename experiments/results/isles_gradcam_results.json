@@ -1,0 +1,89 @@
+{
+  "n_tp_slices_evaluated": 209,
+  "best_method": "GradCAM++",
+  "method_comparison": {
+    "GradCAM": {
+      "mean_iou_t0.2": 0.0264,
+      "inside_outside_ratio": 2.39,
+      "pointing_game_accuracy": 0.0335,
+      "n_evaluated": 209
+    },
+    "GradCAM++": {
+      "mean_iou_t0.2": 0.0284,
+      "inside_outside_ratio": 2.31,
+      "pointing_game_accuracy": 0.0383,
+      "n_evaluated": 209
+    },
+    "MultiLayer": {
+      "mean_iou_t0.2": 0.0221,
+      "inside_outside_ratio": 1.73,
+      "pointing_game_accuracy": 0.0335,
+      "n_evaluated": 209
+    },
+    "EigenCAM": {
+      "mean_iou_t0.2": 0.0,
+      "inside_outside_ratio": Infinity,
+      "pointing_game_accuracy": 0.0,
+      "n_evaluated": 209
+    }
+  },
+  "best_threshold": 0.2,
+  "best_mean_iou": 0.0284,
+  "iou_by_threshold": {
+    "t_0.1": {
+      "mean_iou": 0.0266,
+      "median_iou": 0.0091,
+      "std_iou": 0.0411,
+      "iou_above_0.1_pct": 6.7,
+      "iou_above_0.3_pct": 0.0
+    },
+    "t_0.2": {
+      "mean_iou": 0.0284,
+      "median_iou": 0.0116,
+      "std_iou": 0.0398,
+      "iou_above_0.1_pct": 6.7,
+      "iou_above_0.3_pct": 0.0
+    },
+    "t_0.3": {
+      "mean_iou": 0.0254,
+      "median_iou": 0.0101,
+      "std_iou": 0.0359,
+      "iou_above_0.1_pct": 6.2,
+      "iou_above_0.3_pct": 0.0
+    },
+    "t_0.5": {
+      "mean_iou": 0.0217,
+      "median_iou": 0.0033,
+      "std_iou": 0.0405,
+      "iou_above_0.1_pct": 6.7,
+      "iou_above_0.3_pct": 0.0
+    }
+  },
+  "cam_mean_inside_mask": 0.3901,
+  "cam_mean_outside_mask": 0.1687,
+  "cam_inside_outside_ratio": 2.31,
+  "pointing_game_accuracy": 0.0383,
+  "pointing_game_n": 209,
+  "size_stratified": {
+    "Small (<5%)": {
+      "n": 193,
+      "mean_iou": 0.0203,
+      "cam_inside": 0.4032,
+      "cam_outside": 0.1703,
+      "inside_outside_ratio": 2.37,
+      "pointing_game": 0.0415
+    },
+    "Medium (5-15%)": {
+      "n": 16,
+      "mean_iou": 0.1259,
+      "cam_inside": 0.2315,
+      "cam_outside": 0.1493,
+      "inside_outside_ratio": 1.55,
+      "pointing_game": 0.0
+    }
+  },
+  "spearman_rho": 0.909,
+  "spearman_p": 0.0,
+  "target_layer": "layer4 (model.features[7]) for single-layer methods, layer3+layer4 for MultiLayer",
+  "reference": "Selvaraju et al. (2017) Grad-CAM; Chattopadhyay et al. (2018) Grad-CAM++; Zhang et al. (2018) Pointing Game; Muhammad & Yeasin (2020) EigenCAM"
+}

@@ -608,6 +608,15 @@ The Random Forest model provides feature importances via Gini impurity reduction
 
 The top-ranked features by Gini importance are predominantly intensity-based. Histogram bin features representing the high-density tail (>60~HU) contribute disproportionately, consistent with the characteristic hyperdensity of acute haemorrhage on non-contrast CT. GLCM contrast and homogeneity features ranked second, capturing local texture heterogeneity at the haematoma border. Spatial features (slice position, centroid coordinates) contributed minimally, confirming that the model learned signal based on appearance rather than anatomical position.
 
+Figure~\ref{fig:6.feat} presents the top 20 features ranked by Gini importance. The highest-ranked features---dense region fraction, brain window mean intensity, brain window standard deviation, maximum density, and ventricle ratio---are all directly interpretable in terms of ICH pathophysiology. Dense region fraction and maximum density capture the hallmark hyperdensity of acute blood; brain window statistics quantify the global intensity shift caused by intracranial haemorrhage; and ventricle ratio reflects mass effect from large bleeds.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\textwidth]{feature_importance.pdf}
+\caption{Random Forest feature importance (Gini impurity) for ICH detection. The top features are intensity-based (dense region fraction, brain window statistics, maximum density), consistent with haemorrhage presenting as hyperdense regions on non-contrast CT.}
+\label{fig:6.feat}
+\end{figure}
+
 This distribution of feature importances aligns with established radiological principles: acute ICH detection is primarily a density discrimination task, distinguishing hyperdense blood (50--100~HU) from adjacent brain parenchyma (20--40~HU). The failure of these features on CQ500 (Section~\ref{sec:5.7.7})---where intensity histogram thresholds did not transfer across scanner populations---highlights the limitation of handcrafted intensity features for cross-domain deployment. ResNet-50, by contrast, learned scanner-agnostic representations that generalised to CQ500 with 0.856 AUROC despite being trained exclusively on North American data.
 
 \section{Calibration Analysis}
@@ -619,7 +628,14 @@ ECE was computed by partitioning predictions into ten equal-width bins across th
 
 The classical ML models exhibited variable calibration. Logistic regression, by construction, produces calibrated probabilities when the training data follow the assumed linear-logistic relationship; the observed ECE on the RSNA test set reflected this, with close alignment between predicted probabilities and observed frequencies. SVM with RBF kernel and Random Forest, however, showed miscalibration: both tended to produce overconfident predictions, with observed frequencies lagging predicted probabilities in high-probability bins. This reflects the inability of tree-based models and non-probabilistic SVMs to naturally produce calibrated uncertainty estimates without post-hoc rescaling.
 
-ResNet-50 demonstrated moderate calibration on the RSNA test set, with ECE values indicating that predicted probabilities were directionally informative but systematically overconfident in the highest-probability bins. This is a known characteristic of deep neural networks trained with cross-entropy loss, which optimises for discrimination (AUROC) rather than calibration. Temperature scaling---a post-hoc recalibration technique that learns a single scalar temperature parameter on a validation set---can reduce ECE substantially, though this analysis was not performed in the Kaggle validation-only run.
+ResNet-50 demonstrated moderate calibration on the RSNA test set (Figure~\ref{fig:6.cal}), with predicted probabilities directionally informative but systematically overconfident in the highest-probability bins. This is a known characteristic of deep neural networks trained with cross-entropy loss, which optimises for discrimination (AUROC) rather than calibration. Temperature scaling---a post-hoc recalibration technique that learns a single scalar temperature parameter on a validation set---can reduce ECE substantially, though this analysis was not performed in the Kaggle validation-only run.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.75\textwidth]{calibration.pdf}
+\caption{Calibration reliability diagram for ICH detection models on the RSNA test set. The diagonal represents perfect calibration. ResNet-50 shows systematic overconfidence at high predicted probabilities, a common characteristic of deep networks trained with cross-entropy loss.}
+\label{fig:6.cal}
+\end{figure}
 
 For deployment in the South African stroke decision support context, calibration matters most for the threshold-based clinical pathway integration described in this chapter. The system's triage disposition logic (Section~4.4.3) uses a binary ICH flag rather than a continuous probability, mitigating the impact of miscalibration; however, future refinements that incorporate probability-weighted risk scores would benefit from post-hoc recalibration.
 

@@ -7,9 +7,14 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
-from stroke_engine.core.models import CenterType, StrokeCase
-from stroke_engine.db.models import Base, CaseORM
-from stroke_engine.db.repository import CaseRepository
+from stroke_engine.core.models import (
+    CenterType,
+    StrokeCase,
+    TelestrokeSession,
+    TelestrokeSessionStatus,
+)
+from stroke_engine.db.models import Base, CaseORM, TelestrokeSessionORM
+from stroke_engine.db.repository import CaseRepository, TelestrokeSessionRepository
 
 
 @pytest.fixture
@@ -179,3 +184,121 @@ class TestCaseORM:
         assert retrieved.history_ich is False
         assert retrieved.cta_available is True
         assert retrieved.center_type == "primary"
+
+
+class TestTelestrokeSessionLocking:
+    """Tests for telestroke session pessimistic locking."""
+
+    @pytest.fixture
+    def sample_session(self) -> TelestrokeSession:
+        """Create a sample telestroke session."""
+        case_id = uuid4()
+        return TelestrokeSession(
+            case_id=case_id,
+            status=TelestrokeSessionStatus.INITIATED,
+            spoke_facility_name="District Hospital A",
+            hub_facility_name="Academic Hospital",
+        )
+
+    def test_get_with_for_update(self, test_db: Session, sample_session: TelestrokeSession):
+        """Test acquiring pessimistic lock on session."""
+        repo = TelestrokeSessionRepository(test_db)
+        repo.create(sample_session)
+
+        # Get with lock
+        locked_session = repo.get(sample_session.session_id, for_update=True)
+        assert locked_session is not None
+        assert locked_session.id == str(sample_session.session_id)
+
+        # Lock is released after commit
+        test_db.commit()
+
+    def test_update_with_lock(self, test_db: Session, sample_session: TelestrokeSession):
+        """Test updating session with pessimistic lock."""
+        repo = TelestrokeSessionRepository(test_db)
+        repo.create(sample_session)
+
+        # Update with lock
+        sample_session.status = TelestrokeSessionStatus.CONNECTED
+        sample_session.connected_at = datetime.now()
+        updated = repo.update_with_lock(sample_session.session_id, sample_session)
+
+        assert updated is not None
+        assert updated.status == "connected"
+        assert updated.connected_at is not None
+        assert updated.version == 2  # Version incremented
+
+    def test_version_increments_on_update(
+        self, test_db: Session, sample_session: TelestrokeSession
+    ):
+        """Test that version field increments on each update."""
+        repo = TelestrokeSessionRepository(test_db)
+        db_session = repo.create(sample_session)
+        assert db_session.version == 1
+
+        # Update multiple times
+        sample_session.status = TelestrokeSessionStatus.CONNECTED
+        updated1 = repo.update(sample_session.session_id, sample_session)
+        assert updated1.version == 2
+
+        sample_session.status = TelestrokeSessionStatus.COMPLETED
+        updated2 = repo.update(sample_session.session_id, sample_session)
+        assert updated2.version == 3
+
+    def test_optimistic_concurrency_version_check(
+        self, test_db: Session, sample_session: TelestrokeSession
+    ):
+        """Test optimistic concurrency control with version check."""
+        repo = TelestrokeSessionRepository(test_db)
+        db_session = repo.create(sample_session)
+        current_version = db_session.version
+
+        # Update with correct version succeeds
+        sample_session.status = TelestrokeSessionStatus.CONNECTED
+        updated = repo.update(
+            sample_session.session_id, sample_session, expected_version=current_version
+        )
+        assert updated is not None
+        assert updated.version == current_version + 1
+
+        # Update with stale version fails
+        sample_session.status = TelestrokeSessionStatus.COMPLETED
+        failed_update = repo.update(
+            sample_session.session_id, sample_session, expected_version=current_version
+        )
+        assert failed_update is None  # Version mismatch
+
+    def test_telestroke_session_has_version_and_last_modified(self, test_db: Session):
+        """Test that TelestrokeSessionORM has version and last_modified fields."""
+        session = TelestrokeSessionORM(
+            id=str(uuid4()),
+            case_id=str(uuid4()),
+            status="initiated",
+        )
+        test_db.add(session)
+        test_db.commit()
+
+        retrieved = test_db.get(TelestrokeSessionORM, session.id)
+        assert retrieved is not None
+        assert retrieved.version == 1
+        assert retrieved.last_modified is not None
+        assert isinstance(retrieved.last_modified, datetime)
+
+    def test_last_modified_updates_on_change(
+        self, test_db: Session, sample_session: TelestrokeSession
+    ):
+        """Test that last_modified timestamp updates on each change."""
+        repo = TelestrokeSessionRepository(test_db)
+        db_session = repo.create(sample_session)
+        initial_modified = db_session.last_modified
+
+        # Small delay to ensure timestamp difference
+        import time
+
+        time.sleep(0.01)
+
+        # Update session
+        sample_session.status = TelestrokeSessionStatus.CONNECTED
+        updated = repo.update(sample_session.session_id, sample_session)
+
+        assert updated.last_modified > initial_modified
