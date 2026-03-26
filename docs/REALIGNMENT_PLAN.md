@@ -44,7 +44,7 @@ Supervisor reviewed Faure's thesis and directed Jaime to use it as a structural 
 See `docs/EXPANSION_PLAN.md` for full details and checklists. 4 new modules:
 1. **Risk Screening Engine** (CHA₂DS₂-VASc, ABCD², ESRS, Framingham) — Phase A ✅ COMPLETE
 2. **Post-Stroke Follow-up** (mRS trajectory, secondary prevention, PHQ-9/MoCA + outcome prediction with ASTRAL/DRAGON/THRIVE/PLAN/iScore + ML on IST data) — Phase B ✅ COMPLETE
-3. **Registry & Analytics** (KPIs, benchmarking, DHIS2 export) — Phase C, June
+3. **Registry & Analytics** (KPIs, risk-adjusted benchmarking via IST outcome models, CUSUM/EWMA anomaly detection, funnel plots, DHIS2 export) — Phase C, June
 4. **CHW Mobile Tool** (BEFAST, offline PWA, multi-language) — Phase D, July
 
 ---

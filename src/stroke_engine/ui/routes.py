@@ -860,6 +860,25 @@ async def hub_dashboard(request: Request, db: Session = Depends(get_db)):
     )
 
 
+@router.get("/hub/analytics", response_class=HTMLResponse)
+async def hub_analytics_dashboard(request: Request, db: Session = Depends(get_db)):
+    """Render the hub analytics dashboard with quality metrics and trends."""
+    redirect = _require_hub(request)
+    if redirect:
+        return redirect
+
+    from stroke_engine.analytics.kpis import StrokeRegistryKPIs
+
+    # Compute KPIs for display
+    kpi_engine = StrokeRegistryKPIs(db)
+    kpis = kpi_engine.compute_all_kpis()
+
+    return templates.TemplateResponse(
+        "hub/analytics.html",
+        _ctx(request, kpis=kpis),
+    )
+
+
 @router.get("/hub/session/{session_id}", response_class=HTMLResponse)
 async def hub_session_detail(request: Request, session_id: UUID, db: Session = Depends(get_db)):
     """Render the hub session detail page."""

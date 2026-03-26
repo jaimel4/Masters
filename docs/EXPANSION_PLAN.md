@@ -477,6 +477,59 @@ The registry aggregates from existing data:
 - Trend analysis — improving or deteriorating over time?
 - Defect-free care composite (all applicable quality measures achieved for a case)
 
+#### Risk-Adjusted Benchmarking (ML-Enhanced)
+
+Reuses the IST outcome prediction models (Phase B6) to compute expected outcomes per facility, enabling fair comparison between hospitals with different case mixes.
+
+**Observed vs Expected (O/E) ratios**:
+- For each facility, predict expected mortality/poor outcome using the LR model (AUROC 0.786) trained on IST data
+- Sum predictions → expected count (E). Compare with observed count (O).
+- O/E < 1.0 → facility performs better than expected; O/E > 1.0 → worse than expected
+- 95% confidence intervals via exact Poisson method (Breslow & Day 1987)
+
+**Funnel plots** (Spiegelhalter 2005):
+- X-axis: case volume per facility. Y-axis: O/E ratio (or mortality rate).
+- 95% and 99.8% control limits (2σ and 3σ) that widen for low-volume facilities
+- Points outside limits → statistically unusual performance → triggers investigation
+- Handles SA's reality: rural district hospitals (~5 strokes/month) vs tertiary centres (~50+/month)
+- Small-volume guard: facilities with <20 cases display "Insufficient data" instead of a point
+
+**Bayesian shrinkage** (optional enhancement):
+- Small facilities' estimates pulled toward regional mean to reduce noise
+- Empirical Bayes with DerSimonian-Laird heterogeneity estimate
+
+**References**:
+- Spiegelhalter DJ (2005) "Funnel plots for comparing institutional performance" Stat Med 24(8):1185-1202. DOI: 10.1002/sim.1970
+- Breslow NE, Day NE (1987) "Statistical Methods in Cancer Research Vol II" IARC Scientific Publications No. 82
+
+#### Anomaly Detection — Statistical Process Control (ML-Enhanced)
+
+Monitors KPI time series to detect process drift before it becomes a crisis. Classical SPC adapted for healthcare.
+
+**CUSUM (Cumulative Sum) charts** (Page 1954, adapted by Rogers et al. 2004 for surgical outcomes):
+- Tracks cumulative deviation of each case outcome from a target (e.g., DTN ≤60 min)
+- Signal when cumulative sum crosses threshold h (calibrated for ARL₀ ≈ 500 — one false alarm per ~500 cases)
+- Two-sided: detects both deterioration (upper CUSUM) and improvement (lower CUSUM)
+- Parameters: k = 0.5σ (allowable slack), h = 4σ or 5σ (decision threshold)
+- Applied to: DTN times, mortality, tPA complication rate
+
+**EWMA (Exponentially Weighted Moving Average) charts** (Lucas & Saccucci 1990):
+- Smoothed average with λ = 0.2 (weight for latest observation)
+- Better than Shewhart charts for detecting small persistent shifts (1–2σ)
+- Control limits: μ ± L × σ × √(λ/(2-λ)) where L ≈ 2.7–3.0
+- Applied to: connection latency, override rate, offline sync delay
+
+**Alert logic**:
+- CUSUM signal → "Process change detected" alert with date of likely shift (changepoint)
+- EWMA outside limits for 3+ consecutive points → "Sustained drift" alert
+- Alerts surfaced on dashboard + optional email/notification to quality officer
+- Each alert links to the specific KPI, time window, and affected cases
+
+**References**:
+- Page ES (1954) "Continuous Inspection Schemes" Biometrika 41(1-2):100-115. DOI: 10.1093/biomet/41.1-2.100
+- Rogers CA et al. (2004) "Monitoring surgical performance using CUSUM" Biostatistics 5(3):441-452. DOI: 10.1093/biostatistics/kxh043
+- Lucas JM, Saccucci MS (1990) "Exponentially weighted moving average control schemes" Technometrics 32(1):1-12. DOI: 10.2307/1269835
+
 #### Insurance/Payer Analytics
 
 - Cost-per-case by treatment pathway (tPA only, EVT, conservative)
@@ -497,6 +550,9 @@ The registry aggregates from existing data:
 ```
 GET  /api/analytics/kpis?period=quarterly&facility=all  → KPI summary
 GET  /api/analytics/benchmarks                          → Peer comparison
+GET  /api/analytics/funnel?metric=mortality              → Funnel plot data (O/E + control limits)
+GET  /api/analytics/spc?kpi=dtn&chart=cusum             → SPC chart data (CUSUM or EWMA)
+GET  /api/analytics/alerts                               → Active SPC alerts
 GET  /api/analytics/outcomes?metric=mrs90               → Outcome distributions
 GET  /api/analytics/trends?kpi=dtn&months=12            → Time-series data
 POST /api/analytics/export                              → Generate export file
@@ -544,6 +600,50 @@ GET  /api/analytics/case-volume                         → Volume statistics
   number  = {5},
   pages   = {472--479},
   doi     = {10.1159/000324077}
+}
+
+@article{Spiegelhalter2005,
+  author  = {Spiegelhalter, David J.},
+  title   = {Funnel plots for comparing institutional performance},
+  journal = {Statistics in Medicine},
+  year    = {2005},
+  volume  = {24},
+  number  = {8},
+  pages   = {1185--1202},
+  doi     = {10.1002/sim.1970}
+}
+
+@article{Rogers2004,
+  author  = {Rogers, Chris A. and Reeves, Barnaby C. and Caputo, Massimo and Ganesh, Jai S. and Bonser, Robert S. and Angelini, Gianni D.},
+  title   = {Control chart methods for monitoring cardiac surgical performance and their interpretation},
+  journal = {The Journal of Thoracic and Cardiovascular Surgery},
+  year    = {2004},
+  volume  = {128},
+  number  = {6},
+  pages   = {811--819},
+  doi     = {10.1016/j.jtcvs.2004.03.011}
+}
+
+@article{Page1954,
+  author  = {Page, E. S.},
+  title   = {Continuous inspection schemes},
+  journal = {Biometrika},
+  year    = {1954},
+  volume  = {41},
+  number  = {1-2},
+  pages   = {100--115},
+  doi     = {10.1093/biomet/41.1-2.100}
+}
+
+@article{Lucas1990,
+  author  = {Lucas, James M. and Saccucci, Michael S.},
+  title   = {Exponentially weighted moving average control schemes: properties and enhancements},
+  journal = {Technometrics},
+  year    = {1990},
+  volume  = {32},
+  number  = {1},
+  pages   = {1--12},
+  doi     = {10.2307/1269835}
 }
 ```
 
@@ -933,30 +1033,58 @@ This is the analytics/reporting layer built on top of Module 3.
 ### Phase C: Registry & Analytics (June 2026)
 
 #### C1. Data Aggregation (`db/analytics.py`)
-- [ ] KPI calculation from existing session data (DTN, DTP, thrombolysis rate)
+- [ ] KPI calculation from existing session data (DTN, DTP, thrombolysis rate, override rate, connection latency)
 - [ ] Time-series aggregation (monthly/quarterly trends)
 - [ ] Cohort filtering (by facility, time period, stroke type)
 
-#### C2. API Endpoints (`api/routes/analytics.py`)
+#### C2. Risk-Adjusted Benchmarking (`analytics/benchmarking.py`) — ML
+- [ ] O/E ratio calculator — reuse IST outcome LR model to predict expected mortality per facility
+- [ ] Poisson exact confidence intervals for O/E ratios (Breslow & Day 1987)
+- [ ] Funnel plot data generator — O/E vs case volume with 95%/99.8% control limits (Spiegelhalter 2005)
+- [ ] Small-volume guards (<20 cases → "Insufficient data", <50 → "Interpret with caution")
+- [ ] Risk-adjusted league table (facilities ranked by O/E with CIs)
+
+#### C3. Anomaly Detection — Statistical Process Control (`analytics/spc.py`) — ML
+- [ ] CUSUM chart engine — cumulative sum with configurable k (slack) and h (threshold) parameters
+- [ ] Two-sided CUSUM — detect both deterioration and improvement
+- [ ] EWMA chart engine — exponentially weighted moving average with λ=0.2, control limits at L≈2.7σ
+- [ ] Alert generator — CUSUM signal → "Process change detected" with estimated changepoint date
+- [ ] Alert generator — EWMA outside limits for 3+ consecutive points → "Sustained drift"
+- [ ] Applied to: DTN times, mortality rate, tPA complication rate, connection latency, override rate
+
+#### C4. API Endpoints (`api/routes/analytics.py`)
 - [ ] `GET /api/analytics/kpis` — facility KPIs
 - [ ] `GET /api/analytics/benchmarks` — comparison with GWTG-S/SSNAP targets
-- [ ] `GET /api/analytics/export` — CSV/JSON export
+- [ ] `GET /api/analytics/funnel` — funnel plot data (O/E ratios + control limits per facility)
+- [ ] `GET /api/analytics/spc` — SPC chart data (CUSUM or EWMA for a given KPI)
+- [ ] `GET /api/analytics/alerts` — active SPC alerts (process drift warnings)
+- [ ] `GET /api/analytics/export` — CSV/JSON export (de-identified, POPIA compliant)
 - [ ] Register router in `api/main.py`
 
-#### C3. Dashboard UI
-- [ ] Analytics dashboard template with Chart.js
-- [ ] KPI cards (DTN, DTP, thrombolysis rate, 90-day mRS)
+#### C5. Dashboard UI
+- [ ] Analytics dashboard template with Plotly.js (interactive charts)
+- [ ] KPI cards (DTN, DTP, thrombolysis rate, 90-day mRS, override rate)
 - [ ] Trend charts (monthly volumes, time metrics)
-- [ ] Benchmarking view (facility vs national targets)
+- [ ] Funnel plot view — interactive scatter with control limit curves, hover for facility details
+- [ ] SPC chart view — CUSUM and EWMA charts with alert markers, drill-down to individual cases
+- [ ] Benchmarking view (facility vs GWTG-S/SSNAP targets + risk-adjusted league table)
 
-#### C4. Tests (`tests/unit/test_analytics.py`)
+#### C6. Tests (`tests/unit/test_analytics.py`)
 - [ ] KPI calculation from mock session data
 - [ ] Time-series aggregation correctness
-- [ ] Export format validation
+- [ ] O/E ratio calculation (known inputs → known O/E)
+- [ ] Funnel plot control limits (verify 95%/99.8% bands widen at low N)
+- [ ] CUSUM: signal detection with known shift in synthetic data
+- [ ] CUSUM: no false alarm with stable synthetic data (ARL₀ check)
+- [ ] EWMA: detect 1σ persistent drift
+- [ ] EWMA: consecutive-points alert rule
+- [ ] Small-volume guards trigger correctly
+- [ ] Export format validation (CSV columns, de-identification)
 
-#### C5. Thesis
-- [ ] Update Ch9 or Ch10 with registry/analytics section
-- [ ] Add BibTeX entries (Fonarow2010, Cadilhac2014, Asplund2011)
+#### C7. Thesis
+- [ ] Update Ch10 with registry/analytics section (KPIs, benchmarking, SPC, funnel plots)
+- [ ] Add BibTeX entries (Fonarow2010, Cadilhac2014, Asplund2011, Spiegelhalter2005, Page1954, Rogers2004, Lucas1990)
+- [ ] Add thesis-ready figures: example funnel plot, example CUSUM chart
 
 ---
 
@@ -1026,7 +1154,9 @@ This is the analytics/reporting layer built on top of Module 3.
 | `src/stroke_engine/decision/chw_engine.py` | 4 | CHW BEFAST + BP/glucose screening engine |
 | `src/stroke_engine/api/routes/screening.py` | 1 | Screening API endpoints |
 | `src/stroke_engine/api/routes/followup.py` | 2 | Follow-up API endpoints |
-| `src/stroke_engine/api/routes/analytics.py` | 3 | Registry/analytics API endpoints |
+| `src/stroke_engine/analytics/benchmarking.py` | 3 | O/E ratios, funnel plots, risk-adjusted league tables (reuses IST models) |
+| `src/stroke_engine/analytics/spc.py` | 3 | CUSUM + EWMA anomaly detection on KPI time series |
+| `src/stroke_engine/api/routes/analytics.py` | 3 | Registry/analytics/SPC API endpoints |
 | `src/stroke_engine/api/routes/chw.py` | 4 | CHW screening API endpoints |
 | `src/stroke_engine/db/analytics.py` | 3 | Aggregation queries for KPIs |
 | `src/stroke_engine/ui/static/js/chw-app.js` | 4 | CHW offline screening PWA |
@@ -1057,6 +1187,8 @@ This is the analytics/reporting layer built on top of Module 3.
 
 ### Research Contribution
 - First SA stroke risk screening decision support tool
-- First SA stroke outcome registry prototype
+- First SA stroke outcome registry prototype with ML-based risk-adjusted benchmarking
+- Risk-adjusted funnel plots adapted for low-volume SA district hospitals (Spiegelhalter 2005)
+- CUSUM/EWMA anomaly detection applied to telestroke KPIs (novel — no prior published use in telestroke)
 - Novel CHW-level BEFAST screening (no prior published evidence in SA)
 - End-to-end stroke care continuum platform for LMICs

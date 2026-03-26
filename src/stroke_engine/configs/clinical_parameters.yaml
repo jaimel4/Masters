@@ -458,3 +458,69 @@ outcome_prediction:
       - "Heo et al. 2019, Stroke 50:1263-1265"
       - "Abedi et al. 2020, Ther Adv Neurol Disord 13:1-16"
     notes: "Tabular ML on clinical features. IST dataset (19,435 patients) provides training data."
+
+# --- Registry & Quality KPI Parameters ---
+
+registry:
+  kpi_targets:
+    door_to_ct_minutes:
+      target: 25
+      source: "AHA/ASA 2019 Guidelines; Target Stroke Phase III"
+      notes: "25 min target for door-to-CT; 80% compliance goal"
+    door_to_needle_minutes:
+      target: 60
+      source: "AHA/ASA 2019 Guidelines"
+      evidence_level: "Class I, Level A"
+      notes: "DTN ≤60 min for IV thrombolysis"
+    door_to_puncture_minutes:
+      target: 90
+      source: "AHA/ASA 2019 Guidelines; HERMES"
+      notes: "DTP ≤90 min for endovascular thrombectomy"
+    connection_latency_minutes:
+      target: 5
+      source: "Clinical consensus; Müller-Barna et al. 2014"
+      notes: "Telestroke connection should be established within 5 min of initiation"
+    tpa_rate:
+      target: 0.10
+      source: "GWTG-S Registry; AHA Mission Lifeline Stroke 2024"
+      notes: "≥10% of ischaemic stroke patients should receive IV thrombolysis"
+    override_rate_max:
+      target: 0.20
+      source: "Clinical consensus"
+      notes: "Specialist override rate >20% warrants algorithm review"
+
+  benchmark_sources:
+    gwtg_stroke:
+      name: "Get With The Guidelines – Stroke"
+      dtn_median_minutes: 47
+      tpa_rate: 0.087
+      source: "Schwamm et al. 2023, Stroke 54:e22-e35"
+    ssnap:
+      name: "Sentinel Stroke National Audit Programme (UK)"
+      dtn_median_minutes: 50
+      tpa_rate: 0.115
+      source: "SSNAP Annual Report 2023"
+    sa_current:
+      name: "South Africa estimated baseline"
+      dtn_median_minutes: 120
+      tpa_rate: 0.02
+      source: "Bryer et al. 2010, SAMJ; de Villiers et al. 2019"
+      notes: "Estimated from limited SA data; most hospitals lack formal stroke registries"
+
+# --- Statistical Process Control Parameters ---
+
+spc:
+  cusum:
+    k: 0.5
+    h: 5.0
+    source: "Montgomery 2013, Introduction to Statistical Quality Control, 7th ed."
+    notes: "k=0.5σ slack, h=5σ decision interval. ARL₀≈465 (acceptable false alarm rate)."
+  ewma:
+    lambda: 0.2
+    L: 2.7
+    source: "Lucas & Saccucci 1990, Technometrics 32:1-12"
+    notes: "λ=0.2, L=2.7 gives ARL₀≈370. Good for detecting 0.5-1.5σ sustained shifts."
+  alert_rules:
+    consecutive_points_outside: 3
+    source: "Western Electric Rules (adapted)"
+    notes: "Alert when 3+ consecutive points outside control limits"

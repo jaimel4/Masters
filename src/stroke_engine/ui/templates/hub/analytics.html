@@ -1,0 +1,558 @@
+{% extends "base.html" %}
+
+{% block title %}Analytics Dashboard - Stroke Decision Support{% endblock %}
+
+{% block content %}
+<style>
+    .hub-layout {
+        display: grid;
+        grid-template-columns: 250px 1fr;
+        gap: 1.5rem;
+        margin: -1.5rem;
+    }
+
+    .hub-sidebar {
+        background: #1e293b;
+        color: var(--white);
+        padding: 1.5rem;
+        min-height: calc(100vh - 140px);
+    }
+
+    .hub-sidebar h2 {
+        color: var(--white);
+        font-size: 1rem;
+        margin-bottom: 1rem;
+    }
+
+    .sidebar-nav {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+
+    .sidebar-nav a {
+        color: rgba(255, 255, 255, 0.7);
+        text-decoration: none;
+        padding: 0.5rem 0.75rem;
+        border-radius: 4px;
+        font-size: 0.875rem;
+        transition: all 0.2s;
+    }
+
+    .sidebar-nav a:hover {
+        background: rgba(255, 255, 255, 0.1);
+        color: var(--white);
+    }
+
+    .sidebar-nav a.active {
+        background: rgba(255, 255, 255, 0.15);
+        color: var(--white);
+        font-weight: 600;
+    }
+
+    .hub-main {
+        padding: 1.5rem;
+    }
+
+    .hub-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 1.5rem;
+    }
+
+    .hub-header h1 {
+        font-size: 1.5rem;
+        color: #1e293b;
+    }
+
+    /* KPI Cards */
+    .kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 1rem;
+        margin-bottom: 2rem;
+    }
+
+    .kpi-card {
+        background: var(--white);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 1rem;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .kpi-card::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 4px;
+    }
+
+    .kpi-card.kpi-green::before {
+        background: #10b981;
+    }
+
+    .kpi-card.kpi-amber::before {
+        background: #f59e0b;
+    }
+
+    .kpi-card.kpi-red::before {
+        background: #dc2626;
+    }
+
+    .kpi-label {
+        font-size: 0.8125rem;
+        color: var(--text-muted);
+        margin-bottom: 0.25rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+
+    .kpi-target {
+        font-size: 0.75rem;
+        color: var(--text-muted);
+    }
+
+    .kpi-value {
+        font-size: 2rem;
+        font-weight: 700;
+        color: #1e293b;
+        margin-bottom: 0.25rem;
+    }
+
+    .kpi-status {
+        font-size: 0.75rem;
+        font-weight: 500;
+    }
+
+    .kpi-status.status-green {
+        color: #10b981;
+    }
+
+    .kpi-status.status-amber {
+        color: #f59e0b;
+    }
+
+    .kpi-status.status-red {
+        color: #dc2626;
+    }
+
+    /* Chart Containers */
+    .chart-section {
+        margin-bottom: 2rem;
+    }
+
+    .chart-section h2 {
+        font-size: 1.125rem;
+        margin-bottom: 1rem;
+        color: #1e293b;
+    }
+
+    .chart-card {
+        background: var(--white);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 1.5rem;
+    }
+
+    .chart-controls {
+        display: flex;
+        gap: 1rem;
+        margin-bottom: 1rem;
+        flex-wrap: wrap;
+    }
+
+    .chart-controls select {
+        min-width: 200px;
+    }
+
+    .chart-controls button {
+        padding: 0.5rem 1rem;
+        background: var(--white);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 0.875rem;
+        transition: background 0.2s;
+    }
+
+    .chart-controls button:hover {
+        background: var(--bg);
+    }
+
+    .chart-controls button.active {
+        background: var(--primary);
+        color: var(--white);
+        border-color: var(--primary);
+    }
+
+    #trendChart, #funnelChart, #spcChart {
+        width: 100%;
+        height: 400px;
+    }
+
+    /* Alerts Panel */
+    .alerts-section {
+        margin-bottom: 2rem;
+    }
+
+    .alert-list {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+    }
+
+    .alert-item {
+        background: var(--white);
+        border: 1px solid var(--border);
+        border-left: 4px solid;
+        border-radius: 6px;
+        padding: 1rem;
+        display: grid;
+        grid-template-columns: auto 1fr auto;
+        gap: 1rem;
+        align-items: center;
+    }
+
+    .alert-item.alert-warning {
+        border-left-color: #f59e0b;
+    }
+
+    .alert-item.alert-critical {
+        border-left-color: #dc2626;
+    }
+
+    .alert-item.alert-info {
+        border-left-color: #3b82f6;
+    }
+
+    .alert-badge {
+        padding: 0.25rem 0.625rem;
+        border-radius: 12px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.025em;
+    }
+
+    .alert-badge.badge-warning {
+        background: #fef3c7;
+        color: #b45309;
+    }
+
+    .alert-badge.badge-critical {
+        background: #fee2e2;
+        color: #b91c1c;
+    }
+
+    .alert-badge.badge-info {
+        background: #dbeafe;
+        color: #1e40af;
+    }
+
+    .alert-content {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+    }
+
+    .alert-title {
+        font-weight: 600;
+        font-size: 0.875rem;
+        color: #1e293b;
+    }
+
+    .alert-message {
+        font-size: 0.8125rem;
+        color: var(--text-muted);
+    }
+
+    .alert-date {
+        font-size: 0.75rem;
+        color: var(--text-muted);
+    }
+
+    /* Benchmarking Table */
+    .benchmark-table-wrapper {
+        overflow-x: auto;
+    }
+
+    .benchmark-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.875rem;
+        background: var(--white);
+    }
+
+    .benchmark-table th {
+        text-align: left;
+        padding: 0.75rem 1rem;
+        font-weight: 600;
+        color: var(--text-muted);
+        border-bottom: 2px solid var(--border);
+        background: var(--bg);
+    }
+
+    .benchmark-table td {
+        padding: 0.75rem 1rem;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .benchmark-table tr:last-child td {
+        border-bottom: none;
+    }
+
+    .benchmark-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+    }
+
+    .benchmark-status svg {
+        width: 16px;
+        height: 16px;
+    }
+
+    .status-met {
+        color: #10b981;
+    }
+
+    .status-unmet {
+        color: #dc2626;
+    }
+
+    /* Empty State */
+    .empty-state {
+        text-align: center;
+        padding: 3rem 1rem;
+        color: var(--text-muted);
+        background: var(--white);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+    }
+
+    .empty-state h3 {
+        font-size: 1rem;
+        color: #1e293b;
+        margin-bottom: 0.5rem;
+    }
+
+    .empty-state p {
+        font-size: 0.875rem;
+    }
+
+    /* Loading State */
+    .loading {
+        text-align: center;
+        padding: 2rem;
+        color: var(--text-muted);
+    }
+
+    .spinner {
+        border: 3px solid var(--border);
+        border-top-color: var(--primary);
+        border-radius: 50%;
+        width: 40px;
+        height: 40px;
+        animation: spin 1s linear infinite;
+        margin: 0 auto 1rem;
+    }
+
+    @keyframes spin {
+        to { transform: rotate(360deg); }
+    }
+
+    /* Responsive */
+    @media (max-width: 1024px) {
+        .hub-layout {
+            grid-template-columns: 1fr;
+        }
+
+        .hub-sidebar {
+            min-height: auto;
+        }
+
+        .sidebar-nav {
+            flex-direction: row;
+            overflow-x: auto;
+        }
+
+        .kpi-grid {
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        }
+    }
+
+    @media (max-width: 768px) {
+        .chart-controls {
+            flex-direction: column;
+        }
+
+        .chart-controls select,
+        .chart-controls button {
+            width: 100%;
+        }
+
+        .alert-item {
+            grid-template-columns: 1fr;
+            grid-template-rows: auto auto auto;
+        }
+    }
+</style>
+
+<div class="hub-layout">
+    <!-- Sidebar -->
+    <div class="hub-sidebar">
+        <h2>Navigation</h2>
+        <div class="sidebar-nav">
+            <a href="/hub/">Consultation Queue</a>
+            <a href="/hub/analytics" class="active">Analytics</a>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="hub-main">
+        <div class="hub-header">
+            <h1>Quality Analytics Dashboard</h1>
+        </div>
+
+        <!-- Loading State -->
+        <div id="loadingState" class="loading" style="display: none;">
+            <div class="spinner"></div>
+            <p>Loading analytics data...</p>
+        </div>
+
+        <!-- Empty State -->
+        <div id="emptyState" class="empty-state" style="display: none;">
+            <h3>No Data Available</h3>
+            <p>No telestroke sessions recorded yet. KPIs will appear as cases are processed.</p>
+        </div>
+
+        <!-- Content (hidden until loaded) -->
+        <div id="analyticsContent" style="display: none;">
+            <!-- KPI Cards -->
+            <div class="kpi-grid">
+                <div id="kpiDoorToDecision" class="kpi-card">
+                    <div class="kpi-label">
+                        <span>Door-to-Decision</span>
+                        <span class="kpi-target">Target: ≤60 min</span>
+                    </div>
+                    <div class="kpi-value">--</div>
+                    <div class="kpi-status">Loading...</div>
+                </div>
+
+                <div id="kpiConnectionLatency" class="kpi-card">
+                    <div class="kpi-label">
+                        <span>Connection Latency</span>
+                        <span class="kpi-target">Target: ≤5 min</span>
+                    </div>
+                    <div class="kpi-value">--</div>
+                    <div class="kpi-status">Loading...</div>
+                </div>
+
+                <div id="kpiTpaRate" class="kpi-card">
+                    <div class="kpi-label">
+                        <span>tPA Rate</span>
+                        <span class="kpi-target">Target: ≥10%</span>
+                    </div>
+                    <div class="kpi-value">--</div>
+                    <div class="kpi-status">Loading...</div>
+                </div>
+
+                <div id="kpiOverrideRate" class="kpi-card">
+                    <div class="kpi-label">
+                        <span>Override Rate</span>
+                        <span class="kpi-target">Target: ≤20%</span>
+                    </div>
+                    <div class="kpi-value">--</div>
+                    <div class="kpi-status">Loading...</div>
+                </div>
+            </div>
+
+            <!-- Trend Chart -->
+            <div class="chart-section">
+                <h2>KPI Trends Over Time</h2>
+                <div class="chart-card">
+                    <div class="chart-controls">
+                        <select id="trendKpiSelect">
+                            <option value="door_to_decision">Door-to-Decision Time</option>
+                            <option value="connection_latency">Connection Latency</option>
+                            <option value="tpa_rate">tPA Rate</option>
+                            <option value="override_rate">Override Rate</option>
+                        </select>
+                    </div>
+                    <div id="trendChart"></div>
+                </div>
+            </div>
+
+            <!-- Funnel Plot -->
+            <div class="chart-section">
+                <h2>Funnel Plot - Facility Benchmarking</h2>
+                <div class="chart-card">
+                    <div id="funnelChart"></div>
+                </div>
+            </div>
+
+            <!-- SPC Chart -->
+            <div class="chart-section">
+                <h2>Statistical Process Control</h2>
+                <div class="chart-card">
+                    <div class="chart-controls">
+                        <select id="spcKpiSelect">
+                            <option value="door_to_decision">Door-to-Decision Time</option>
+                            <option value="connection_latency">Connection Latency</option>
+                            <option value="tpa_rate">tPA Rate</option>
+                            <option value="override_rate">Override Rate</option>
+                        </select>
+                        <button id="spcCusumBtn" class="active">CUSUM</button>
+                        <button id="spcEwmaBtn">EWMA</button>
+                    </div>
+                    <div id="spcChart"></div>
+                </div>
+            </div>
+
+            <!-- Alerts Panel -->
+            <div class="alerts-section">
+                <div class="chart-section">
+                    <h2>Active Quality Alerts</h2>
+                    <div class="chart-card">
+                        <div id="alertsList" class="alert-list">
+                            <!-- Populated by JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Benchmarking Table -->
+            <div class="chart-section">
+                <h2>Benchmarking vs External Targets</h2>
+                <div class="chart-card">
+                    <div class="benchmark-table-wrapper">
+                        <table class="benchmark-table">
+                            <thead>
+                                <tr>
+                                    <th>KPI</th>
+                                    <th>Facility Value</th>
+                                    <th>GWTG-S Target</th>
+                                    <th>SSNAP Target</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="benchmarkTableBody">
+                                <!-- Populated by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+<script src="/static/js/analytics.js"></script>
+{% endblock %}
