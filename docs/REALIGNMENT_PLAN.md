@@ -16,12 +16,12 @@ Supervisor reviewed Faure's thesis and directed Jaime to use it as a structural 
 
 ## What Has Been Built (updated 2026-03-26)
 
-- 3 decision engines (standard, triage, transfer) — 932 tests pass, 85% coverage
+- 3 decision engines (standard, triage, transfer) — 932 tests pass, 86% coverage
 - **Transfer engine route comparison**: Mothership vs drip-and-ship utility model (Emberson 2014 tPA decay + HERMES EVT decay)
 - ICH detection pipeline — ResNet-50 AUROC 0.973 RSNA, 0.856 CQ500
 - ISLES ischemic pipeline — 0.811 patient-level AUROC, 5 figures downloaded and integrated into Ch7
   - **Grad-CAM analysis complete**: 4 CAM methods compared (GradCAM, GradCAM++, MultiLayer, EigenCAM), GradCAM++ wins with 7.6% improvement, size-stratified analysis shows low IoU due to small lesions (<5% image area)
-  - **Local retraining in progress**: 384×384 high-res experiment with CAM loss regularization to improve localization
+  - **Local retraining complete (negative result)**: 384×384 + CAM loss → 0.727 AUROC (worse than baseline 0.776, -6.3%). CAM loss improves spatial attention at cost of classification. Original model retained.
 - **Stroke outcome prediction module**: 4 clinical scores (ASTRAL, DRAGON, THRIVE, PLAN, iScore) + 4 ML models (LR 0.786, RF 0.784, GB 0.785, SVM 0.778) trained on real IST data (19,435 patients), recovery trajectory prediction (exponential model + 4 trajectory classes), 146 tests, 5 thesis-ready figures
 - **Stroke risk screening engine**: CHA₂DS₂-VASc, ABCD², ESRS, Framingham + risk-stratified follow-up scheduling
 - REST API with auth routes, telestroke, triage, decision, imaging, risk-screening, follow-up endpoints
@@ -33,21 +33,24 @@ Supervisor reviewed Faure's thesis and directed Jaime to use it as a structural 
 - PostgreSQL on Supabase, Alembic migrations, Docker, deployed to Vercel
 - JWT auth (Supabase) + API key fallback, 3 roles (paramedic, clinician, specialist)
 - **Concurrency control**: Async audit middleware (BackgroundTasks), pessimistic locking (SELECT FOR UPDATE), optimistic locking (version field)
+- **Stroke quality registry & analytics (Phase C)**: KPI engine (door-to-CT, door-to-decision, connection latency, offline sync delay, tPA rate, override rate), risk-adjusted benchmarking (O/E ratios with Poisson CIs, funnel plots), CUSUM+EWMA statistical process control, 7 API endpoints, Plotly.js hub dashboard, 148 tests
 - Thesis — 11 chapters in LaTeX, 3 TikZ diagrams, ~115 bib entries, PDF builds via GitHub Actions
 
 ### Still Missing
-- **RSNA ML figures**: Main notebook v22 produced 5 figures (ROC, confusion, training, CQ500, class dist) BUT DeLong cell crashed due to undefined `all_results`. Local fix completed: calibration + feature importance + DeLong now run locally with proper results. Ready for v23 push with DeLong fix.
+- **RSNA Grad-CAM examples**: gradcam_examples.pdf for Ch6 (can generate locally or via Kaggle v23)
 - **Multi-window ablation**: rsna-ablation notebook ready but not yet pushed to Kaggle (~6h GPU)
 - **Architecture comparison**: rsna-densenet notebook ready but not yet pushed to Kaggle (~8h GPU)
-- **Real screenshots**: Placeholders in Ch9/Ch10, need actual captures from running system
-- **Production testing**: Measured latency, sync delay, offline performance on real devices
+- **Real screenshots**: 11 placeholders in Ch9/Ch10, need actual captures from running system
+- **Production testing**: Measure latency, sync delay, offline performance on real devices, document in Ch10
 - **Supervisor name**: TBD on title page
+- **Alembic migration on Supabase**: version + last_modified columns not yet applied to production DB
+- ~~**Phase C (Registry & Analytics)**: Plan approved, not yet built~~ ✅ COMPLETE — KPI engine (6 metrics), risk-adjusted benchmarking (O/E ratios, Poisson CIs, funnel plots), CUSUM+EWMA SPC, 7 API endpoints, Plotly.js dashboard, 148 tests
 
 ### Expansion (April–August 2026)
 See `docs/EXPANSION_PLAN.md` for full details and checklists. 4 new modules:
 1. **Risk Screening Engine** (CHA₂DS₂-VASc, ABCD², ESRS, Framingham) — Phase A ✅ COMPLETE
 2. **Post-Stroke Follow-up** (mRS trajectory, secondary prevention, PHQ-9/MoCA + outcome prediction with ASTRAL/DRAGON/THRIVE/PLAN/iScore + ML on IST data) — Phase B ✅ COMPLETE
-3. **Registry & Analytics** (KPIs, risk-adjusted benchmarking via IST outcome models, CUSUM/EWMA anomaly detection, funnel plots, DHIS2 export) — Phase C, June
+3. **Registry & Analytics** (KPIs, risk-adjusted benchmarking via IST outcome models, CUSUM/EWMA anomaly detection, funnel plots, DHIS2 export) — Phase C ✅ COMPLETE
 4. **CHW Mobile Tool** (BEFAST, offline PWA, multi-language) — Phase D, July
 
 ---
@@ -354,7 +357,7 @@ Inspired by Faure's approach: theory first, then components, then system, then d
 - [ ] Architecture comparison notebook created, not yet pushed (~8h GPU)
 - [x] ISLES analysis complete — 5 figures downloaded and integrated into Ch7
 - [x] ISLES Grad-CAM complete — 4 methods compared, GradCAM++ selected, figure and results summary generated
-- [~] ISLES local retraining in progress — 384×384 high-res experiment with CAM loss regularization (experimental)
+- [x] ISLES local retraining complete — 384×384 + CAM loss → 0.727 AUROC (negative result: -6.3% vs baseline). Documented classification-localization tradeoff.
 - [x] Stroke outcome prediction complete — 5 figures generated, 146 tests, IST data
 - [~] All thesis figure PDFs exist in `experiments/figures/` (ISLES + outcome + RSNA calibration/feature importance done, missing only RSNA Grad-CAM and ablation/architecture comparison)
 
@@ -425,9 +428,9 @@ Inspired by Faure's approach: theory first, then components, then system, then d
 |---|---|---|
 | Phase 1: Infrastructure | [x] Complete | PostgreSQL, Alembic, Supabase, Docker, Vercel, JWT auth, concurrency control |
 | Phase 2: Telestroke Platform | [x] Complete | Spoke + hub frontends, WebSockets, Jitsi, CT viewer, PWA, notifications, error handling |
-| Phase 3: ML Experiments | [~] In progress | ISLES complete (5 figures + Grad-CAM analysis). Outcome prediction complete (IST data, 146 tests, 5 figures). RSNA v22: 5 figures done, calibration/feature importance/DeLong done locally, Ch6 updated. Ablation/architecture notebooks ready but not pushed. Local ISLES retraining experiment in progress (384×384 + CAM loss). |
+| Phase 3: ML Experiments | [~] In progress | ISLES complete (5 figures + Grad-CAM + local retraining negative result documented). Outcome prediction complete (IST data, 146 tests, 5 figures). RSNA: 7 figures done (5 Kaggle + calibration/feature importance local), DeLong done locally. Missing only: RSNA Grad-CAM examples, ablation (~6h GPU), architecture comparison (~8h GPU). |
 | Phase 4: Thesis Restructure | [x] Complete | 11 chapters, cross-ref/citation audit clean, de-AI done, Ch6 updated with calibration + feature importance, Ch7 updated with Grad-CAM section |
-| Phase 5: Polish and Demo | [~] In progress | TikZ done, placeholders done, login separated, Ch8 route comparison + outcome prediction documented, E2E fixes (UI polish, async audit, session locking). Need: real screenshots, production testing, supervisor name |
+| Phase 5: Polish and Demo | [~] In progress | TikZ done, placeholders done, login separated, Ch8 route comparison + outcome prediction documented, E2E fixes (UI polish, async audit, session locking, WebSocket tests fixed). Need: real screenshots, production testing, supervisor name, Alembic migration on Supabase |
 
 ### Current Session Log
 <!-- Update this section at the end of each session -->
@@ -442,7 +445,9 @@ Inspired by Faure's approach: theory first, then components, then system, then d
 
 **Session 4 (2026-03-24)**: Mothership vs drip-and-ship route comparison implemented in transfer engine (8 files, 8 new tests, committed df2802c). RSNA notebook split into 4: main v19 pushed (self-contained eval, no experiments.ml_training imports), analysis/ablation/densenet notebooks created. ISLES outputs downloaded from Kaggle (5 figure PDFs + results JSON), integrated into Ch7 (figure paths fixed for LaTeX). Ch8 §8.3.5 written documenting route comparison with Emberson/HERMES utility model. Emberson2014 added to references.bib. Analysis notebook audited and CQ500 discovery fixed. 552 tests pass, 82% coverage. RSNA main v19 running on Kaggle.
 
-**Session 5 (2026-03-25 to 2026-03-26)**: Stroke risk screening engine (CHA₂DS₂-VASc, ABCD², ESRS, Framingham) with UI, API, tests, thesis section (committed 5374280). Complete stroke outcome prediction module: IST dataset loader (19,435 patients), 5 clinical scores (ASTRAL, DRAGON, THRIVE, PLAN, iScore) in followup.py, 4 ML models (LR 0.786, RF 0.784, GB 0.785, SVM 0.778) trained on real IST data, recovery trajectory prediction (exponential + 4 classes), DeLong statistical comparison (all ML > clinical scores p<0.001), 5 thesis-ready PDFs, 146 new tests, Ch8 §8.5 expanded (~1500 words). RSNA notebook v20/v21 errored on Kaggle; comprehensive audit found 5 undefined bridge variables causing silent figure skips; v22 pushed with 12 fixes (_NumpyEncoder, bridge variables, name mapping, None guards, ndim handling). RSNA v22 produced 5 figures but DeLong crashed; local fix completed (calibration.pdf + feature_importance.pdf + delong_comparison.json now in results/). Ch6 updated with new figures. ISLES Grad-CAM complete: 4 methods compared (GradCAM++, GradCAM, MultiLayer, EigenCAM), GradCAM++ wins by 7.6%, size-stratified analysis shows low IoU (<0.03) due to small lesions, isles_gradcam.pdf + CAM_COMPARISON_SUMMARY.md generated, Ch7 updated. E2E fixes: async audit middleware (BackgroundTasks), pessimistic locking (SELECT FOR UPDATE), WebSocket error handling (toast.js, error-handler.js), UI polish. Alembic migration for version+last_modified fields. CONCURRENCY_CONTROL.md created. .gitignore updated (data/ct_uploads/, data/ist/, *.joblib). 932 tests collected, 927 pass. ISLES local retraining experiment started (384×384 + CAM loss).
+**Session 5 (2026-03-25 to 2026-03-26)**: Stroke risk screening engine (CHA₂DS₂-VASc, ABCD², ESRS, Framingham) with UI, API, tests, thesis section (committed 5374280). Complete stroke outcome prediction module: IST dataset loader (19,435 patients), 5 clinical scores (ASTRAL, DRAGON, THRIVE, PLAN, iScore) in followup.py, 4 ML models (LR 0.786, RF 0.784, GB 0.785, SVM 0.778) trained on real IST data, recovery trajectory prediction (exponential + 4 classes), DeLong statistical comparison (all ML > clinical scores p<0.001), 5 thesis-ready PDFs, 146 new tests, Ch8 §8.5 expanded (~1500 words). RSNA notebook v20/v21 errored on Kaggle; comprehensive audit found 5 undefined bridge variables causing silent figure skips; v22 pushed with 12 fixes (_NumpyEncoder, bridge variables, name mapping, None guards, ndim handling). RSNA v22 produced 5 figures but DeLong crashed; local fix completed (calibration.pdf + feature_importance.pdf + delong_comparison.json now in results/). Ch6 updated with new figures.
+
+**Session 6 (2026-03-26 continued)**: ISLES Grad-CAM interpretability analysis: 4 CAM methods compared (GradCAM, GradCAM++, MultiLayer, EigenCAM), GradCAM++ wins by 7.6% IoU, size-stratified analysis (small <5%: IoU 0.020, medium 5-15%: IoU 0.100), Spearman rho=0.909 (p<0.0001), isles_gradcam.pdf + CAM_COMPARISON_SUMMARY.md generated, Ch7 §7.5.4 written with 2 tables + figure, de-AI'd. Local ISLES retraining completed: 384×384 + activation CAM loss + CutMix + label smoothing → 0.727 AUROC (worse than baseline 0.776, -6.3%) — negative result documenting classification-localization tradeoff. E2E hardening via 3-agent team: async audit middleware (BackgroundTasks), pessimistic/optimistic locking (version + SELECT FOR UPDATE + Alembic migration), toast notifications + global error handler, dashboard pagination, form loading states, 11 WebSocket integration tests. Fixed WebSocket test hang (wrong enum "thrombolysis_only" → "tpa_only", 422 caused infinite block on receive_json). Fixed hub-feed route shadowed by {session_id} path parameter (moved hub-feed route first). Fixed _find_nifti double-extension bug in datasets.py. Fixed ruff lint errors across 4 files. Cleaned stale files (~100MB: __pycache__, .pytest_cache, .DS_Store, htmlcov, redundant checkpoint). Pre-commit config: excluded experiments/figures/*.pdf from large file check. 4 new bib entries (Zhou 2016, Arun 2021, Saporta 2022, Zhang 2018). 932 tests pass, 86% coverage, committed 348082c and pushed.
 
 ---
 
