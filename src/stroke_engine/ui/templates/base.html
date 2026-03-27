@@ -302,6 +302,7 @@
         <div class="logo" style="color: #6366f1;">Hub &mdash; {{ user_name or 'Specialist' }}</div>
         <nav>
             <a href="/hub/">Queue</a>
+            <a href="/hub/analytics">Analytics</a>
             <a href="/docs" target="_blank">API</a>
             <a href="/api/auth/logout" onclick="event.preventDefault(); fetch('/api/auth/logout', {method:'POST'}).then(()=>location='/')">Logout</a>
         </nav>

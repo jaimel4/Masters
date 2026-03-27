@@ -6,15 +6,22 @@
 
 class AnalyticsDashboard {
     constructor() {
-        this.currentTrendKpi = 'door_to_decision';
-        this.currentSpcKpi = 'door_to_decision';
+        this.currentTrendKpi = 'dtn';
+        this.currentSpcKpi = 'dtn';
         this.currentSpcChart = 'cusum';
         this.data = {
             kpis: null,
-            trends: null,
+            trends: {},
             funnel: null,
             spc: null,
             alerts: null
+        };
+        // Map API KPI names to display names
+        this.kpiApiNames = {
+            'dtn': 'dtn',
+            'connection_latency': 'connection_latency',
+            'tpa_rate': 'tpa_rate',
+            'override_rate': 'override_rate'
         };
     }
 
@@ -87,24 +94,41 @@ class AnalyticsDashboard {
         this.showLoading();
 
         try {
-            // Load all data in parallel
-            const [kpis, trends, funnel, alerts] = await Promise.all([
+            // Load KPIs, funnel, and alerts in parallel
+            const [kpis, funnel, alerts] = await Promise.all([
                 this.fetchData('/api/v1/analytics/kpis'),
-                this.fetchData('/api/v1/analytics/trends'),
-                this.fetchData('/api/v1/analytics/funnel'),
-                this.fetchData('/api/v1/analytics/alerts')
+                this.fetchData('/api/v1/analytics/funnel').catch(() => null),
+                this.fetchData('/api/v1/analytics/alerts').catch(() => [])
             ]);
 
             this.data.kpis = kpis;
-            this.data.trends = trends;
             this.data.funnel = funnel;
             this.data.alerts = alerts;
 
-            // Check if we have any data
-            if (!kpis || kpis.total_sessions === 0) {
+            // Check if we have any data by looking at actual KPI counts
+            const hasData = kpis && (
+                kpis.door_to_decision?.count > 0 ||
+                kpis.connection_latency?.count > 0 ||
+                kpis.tpa_rate?.denominator > 0 ||
+                kpis.override_rate?.denominator > 0
+            );
+
+            if (!hasData) {
                 this.showEmpty();
                 return;
             }
+
+            // Load trends for all KPIs (each needs its own request with kpi param)
+            const kpiNames = ['dtn', 'connection_latency', 'tpa_rate', 'override_rate'];
+            const trendResults = await Promise.all(
+                kpiNames.map(kpi =>
+                    this.fetchData(`/api/v1/analytics/trends?kpi=${kpi}&period=monthly`)
+                        .catch(() => [])
+                )
+            );
+            kpiNames.forEach((kpi, i) => {
+                this.data.trends[kpi] = trendResults[i];
+            });
 
             // Load SPC data (depends on KPI selection)
             await this.loadSpcData();
@@ -127,7 +151,7 @@ class AnalyticsDashboard {
 
     async loadSpcData() {
         try {
-            const spc = await this.fetchData(`/api/v1/analytics/spc?kpi=${this.currentSpcKpi}`);
+            const spc = await this.fetchData(`/api/v1/analytics/spc?kpi=${this.currentSpcKpi}&chart=${this.currentSpcChart}`);
             this.data.spc = spc;
             this.renderSpcChart();
         } catch (error) {
@@ -167,20 +191,20 @@ class AnalyticsDashboard {
             kpis.connection_latency?.count
         );
 
-        // tPA Rate
+        // tPA Rate (API returns 0-1, convert to %)
         this.renderKpiCard(
             'kpiTpaRate',
-            kpis.tpa_rate?.rate,
+            kpis.tpa_rate?.rate != null ? kpis.tpa_rate.rate * 100 : null,
             10,
             '%',
             true,
             kpis.tpa_rate?.denominator
         );
 
-        // Override Rate
+        // Override Rate (API returns 0-1, convert to %)
         this.renderKpiCard(
             'kpiOverrideRate',
-            kpis.override_rate?.rate,
+            kpis.override_rate?.rate != null ? kpis.override_rate.rate * 100 : null,
             20,
             '%',
             false,
@@ -243,11 +267,13 @@ class AnalyticsDashboard {
 
         const data = trends[kpi];
         const periods = data.map(d => d.period);
-        const values = data.map(d => d.value);
+        // Convert rates (0-1) to percentages for display
+        const isRate = kpi === 'tpa_rate' || kpi === 'override_rate';
+        const values = data.map(d => isRate ? (d.value * 100) : d.value);
 
         // Get target value for this KPI
         const targets = {
-            door_to_decision: 60,
+            dtn: 60,
             connection_latency: 5,
             tpa_rate: 10,
             override_rate: 20
@@ -585,7 +611,8 @@ class AnalyticsDashboard {
 
     getKpiLabel(kpi) {
         const labels = {
-            door_to_decision: 'Door-to-Decision (min)',
+            dtn: 'Door-to-Decision (min)',
+            door_to_needle: 'Door-to-Needle (min)',
             connection_latency: 'Connection Latency (min)',
             tpa_rate: 'tPA Rate (%)',
             override_rate: 'Override Rate (%)'
