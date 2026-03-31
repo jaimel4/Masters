@@ -37,13 +37,13 @@ Supervisor reviewed Faure's thesis and directed Jaime to use it as a structural 
 - Thesis — 11 chapters in LaTeX, 3 TikZ diagrams, ~115 bib entries, PDF builds via GitHub Actions
 
 ### Still Missing
-- **RSNA Grad-CAM examples**: gradcam_examples.pdf for Ch6 (can generate locally or via Kaggle v23)
-- **Multi-window ablation**: rsna-ablation notebook ready but not yet pushed to Kaggle (~6h GPU)
-- **Architecture comparison**: rsna-densenet notebook ready but not yet pushed to Kaggle (~8h GPU)
+- ~~**RSNA Grad-CAM examples**: gradcam_examples.pdf for Ch6~~ ✅ COMPLETE — 4×5 grid (TP/TN/FP/FN), figure added to §6.5.10
+- **DenseNet-121 checkpoint saved**: Val AUROC 0.9732 (9 epochs), uploaded to Kaggle dataset. Eval-only notebook restructured, awaiting GPU quota reset.
+- **Multi-window ablation**: rsna-ablation notebook fixed (SOP mismatch + corrupt DICOM handling), awaiting GPU quota reset (~6h)
+- **Architecture comparison**: rsna-densenet notebook restructured as eval-first (load checkpoints → evaluate → save figures → optional EfficientNet training), awaiting GPU quota reset (~3h guaranteed, ~12h with EfficientNet)
 - **Real screenshots**: 11 placeholders in Ch9/Ch10, need actual captures from running system
 - **Production testing**: Measure latency, sync delay, offline performance on real devices, document in Ch10
 - **Supervisor name**: TBD on title page
-- **Alembic migration on Supabase**: version + last_modified columns not yet applied to production DB
 - ~~**Phase C (Registry & Analytics)**: Plan approved, not yet built~~ ✅ COMPLETE — KPI engine (6 metrics), risk-adjusted benchmarking (O/E ratios, Poisson CIs, funnel plots), CUSUM+EWMA SPC, 7 API endpoints, Plotly.js dashboard, 148 tests
 
 ### Expansion (April–August 2026)

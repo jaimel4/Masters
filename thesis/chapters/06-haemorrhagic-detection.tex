@@ -575,6 +575,15 @@ For true-positive cases, Grad-CAM heatmaps consistently highlighted hyperdense r
 
 For false-negative cases (missed haemorrhages), activations were diffuse and low-magnitude rather than localised, suggesting that small or subtle haemorrhages---thin subdural films, punctate intraparenchymal foci---did not produce sufficient signal to cross the detection threshold. False-positive activations concentrated on beam-hardening artefacts near the skull base and calcifications in the basal ganglia, structures whose density profiles in the brain and subdural windows resemble acute haemorrhage. These failure modes are radiologically coherent and consistent with the patterns described by Kuo et al.\ \citep{kuo2019expert}.
 
+Figure~\ref{fig:6.gcam} presents representative Grad-CAM visualisations across the four diagnostic quadrants. Each row shows a different case with the original brain-window CT slice (left) and the Grad-CAM overlay (right). True-positive activations localise to the haemorrhage site, true-negative cases show minimal activation, false positives highlight mimics such as calcifications and artefacts, and false negatives show diffuse low-magnitude activations over subtle bleeds.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{../experiments/figures/gradcam_examples.pdf}
+\caption{Grad-CAM visualisations for ICH detection across four diagnostic quadrants (TP, TN, FP, FN), each with five representative cases from the RSNA test set. Heatmaps are generated from the final convolutional layer (layer4) of the ResNet-50 model. True-positive activations localise to the haemorrhage site; false-positive activations concentrate on density mimics (calcifications, beam-hardening artefacts).}
+\label{fig:6.gcam}
+\end{figure}
+
 Figure~\ref{fig:5.8} shows the RSNA 2019 full dataset label distribution across six subtypes and three splits. Figure~\ref{fig:5.9} presents ROC curves for all four models on the RSNA test set (any-ICH, slice-level). Figure~\ref{fig:5.10} shows ROC curves for all four models on CQ500.
 
 \begin{figure}[htbp]
