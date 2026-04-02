@@ -596,4 +596,4 @@ cat /tmp/log/*.log | python3 -c "import sys,json; [print(e['data'].rstrip()) for
 | 6 | 2026-03-26 | ISLES Grad-CAM (4 methods). ISLES retraining (negative result). E2E hardening (async audit, locking, WebSocket tests). Registry & analytics (Phase C). 932 tests. |
 | 7 | 2026-03-30–31 | Kaggle notebook fixes (SOP mismatch, CUDA compat, corrupt DICOMs). DenseNet checkpoint saved. Grad-CAM notebook complete. |
 | 8 | 2026-04-02 | Thesis Overleaf prep (figures copied, paths fixed, screenshot placeholders, cross-refs fixed, 8 bib entries added). Ch8 outcome prediction text updated. Ablation + DenseNet notebooks fixed. |
-| 9 | 2026-04-02 | Supervisor name added. 5-agent comprehensive audit (~140 issues). PhD roadmap: UQ, domain adaptation, federated learning, formal decision theory. Consolidated MASTER_STATUS.md. |
+| 9 | 2026-04-02 | Supervisor name added. 5-agent comprehensive audit (~140 issues). PhD roadmap: UQ, domain adaptation, federated learning, formal decision theory. Restructured MASTER_STATUS.md (single §6 roadmap, no duplication). Streamlined CLAUDE.md + MEMORY.md with start/end session protocol. Next: start §6.1 (Kaggle notebooks + screening ML). |
