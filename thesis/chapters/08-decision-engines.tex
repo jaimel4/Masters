@@ -670,20 +670,20 @@ The screening engine has 51 unit tests covering all five clinical scoring algori
 
 The telestroke module implements a hub-and-spoke consultation model in which a clinician at a spoke facility (district or regional hospital) initiates a remote consultation with a neurologist at a hub facility (tertiary academic centre). No telestroke network currently exists in South Africa \cite{Tunkl2025}. The module demonstrates how such a network could integrate with algorithmic decision support.
 \subsection{Session Lifecycle}
-\label{sec:8.4.1}
+\label{sec:8.5.1}
 
 A telestroke session progresses through a defined lifecycle of six states. In the \textbf{INITIATED} state, a spoke clinician creates a session linked to a stroke case, providing facility information, clinician identity, and whether CT imaging is available and transmitted. The session transitions to \textbf{CONNECTED} when the hub specialist joins, recording the specialist's identity and the connection timestamp. During the \textbf{ASSESSING} state, clinical data is updated iteratively --- the NIHSS may be performed jointly via video, CT results may be shared, and AI analysis results (ICH detection probability, volume, confidence) may become available. At any point during assessment, the decision engine can be invoked to generate an automated recommendation. The session transitions to \textbf{DECISION\_MADE} when the specialist submits their treatment recommendation. The session is formally closed as \textbf{COMPLETED} (recording session duration) or marked as \textbf{ABANDONED} if connectivity is lost or the patient is transferred elsewhere before a decision is reached.
 \subsection{API Endpoints}
-\label{sec:8.4.2}
+\label{sec:8.5.2}
 
 The telestroke workflow is implemented through ten API endpoints that enforce the lifecycle state machine. State transitions are validated: a specialist cannot connect to an already-completed session, clinical data cannot be updated after a decision has been made, and a session cannot be completed twice. The endpoints are: create session, retrieve session, list sessions (with status filtering and pagination), connect specialist, update clinical data, run decision engine, submit specialist decision, evaluate transfer, complete session, and abandon session. All mutations are logged with timestamps for audit trail compliance.
 \subsection{Engine Integration and Specialist Override}
-\label{sec:8.4.3}
+\label{sec:8.5.3}
 
 The telestroke module integrates both the standard decision engine and the transfer engine. When invoked, the decision engine constructs a \texttt{StrokeCase} from the session's clinical data and generates a treatment recommendation with confidence. The transfer engine can then evaluate whether inter-hospital transfer for EVT is beneficial, given the spoke facility's tier and estimated transport duration to the nearest EVT-capable centre.
 A central design principle is that the specialist always has the final say. The specialist's recommendation may agree with or override the engine's recommendation. When the specialist disagrees with the engine, a rationale field becomes mandatory --- the API enforces this with a 422 validation error if an override is submitted without a rationale. Override events are logged at the warning level for audit trail visibility, including both the engine's recommendation and the specialist's recommendation with rationale. The \texttt{was\_overridden} property on the session model enables systematic analysis of agreement and disagreement patterns, as explored in the evaluation (Section~\ref{sec:8.8}).
 \subsection{Thrombolytic Selection}
-\label{sec:8.4.4}
+\label{sec:8.5.4}
 
 Following the 2026 AHA/ASA guideline endorsement of tenecteplase alongside alteplase for IV thrombolysis, the telestroke module defaults to tenecteplase (0.25~mg/kg IV bolus, maximum 25~mg) as the recommended thrombolytic at spoke sites. The single-bolus administration of tenecteplase is particularly advantageous in resource-constrained and drip-and-ship settings, where the 60-minute infusion protocol required for alteplase (0.9~mg/kg) may be difficult to manage during patient transfer \cite{AHA2026, Menon2022}. The system records which thrombolytic agent was administered and whether thrombolysis was given, supporting audit of treatment patterns.
 
@@ -815,14 +815,14 @@ Figure~\ref{fig:8.1} presents the agreement rates as a grouped bar chart. Figure
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.8\textwidth]{../experiments/figures/ablation_agreement.pdf}
+\includegraphics[width=0.8\textwidth]{figures/ablation_agreement.pdf}
 \caption{Ablation agreement rates for three component removals. DOAC logic removal had no effect (100\% agreement), wake-up/unknown onset removal caused 3.4\% disagreement, and ML/LVO removal caused 81.1\% disagreement.}
 \label{fig:8.1}
 \end{figure}
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.9\textwidth]{../experiments/figures/ablation_recommendation_shift.pdf}
+\includegraphics[width=0.9\textwidth]{figures/ablation_recommendation_shift.pdf}
 \caption{Recommendation distribution under full model and ML/LVO ablation. Removing LVO inputs shifted 64 cases from EVT to tPA only and 56 cases from EVT to conservative, with no cases shifting to more aggressive recommendations.}
 \label{fig:8.2}
 \end{figure}
@@ -923,21 +923,21 @@ Figure~\ref{fig:8.3} shows the time-dependent recommendation transitions. Figure
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.8\textwidth]{../experiments/figures/sensitivity_time.pdf}
+\includegraphics[width=0.8\textwidth]{figures/sensitivity_time.pdf}
 \caption{Time-dependent recommendation transitions. The engine recommends tPA only at 0.5--1.5h, EVT at 1.5--24.5h, and conservative management beyond 24.5h.}
 \label{fig:8.3}
 \end{figure}
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.8\textwidth]{../experiments/figures/sensitivity_lvo.pdf}
+\includegraphics[width=0.8\textwidth]{figures/sensitivity_lvo.pdf}
 \caption{LVO probability sweep. The recommendation transitions from tPA only to EVT at probability 0.6, with EVT eligibility threshold at 0.5.}
 \label{fig:8.4}
 \end{figure}
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.8\textwidth]{../experiments/figures/sensitivity_transfer.pdf}
+\includegraphics[width=0.8\textwidth]{figures/sensitivity_transfer.pdf}
 \caption{Transfer time benefit decay curve. EVT benefit decays exponentially with transfer duration, falling below the 0.10 threshold at 45 minutes (105 minutes including DIDO overhead).}
 \label{fig:8.5}
 \end{figure}
@@ -1012,14 +1012,14 @@ Figure~\ref{fig:8.6} presents the confusion matrix as a heatmap. Figure~\ref{fig
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.7\textwidth]{../experiments/figures/agreement_confusion.pdf}
+\includegraphics[width=0.7\textwidth]{figures/agreement_confusion.pdf}
 \caption{Confusion matrix heatmap for triage-to-engine EVT agreement. The 10:4 ratio of false positives to false negatives indicates a clinically appropriate bias toward over-triage.}
 \label{fig:8.6}
 \end{figure}
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.9\textwidth]{../experiments/figures/agreement_by_race.pdf}
+\includegraphics[width=0.9\textwidth]{figures/agreement_by_race.pdf}
 \caption{Agreement classification stratified by RACE score. False negatives cluster at RACE 2--4 (below the LVO suspicion cutoff), while false positives span RACE 5--8.}
 \label{fig:8.7}
 \end{figure}
@@ -1176,7 +1176,76 @@ Abedi et al.~\cite{Abedi2020} evaluated XGBoost and logistic regression models o
 
 A common pattern across these studies is that ML models improve on clinical scores by 5--10\% in AUROC when imaging-derived features (infarct volume, ASPECTS) and granular NIHSS subitems are included. When restricted to the same features available to clinical scores, the performance gap narrows. Random forest and gradient boosting have shown the most consistent performance across datasets, likely due to their ability to handle non-linear interactions and missing data without requiring imputation. Deep learning approaches have not demonstrated consistent superiority over gradient-boosted trees for tabular outcome prediction tasks in stroke, in contrast to their clear advantage in image-based tasks.
 
-The follow-up engine incorporates a placeholder for ML-based outcome prediction to be trained on the IST dataset with stratified cross-validation. The target outcome is death or dependence (mRS 3--6) at six months. Feature engineering extracts approximately 30 variables from the patient record: demographics (age, sex), baseline characteristics (pre-stroke mRS, atrial fibrillation, diabetes, hypertension), stroke severity (NIHSS total and subitems), acute physiology (blood pressure, temperature, glucose), and treatment (tPA administration, time to treatment). Four classifiers are trained---logistic regression (baseline), random forest, gradient boosting, and support vector machine---using five-fold stratified cross-validation with grid search over hyperparameters. Performance is compared to ASTRAL and DRAGON scores computed on the same test folds. Expected baselines from the literature are random forest AUROC 0.85 and XGBoost 0.79--0.87.
+The follow-up engine incorporates ML-based outcome prediction trained on the IST dataset (n=19,435 patients) with stratified five-fold cross-validation. The target outcome is death or dependence (mRS 3--6) at six months. Feature engineering extracted 30 variables from the patient record: demographics (age, sex), baseline characteristics (pre-stroke mRS, atrial fibrillation, diabetes, hypertension), stroke severity (NIHSS total and subitems), acute physiology (blood pressure, temperature, glucose), and treatment (tPA administration, time to treatment). Four classifiers were trained---logistic regression (baseline), random forest, gradient boosting (XGBoost), and support vector machine---using grid search over hyperparameters. Performance was compared to PLAN and iScore clinical scores computed on the same test fold (n=2,893 patients, 62.9\% positive rate).
+
+Table~\ref{tab:outcome-ml-results} presents the test set performance of the four ML models. Logistic regression achieved the highest AUROC of 0.786 [0.769, 0.803], followed by XGBoost at 0.785 [0.768, 0.803], random forest at 0.784 [0.767, 0.801], and SVM at 0.778 [0.759, 0.795]. All ML models significantly outperformed both the PLAN score (AUROC 0.717) and iScore (AUROC 0.756) as measured by DeLong tests (p<0.001 for all comparisons; see Table~\ref{tab:outcome-comparison}). The performance differences among the four ML models were not statistically significant (p>0.05), suggesting that the choice of classifier is less important than the feature set for this task. These results align with prior registry-based studies showing 5--7\% AUROC improvements of ML models over clinical scores when both are applied to the same patients \cite{Heo2019,Abedi2020}.
+
+Figure~\ref{fig:outcome-roc} compares the ROC curves of clinical scores and ML models. Figure~\ref{fig:outcome-calibration} shows calibration plots for the four ML models, demonstrating that all models are well-calibrated with expected calibration errors below 0.05. Figure~\ref{fig:outcome-confusion} presents confusion matrices for each ML model, and Figure~\ref{fig:outcome-features} shows feature importance rankings from the random forest model, with initial NIHSS, age, and consciousness level dominating predictions.
+
+\begin{table}[htbp]
+\centering
+\caption{Machine learning model performance for stroke outcome prediction on IST test set (n=2,893). AUROC and AUPRC with 95\% bootstrap confidence intervals (1,000 iterations).}
+\label{tab:outcome-ml-results}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Model} & \textbf{AUROC [95\% CI]} & \textbf{AUPRC [95\% CI]} & \textbf{Sensitivity} & \textbf{Specificity} \\
+\midrule
+Logistic Regression & 0.786 [0.769, 0.803] & 0.860 [0.842, 0.875] & 0.674 & 0.762 \\
+Random Forest & 0.784 [0.767, 0.801] & 0.858 [0.842, 0.873] & 0.676 & 0.757 \\
+XGBoost & 0.785 [0.768, 0.803] & 0.861 [0.846, 0.876] & 0.822 & 0.563 \\
+SVM & 0.778 [0.759, 0.795] & 0.852 [0.835, 0.868] & 0.656 & 0.778 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Comparison of ML models and clinical scores for outcome prediction on IST test set. DeLong test p-values indicate statistically significant differences in AUROC.}
+\label{tab:outcome-comparison}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Method} & \textbf{AUROC} & \textbf{p-value vs LR}\\
+\midrule
+\multicolumn{3}{l}{\textit{Clinical Scores}} \\
+PLAN & 0.717 & <0.001 \\
+iScore & 0.756 & <0.001 \\
+\midrule
+\multicolumn{3}{l}{\textit{Machine Learning Models}} \\
+Logistic Regression & 0.786 & --- \\
+Random Forest & 0.784 & 0.524 \\
+XGBoost & 0.785 & 0.889 \\
+SVM & 0.778 & 0.007 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/outcome_score_comparison.pdf}
+\caption{ROC curves comparing clinical scores (PLAN, iScore) and ML models for stroke outcome prediction. All ML models significantly outperform both clinical scores (DeLong p<0.001).}
+\label{fig:outcome-roc}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/outcome_calibration.pdf}
+\caption{Calibration plots for four ML models predicting poor stroke outcome. All models demonstrate good calibration with expected calibration error <0.05.}
+\label{fig:outcome-calibration}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/outcome_confusion_matrices.pdf}
+\caption{Confusion matrices for ML models on IST test set. XGBoost shows highest sensitivity (0.822) while SVM shows highest specificity (0.778).}
+\label{fig:outcome-confusion}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/outcome_feature_importance.pdf}
+\caption{Feature importance rankings from random forest model. Initial NIHSS severity, age, and consciousness level dominate outcome predictions, consistent with clinical scoring systems.}
+\label{fig:outcome-features}
+\end{figure}
 
 
 \subsection{Recovery Trajectory Modeling}

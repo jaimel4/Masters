@@ -53,7 +53,7 @@ In this thesis, I present the design, implementation, and evaluation of such a s
 \section{Research Questions}
 \label{sec:1.4}
 
-Four research questions guide this work.
+Five research questions guide this work.
 
 \textbf{RQ1:} How can a clinical decision support system be designed to operate across the stroke care continuum---from prehospital triage with degraded inputs to in-hospital telestroke decision-making---while maintaining evidence-based recommendations appropriate to the South African healthcare context?
 
@@ -79,7 +79,7 @@ I developed the project as a single researcher for a masters thesis. No multi-si
 \section{Contributions}
 \label{sec:1.6}
 
-This thesis makes seven contributions.
+This thesis makes nine contributions.
 
 \begin{enumerate}
 \item \textbf{A multi-modal clinical decision support system} designed for the South African stroke care context, operating across the care continuum from prehospital triage through district hospital telestroke to tertiary centre decision support, with evidence-based logic and a complete audit trail.
@@ -126,4 +126,4 @@ The remainder of this thesis is organised as follows. Figure~\ref{fig:research-s
 
 \textbf{Chapter~\ref{ch:architecture}: System Architecture and Deployment} details the technical implementation. It covers the API layer (FastAPI with REST and WebSocket endpoints), the database design (PostgreSQL on Supabase with SQLAlchemy ORM and Alembic migrations), the progressive web application architecture (offline capability via service worker and IndexedDB), authentication (JWT with Supabase Auth), deployment (Vercel serverless functions, Docker containerisation), the testing strategy (529 tests across unit, integration, clinical, and end-to-end categories), and continuous integration practices.
 
-\textbf{Chapter~\ref{ch:conclusion}: Conclusion} presents the evaluation results using 208 synthetic cases across four stages: case set construction and characterisation, ablation studies isolating the contribution of individual engine components, sensitivity analysis mapping the response of each engine to continuous parameter variation, and triage-to-engine agreement analysis. It interprets the evaluation results in context, discusses clinical implications for South Africa (decision support without CTA, transfer thresholds, triage trade-offs, bridging the guideline gap), addresses limitations, summarises the contributions, revisits each research question with the findings from the evaluation, and identifies directions for future work.
+\textbf{Chapter~\ref{ch:conclusion}: Conclusion} interprets the evaluation results presented in the preceding chapters, discusses clinical implications for South Africa (decision support without CTA, transfer thresholds, triage trade-offs, bridging the guideline gap), addresses limitations, summarises the contributions, revisits each research question with the findings from the evaluation, and identifies directions for future work.

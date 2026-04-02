@@ -7,22 +7,19 @@ Research/education only. NOT for clinical use.
 **Thesis title:** A Telestroke Decision Support System for South Africa
 
 ## START OF SESSION — Read These First
-1. **`docs/REALIGNMENT_PLAN.md`** — Master plan (11-chapter thesis, 5-phase build). Check phase status.
+1. **`docs/MASTER_STATUS.md`** — Single source of truth: what's built, what's remaining, all phases, Kaggle status.
 2. **This file** — Architecture, key commands, constraints.
 
-## Current Priority (March 2026)
+## Current Status (April 2026)
 
-**Thesis realignment in progress.** Supervisor directed restructure following Faure (2023) as structural reference (dental X-ray DL system, Stellenbosch MEng). Key changes:
+System is substantially complete. 5 decision engines, telestroke platform (spoke + hub), ML pipelines (ICH AUROC 0.973, ISLES 0.811), outcome prediction on real IST data, analytics dashboard. 932 tests, 86% coverage. 11-chapter thesis is Overleaf-ready.
 
-- **7 chapters → 11 chapters** (one chapter, one job; theory before building; component-based)
-- **Localhost → production** (SQLite → PostgreSQL on Supabase, Docker, cloud deploy)
-- **Telestroke demo needed** (spoke + hub frontends, real-time, video, CT viewer)
-- **ML figures missing** (feature importance, calibration, Grad-CAM, ablation, architecture comparison)
+**Remaining:** Kaggle notebooks (ablation + DenseNet, fixed locally, need GPU quota), screening ML, real screenshots, production testing, CHW mobile tool (Phase D, July), supervisor name.
 
-See `docs/REALIGNMENT_PLAN.md` for the full 5-phase plan with file paths and checklists.
+See `docs/MASTER_STATUS.md` for the full breakdown.
 
 ## Before Making Changes
-1. **Run tests first**: `pytest tests/ -v` — all 500+ tests must pass
+1. **Run tests first**: `pytest tests/ -v` — all 932 tests must pass
 2. **Read before editing**: Always read a file before modifying it
 3. **Check clinical accuracy**: Changes to decision logic must align with AHA/ASA guidelines
 4. **Run tests after**: Verify nothing broke
@@ -38,7 +35,7 @@ See `docs/REALIGNMENT_PLAN.md` for the full 5-phase plan with file paths and che
 ## Key Commands
 ```bash
 source .venv/bin/activate
-pytest tests/ -v                                        # Run all tests
+pytest tests/ -v                                        # All 932 tests
 pytest tests/ -v --cov=src/stroke_engine                # With coverage
 pytest tests/experiments/test_ml_training.py -v          # ML tests only
 ruff check src/ tests/                                  # Lint
@@ -49,94 +46,104 @@ uvicorn src.stroke_engine.api.main:app --reload          # Start server
 ## Repository Structure
 ```
 stroke-decision-engine/
-├── docs/                   # Plans and reference docs
-│   ├── REALIGNMENT_PLAN.md     # ★ Master plan — read first every session
-│   ├── ML_EXPERIMENT_LOG.md    # Experiment results (4 runs)
-│   ├── ML_RESEARCH_PLAN.md     # ML pipeline plan
-│   ├── MASTERS_DIRECTIONS.md   # Supervisor's original directions
-│   ├── THESIS_PROPOSAL.tex     # Original proposal
-│   └── THESIS_PROPOSAL.pdf
+├── docs/
+│   ├── MASTER_STATUS.md        ★ Read first — consolidated status
+│   ├── EXPANSION_PLAN.md         Phase D (CHW tool) spec
+│   ├── REALIGNMENT_PLAN.md       Historical phase checklists
+│   ├── ML_EXPERIMENT_LOG.md      4 RSNA training runs
+│   ├── MASTERS_DIRECTIONS.md     Supervisor's original directions
+│   ├── THESIS_PROPOSAL.tex/pdf   Original proposal
+│   └── archive/                  Superseded docs
 │
-├── experiments/            # ML research pipeline
-│   ├── ml_training/            # Training code (datasets, models, evaluation, viz)
-│   │   ├── configs/default.yaml
-│   │   ├── datasets.py         # RSNA/CQ500/ISLES loaders + synthetic
-│   │   ├── features.py         # Handcrafted features (56-dim)
-│   │   ├── models.py           # ResNet50, EfficientNet, DenseNet, ensemble
-│   │   ├── train_baselines.py  # SVM/LR/RF + GridSearchCV
-│   │   ├── train_deep.py       # ResNet-50 + focal loss + MixUp
-│   │   ├── evaluate.py         # AUROC, bootstrap CIs, DeLong, ECE
-│   │   ├── visualization.py    # ROC, confusion, Grad-CAM, calibration
-│   │   └── compare_models.py   # Model comparison tables/figures
-│   ├── notebooks/              # Kaggle notebooks (RSNA, ISLES)
-│   ├── cases/                  # Synthetic case builders (208 cases)
-│   ├── results/                # Metrics, checkpoints (90MB model)
-│   ├── figures/                # Thesis-ready PDFs (12 figures)
-│   ├── run_ablations.py        # Decision engine ablation runner
-│   ├── run_agreement.py        # Triage-engine agreement analysis
-│   └── run_sensitivity.py      # Sensitivity sweep runner
+├── experiments/
+│   ├── ml_training/              Training code (datasets, models, eval, viz)
+│   ├── notebooks/                Kaggle notebooks
+│   │   ├── RSNA_ICH_Training.ipynb   Main RSNA notebook (v22)
+│   │   ├── ISLES_Ischemic_Training.ipynb
+│   │   ├── rsna-ablation/            Multi-window ablation (fixed, ready to push)
+│   │   ├── rsna-densenet/            Architecture comparison (fixed, ready to push)
+│   │   ├── rsna-gradcam/             Grad-CAM visualizations (complete)
+│   │   ├── rsna-analysis/            Supplementary analysis
+│   │   ├── stroke-outcome/           IST outcome prediction
+│   │   └── kaggle-dataset-checkpoint/ Checkpoint upload script
+│   ├── cases/                    Synthetic case builders (208 cases)
+│   ├── results/                  JSON metrics, checkpoints
+│   └── figures/                  27 thesis-ready PDFs
 │
-├── src/stroke_engine/      # The application
-│   ├── api/                    # FastAPI routes (cases, decisions, telestroke, triage, ML, health)
-│   ├── audit/                  # Middleware logging + decision tracking
-│   ├── configs/                # clinical_parameters.yaml (evidence-based thresholds)
-│   ├── core/                   # Domain models (Pydantic v2), config loader
-│   ├── db/                     # SQLAlchemy ORM, repository pattern, session management
-│   ├── decision/               # 3 engines: engine.py (standard), triage.py, transfer.py
-│   ├── ml/                     # LVO + ICH inference wrappers
-│   ├── report/                 # PDF report generation
-│   └── ui/                     # Jinja2 templates, static JS/CSS, service worker, PWA
+├── src/stroke_engine/            15,517 lines
+│   ├── api/routes/               REST + WebSocket endpoints
+│   ├── analytics/                KPIs, benchmarking, SPC
+│   ├── audit/                    Middleware logging + decision tracking
+│   ├── auth/                     Supabase JWT + API key auth
+│   ├── configs/                  clinical_parameters.yaml (evidence-based)
+│   ├── core/                     Pydantic v2 domain models, config
+│   ├── db/                       SQLAlchemy ORM, repository, sessions
+│   ├── decision/                 5 engines (standard, triage, transfer, screening, followup)
+│   ├── ml/                       LVO + ICH inference wrappers
+│   ├── report/                   PDF report generation
+│   └── ui/                       Jinja2 templates, static JS/CSS, PWA
 │
-├── tests/                  # Test suite (500+ tests)
-│   ├── unit/                   # Models, engines, DB, auth, audit (13 files)
-│   ├── integration/            # API flows (5 files)
-│   ├── clinical/               # Guideline compliance, DOAC, wake-up stroke (3 files)
-│   ├── e2e/                    # Full workflows (2 files)
-│   └── experiments/            # ML pipeline tests with synthetic data (1 file, 100+ tests)
+├── tests/                        932 tests, 86% coverage
+│   ├── unit/                     Engines, models, DB, auth, audit, outcome
+│   ├── integration/              API flows
+│   ├── clinical/                 Guideline compliance, DOAC, wake-up stroke
+│   ├── e2e/                      Full workflows
+│   └── experiments/              ML pipeline (100+ tests, synthetic data)
 │
-├── thesis/                 # LaTeX thesis (currently 7 chapters, restructuring to 11)
-│   ├── chapters/               # Chapter .tex files
-│   ├── figures/                # Decision engine figures
-│   ├── front/                  # abstract.tex
-│   ├── main.tex                # Master document
-│   └── references.bib          # 98 verified entries
+├── thesis/                       Overleaf-ready (4,498 lines, 11 chapters)
+│   ├── chapters/                 01-introduction.tex through 11-conclusion.tex
+│   ├── figures/                  PDFs + TikZ + screenshots/
+│   ├── front/                    abstract.tex
+│   ├── main.tex                  Master document
+│   └── references.bib            138 entries
 │
-├── .claude/agents/         # 13 Claude Code agent definitions
-├── .github/workflows/      # CI (tests + lint) + thesis PDF build
-├── CLAUDE.md               # This file
-├── README.md
-└── pyproject.toml          # Build config (hatchling), dependencies
+├── alembic/                      Database migrations (3 applied to Supabase)
+├── api/index.py                  Vercel serverless entry point
+├── .claude/agents/               13 Claude Code agent definitions
+├── .github/workflows/            CI (tests + lint) + thesis PDF build
+├── CLAUDE.md                     This file
+├── Dockerfile + docker-compose.yml
+└── pyproject.toml                Build config (hatchling), dependencies
 ```
 
 ## Architecture
 
 ### Decision Support System
-- **3 decision engines**: `decision/engine.py` (standard tPA/EVT), `decision/triage.py` (prehospital RACE/LAMS/FAST), `decision/transfer.py` (inter-hospital)
-- **Domain models**: `core/models.py` (Pydantic v2) — StrokeCase, DecisionResult, TriageCase, TransferDecision, TelestrokeSession
-- **Clinical config**: `src/stroke_engine/configs/clinical_parameters.yaml` — all thresholds with AHA/ASA citations
-- **ML inference**: LVO (ResNet) + ICH (trained ResNet-50). Both optional.
-- **Database**: SQLite via SQLAlchemy (migrating to PostgreSQL — see REALIGNMENT_PLAN Phase 1)
-- **API**: FastAPI with optional API key auth. Routes in `api/routes/`
-- **UI**: Jinja2 templates + PWA (offline triage via service worker + IndexedDB)
+- **5 decision engines**: standard tPA/EVT (`decision/engine.py`), prehospital triage (`triage.py`), inter-hospital transfer (`transfer.py`), risk screening (`screening.py`), follow-up/outcome prediction (`followup.py`)
+- **Domain models**: `core/models.py` (Pydantic v2) — StrokeCase, DecisionResult, TriageCase, TransferDecision, TelestrokeSession, ScreeningCase, FollowUpAssessment
+- **Clinical config**: `configs/clinical_parameters.yaml` — all thresholds with AHA/ASA citations
+- **Database**: PostgreSQL on Supabase (SQLite for tests), SQLAlchemy ORM, Alembic migrations
+- **Auth**: Supabase JWT + API key fallback, 3 roles (paramedic, clinician, specialist)
+- **API**: FastAPI REST + WebSocket endpoints
+- **UI**: Spoke (mobile-first, blue) + Hub (desktop, navy), Jinja2 templates, PWA with offline triage
 
-### ML Results (Complete)
-- **RSNA ICH**: ResNet-50 AUROC 0.973, RF 0.805, SVM 0.772, LR 0.763
-- **CQ500 external validation**: ResNet-50 0.856, classical ML ~0.5
-- **ISLES ischemic**: slice-level 0.776, patient-level 0.811
-- **Checkpoint**: `experiments/results/checkpoints/best_resnet50_ich.pth` (90MB)
+### ML Results
+| Pipeline | Best Model | AUROC | External Val |
+|---|---|---|---|
+| RSNA ICH detection | ResNet-50 | 0.973 | CQ500: 0.856 |
+| ISLES ischaemic | ResNet-50 | 0.811 (patient) | — |
+| IST outcome prediction | Logistic Regression | 0.786 | — |
 
-### What's NOT Built Yet (See REALIGNMENT_PLAN)
-- Real-time telestroke (no WebSockets, no video, no live updates)
-- Spoke + Hub separate frontends
-- CT image viewer
-- PostgreSQL / cloud deployment
-- Docker containerization
-- Real authentication (just optional API key currently)
+### Telestroke Platform
+- Spoke + Hub separate frontends with role-based login
+- WebSocket real-time sync (per-session + hub-feed broadcast)
+- Jitsi video consultation, CT image viewer with windowing
+- Offline triage PWA (service worker + IndexedDB + background sync)
 
-### Kaggle Notebooks
-- **RSNA ICH** (v14): https://www.kaggle.com/code/jaimekruger/rsna-ich-classical-ml-vs-deep-learning
-- **ISLES** (v10): https://www.kaggle.com/code/jaimekruger/isles2022-ischemic-stroke-resnet50
-- Push: `kaggle kernels push -p experiments/notebooks/`
+### Analytics
+- KPI engine (door-to-CT, door-to-decision, tPA rate, override rate)
+- Risk-adjusted benchmarking (O/E ratios, Poisson CIs, funnel plots)
+- CUSUM + EWMA statistical process control
+- Plotly.js hub dashboard
+
+## Kaggle Notebooks
+See `docs/MASTER_STATUS.md` §4 for full status and push instructions.
+
+- **RSNA main** (v22): `jaimekruger/rsna-ich-classical-ml-vs-deep-learning`
+- **Grad-CAM** (v6, COMPLETE): `jaimekruger/rsna-ich-grad-cam-visualizations`
+- **Ablation** (fixed, ready to push): `jaimekruger/rsna-window-ablation`
+- **DenseNet** (fixed, ready to push): `jaimekruger/rsna-ich-densenet-architecture-comparison`
+- **ISLES** (v10, COMPLETE): `jaimekruger/isles2022-ischemic-stroke-resnet50`
 
 ## Git
 - **Remote**: SSH (`git@github.com:jaimel4/Masters.git`)

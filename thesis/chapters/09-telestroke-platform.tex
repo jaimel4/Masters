@@ -1,7 +1,7 @@
 \chapter{The Telestroke Platform}
 \label{ch:telestroke}
 
-No telestroke network currently exists in South Africa \citep{Tunkl2025}. This chapter describes a telestroke platform that implements the hub-and-spoke consultation model introduced in Section~\ref{sec:8.4}, demonstrating how such a network could integrate algorithmic decision support with real-time clinical collaboration.
+No telestroke network currently exists in South Africa \citep{Tunkl2025}. This chapter describes a telestroke platform that implements the hub-and-spoke consultation model introduced in Section~\ref{sec:8.5}, demonstrating how such a network could integrate algorithmic decision support with real-time clinical collaboration.
 
 \section{Platform Overview}
 \label{sec:9.1}
@@ -29,14 +29,14 @@ Spoke users authenticate via a dedicated login page. Upon authentication, the sp
 
 \begin{figure}[htbp]
 \centering
-\fbox{\parbox{0.8\textwidth}{\centering\vspace{3cm}Screenshot placeholder: Spoke login screen\vspace{3cm}}}
+\includegraphics[width=0.8\textwidth]{screenshots/spoke_login.pdf}
 \caption{Spoke login interface with username/password authentication.}
 \label{fig:9.1}
 \end{figure}
 
 \begin{figure}[htbp]
 \centering
-\fbox{\parbox{0.8\textwidth}{\centering\vspace{3cm}Screenshot placeholder: Spoke dashboard\vspace{3cm}}}
+\includegraphics[width=0.8\textwidth]{screenshots/spoke_dashboard.pdf}
 \caption{Spoke dashboard displaying active and recent telestroke sessions with status indicators and ``New Consultation'' button.}
 \label{fig:9.2}
 \end{figure}
@@ -48,7 +48,7 @@ The spoke session page provides a structured workflow for the consultation. The 
 
 \begin{figure}[htbp]
 \centering
-\fbox{\parbox{0.8\textwidth}{\centering\vspace{3cm}Screenshot placeholder: Spoke session creation form\vspace{3cm}}}
+\includegraphics[width=0.8\textwidth]{screenshots/spoke_session_form.pdf}
 \caption{Spoke session creation interface with clinical data entry form optimised for mobile devices.}
 \label{fig:9.3}
 \end{figure}
@@ -69,7 +69,7 @@ Each queue entry displays the patient's age, NIHSS (if available), time since on
 
 \begin{figure}[htbp]
 \centering
-\fbox{\parbox{0.8\textwidth}{\centering\vspace{3cm}Screenshot placeholder: Hub dashboard with urgency queue\vspace{3cm}}}
+\includegraphics[width=0.8\textwidth]{screenshots/hub_dashboard_queue.pdf}
 \caption{Hub dashboard showing urgency-sorted queue of pending consultations with colour-coded urgency indicators (red for emergent, amber for urgent, green for routine).}
 \label{fig:9.4}
 \end{figure}
@@ -81,12 +81,12 @@ The hub session page uses a two-column layout: clinical data and decision engine
 
 \begin{figure}[htbp]
 \centering
-\fbox{\parbox{0.8\textwidth}{\centering\vspace{3cm}Screenshot placeholder: Hub session detail with CT viewer\vspace{3cm}}}
+\includegraphics[width=0.8\textwidth]{screenshots/hub_session_detail.pdf}
 \caption{Hub session interface with two-column layout showing clinical data and decision engine output (left) and CT image viewer with windowing controls (right).}
 \label{fig:9.5}
 \end{figure}
 
-When the specialist's recommendation differs from the engine's recommendation, the interface requires a mandatory rationale field before submission. This override mechanism (Section~\ref{sec:8.4.3}) documents disagreements for audit purposes.
+When the specialist's recommendation differs from the engine's recommendation, the interface requires a mandatory rationale field before submission. This override mechanism (Section~\ref{sec:8.5.3}) documents disagreements for audit purposes.
 
 \section{Real-Time Communication}
 \label{sec:9.4}
@@ -120,7 +120,7 @@ Each telestroke session generates a unique Jitsi room name derived from the sess
 
 \begin{figure}[htbp]
 \centering
-\fbox{\parbox{0.8\textwidth}{\centering\vspace{3cm}Screenshot placeholder: Video consultation with Jitsi embed\vspace{3cm}}}
+\includegraphics[width=0.8\textwidth]{screenshots/jitsi_video.pdf}
 \caption{Video consultation interface with embedded Jitsi Meet iframe enabling remote neurological examination.}
 \label{fig:9.6}
 \end{figure}
@@ -156,7 +156,7 @@ A paramedic or clinic nurse opens the PWA on their smartphone (after initial ins
 
 \begin{figure}[htbp]
 \centering
-\fbox{\parbox{0.8\textwidth}{\centering\vspace{3cm}Screenshot placeholder: Offline triage PWA on mobile\vspace{3cm}}}
+\includegraphics[width=0.8\textwidth]{screenshots/offline_triage_pwa.pdf}
 \caption{Progressive web application (PWA) for offline prehospital triage with RACE/LAMS/FAST assessment and client-side decision engine.}
 \label{fig:9.7}
 \end{figure}

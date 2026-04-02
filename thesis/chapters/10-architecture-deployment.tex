@@ -36,7 +36,7 @@ The \textbf{presentation layer} comprises three interfaces. A REST API built wit
 
 \begin{figure}[htbp]
 \centering
-\fbox{\parbox{0.8\textwidth}{\centering\vspace{3cm}Screenshot placeholder: API documentation (Swagger UI)\vspace{3cm}}}
+\includegraphics[width=0.8\textwidth]{screenshots/swagger_ui.pdf}
 \caption{FastAPI automatic OpenAPI documentation showing available endpoints for case management, decision evaluation, triage, telestroke sessions, and machine learning inference.}
 \label{fig:10.1}
 \end{figure}
@@ -415,7 +415,7 @@ The database session layer (\texttt{db/session.py}) implements dual-mode operati
 
 \begin{figure}[htbp]
 \centering
-\fbox{\parbox{0.8\textwidth}{\centering\vspace{3cm}Screenshot placeholder: Database schema diagram\vspace{3cm}}}
+\includegraphics[width=0.8\textwidth]{screenshots/database_schema.pdf}
 \caption{PostgreSQL database schema showing six tables (cases, decisions, telestroke\_sessions, triage\_cases, triage\_results, users) with relationships and key constraints, hosted on Supabase.}
 \label{fig:10.2}
 \end{figure}
@@ -432,7 +432,7 @@ The application is containerised using Docker for consistent deployment across e
 
 \begin{figure}[htbp]
 \centering
-\fbox{\parbox{0.8\textwidth}{\centering\vspace{3cm}Screenshot placeholder: Docker deployment\vspace{3cm}}}
+\includegraphics[width=0.8\textwidth]{screenshots/docker_deployment.pdf}
 \caption{Docker Compose stack showing the application container and PostgreSQL 15 container with shared networking and environment variable configuration.}
 \label{fig:10.3}
 \end{figure}
@@ -444,7 +444,7 @@ The application is deployed to Vercel's serverless platform via an entry point a
 
 \begin{figure}[htbp]
 \centering
-\fbox{\parbox{0.8\textwidth}{\centering\vspace{3cm}Screenshot placeholder: Vercel deployment dashboard\vspace{3cm}}}
+\includegraphics[width=0.8\textwidth]{screenshots/vercel_dashboard.pdf}
 \caption{Vercel deployment dashboard showing serverless deployment with HTTPS, global CDN, automatic scaling, and deployment history.}
 \label{fig:10.4}
 \end{figure}

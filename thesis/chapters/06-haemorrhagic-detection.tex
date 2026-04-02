@@ -579,7 +579,7 @@ Figure~\ref{fig:6.gcam} presents representative Grad-CAM visualisations across t
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.95\textwidth]{../experiments/figures/gradcam_examples.pdf}
+\includegraphics[width=0.95\textwidth]{figures/gradcam_examples.pdf}
 \caption{Grad-CAM visualisations for ICH detection across four diagnostic quadrants (TP, TN, FP, FN), each with five representative cases from the RSNA test set. Heatmaps are generated from the final convolutional layer (layer4) of the ResNet-50 model. True-positive activations localise to the haemorrhage site; false-positive activations concentrate on density mimics (calcifications, beam-hardening artefacts).}
 \label{fig:6.gcam}
 \end{figure}
@@ -588,21 +588,21 @@ Figure~\ref{fig:5.8} shows the RSNA 2019 full dataset label distribution across 
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.8\textwidth]{../experiments/figures/class_distribution.pdf}
+\includegraphics[width=0.8\textwidth]{figures/class_distribution.pdf}
 \caption{RSNA 2019 full dataset label distribution across six ICH subtypes and three data splits (train/validation/test). Approximately 85\% of slices are ICH-negative; intraparenchymal and subdural are the most common positive subtypes.}
 \label{fig:5.8}
 \end{figure}
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.9\textwidth]{../experiments/figures/roc_any_ich.pdf}
+\includegraphics[width=0.9\textwidth]{figures/roc_any_ich.pdf}
 \caption{ROC curves for all four models on the RSNA 2019 test set (any-ICH, slice-level). ResNet-50 +TTA achieves AUROC 0.9729, substantially outperforming classical baselines (SVM 0.772, LR 0.763, RF 0.805).}
 \label{fig:5.9}
 \end{figure}
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.9\textwidth]{../experiments/figures/roc_cq500.pdf}
+\includegraphics[width=0.9\textwidth]{figures/roc_cq500.pdf}
 \caption{ROC curves for all four models on CQ500 external validation (322 studies, study-level). ResNet-50 +TTA achieves AUROC 0.856; classical ML models fail categorically (SVM/LR AUROC 0.500, RF AUROC 0.553).}
 \label{fig:5.10}
 \end{figure}
@@ -626,7 +626,7 @@ Figure~\ref{fig:6.feat} presents the top 20 features ranked by Gini importance. 
 \label{fig:6.feat}
 \end{figure}
 
-This distribution of feature importances aligns with established radiological principles: acute ICH detection is primarily a density discrimination task, distinguishing hyperdense blood (50--100~HU) from adjacent brain parenchyma (20--40~HU). The failure of these features on CQ500 (Section~\ref{sec:5.7.7})---where intensity histogram thresholds did not transfer across scanner populations---highlights the limitation of handcrafted intensity features for cross-domain deployment. ResNet-50, by contrast, learned scanner-agnostic representations that generalised to CQ500 with 0.856 AUROC despite being trained exclusively on North American data.
+This distribution of feature importances aligns with established radiological principles: acute ICH detection is primarily a density discrimination task, distinguishing hyperdense blood (50--100~HU) from adjacent brain parenchyma (20--40~HU). The failure of these features on CQ500 (Section~\ref{sec:6.5.5})---where intensity histogram thresholds did not transfer across scanner populations---highlights the limitation of handcrafted intensity features for cross-domain deployment. ResNet-50, by contrast, learned scanner-agnostic representations that generalised to CQ500 with 0.856 AUROC despite being trained exclusively on North American data.
 
 \section{Calibration Analysis}
 \label{sec:6.9}
