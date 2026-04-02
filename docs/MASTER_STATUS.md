@@ -11,7 +11,7 @@
 | **Title** | A Telestroke Decision Support System for South Africa |
 | **Degree** | MSc Computer Science, Stellenbosch University |
 | **Student** | Jaime Kruger (jaimelkruger@outlook.com) |
-| **Supervisor** | TBD (not yet on title page) |
+| **Supervisor** | Dr Mkhuseli Ngxande |
 | **Repo** | `git@github.com:jaimel4/Masters.git` (branch: `main`) |
 | **Stack** | Python 3.11+, FastAPI, SQLAlchemy, PostgreSQL (Supabase), Jinja2, PyTorch, Docker, Vercel |
 | **Reference thesis** | Faure (2023) — dental X-ray DL system, Stellenbosch MEng |
@@ -53,9 +53,9 @@ A clinical decision support system for the South African stroke care pathway —
 
 ### Infrastructure
 - **Database**: PostgreSQL on Supabase (Session Pooler, IPv4), Alembic migrations (3, at head)
-- **Auth**: Supabase JWT + API key fallback, 3 roles (paramedic, clinician, specialist)
+- **Auth**: Supabase JWT written + API key fallback, 3 roles (paramedic, clinician, specialist). Note: JWT not yet wired into FastAPI — currently demo cookie auth.
 - **Deployment**: Vercel (serverless), Docker (Dockerfile + docker-compose)
-- **Concurrency**: Async audit middleware, pessimistic locking (SELECT FOR UPDATE), optimistic locking (version field)
+- **Concurrency**: Async audit middleware, pessimistic locking (SELECT FOR UPDATE), optimistic locking (version field) — implemented but not yet used in routes
 
 ### Analytics
 - KPI engine: door-to-CT, door-to-decision, connection latency, offline sync delay, tPA rate, override rate
@@ -72,25 +72,36 @@ A clinical decision support system for the South African stroke care pathway —
 | E2E | 2 files | Full workflows |
 | ML experiments | 1 file (100+ tests) | Pipeline with synthetic data |
 
+### Completed Phases
+| Phase | Status |
+|---|---|
+| 1. Infrastructure (PostgreSQL, Supabase, Docker, Vercel, JWT) | ✅ COMPLETE |
+| 2. Telestroke Platform (spoke, hub, WebSockets, Jitsi, CT viewer, PWA) | ✅ COMPLETE |
+| 3. ML Experiments (base RSNA, CQ500, ISLES, outcome prediction) | ⚠️ NEARLY COMPLETE — awaiting GPU for ablation + DenseNet |
+| 4. Thesis Restructure (7→11 chapters, de-AI pass, cross-ref audit) | ✅ COMPLETE |
+| A. Risk Screening Engine | ✅ COMPLETE |
+| B. Follow-up Tracking (outcome prediction, IST data, trajectory) | ✅ COMPLETE |
+| C. Registry & Analytics (KPIs, benchmarking, SPC, dashboard) | ✅ COMPLETE |
+
 ---
 
 ## 3. Thesis Chapter Status
 
 Overleaf-ready: all figures copied, paths fixed to `figures/`, screenshot placeholders created, cross-references fixed, 0 missing citations.
 
-| Ch | Title | Lines | Status | Missing |
-|---|---|---|---|---|
-| 1 | Introduction | 129 | **Done** | — |
-| 2 | Foundations of Deep Learning | 173 | **Done** | — |
-| 3 | Brain Imaging and Preprocessing | 175 | **Done** | — |
-| 4 | Stroke Pathophysiology and SA Context | 138 | **Done** | "200 neurologists" citation could be more recent |
-| 5 | Related Work | 410 | **Done** | — |
-| 6 | Haemorrhagic Stroke Detection | 679 | **Nearly done** | Ablation + architecture comparison sections need Kaggle outputs |
-| 7 | Ischaemic Stroke Detection | 306 | **Done** | — |
-| 8 | Clinical Decision Support Engines | 1,305 | **Nearly done** | Screening ML tables placeholder (lines 577–613) |
-| 9 | The Telestroke Platform | 169 | **Done** | 7 screenshot placeholders (gray PDFs, need real captures) |
-| 10 | Architecture and Deployment | 648 | **Done** | 4 screenshot placeholders, production testing metrics |
-| 11 | Conclusion | 366 | **Done** | — |
+| Ch | Title | Lines | Status |
+|---|---|---|---|
+| 1 | Introduction | 129 | **Done** |
+| 2 | Foundations of Deep Learning | 173 | **Done** |
+| 3 | Brain Imaging and Preprocessing | 175 | **Done** |
+| 4 | Stroke Pathophysiology and SA Context | 138 | **Done** — "200 neurologists" citation (Bryer2011) could be more recent |
+| 5 | Related Work | 410 | **Needs expansion** — ML literature too thin (~3 pages), missing RSNA/ISLES challenge comparisons, no domain adaptation/calibration/bias subsections |
+| 6 | Haemorrhagic Stroke Detection | 679 | **Nearly done** — awaiting ablation + architecture comparison Kaggle outputs |
+| 7 | Ischaemic Stroke Detection | 306 | **Done** — Grad-CAM IoU weakness could be discussed more critically |
+| 8 | Clinical Decision Support Engines | 1,305 | **Nearly done** — screening ML tables placeholder (lines 577–613), needs design rationale section |
+| 9 | The Telestroke Platform | 169 | **Needs work** — 7 screenshot placeholders, zero quantitative evaluation |
+| 10 | Architecture and Deployment | 648 | **Needs work** — 4 screenshot placeholders, no SA deployment discussion |
+| 11 | Conclusion | 366 | **Needs expansion** — limitations too brief (~40 lines), future work too generic |
 
 **Figures**: 27 real PDFs + 11 screenshot placeholders + 3 TikZ diagrams = 41 total
 
@@ -124,7 +135,6 @@ Grad-CAM analysis: GradCAM++ best (7.6% IoU improvement). CAM loss retraining: n
 | Gradient Boosting | 0.785 |
 | Random Forest | 0.784 |
 | SVM | 0.778 |
-| ASTRAL (clinical score) | — |
 | PLAN (clinical score) | 0.717 |
 | iScore (clinical score) | 0.756 |
 
@@ -138,90 +148,242 @@ DeLong: all ML > PLAN and iScore (p<0.001).
 
 ---
 
-## 5. Phase Status
+## 5. Kaggle Notebooks
 
-### Realignment Plan (5 Phases)
-| Phase | Name | Status |
+| Notebook | Kaggle ID | Status |
 |---|---|---|
-| 1 | Infrastructure (PostgreSQL, Supabase, Docker, Vercel, JWT) | **COMPLETE** |
-| 2 | Telestroke Platform (spoke, hub, WebSockets, Jitsi, CT viewer, PWA) | **COMPLETE** |
-| 3 | ML Experiments (RSNA, CQ500, ISLES, outcome prediction, figures) | **NEARLY COMPLETE** — ablation + DenseNet notebooks fixed, awaiting GPU |
-| 4 | Thesis Restructure (7→11 chapters, de-AI pass, cross-ref audit) | **COMPLETE** |
-| 5 | Polish (screenshots, production testing, supervisor name) | **IN PROGRESS** — placeholders created, testing pending |
+| RSNA main (v22) | `jaimekruger/rsna-ich-classical-ml-vs-deep-learning` | Partial (5 figs, DeLong crashed). Local DeLong done. |
+| ISLES (v10) | `jaimekruger/isles2022-ischemic-stroke-resnet50` | ✅ COMPLETE — 5 figures downloaded |
+| Grad-CAM (v6) | `jaimekruger/rsna-ich-grad-cam-visualizations` | ✅ COMPLETE — figure in Ch6 |
+| Ablation | `jaimekruger/rsna-window-ablation` | Fixed locally, ready to push (~6h GPU) |
+| DenseNet eval | `jaimekruger/rsna-ich-densenet-architecture-comparison` | Fixed locally, ready to push (~3h GPU) |
 
-### Expansion Plan (5 Phases)
-| Phase | Name | Status |
-|---|---|---|
-| A | Risk Screening Engine (CHA₂DS₂-VASc, ABCD², ESRS, Framingham) | **COMPLETE** |
-| B | Follow-up Tracking (outcome prediction, IST data, trajectory) | **COMPLETE** |
-| C | Registry & Analytics (KPIs, benchmarking, SPC, dashboard) | **COMPLETE** |
-| D | CHW Mobile Tool (BEFAST, offline PWA, multi-language) | **NOT STARTED** — planned July 2026 |
-| E | Integration & Thesis (cross-module testing, production testing) | **NOT STARTED** — planned August 2026 |
+**GPU quota**: 30h/week rolling. Check: `kaggle kernels push -p experiments/notebooks/rsna-densenet` — if "quota reached", still blocked.
 
----
-
-## 6. Kaggle Notebooks
-
-| Notebook | Kaggle ID | Status | Action Needed |
-|---|---|---|---|
-| RSNA main (v22) | `jaimekruger/rsna-ich-classical-ml-vs-deep-learning` | Partial (5 figs, DeLong crashed) | Local DeLong done; v23 ready if needed |
-| ISLES (v10) | `jaimekruger/isles2022-ischemic-stroke-resnet50` | **COMPLETE** | 5 figures downloaded |
-| Grad-CAM | `jaimekruger/rsna-ich-grad-cam-visualizations` | **COMPLETE** (v6) | Figure in Ch6 |
-| Ablation | `jaimekruger/rsna-window-ablation` | Fixed locally | Push: `kaggle kernels push -p experiments/notebooks/rsna-ablation` (~6h) |
-| DenseNet eval | `jaimekruger/rsna-ich-densenet-architecture-comparison` | Fixed locally | Upload checkpoint first, then push (~3h) |
-
-### DenseNet Push Sequence
+**DenseNet push sequence**:
 ```bash
-# 1. Upload checkpoint to Kaggle dataset
-cd experiments/notebooks/kaggle-dataset-checkpoint && ./upload.sh
-
-# 2. Verify both checkpoints present
-kaggle datasets files jaimekruger/rsna-ich-resnet50-checkpoint
-
-# 3. Push notebook
-kaggle kernels push -p experiments/notebooks/rsna-densenet
-
-# 4. Download outputs when complete
+cd experiments/notebooks/kaggle-dataset-checkpoint && ./upload.sh  # Upload checkpoint
+kaggle datasets files jaimekruger/rsna-ich-resnet50-checkpoint      # Verify
+kaggle kernels push -p experiments/notebooks/rsna-densenet           # Push notebook
 kaggle kernels output jaimekruger/rsna-ich-densenet-architecture-comparison -p /tmp/densenet-out/
 cp /tmp/densenet-out/*.pdf experiments/figures/ && cp /tmp/densenet-out/*.pdf thesis/figures/
 ```
 
-### Critical Fixes Applied to Notebooks
-1. **SOPInstanceUID**: Extract from filename (`path.stem.replace("ID_", "")`), NOT DICOM header
-2. **PatientID**: Read from DICOM header via `pydicom.dcmread(stop_before_pixels=True)`
-3. **RSNA data path**: Use `rglob` for `/kaggle/input/competitions/rsna-intracranial-hemorrhage-detection/`
-4. **Corrupt DICOMs**: try/except on `pixel_array`, return zeros
-5. **CUDA compat**: Subprocess CUDA test before torch import
-6. **Ablation specific**: `glob` → `rglob` for recursive DICOM discovery
+**Critical notebook fixes applied** (sessions 2026-03-30 to 03-31):
+1. SOPInstanceUID: Extract from filename (`path.stem.replace("ID_", "")`), NOT DICOM header
+2. PatientID: Read from DICOM header via `pydicom.dcmread(stop_before_pixels=True)`
+3. RSNA data path: Use `rglob` for `/kaggle/input/competitions/rsna-intracranial-hemorrhage-detection/`
+4. Corrupt DICOMs: try/except on `pixel_array`, return zeros
+5. CUDA compat: Subprocess CUDA test before torch import
+6. Ablation specific: `glob` → `rglob` for recursive DICOM discovery
 
 ---
 
-## 7. What's Remaining
+## 6. Complete Roadmap
 
-### Ready to Do Now
+Everything that still needs to be done, in order. Work top to bottom.
+
+### 6.1 Finish Incomplete Original Work
+
+**Kaggle notebooks** (blocked on GPU quota):
 - [ ] Upload DenseNet checkpoint to Kaggle dataset (~5 min)
-- [ ] Push ablation notebook when GPU quota available (~6h run)
-- [ ] Push DenseNet eval notebook after checkpoint upload (~3h run)
-- [ ] Build screening ML models on Kaggle stroke prediction dataset (~4h code + run)
-- [ ] Build CHW Mobile Tool — Phase D (BEFAST engine, offline PWA, i18n, API, tests, thesis sections)
-
-### Blocked on Kaggle GPU Quota
-- [ ] Ablation notebook run (~6h)
-- [ ] DenseNet eval notebook run (~3h)
-- [ ] Screening ML training run (TBD)
-- **Quota**: 30h/week rolling. Check: try pushing, if "quota reached" → still blocked.
-
-### Blocked on Manual Action
-- [ ] Real screenshots — run the app, capture 11 screens (spoke login, dashboard, session form; hub queue, session detail; Jitsi video; offline PWA; Swagger; DB schema; Docker; Vercel)
-- [ ] Supervisor name on title page (`thesis/main.tex` line 56)
-- [ ] Production testing — phone as spoke, laptop as hub, measure latency/sync/offline
-
-### After Notebook Outputs Available
+- [ ] Push ablation notebook (~6h run)
+- [ ] Push DenseNet eval notebook (~3h run)
+- [ ] Download outputs → copy PDFs to `experiments/figures/` + `thesis/figures/`
 - [ ] Update Ch6 with ablation results (multi-window comparison section)
-- [ ] Update Ch6 with architecture comparison results (ResNet vs DenseNet section)
-- [ ] Copy output PDFs to `thesis/figures/`
+- [ ] Update Ch6 with architecture comparison results (ResNet vs DenseNet)
 
-### Phase D: CHW Mobile Tool (July 2026)
+**Screening ML** (Ch8 placeholder):
+- [ ] Build screening ML models on Kaggle stroke prediction dataset
+- [ ] Replace Ch8 placeholder tables (lines 577–613) with real results
+- [ ] Generate + copy screening ML figures (ROC, feature importance)
+
+**Screenshots** (11 placeholders):
+- [ ] Run app locally, capture all 11 screens (spoke: login, dashboard, session form; hub: login, queue, session detail, video panel; offline PWA; Swagger; Docker; Vercel)
+- [ ] Replace all gray placeholder PDFs in `thesis/figures/`
+
+**Production testing**:
+- [ ] Phone as spoke, laptop as hub — measure WebSocket latency, offline sync delay, door-to-decision time
+- [ ] Document results for Ch9 §9.9 and Ch10
+
+### 6.2 ML Statistical & Code Fixes
+
+**Data integrity** (critical — affects validity of reported results):
+- [ ] Fix bootstrap CIs to resample patients not slices (`evaluate.py:37-122`)
+- [ ] Verify ISLES uses patient-level splitting (`datasets.py:630-774`)
+- [ ] Fix classical baselines to patient-level aggregation (`train_baselines.py`)
+- [ ] Verify no train/test leakage after SOP fix (`datasets.py:295`)
+- [ ] Make PatientID extraction fail loudly if missing (`datasets.py:118-123`)
+- [ ] Generate `requirements-frozen.txt`
+
+**Evaluation additions**:
+- [ ] Add sample size justification (Obuchowski 2004 power analysis)
+- [ ] Add subgroup analysis by age and sex
+- [ ] Add Brier score computation
+- [ ] Add precision-recall curves (important for imbalanced ICH ~15%)
+- [ ] Add per-subtype calibration analysis (not just "any" label)
+- [ ] Add per-subtype confusion matrices (6 ICH subtypes)
+- [ ] Add SHAP/permutation importance for IST outcome model features
+
+**Training improvements**:
+- [ ] Add learning rate warmup (first 5% of steps)
+- [ ] Add gradient clipping (`max_norm=1.0`)
+- [ ] Add label smoothing to focal loss (0.1)
+- [ ] Add checkpoint saving every epoch (not just best/final)
+- [ ] Fix GLCM features: distances=[1] → [1,3,5]
+- [ ] Add MRI-specific augmentations for ISLES (Gaussian noise, bias field)
+
+### 6.3 Decision Engine Fixes
+
+**Quick fixes** (small effort, high impact):
+- [ ] Remove silent SBP imputation — return None if missing (`screening.py:481`)
+- [ ] Add explicit age bounds (≥18) to input validation on all engines
+- [ ] Add `mri_available` flag for wake-up stroke (rural SA may lack MRI)
+- [ ] Add `glucose_mmol` to TriageCase for hypoglycemia mimic detection
+- [ ] Reformat triage pre-notification as SBAR structure
+- [ ] Document INTERSTROKE limitation (only 5/10 factors)
+
+**Deeper fixes** (addressed further in PhD additions):
+- [ ] Add `FacilityProfile` model with per-facility DTN, DTP, imaging availability (DE-4)
+- [ ] Add `egfr_ml_min` to StrokeCase for renal function modeling
+- [ ] Add posterior circulation handling (basilar EVT, pc-ASPECTS)
+- [ ] Add 2D sensitivity grids (NIHSS × time interaction heatmaps)
+- [ ] Re-run ablation studies with bootstrap CIs + McNemar tests
+
+### 6.4 Webapp & Platform Fixes
+
+**Security** (critical for any real deployment):
+- [ ] Wire Supabase JWT auth into FastAPI (`auth/supabase.py` → `api/main.py`)
+- [ ] Add CSRF protection to all forms
+- [ ] Add WebSocket authentication (validate JWT on upgrade)
+- [ ] Add Jitsi room passwords (currently anyone with UUID can join)
+
+**Data & audit**:
+- [ ] Add ML prediction logging to audit trail
+- [ ] Add outcome tracking fields to TelestrokeSessionORM (90-day mRS, mortality, sICH)
+- [ ] Add outcome reporting API endpoint
+- [ ] Add decision versioning (track engine version per decision)
+- [ ] Fix case list endpoint: SQL COUNT() instead of fetching all records
+- [ ] Add composite DB indexes for analytics queries (facility+date)
+
+**Robustness**:
+- [ ] Add session timeout/abandonment auto-detection
+- [ ] Add background sync dead-letter queue (max 3 retries)
+- [ ] Use existing pessimistic locking in telestroke routes
+- [ ] Add IndexedDB migration logic (schema version > 1)
+
+### 6.5 Uncertainty Quantification (PhD Addition)
+
+**MC Dropout**:
+- [ ] Add `enable_dropout_at_inference()` to ResNet-50/DenseNet models
+- [ ] Implement MC Dropout inference (20 forward passes)
+- [ ] Return mean ± std for each prediction
+- [ ] Add to `ICHInference` and `LVOInference` classes
+
+**Deep ensembles**:
+- [ ] Train 5 ResNet-50 models with different random seeds
+- [ ] Implement ensemble prediction (mean + disagreement)
+- [ ] Compare ensemble uncertainty vs MC Dropout
+
+**Calibration**:
+- [ ] Implement Platt scaling on validation set
+- [ ] Implement temperature scaling
+- [ ] Compute ECE before/after (target: ECE < 0.05)
+- [ ] Generate reliability diagrams (calibration curves + histogram)
+
+**Decision engine UQ**:
+- [ ] Monte Carlo uncertainty propagation through benefit calculations
+- [ ] Sample from input distributions (LVO probability, time, ASPECTS)
+- [ ] Report 95% CI on expected utility per recommendation
+- [ ] Add abstention threshold ("insufficient confidence" when CI spans multiple recommendations)
+
+**Thesis & tests**:
+- [ ] Write §6.X "Uncertainty Quantification for ICH Detection"
+- [ ] Write §8.X "Uncertainty-Aware Decision Support"
+- [ ] Property tests: uncertainty increases with OOD inputs
+- [ ] Coverage tests: 95% of outcomes within reported CIs
+
+### 6.6 Domain Adaptation (PhD Addition)
+
+**DANN**:
+- [ ] Add gradient reversal layer to ResNet-50
+- [ ] Implement DANN training (shared encoder + task head + domain head)
+- [ ] Train on RSNA (source) with CQ500 as target (no labels)
+- [ ] Evaluate: DANN vs baseline on CQ500 (target: improve over 0.856)
+
+**Test-time adaptation**:
+- [ ] Implement TENT (entropy minimization at test time)
+- [ ] Evaluate on CQ500 without target labels
+- [ ] Compare TENT vs DANN vs baseline
+
+**Analysis**:
+- [ ] t-SNE of features colored by source domain
+- [ ] Simulate SA scanner shift (noise/blur/resolution)
+- [ ] Evaluate all methods on simulated shift
+
+**Thesis & tests**:
+- [ ] Write §6.X "Domain Adaptation for Cross-Site Deployment"
+- [ ] Add shift detection tests
+- [ ] References: Ganin 2016, Wang 2021, Stacke 2020
+
+### 6.7 Federated Learning (PhD Addition)
+
+**Setup**:
+- [ ] Partition RSNA by PatientID into 3–5 simulated "hospitals" (non-IID via Dirichlet)
+- [ ] Verify no patient overlap between partitions
+
+**Training**:
+- [ ] Install Flower library
+- [ ] Implement FedAvg + FedProx strategies
+- [ ] Train federated models, compare vs centralized
+- [ ] Generate convergence curves (AUROC vs communication rounds)
+
+**Privacy**:
+- [ ] Implement DP-SGD (clip + noise)
+- [ ] Privacy budget sweep (ε = 1, 2, 4, 8, ∞)
+- [ ] Plot privacy-accuracy tradeoff
+
+**Evaluation**:
+- [ ] Compare federated vs centralized AUROC
+- [ ] Per-hospital performance analysis (heterogeneity)
+- [ ] POPIA compliance mapping table (principle → FL mechanism)
+
+**Thesis & tests**:
+- [ ] Write thesis section/chapter on federated learning
+- [ ] Federation correctness tests (AUROC within 2% of centralized)
+- [ ] References: McMahan 2017, Li 2020, Rieke 2020
+
+### 6.8 Formal Decision Theory (PhD Addition)
+
+**Utility model**:
+- [ ] Design QALY-based utility function for stroke outcomes
+- [ ] Calibrate weights from IST outcome data
+- [ ] Validate against published stroke utility studies (Gage 2002)
+
+**Framework**:
+- [ ] Implement expected utility maximization: argmax_a Σ U(s) × P(s|a,x)
+- [ ] Replace ad-hoc benefit calculations in engine.py
+- [ ] Run on 208 cases — compare EU vs current heuristic
+
+**Formal properties**:
+- [ ] Test monotonicity (increasing severity → changed recommendations)
+- [ ] Test dominance (A dominates B → A always preferred)
+- [ ] Test independence (irrelevant alternatives don't change result)
+- [ ] Document proofs or counterexamples
+
+**MDP/POMDP comparison**:
+- [ ] Formulate stroke treatment as MDP (states, actions, transitions, rewards)
+- [ ] Formulate as POMDP (add observation uncertainty)
+- [ ] Solve both, compare with EU recommendations on same 208 cases
+
+**Sensitivity & thesis**:
+- [ ] Vary utility weights ±20%, check recommendation stability
+- [ ] Write §8.X "Formal Decision Theory"
+- [ ] Property-based tests using Hypothesis library
+- [ ] References: Hunink 2014, Siebert 2012
+
+### 6.9 CHW Mobile Tool
+
 - [ ] `CHWScreeningCase` + `CHWScreeningResult` models
 - [ ] `CHWScreeningEngine` (BEFAST scoring, BP/glucose flags, referral logic)
 - [ ] Offline PWA (`chw-app.js`, service worker, IndexedDB, PIN auth)
@@ -230,16 +392,101 @@ cp /tmp/densenet-out/*.pdf experiments/figures/ && cp /tmp/densenet-out/*.pdf th
 - [ ] Tests
 - [ ] Thesis: §8.6 CHW Screening Engine, §9.x CHW Mobile Tool
 
-### Phase E: Integration & Thesis (August 2026)
-- [ ] Cross-module integration testing (screening → acute → follow-up → registry)
-- [ ] Production testing on real devices with measured metrics
-- [ ] Update Ch10 architecture diagram with all modules
-- [ ] Stroke care continuum TikZ diagram
-- [ ] Update Ch11 conclusion with expanded scope
+### 6.10 Thesis Strengthening
+
+**Ch5 literature expansion**:
+- [ ] Add RSNA 2019 challenge results subsection (top-5 + this work)
+- [ ] Add domain adaptation in medical imaging subsection
+- [ ] Add calibration/uncertainty in clinical ML subsection
+- [ ] Add algorithmic bias and equity subsection
+- [ ] Add ~15 new references (Chilamkurthy 2018, Oakden-Rayner 2020, Guo 2017, etc.)
+
+**Evaluation additions across chapters**:
+- [ ] Add RSNA leaderboard comparison table to Ch6
+- [ ] Add ISLES leaderboard comparison table to Ch7
+- [ ] Add published IST outcome prediction comparison to Ch8
+- [ ] Add §8.12 "Design Rationale and Alternatives"
+- [ ] Add §9.9 "Platform Evaluation" with measured metrics
+- [ ] Add §10.11 "SA Deployment Considerations" (regulatory, NHI, operational barriers)
+- [ ] Add post-hoc power analysis for 208 synthetic cases
+
+**Conclusion expansion**:
+- [ ] Expand §11.5 Limitations to 2–3 pages (Data, Validation, Methodological, Deployment, Generalisability)
+- [ ] Expand §11.9 Future Work with specific next steps per direction
+
+**Cross-cutting**:
+- [ ] Add code and data availability statement
+- [ ] Update abstract with ALL quantitative results
+- [ ] Add recent SA citations (NHI Act 2023, District Health Barometer 2023)
+- [ ] Update Ch4 neurologist count with more recent source than Bryer2011
+
+### 6.11 Integration & Final Polish
+
+- [ ] Cross-module integration tests (screening → acute → follow-up → registry)
+- [ ] Cross-engine consistency tests (triage EMERGENT → engine not DEFER)
+- [ ] Property-based monotonicity tests across all engines
+- [ ] All figures real (0 placeholders)
+- [ ] All tables populated (0 placeholders)
+- [ ] Cross-reference audit (0 missing refs)
+- [ ] Citation audit (0 missing bib entries)
+- [ ] De-AI language pass on all new sections
+- [ ] PDF build via CI — verify clean compilation
+- [ ] Final read-through for consistency
 
 ---
 
-## 8. Key Decisions
+## 7. Audit Findings Reference (2026-04-02)
+
+Five parallel audits reviewed every component. Issues are tracked in §6 (Roadmap). This section provides context on what was found and why it matters.
+
+### ML Pipeline (71 issues found)
+**Most critical**: Bootstrap CIs resample slices instead of patients (anti-conservative), ISLES may have slice-level data leakage, classical baselines operate at wrong granularity (slice vs patient), no comparison to published baselines (Chilamkurthy et al. 2018 report ~0.90 on CQ500 vs our 0.856), no subgroup analysis. Training code missing standard practices (LR warmup, gradient clipping, label smoothing). No frozen dependency versions for reproducibility.
+
+### Decision Engines (37 issues found)
+**Most critical**: Benefit calculations use ad-hoc constants with no formal justification (e.g., `base_p_good = 0.35`, `sich_penalty = 0.5`). No uncertainty propagation — all outputs are point estimates. Transfer engine uses inconsistent decay models. No facility-level parameters despite thesis claiming "SA-specific." Silent data imputation in screening (missing SBP defaults to 120). Recovery trajectory model cites papers but doesn't implement their actual models.
+
+### Webapp/Platform (12 components audited)
+**Most critical**: CT viewer is a canvas hack applying windowing to 8-bit images — not a real DICOM viewer. Auth is demo-only (Supabase JWT class exists but isn't wired in). No CSRF protection. WebSocket has no authentication. ML predictions aren't logged. Outcome tracking (90-day mRS) doesn't exist. Locking mechanisms are implemented but not used in routes.
+
+### Thesis Chapters (18 issues found)
+**Most critical**: Ch5 ML literature covers ~3 pages — insufficient for a thesis making ML contributions. No RSNA/ISLES challenge leaderboard comparisons anywhere. Ch8 has placeholder screening tables. Ch9 has zero quantitative evaluation of the platform. Ch11 limitations section is ~40 lines (should be 2–3 pages). No algorithmic bias discussion despite using datasets from high-income countries for SA deployment.
+
+### Test Suite (932 tests)
+Tests are comprehensive for functional correctness. Gaps: all ML tests use synthetic data (appropriate for CI, but no integration test with real DICOMs), no property-based tests for engine monotonicity, no cross-engine consistency tests, no tests for new PhD features yet.
+
+---
+
+## 8. PhD Research Design Reference
+
+Four methodological upgrades to elevate the research contribution. Detailed design for each:
+
+### 8.1 Uncertainty Quantification
+**Goal**: Calibrated confidence intervals on every prediction and decision. "I don't know" capability.
+**Methods**: MC Dropout (Gal & Ghahramani 2016), deep ensembles (Lakshminarayanan 2017), Platt/temperature scaling (Guo 2017), Monte Carlo propagation through decision engine.
+**Key metric**: ECE < 0.05, coverage-calibrated CIs.
+**Effort**: ~3 weeks code + 1 week thesis.
+
+### 8.2 Domain Adaptation
+**Goal**: Close 0.117 AUROC gap RSNA→CQ500. Demonstrate adaptation to unseen scanner distributions.
+**Methods**: DANN with gradient reversal (Ganin 2016), test-time adaptation via TENT (Wang 2021), distribution shift analysis (t-SNE).
+**Key metric**: CQ500 AUROC improvement over 0.856 baseline.
+**Effort**: ~4 weeks code + 1 week thesis.
+
+### 8.3 Federated Learning
+**Goal**: Privacy-preserving multi-hospital training. POPIA compliance.
+**Methods**: FedAvg + FedProx (Flower library), DP-SGD, non-IID partitioning of RSNA.
+**Key metric**: Federated AUROC within 2% of centralized.
+**Effort**: ~4 weeks code + 1 week thesis.
+
+### 8.4 Formal Decision Theory
+**Goal**: Provable properties for decision engine. Replace heuristics with expected utility maximization.
+**Methods**: QALY-based utility (Gage 2002), EU maximization, MDP/POMDP comparison (Hunink 2014, Siebert 2012), Hypothesis property tests.
+**Key metric**: Formal proofs of monotonicity/dominance/independence (or documented counterexamples).
+**Effort**: ~3 weeks code + 2 weeks thesis.
+
+---
+
+## 9. Key Decisions
 
 | Decision | Choice | Rationale |
 |---|---|---|
@@ -252,11 +499,10 @@ cp /tmp/densenet-out/*.pdf experiments/figures/ && cp /tmp/densenet-out/*.pdf th
 | ML framework | PyTorch + torchvision | ResNet-50/DenseNet-121 pretrained models |
 | Thesis structure | 11 chapters (Faure model) | One chapter one job, theory before building |
 | Offline | Service worker + IndexedDB | PWA works on mid-range Android with intermittent 3G |
-| University | Stellenbosch (not Wits) | — |
 
 ---
 
-## 9. Repository Structure
+## 10. Repository Structure
 
 ```
 stroke-decision-engine/
@@ -270,9 +516,6 @@ stroke-decision-engine/
 ├── experiments/
 │   ├── ml_training/              Training code (datasets, models, evaluation, viz)
 │   ├── notebooks/                Kaggle notebooks (RSNA, ISLES, ablation, DenseNet)
-│   │   ├── rsna-ablation/          Multi-window ablation (fixed, ready to push)
-│   │   ├── rsna-densenet/          Architecture comparison (fixed, ready to push)
-│   │   └── kaggle-dataset-checkpoint/  Upload script for checkpoints
 │   ├── cases/                    Synthetic case builders (208 cases)
 │   ├── results/                  Metrics, checkpoints, outcome results
 │   └── figures/                  Thesis-ready PDFs (27 figures)
@@ -307,7 +550,7 @@ stroke-decision-engine/
 
 ---
 
-## 10. Key Commands
+## 11. Key Commands
 
 ```bash
 # Environment
@@ -341,20 +584,6 @@ cat /tmp/log/*.log | python3 -c "import sys,json; [print(e['data'].rstrip()) for
 
 ---
 
-## 11. Known Issues & Warnings
-
-| Issue | Severity | Notes |
-|---|---|---|
-| Ch8 screening ML tables (lines 577–613) are placeholder | Medium | Needs Kaggle stroke prediction dataset training |
-| 11 screenshot placeholders (gray PDFs) | Medium | Need real captures from running system |
-| `fig:screening-*` LaTeX warnings | Low | Will resolve when screening ML done |
-| DeFilippis2016 bib entry | Low | Epub 2016, published 2017 in EHJ — key says 2016 |
-| Supervisor name TBD | Low | One line in `thesis/main.tex:56` |
-| Ch4 "200 neurologists" claim | Low | Cites Bryer2011 — may need more recent source |
-| Phase D (CHW tool) not started | Planned | Scheduled for July 2026 |
-
----
-
 ## 12. Session History
 
 | Session | Date | Key Work |
@@ -366,4 +595,5 @@ cat /tmp/log/*.log | python3 -c "import sys,json; [print(e['data'].rstrip()) for
 | 5 | 2026-03-25–26 | Risk screening engine (Phase A). Outcome prediction (Phase B) — IST data, 5 clinical scores, 4 ML models, 146 tests. RSNA notebook fixes. |
 | 6 | 2026-03-26 | ISLES Grad-CAM (4 methods). ISLES retraining (negative result). E2E hardening (async audit, locking, WebSocket tests). Registry & analytics (Phase C). 932 tests. |
 | 7 | 2026-03-30–31 | Kaggle notebook fixes (SOP mismatch, CUDA compat, corrupt DICOMs). DenseNet checkpoint saved. Grad-CAM notebook complete. |
-| 8 | 2026-04-02 | Thesis Overleaf prep (figures copied, paths fixed, screenshot placeholders, cross-refs fixed, 8 bib entries added). Ch8 outcome prediction text updated. Ablation + DenseNet notebooks fixed. Quality review (3 critical, 9 important, 10 minor). |
+| 8 | 2026-04-02 | Thesis Overleaf prep (figures copied, paths fixed, screenshot placeholders, cross-refs fixed, 8 bib entries added). Ch8 outcome prediction text updated. Ablation + DenseNet notebooks fixed. |
+| 9 | 2026-04-02 | Supervisor name added. 5-agent comprehensive audit (~140 issues). PhD roadmap: UQ, domain adaptation, federated learning, formal decision theory. Consolidated MASTER_STATUS.md. |
