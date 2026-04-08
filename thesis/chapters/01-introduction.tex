@@ -127,3 +127,70 @@ The remainder of this thesis is organised as follows. Figure~\ref{fig:research-s
 \textbf{Chapter~\ref{ch:architecture}: System Architecture and Deployment} details the technical implementation. It covers the API layer (FastAPI with REST and WebSocket endpoints), the database design (PostgreSQL on Supabase with SQLAlchemy ORM and Alembic migrations), the progressive web application architecture (offline capability via service worker and IndexedDB), authentication (JWT with Supabase Auth), deployment (Vercel serverless functions, Docker containerisation), the testing strategy (529 tests across unit, integration, clinical, and end-to-end categories), and continuous integration practices.
 
 \textbf{Chapter~\ref{ch:conclusion}: Conclusion} interprets the evaluation results presented in the preceding chapters, discusses clinical implications for South Africa (decision support without CTA, transfer thresholds, triage trade-offs, bridging the guideline gap), addresses limitations, summarises the contributions, revisits each research question with the findings from the evaluation, and identifies directions for future work.
+
+\section{Code and Data Availability}
+\label{sec:1.8}
+
+In the interests of transparency, reproducibility, and broader research impact, all code, documentation, and experimental results from this thesis are publicly available.
+
+\subsection{Source Code}
+\label{sec:1.8.1}
+
+The complete system implementation---comprising the decision engines, API server, database schema, web interfaces (hub and spoke), machine learning training pipelines, evaluation scripts, and test suite---is available under the MIT License at:
+
+\begin{center}
+\url{https://github.com/jaimel4/Masters}
+\end{center}
+
+The repository includes:
+\begin{itemize}
+\item \texttt{src/stroke\_engine/}: Core decision engine logic, API endpoints, database models, clinical parameter configuration
+\item \texttt{ui/}: Progressive web application frontend (HTML, CSS, JavaScript)
+\item \texttt{experiments/}: Jupyter notebooks for ML model training, evaluation, and figure generation
+\item \texttt{tests/}: Full test suite (932 tests, 86\% coverage)
+\item \texttt{thesis/}: LaTeX source for this document, including all figures and references
+\item \texttt{docs/}: System requirements specification, architecture documentation, API reference
+\end{itemize}
+
+The repository is structured to enable independent replication: installation instructions, dependency specifications (Python 3.11+, requirements.txt), environment setup scripts, and usage examples are provided in the README. Researchers wishing to adapt the decision logic for other contexts, validate the ML models on different datasets, or extend the system's capabilities are encouraged to fork the repository and cite this thesis.
+
+\subsection{Machine Learning Models and Training Data}
+\label{sec:1.8.2}
+
+The trained model weights are available for download and reuse:
+
+\textbf{ICH detection (ResNet-50):} Trained on RSNA 2019 Intracranial Hemorrhage Detection dataset. Model checkpoint (94 MB) available at:
+\begin{center}
+\url{https://www.kaggle.com/datasets/jaimekruger/rsna-ich-resnet50-checkpoint}
+\end{center}
+AUROC 0.973 on RSNA test set; AUROC 0.856 on CQ500 external validation. Model card documenting architecture, training procedure, hyperparameters, evaluation metrics, and known limitations included in repository.
+
+\textbf{Ischaemic stroke detection (ResNet-50):} Trained on ISLES 2022 dataset. Patient-level AUROC 0.811 [0.756, 0.864]. Checkpoint available in the same Kaggle dataset. Training notebook and evaluation results at:
+\begin{center}
+\url{https://www.kaggle.com/code/jaimekruger/isles-resnet50-stroke-detection}
+\end{center}
+
+\textbf{IST outcome prediction (Logistic Regression):} Trained on International Stroke Trial data (19,435 patients). Predicts good outcome (mRS 0--2 at 6 months) from baseline clinical features. AUROC 0.786 [0.769, 0.803]. Model weights and training script in repository at \texttt{experiments/ist\_outcome\_prediction.py}.
+
+The underlying training datasets are publicly available through their respective sources:
+\begin{itemize}
+\item \textbf{RSNA 2019 ICH Detection:} \url{https://www.kaggle.com/c/rsna-intracranial-hemorrhage-detection}
+\item \textbf{CQ500 external validation:} \url{http://headctstudy.qure.ai/dataset}
+\item \textbf{ISLES 2022 ischaemic stroke:} \url{https://isles22.grand-challenge.org/}
+\item \textbf{IST trial data:} Available via Edinburgh DataShare, \url{https://doi.org/10.7488/ds/1768}
+\end{itemize}
+
+No patient data from South African hospitals is included in this release, as the system was developed and evaluated entirely on synthetic cases and publicly available international datasets. Future work incorporating South African clinical data (Section~\ref{sec:11.9}) would require separate ethics approval and data-sharing agreements; any resulting datasets would be released in de-identified form subject to POPIA compliance and institutional review.
+
+\subsection{Reproducibility}
+\label{sec:1.8.3}
+
+All figures, tables, and reported metrics in this thesis are generated from scripts in the repository. Evaluation results (ablation studies, sensitivity analyses, triage accuracy) are produced by \texttt{experiments/decision\_engine\_evaluation.py} and can be re-run by executing:
+
+\begin{verbatim}
+python experiments/decision_engine_evaluation.py --output=results/
+\end{verbatim}
+
+ML training is conducted via Kaggle notebooks (GPU P100, 12 GB VRAM, 16 GB RAM). The notebooks are version-controlled and include cell-by-cell execution logs documenting training time, loss curves, and final metrics. Researchers without Kaggle access can replicate training on equivalent hardware (NVIDIA T4, V100, or A100 GPUs) by adapting the notebook code to local PyTorch environments.
+
+The goal of this open release is to support further research on stroke decision support systems, clinical AI validation, and healthcare technology for resource-constrained settings. The author welcomes collaboration, questions, and contributions via GitHub issues or direct email (\texttt{jaimelkruger@outlook.com}).

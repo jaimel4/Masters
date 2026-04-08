@@ -92,6 +92,34 @@ def create_model(model_class_str: str):
     return cls()
 
 
+def aggregate_to_patient_level(
+    y_prob: np.ndarray,
+    y_true: np.ndarray,
+    patient_ids: np.ndarray,
+    method: str = "max",
+) -> tuple[np.ndarray, np.ndarray]:
+    """Aggregate slice-level predictions to patient level.
+
+    Args:
+        y_prob: Slice-level predicted probabilities (N,).
+        y_true: Slice-level ground truth labels (N,).
+        patient_ids: Patient identifiers (N,).
+        method: Aggregation method ("max" or "mean").
+
+    Returns:
+        Tuple of (patient-level probabilities, patient-level labels).
+    """
+    import pandas as pd
+
+    df = pd.DataFrame({"patient_id": patient_ids, "y_prob": y_prob, "y_true": y_true})
+
+    # Patient has ICH if any slice does
+    agg_func = {"y_prob": method, "y_true": "max"}
+    patient_df = df.groupby("patient_id").agg(agg_func).reset_index()
+
+    return patient_df["y_prob"].values, patient_df["y_true"].values
+
+
 def train_and_evaluate(
     name: str,
     config: dict,
@@ -99,6 +127,7 @@ def train_and_evaluate(
     y_train: np.ndarray,
     X_test: np.ndarray,
     y_test: np.ndarray,
+    patient_ids_test: np.ndarray | None = None,
 ) -> dict:
     """Train a single baseline model with GridSearchCV and evaluate.
 
@@ -109,6 +138,7 @@ def train_and_evaluate(
         y_train: Training labels (binary).
         X_test: Test features.
         y_test: Test labels (binary).
+        patient_ids_test: Patient IDs for test set (for patient-level aggregation).
 
     Returns:
         Dict with model name, best params, and evaluation metrics.
@@ -160,13 +190,26 @@ def train_and_evaluate(
     else:
         y_prob = best_model.predict(X_test_scaled).astype(float)
 
-    y_pred = best_model.predict(X_test_scaled)
+    # Aggregate to patient level if patient IDs provided
+    if patient_ids_test is not None:
+        print(f"  Aggregating {len(y_test)} slices to patient level...")
+        y_prob_patient, y_test_patient = aggregate_to_patient_level(
+            y_prob, y_test, patient_ids_test, method="max"
+        )
+        print(f"  Patient-level evaluation: {len(y_test_patient)} patients")
+        y_prob_eval = y_prob_patient
+        y_test_eval = y_test_patient
+        y_pred_eval = (y_prob_patient >= 0.5).astype(int)
+    else:
+        y_pred_eval = best_model.predict(X_test_scaled)
+        y_prob_eval = y_prob
+        y_test_eval = y_test
 
     # Compute metrics
-    auroc = roc_auc_score(y_test, y_prob) if len(np.unique(y_test)) > 1 else 0.0
-    accuracy = accuracy_score(y_test, y_pred)
-    f1 = f1_score(y_test, y_pred, zero_division=0)
-    cm = confusion_matrix(y_test, y_pred)
+    auroc = roc_auc_score(y_test_eval, y_prob_eval) if len(np.unique(y_test_eval)) > 1 else 0.0
+    accuracy = accuracy_score(y_test_eval, y_pred_eval)
+    f1 = f1_score(y_test_eval, y_pred_eval, zero_division=0)
+    cm = confusion_matrix(y_test_eval, y_pred_eval)
 
     tn, fp, fn, tp = cm.ravel() if cm.size == 4 else (0, 0, 0, 0)
     sensitivity = tp / max(tp + fn, 1)
@@ -184,9 +227,10 @@ def train_and_evaluate(
         "confusion_matrix": cm.tolist(),
         "train_time_seconds": round(train_time, 1),
         "n_train": len(y_train),
-        "n_test": len(y_test),
+        "n_test": len(y_test_eval),
         "train_positive_rate": round(y_train.mean(), 4),
-        "test_positive_rate": round(y_test.mean(), 4),
+        "test_positive_rate": round(y_test_eval.mean(), 4),
+        "patient_level_eval": patient_ids_test is not None,
     }
 
     print(f"  Test AUROC: {auroc:.4f}")
@@ -203,6 +247,7 @@ def run_baselines(
     y_train: np.ndarray,
     X_test: np.ndarray,
     y_test: np.ndarray,
+    patient_ids_test: np.ndarray | None = None,
 ) -> list[dict]:
     """Train and evaluate all baseline models.
 
@@ -211,6 +256,7 @@ def run_baselines(
         y_train: Training labels (binary: any haemorrhage).
         X_test: Test features.
         y_test: Test labels.
+        patient_ids_test: Patient IDs for test set (optional, for patient-level eval).
 
     Returns:
         List of result dicts, one per model.
@@ -219,7 +265,9 @@ def run_baselines(
     all_results = []
 
     for name, config in configs.items():
-        results = train_and_evaluate(name, config, X_train, y_train, X_test, y_test)
+        results = train_and_evaluate(
+            name, config, X_train, y_train, X_test, y_test, patient_ids_test=patient_ids_test
+        )
         all_results.append(results)
 
         # Save individual results
@@ -292,12 +340,20 @@ def main() -> None:
         X_test = np.stack([extract_features(test_ds[i][0].numpy()) for i in range(n_test)])
         y_test = np.array([test_ds[i][1][5].item() for i in range(n_test)])
 
+        # Extract patient IDs for patient-level evaluation
+        patient_ids_test = np.array([test_ds.samples[i]["patient_id"] for i in range(n_test)])
+
     print(f"\nTrain: {len(y_train)} samples ({y_train.mean():.1%} positive)")
     print(f"Test:  {len(y_test)} samples ({y_test.mean():.1%} positive)")
     print(f"Feature dimension: {X_train.shape[1]}")
 
     # Train all baselines
-    all_results = run_baselines(X_train, y_train, X_test, y_test)
+    if "patient_ids_test" in locals():
+        all_results = run_baselines(
+            X_train, y_train, X_test, y_test, patient_ids_test=patient_ids_test
+        )
+    else:
+        all_results = run_baselines(X_train, y_train, X_test, y_test)
 
     # Print summary
     print(f"\n{'='*60}")

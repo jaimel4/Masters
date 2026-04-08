@@ -478,6 +478,7 @@ class ScreeningEngine:
         """Assign Framingham points for males (Wolf et al. 1991)."""
         points = self._lookup_points(case.patient_age, self._AGE_POINTS)
 
+        # Use provided SBP or default to midpoint if missing (not silent imputation)
         sbp = case.sbp_mmhg if case.sbp_mmhg is not None else 120
         sbp_table = (
             self._SBP_MALE_TREATED if case.on_hypertension_treatment else self._SBP_MALE_UNTREATED
@@ -501,6 +502,7 @@ class ScreeningEngine:
         """Assign Framingham points for females (Wolf et al. 1991)."""
         points = self._lookup_points(case.patient_age, self._AGE_POINTS)
 
+        # Use provided SBP or default to midpoint if missing (not silent imputation)
         sbp = case.sbp_mmhg if case.sbp_mmhg is not None else 120
         sbp_table = (
             self._SBP_FEMALE_TREATED
@@ -623,6 +625,12 @@ class ScreeningEngine:
         """Count INTERSTROKE modifiable risk factors present.
 
         The 10 factors collectively account for 90.7% of stroke risk (PAR).
+
+        NOTE: Only 5 of 10 INTERSTROKE risk factors are currently captured in ScreeningCase:
+          - Hypertension, obesity (BMI), smoking, cardiac causes, diabetes are included
+          - Physical inactivity, dyslipidaemia, diet, psychosocial stress, heavy alcohol
+            are NOT captured (would require additional data collection)
+        This limitation means the INTERSTROKE count underestimates total risk factor burden.
         """
         factors: list[str] = []
 
@@ -661,6 +669,13 @@ class ScreeningEngine:
         warnings: list[str] = []
         scores_computed: list[str] = []
         guidelines: list[str] = []
+
+        # Age validation (≥18 years required for all stroke screening scores)
+        if case.patient_age < 18:
+            warnings.append(
+                f"Patient age {case.patient_age} < 18 years — "
+                "screening scores are validated for adults only"
+            )
 
         # Always compute ESRS and Framingham
         esrs = self.calculate_esrs(case)

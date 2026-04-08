@@ -104,6 +104,12 @@ class TransferEngine:
         """
         warnings: list[str] = []
 
+        # Age validation (stroke treatment is validated for adults ≥18)
+        if case.age is not None and case.age < 18:
+            warnings.append(
+                f"Patient age {case.age} < 18 years — pediatric stroke requires specialized protocols"
+            )
+
         # Resolve transfer time (use 'is not None' to handle 0 correctly)
         est_transfer = (
             transfer_minutes if transfer_minutes is not None else case.transfer_time_minutes

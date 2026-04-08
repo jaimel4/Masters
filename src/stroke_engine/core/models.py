@@ -180,6 +180,10 @@ class StrokeCase(BaseModel):
         None, ge=0, le=300, description="Estimated transfer time to EVT-capable center in minutes"
     )
     cta_available: bool = Field(True, description="Whether CT angiography is available")
+    mri_available: bool | None = Field(
+        None,
+        description="Whether MRI (DWI-FLAIR) is available for wake-up stroke assessment (WAKE-UP protocol)",
+    )
 
     # ML model outputs (filled after inference)
     lvo_probability: float | None = Field(

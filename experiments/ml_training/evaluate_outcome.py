@@ -82,6 +82,25 @@ def compute_calibration_error(
     return ece, np.array(bin_accuracies), np.array(bin_confidences)
 
 
+def compute_brier_score(
+    y_true: np.ndarray,
+    y_prob: np.ndarray,
+) -> float:
+    """Compute Brier score (mean squared error of probabilistic predictions).
+
+    Lower Brier scores indicate better calibrated probabilities.
+    Range: [0, 1], perfect predictions = 0.
+
+    Args:
+        y_true: Ground truth binary labels (N,).
+        y_prob: Predicted probabilities (N,).
+
+    Returns:
+        Brier score.
+    """
+    return float(np.mean((y_prob - y_true) ** 2))
+
+
 def evaluate_model(
     model,
     X_test: np.ndarray,
@@ -104,6 +123,7 @@ def evaluate_model(
         average_precision_score,
         confusion_matrix,
         f1_score,
+        precision_recall_curve,
         roc_auc_score,
         roc_curve,
     )
@@ -132,13 +152,22 @@ def evaluate_model(
     # ROC curve
     fpr, tpr, thresholds = roc_curve(y_test, y_prob) if len(np.unique(y_test)) > 1 else ([], [], [])
 
+    # Precision-Recall curve
+    pr_precision, pr_recall, pr_thresholds = (
+        precision_recall_curve(y_test, y_prob) if len(np.unique(y_test)) > 1 else ([], [], [])
+    )
+
     # Calibration
     ece, bin_acc, bin_conf = compute_calibration_error(y_test, y_prob)
+
+    # Brier score
+    brier = compute_brier_score(y_test, y_prob)
 
     results = {
         "model": model_name,
         "auroc": round(auroc, 4),
         "auprc": round(auprc, 4),
+        "brier_score": round(brier, 4),
         "accuracy": round(accuracy, 4),
         "f1": round(f1, 4),
         "sensitivity": round(sensitivity, 4),
@@ -147,6 +176,8 @@ def evaluate_model(
         "confusion_matrix": cm.tolist(),
         "fpr": fpr.tolist() if len(fpr) > 0 else [],
         "tpr": tpr.tolist() if len(tpr) > 0 else [],
+        "pr_precision": pr_precision.tolist() if len(pr_precision) > 0 else [],
+        "pr_recall": pr_recall.tolist() if len(pr_recall) > 0 else [],
         "y_prob": y_prob.tolist(),
         "bin_accuracies": bin_acc.tolist(),
         "bin_confidences": bin_conf.tolist(),
@@ -188,6 +219,42 @@ def plot_roc_comparison(results_list: list[dict], output_path: Path) -> None:
     plt.savefig(output_path, dpi=300, bbox_inches="tight")
     plt.close()
     print(f"Saved ROC comparison to {output_path}")
+
+
+def plot_pr_comparison(results_list: list[dict], output_path: Path) -> None:
+    """Generate Precision-Recall comparison plot for all models.
+
+    Args:
+        results_list: List of evaluation result dicts.
+        output_path: Path to save PDF figure.
+    """
+    import matplotlib.pyplot as plt
+
+    plt.figure(figsize=(8, 6))
+
+    colors = ["#E74C3C", "#3498DB", "#2ECC71", "#F39C12"]
+
+    for i, res in enumerate(results_list):
+        if res.get("pr_recall") and res.get("pr_precision"):
+            plt.plot(
+                res["pr_recall"],
+                res["pr_precision"],
+                label=f"{res['model']} (AUPRC={res['auprc']:.3f})",
+                color=colors[i % len(colors)],
+                linewidth=2,
+            )
+
+    plt.xlabel("Recall", fontsize=12)
+    plt.ylabel("Precision", fontsize=12)
+    plt.title("Precision-Recall Curves: Stroke Outcome Prediction", fontsize=14, fontweight="bold")
+    plt.legend(loc="best", fontsize=10)
+    plt.grid(alpha=0.3)
+    plt.xlim(0, 1)
+    plt.ylim(0, 1)
+    plt.tight_layout()
+    plt.savefig(output_path, dpi=300, bbox_inches="tight")
+    plt.close()
+    print(f"Saved PR comparison to {output_path}")
 
 
 def plot_calibration_curves(results_list: list[dict], output_path: Path) -> None:
@@ -397,6 +464,7 @@ def main() -> None:
     # Generate figures
     print("\nGenerating figures...")
     plot_roc_comparison(results_list, FIGURES_DIR / "outcome_roc_comparison.pdf")
+    plot_pr_comparison(results_list, FIGURES_DIR / "outcome_pr_comparison.pdf")
     plot_calibration_curves(results_list, FIGURES_DIR / "outcome_calibration.pdf")
     plot_confusion_matrices(results_list, FIGURES_DIR / "outcome_confusion_matrices.pdf")
     plot_feature_importance(models, feature_names, FIGURES_DIR / "outcome_feature_importance.pdf")
@@ -405,12 +473,14 @@ def main() -> None:
     print(f"\n{'='*80}")
     print("EVALUATION SUMMARY")
     print(f"{'='*80}")
-    print(f"{'Model':<25} {'AUROC':>8} {'AUPRC':>8} {'ECE':>8} {'Sens':>8} {'Spec':>8}")
+    print(
+        f"{'Model':<25} {'AUROC':>8} {'AUPRC':>8} {'Brier':>8} {'ECE':>8} {'Sens':>8} {'Spec':>8}"
+    )
     print("-" * 80)
     for r in results_list:
         print(
-            f"{r['model']:<25} {r['auroc']:>8.4f} {r['auprc']:>8.4f} {r['ece']:>8.4f} "
-            f"{r['sensitivity']:>8.4f} {r['specificity']:>8.4f}"
+            f"{r['model']:<25} {r['auroc']:>8.4f} {r['auprc']:>8.4f} {r['brier_score']:>8.4f} "
+            f"{r['ece']:>8.4f} {r['sensitivity']:>8.4f} {r['specificity']:>8.4f}"
         )
 
 

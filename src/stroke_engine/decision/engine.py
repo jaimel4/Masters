@@ -53,6 +53,14 @@ class DecisionEngine:
         start_time = datetime.now()
         self._guidelines_referenced = []
 
+        # Step 0: Age validation (must be ≥18 for stroke treatment protocols)
+        if case.age is not None and case.age < 18:
+            return self._create_conservative_decision(
+                case,
+                reason=f"Patient age {case.age} < 18 years - pediatric stroke requires specialized protocols",
+                start_time=start_time,
+            )
+
         # Step 1: Check for absolute contraindications
         if case.ich_detected:
             return self._create_conservative_decision(
@@ -140,16 +148,24 @@ class DecisionEngine:
         time_since_onset = case.time_since_onset_minutes
 
         # Wake-up stroke / unknown onset: tPA contraindicated (cannot confirm within 4.5h)
+        # NOTE: MRI DWI-FLAIR mismatch (WAKE-UP protocol) could allow tPA in wake-up stroke
+        # if mri_available is False, this assessment cannot be performed
         if case.onset_unknown or case.wake_up_stroke:
+            if case.mri_available is False:
+                reason_suffix = " (MRI DWI-FLAIR not available for WAKE-UP protocol assessment)"
+            else:
+                reason_suffix = ""
             criteria.append(
                 Criterion(
                     name="time_window",
                     met=False,
-                    reason="Wake-up or unknown onset - tPA contraindicated (onset cannot be confirmed within 4.5h)",
-                    guideline_ref="AHA/ASA 2019, Section 3.1",
+                    reason=f"Wake-up or unknown onset - tPA contraindicated (onset cannot be confirmed within 4.5h){reason_suffix}",
+                    guideline_ref="AHA/ASA 2019, Section 3.1; WAKE-UP trial 2018",
                 )
             )
             self._guidelines_referenced.append("AHA/ASA 2019 - Unknown Onset tPA Contraindication")
+            if case.wake_up_stroke:
+                self._guidelines_referenced.append("WAKE-UP trial 2018 - MRI-based selection")
         elif time_since_onset is None:
             criteria.append(
                 Criterion(

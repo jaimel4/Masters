@@ -37,15 +37,21 @@ RESULTS_DIR = Path(__file__).parent.parent / "results"
 def compute_auroc_with_ci(
     y_true: np.ndarray,
     y_prob: np.ndarray,
+    patient_ids: np.ndarray | None = None,
     n_bootstrap: int = 1000,
     confidence_level: float = 0.95,
     random_seed: int = 42,
 ) -> dict:
     """Compute AUROC with bootstrap confidence intervals.
 
+    Bootstrap resamples patients (not individual slices) to avoid
+    anti-conservative CIs caused by within-patient correlation.
+
     Args:
         y_true: Ground truth labels (N,) or (N, C).
         y_prob: Predicted probabilities (N,) or (N, C).
+        patient_ids: Patient identifiers (N,). If None, falls back to slice-level
+                     resampling (not recommended for correlated data).
         n_bootstrap: Number of bootstrap resamples.
         confidence_level: Confidence level (e.g. 0.95 for 95% CI).
         random_seed: Random seed for reproducibility.
@@ -65,6 +71,15 @@ def compute_auroc_with_ci(
     n_classes = y_true.shape[1]
     alpha = 1 - confidence_level
 
+    # Build patient index for resampling
+    if patient_ids is not None:
+        unique_patients = np.unique(patient_ids)
+        patient_to_indices = {pid: np.where(patient_ids == pid)[0] for pid in unique_patients}
+    else:
+        # Fallback: treat each slice as independent (not recommended)
+        unique_patients = np.arange(len(y_true))
+        patient_to_indices = {i: np.array([i]) for i in unique_patients}
+
     results = {}
     for c in range(n_classes):
         label_name = LABEL_COLUMNS[c] if c < len(LABEL_COLUMNS) else f"class_{c}"
@@ -77,13 +92,18 @@ def compute_auroc_with_ci(
         # Point estimate
         auroc = roc_auc_score(y_true[:, c], y_prob[:, c])
 
-        # Bootstrap CIs
+        # Bootstrap CIs — resample PATIENTS with replacement
         bootstrap_aurocs = []
-        n = len(y_true)
+        n_patients = len(unique_patients)
         for _ in range(n_bootstrap):
-            indices = rng.integers(0, n, size=n)
-            y_t = y_true[indices, c]
-            y_p = y_prob[indices, c]
+            # Sample patients with replacement
+            sampled_patients = rng.choice(unique_patients, size=n_patients, replace=True)
+            # Collect all slices for these patients
+            sampled_indices = np.concatenate([patient_to_indices[pid] for pid in sampled_patients])
+
+            y_t = y_true[sampled_indices, c]
+            y_p = y_prob[sampled_indices, c]
+
             if len(np.unique(y_t)) > 1:
                 bootstrap_aurocs.append(roc_auc_score(y_t, y_p))
 
@@ -294,6 +314,25 @@ def delong_test(
     }
 
 
+def compute_brier_score(
+    y_true: np.ndarray,
+    y_prob: np.ndarray,
+) -> float:
+    """Compute Brier score (mean squared error of probabilistic predictions).
+
+    Lower Brier scores indicate better calibrated probabilities.
+    Range: [0, 1], perfect predictions = 0.
+
+    Args:
+        y_true: Ground truth binary labels (N,).
+        y_prob: Predicted probabilities (N,).
+
+    Returns:
+        Brier score.
+    """
+    return float(np.mean((y_prob - y_true) ** 2))
+
+
 def compute_ece(
     y_true: np.ndarray,
     y_prob: np.ndarray,
@@ -409,6 +448,7 @@ def mcnemar_test(
 def evaluate_model(
     y_true: np.ndarray,
     y_prob: np.ndarray,
+    patient_ids: np.ndarray | None = None,
     model_name: str = "model",
     n_bootstrap: int = 1000,
 ) -> dict:
@@ -419,6 +459,7 @@ def evaluate_model(
     Args:
         y_true: Ground truth labels (N, num_classes) or (N,) for binary.
         y_prob: Predicted probabilities (N, num_classes) or (N,) for binary.
+        patient_ids: Patient identifiers (N,) for patient-level bootstrap resampling.
         model_name: Name identifier for the model.
         n_bootstrap: Number of bootstrap resamples for CIs.
 
@@ -427,8 +468,10 @@ def evaluate_model(
     """
     is_binary = y_true.ndim == 1 or y_true.shape[1] == 1
 
-    # AUROC with CIs
-    auroc_results = compute_auroc_with_ci(y_true, y_prob, n_bootstrap=n_bootstrap)
+    # AUROC with CIs (patient-level bootstrap)
+    auroc_results = compute_auroc_with_ci(
+        y_true, y_prob, patient_ids=patient_ids, n_bootstrap=n_bootstrap
+    )
 
     # Binary metrics (for "any" label or single-class)
     if is_binary:
@@ -442,9 +485,23 @@ def evaluate_model(
     if len(np.unique(y_true_bin)) > 1:
         threshold, threshold_metrics = compute_optimal_threshold(y_true_bin, y_prob_bin)
         clinical_ops = compute_clinical_operating_points(y_true_bin, y_prob_bin)
+
+        # Brier score
+        brier = compute_brier_score(y_true_bin, y_prob_bin)
+
+        # Precision-Recall curve
+        from sklearn.metrics import average_precision_score, precision_recall_curve
+
+        pr_precision, pr_recall, pr_thresholds = precision_recall_curve(y_true_bin, y_prob_bin)
+        auprc = average_precision_score(y_true_bin, y_prob_bin)
     else:
         threshold_metrics = {}
         clinical_ops = {}
+        brier = None
+        pr_precision = []
+        pr_recall = []
+        pr_thresholds = []
+        auprc = None
 
     results = {
         "model": model_name,
@@ -452,9 +509,98 @@ def evaluate_model(
         "auroc": auroc_results,
         "optimal_threshold": threshold_metrics,
         "clinical_operating_points": clinical_ops,
+        "brier_score": round(brier, 4) if brier is not None else None,
+        "auprc": round(auprc, 4) if auprc is not None else None,
+        "pr_curve": {
+            "precision": (
+                [round(float(p), 4) for p in pr_precision] if len(pr_precision) > 0 else []
+            ),
+            "recall": [round(float(r), 4) for r in pr_recall] if len(pr_recall) > 0 else [],
+            "thresholds": (
+                [round(float(t), 4) for t in pr_thresholds] if len(pr_thresholds) > 0 else []
+            ),
+        },
     }
 
     return results
+
+
+def compute_sample_size_auroc(
+    auroc_0: float = 0.50,
+    auroc_1: float = 0.75,
+    alpha: float = 0.05,
+    power: float = 0.80,
+    prevalence: float = 0.15,
+) -> dict:
+    """Compute required sample size for AUROC comparison using Obuchowski 2004.
+
+    Estimates the number of subjects needed to detect a difference between
+    two AUROC values (e.g., null hypothesis AUROC=0.5 vs alternative AUROC=0.75)
+    with specified type I error rate and power.
+
+    Reference:
+        Obuchowski NA (2004). "Sample size calculations in studies of test
+        accuracy." Statistical Methods in Medical Research, 13(5):397-408.
+
+    Args:
+        auroc_0: Null hypothesis AUROC (e.g., 0.5 for no discrimination).
+        auroc_1: Alternative hypothesis AUROC (expected performance).
+        alpha: Type I error rate (default 0.05 for 95% confidence).
+        power: Statistical power (default 0.80 for 80% power).
+        prevalence: Disease prevalence (fraction of positive cases).
+
+    Returns:
+        Dict with n_total, n_positive, n_negative, assumptions.
+    """
+    from scipy.stats import norm
+
+    # Z-scores for alpha and power
+    z_alpha = norm.ppf(1 - alpha / 2)  # Two-tailed test
+    z_beta = norm.ppf(power)
+
+    # Variance approximation for AUROC under binormal model (Hanley & McNeil 1982)
+    # Var(AUROC) ≈ AUROC*(1-AUROC) / (n_pos * n_neg) * correction_factor
+    # Simplified correction factor from Obuchowski 2004
+    q1_0 = auroc_0 / (2 - auroc_0)
+    q2_0 = 2 * auroc_0**2 / (1 + auroc_0)
+    var_auroc_0 = (
+        auroc_0 * (1 - auroc_0)
+        + (1 - prevalence - 1) * (q1_0 - auroc_0**2)
+        + (prevalence - 1) * (q2_0 - auroc_0**2)
+    ) / (prevalence * (1 - prevalence))
+
+    q1_1 = auroc_1 / (2 - auroc_1)
+    q2_1 = 2 * auroc_1**2 / (1 + auroc_1)
+    var_auroc_1 = (
+        auroc_1 * (1 - auroc_1)
+        + (1 - prevalence - 1) * (q1_1 - auroc_1**2)
+        + (prevalence - 1) * (q2_1 - auroc_1**2)
+    ) / (prevalence * (1 - prevalence))
+
+    # Pooled variance for two-sample comparison
+    var_pooled = (var_auroc_0 + var_auroc_1) / 2
+
+    # Sample size formula
+    effect_size = auroc_1 - auroc_0
+    n_total = ((z_alpha + z_beta) ** 2 * var_pooled) / (effect_size**2)
+
+    n_positive = int(np.ceil(n_total * prevalence))
+    n_negative = int(np.ceil(n_total * (1 - prevalence)))
+    n_total = int(np.ceil(n_total))
+
+    return {
+        "n_total": n_total,
+        "n_positive": n_positive,
+        "n_negative": n_negative,
+        "assumptions": {
+            "auroc_null": auroc_0,
+            "auroc_alternative": auroc_1,
+            "alpha": alpha,
+            "power": power,
+            "prevalence": prevalence,
+            "effect_size": round(effect_size, 4),
+        },
+    }
 
 
 def save_results(results: dict, output_path: Path) -> None:

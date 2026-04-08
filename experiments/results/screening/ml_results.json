@@ -1,0 +1,82 @@
+{
+  "Logistic Regression": {
+    "auroc_mean": 0.8369853025904511,
+    "auroc_std": 0.021979262750614216,
+    "auroc_ci": [
+      0.808382421327812,
+      0.8641234567901235
+    ],
+    "accuracy_mean": 0.7395303326810176,
+    "accuracy_std": 0.00931144990479085,
+    "brier_mean": 0.17116857518602982,
+    "brier_std": 0.00473988790796915,
+    "sensitivity_mean": 0.7948571428571428,
+    "sensitivity_std": 0.049829095672209445,
+    "specificity_mean": 0.7366811312854479,
+    "specificity_std": 0.009784748706762356
+  },
+  "Random Forest": {
+    "auroc_mean": 0.8048759453078936,
+    "auroc_std": 0.025374977289457836,
+    "auroc_ci": [
+      0.7766972319132062,
+      0.8416604938271605
+    ],
+    "accuracy_mean": 0.9201565557729943,
+    "accuracy_std": 0.00715290288943136,
+    "brier_mean": 0.06626505765030782,
+    "brier_std": 0.002728980041781053,
+    "sensitivity_mean": 0.156734693877551,
+    "sensitivity_std": 0.046705721346504143,
+    "specificity_mean": 0.9592706786951393,
+    "specificity_std": 0.008121763153919714
+  },
+  "Gradient Boosting": {
+    "auroc_mean": 0.82495923226865,
+    "auroc_std": 0.015310530786043192,
+    "auroc_ci": [
+      0.8084605781307359,
+      0.8432962962962962
+    ],
+    "accuracy_mean": 0.9479452054794519,
+    "accuracy_std": 0.001565557729941297,
+    "brier_mean": 0.04577769162886799,
+    "brier_std": 0.0011390992876756083,
+    "sensitivity_mean": 0.056408163265306135,
+    "sensitivity_std": 0.03715622096434889,
+    "specificity_mean": 0.9936230909452334,
+    "specificity_std": 0.0027130257714492716
+  },
+  "SVM (RBF)": {
+    "auroc_mean": 0.7676838025530337,
+    "auroc_std": 0.019362905699369718,
+    "auroc_ci": [
+      0.7480997452335075,
+      0.7991440329218107
+    ],
+    "accuracy_mean": 0.7665362035225048,
+    "accuracy_std": 0.007866830231797182,
+    "brier_mean": 0.04445231650466731,
+    "brier_std": 0.0005956265068069811,
+    "sensitivity_mean": 0.5782040816326531,
+    "sensitivity_std": 0.07645088636387792,
+    "specificity_mean": 0.7761782108704571,
+    "specificity_std": 0.010123745306971445
+  },
+  "XGBoost": {
+    "auroc_mean": 0.8184562156990746,
+    "auroc_std": 0.013366413601773479,
+    "auroc_ci": [
+      0.8052731352548885,
+      0.8396234567901235
+    ],
+    "accuracy_mean": 0.8559686888454012,
+    "accuracy_std": 0.010707917041334234,
+    "brier_mean": 0.09680033475160599,
+    "brier_std": 0.005771057629258232,
+    "sensitivity_mean": 0.5097959183673468,
+    "sensitivity_std": 0.05817779983094506,
+    "specificity_mean": 0.8736911000300289,
+    "specificity_std": 0.008867214592542222
+  }
+}

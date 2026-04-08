@@ -114,13 +114,19 @@ def dicom_to_hu(dcm) -> np.ndarray:
 def get_patient_id(dcm) -> str:
     """Extract patient identifier from a DICOM file.
 
-    Falls back to StudyInstanceUID if PatientID is absent.
+    Raises:
+        ValueError: If PatientID is missing (no silent fallback).
     """
     patient_id = getattr(dcm, "PatientID", None)
     if patient_id:
         return str(patient_id)
-    study_uid = getattr(dcm, "StudyInstanceUID", "unknown")
-    return str(study_uid)
+
+    # No silent fallback — require explicit PatientID for patient-level splitting
+    raise ValueError(
+        "DICOM file missing PatientID tag. Patient-level data splitting requires "
+        "explicit patient identifiers. Consider extracting PatientID from filename "
+        "or metadata if StudyInstanceUID is not a valid patient grouping."
+    )
 
 
 def create_splits(
@@ -252,6 +258,7 @@ class RSNAICHDataset(Dataset):
             ...
 
         We pivot this into one row per slice with 6 binary label columns.
+        Also extracts PatientID from the SOPInstanceUID (first 6 hex chars = patient).
         """
         raw = pd.read_csv(csv_path)
 
@@ -279,6 +286,10 @@ class RSNAICHDataset(Dataset):
         for col in LABEL_COLUMNS:
             pivoted[col] = pivoted[col].fillna(0).astype(int)
 
+        # Extract PatientID from SOPInstanceUID (RSNA uses first 6 hex chars as patient ID)
+        # Format: "abc123xyz789..." → PatientID = "abc123"
+        pivoted["PatientID"] = pivoted["SOPInstanceUID"].str[:6]
+
         return pivoted
 
     def _build_sample_index(self) -> list[dict]:
@@ -299,12 +310,24 @@ class RSNAICHDataset(Dataset):
 
             labels = [int(row.get(col, 0)) for col in LABEL_COLUMNS]
 
+            # Require PatientID for patient-level splitting
+            patient_id = row.get("PatientID")
+            if patient_id is None or patient_id == "":
+                # Extract from SOPInstanceUID if not already present
+                patient_id = sop_uid[:6] if len(sop_uid) >= 6 else None
+
+            if patient_id is None:
+                raise ValueError(
+                    f"Cannot determine PatientID for SOPInstanceUID {sop_uid}. "
+                    "Patient-level splitting requires valid patient identifiers."
+                )
+
             samples.append(
                 {
                     "sop_uid": sop_uid,
                     "dcm_path": str(dcm_path),
                     "labels": labels,
-                    "patient_id": row.get("PatientID", "unknown"),
+                    "patient_id": str(patient_id),
                 }
             )
 

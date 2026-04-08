@@ -79,6 +79,19 @@ class TriageEngine:
         warnings: list[str] = []
         missing_data: list[str] = []
 
+        # Age validation (stroke treatment is validated for adults ≥18)
+        if case.age is not None and case.age < 18:
+            warnings.append(
+                f"Patient age {case.age} < 18 years — pediatric stroke requires specialized protocols"
+            )
+
+        # Glucose assessment (hypoglycemia can mimic stroke)
+        if case.glucose_mmol is not None and case.glucose_mmol < 3.3:
+            warnings.append(
+                f"CRITICAL: Blood glucose {case.glucose_mmol} mmol/L < 3.3 — "
+                "hypoglycemia can mimic stroke symptoms; treat immediately and reassess"
+            )
+
         # Step 1: Determine best available scale and LVO probability
         scale_name, scale_score = case.best_lvo_score
         lvo_probability = self._estimate_lvo_probability(case, scale_name, scale_score)
@@ -428,40 +441,59 @@ class TriageEngine:
         scale_score: int | None,
         time_since_onset: float | None,
     ) -> str | None:
-        """Generate a structured pre-notification message for the receiving hospital."""
+        """Generate a structured SBAR pre-notification message for the receiving hospital.
+
+        SBAR format:
+          - Situation: What is happening (stroke alert, LVO suspected)
+          - Background: Patient demographics, onset time, scale scores
+          - Assessment: Clinical findings (BP, anticoagulation)
+          - Recommendation: Destination and ETA
+        """
         if not self._is_stroke_suspected(case):
             return None
 
-        parts: list[str] = ["STROKE ALERT:"]
-
-        if case.age:
-            parts.append(f"{case.age}yo {case.sex}")
-
+        # SITUATION
         if lvo_suspected:
-            parts.append("— suspected LVO")
+            situation = "STROKE ALERT - SUSPECTED LVO"
         else:
-            parts.append("— suspected stroke")
+            situation = "STROKE ALERT - SUSPECTED STROKE"
+
+        # BACKGROUND
+        background_parts = []
+        if case.age:
+            background_parts.append(f"{case.age}yo {case.sex}")
 
         if scale_name != "none" and scale_score is not None:
-            parts.append(f"| {scale_name.upper()} score: {scale_score}")
+            background_parts.append(f"{scale_name.upper()}={scale_score}")
 
         if time_since_onset is not None:
             hours = int(time_since_onset // 60)
             mins = int(time_since_onset % 60)
-            parts.append(f"| Onset: {hours}h{mins:02d}m ago")
+            background_parts.append(f"onset {hours}h{mins:02d}m ago")
         elif case.onset_unknown:
-            parts.append("| Onset: UNKNOWN")
+            background_parts.append("onset UNKNOWN")
 
+        background = ", ".join(background_parts) if background_parts else "limited history"
+
+        # ASSESSMENT
+        assessment_parts = []
         if case.sbp_mmhg:
-            parts.append(f"| BP: {case.sbp_mmhg}/{case.dbp_mmhg or '?'}")
-
+            assessment_parts.append(f"BP {case.sbp_mmhg}/{case.dbp_mmhg or '?'}")
         if case.on_blood_thinners:
-            parts.append("| On anticoagulation")
+            assessment_parts.append("on anticoagulation")
+        if case.glucose_mmol and case.glucose_mmol < 3.3:
+            assessment_parts.append(f"hypoglycemic ({case.glucose_mmol} mmol/L)")
 
+        assessment = "; ".join(assessment_parts) if assessment_parts else "vitals pending"
+
+        # RECOMMENDATION
         if case.estimated_transfer_minutes:
-            parts.append(f"| ETA: {case.estimated_transfer_minutes} min")
+            recommendation = f"ETA {case.estimated_transfer_minutes} min"
+        else:
+            recommendation = "ETA unknown"
 
-        return " ".join(parts)
+        # Combine into SBAR format
+        return f"{situation} | {background} | {assessment} | {recommendation}"
 
     # ------------------------------------------------------------------
     # Confidence
