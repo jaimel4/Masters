@@ -41,7 +41,7 @@ A clinical decision support system for the South African stroke care pathway —
 | ICH classical ML | RSNA 2019 (56-dim features) | Random Forest | 0.805 | CQ500: 0.553 |
 | Ischaemic detection | ISLES 2022 (250 MRI cases) | ResNet-50 | 0.776 slice / 0.811 patient | — |
 | Outcome prediction | IST (19,435 patients) | Logistic Regression | 0.786 [0.769, 0.803] | — |
-| DenseNet-121 ICH | RSNA 2019 | DenseNet-121 | 0.9732 (val) | Pending eval |
+| DenseNet-121 ICH | RSNA 2019 | DenseNet-121 | 0.975 [0.974, 0.976] (any), 0.973 macro | Pending CQ500 eval |
 
 ### Telestroke Platform
 - **Spoke** (mobile-first, blue): login, dashboard, session creation, clinical data entry, CT upload
@@ -186,12 +186,12 @@ Everything that still needs to be done, in order. Work top to bottom.
 ### 6.1 Finish Incomplete Original Work
 
 **Kaggle notebooks** (blocked on GPU quota):
-- [ ] Upload DenseNet checkpoint to Kaggle dataset (~5 min)
-- [ ] Push ablation notebook (~6h run)
-- [ ] Push DenseNet eval notebook (~3h run)
-- [ ] Download outputs → copy PDFs to `experiments/figures/` + `thesis/figures/`
-- [ ] Update Ch6 with ablation results (multi-window comparison section)
-- [ ] Update Ch6 with architecture comparison results (ResNet vs DenseNet)
+- [x] Upload DenseNet checkpoint to Kaggle dataset (~5 min)
+- [ ] Push ablation notebook (~6h run) — RUNNING on Kaggle
+- [x] Push DenseNet eval notebook (~3h run) — COMPLETE
+- [x] Download outputs → copy PDFs to `experiments/figures/` + `thesis/figures/`
+- [ ] Update Ch6 with ablation results (multi-window comparison section) — awaiting ablation notebook
+- [x] Update Ch6 with architecture comparison results (ResNet vs DenseNet)
 
 **Screening ML** (Ch8 placeholder):
 - [x] Build screening ML models on Kaggle stroke prediction dataset
