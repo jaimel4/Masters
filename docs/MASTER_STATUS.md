@@ -507,11 +507,7 @@ Four methodological upgrades to elevate the research contribution. Detailed desi
 ```
 stroke-decision-engine/
 ├── docs/
-│   ├── MASTER_STATUS.md        ★ This file — read first every session
-│   ├── REALIGNMENT_PLAN.md       Original 5-phase restructure plan
-│   ├── EXPANSION_PLAN.md         4-module expansion plan (A–E)
-│   ├── ML_EXPERIMENT_LOG.md      ML experiment results (4 runs)
-│   └── ML_RESEARCH_PLAN.md       ML pipeline plan
+│   └── MASTER_STATUS.md        ★ This file — read first every session
 │
 ├── experiments/
 │   ├── ml_training/              Training code (datasets, models, evaluation, viz)
