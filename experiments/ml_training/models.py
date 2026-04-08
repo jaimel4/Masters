@@ -1,11 +1,12 @@
 """
-Deep learning models for ICH detection: ResNet-50, EfficientNet-B4, DenseNet-121, Ensemble.
+Deep learning models for ICH detection: ResNet-50, EfficientNet-B3/B4, DenseNet-121, Ensemble.
 
 Implements CNN architectures with multi-window CT input (Kuo et al. 2019) for
 6-class multi-label slice-level ICH classification on the RSNA 2019 dataset.
 
 Architectures:
     - MultiWindowResNet50: ResNet-50 pretrained on ImageNet (He et al. 2016)
+    - MultiWindowEfficientNetB3: EfficientNet-B3 (Tan & Le 2019)
     - MultiWindowEfficientNetB4: EfficientNet-B4 (Tan & Le 2019)
     - MultiWindowDenseNet121: DenseNet-121 (Huang et al. 2017)
     - EnsembleModel: Weighted average of multiple architectures
@@ -147,6 +148,74 @@ class MultiWindowResNet50(nn.Module):
         Returns the last convolutional block (layer4) of the ResNet-50.
         """
         return self.backbone.layer4
+
+
+class MultiWindowEfficientNetB3(nn.Module):
+    """EfficientNet-B3 for multi-label ICH detection with multi-window CT input.
+
+    Uses a pretrained ImageNet EfficientNet-B3 backbone. The 3-channel input
+    corresponds to 3 CT windows (brain, subdural, bone) stacked as RGB.
+    EfficientNet-B3 is smaller and faster than B4 while retaining strong
+    accuracy, making it a practical comparator (Tan & Le 2019).
+
+    The classifier head is replaced with:
+        Dropout → Linear(1536, num_classes)
+
+    No sigmoid is applied in forward() — use BCEWithLogitsLoss or FocalLoss for training.
+
+    Args:
+        num_classes: Number of output classes (default 6 for RSNA).
+        pretrained: Whether to use ImageNet pre-trained weights.
+        dropout: Dropout rate before the classification head.
+    """
+
+    VERSION = "1.0"
+
+    def __init__(
+        self,
+        num_classes: int = 6,
+        pretrained: bool = True,
+        dropout: float = 0.3,
+    ) -> None:
+        super().__init__()
+
+        weights = models.EfficientNet_B3_Weights.DEFAULT if pretrained else None
+        self.backbone = models.efficientnet_b3(weights=weights)
+
+        # EfficientNet-B3 feature dimension: 1536
+        num_features = self.backbone.classifier[1].in_features
+        self.backbone.classifier = nn.Sequential(
+            nn.Dropout(dropout),
+            nn.Linear(num_features, num_classes),
+        )
+
+        self.num_classes = num_classes
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.backbone(x)
+
+    def predict(self, x: torch.Tensor) -> torch.Tensor:
+        self.eval()
+        with torch.no_grad():
+            if x.dim() == 3:
+                x = x.unsqueeze(0)
+            return torch.sigmoid(self.forward(x))
+
+    def predict_binary(self, x: torch.Tensor) -> float:
+        probs = self.predict(x)
+        return probs[0, -1].item()
+
+    def save(self, path: str | Path) -> None:
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        torch.save(self.state_dict(), path)
+
+    def load(self, path: str | Path, map_location: str = "cpu") -> None:
+        self.load_state_dict(torch.load(path, map_location=map_location, weights_only=True))
+
+    def get_grad_cam_target_layer(self) -> nn.Module:
+        """Return the last convolutional block for Grad-CAM."""
+        return self.backbone.features[-1]
 
 
 class MultiWindowEfficientNetB4(nn.Module):

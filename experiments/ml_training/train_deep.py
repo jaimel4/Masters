@@ -2,12 +2,12 @@
 """
 Train deep learning models for multi-label ICH detection on RSNA 2019.
 
-Supports multiple architectures (ResNet-50, EfficientNet-B4, DenseNet-121),
+Supports multiple architectures (ResNet-50, EfficientNet-B3/B4, DenseNet-121),
 focal loss for hard-example mining, and MixUp data augmentation for improved
 generalisation to out-of-domain data (e.g. CQ500).
 
 Training protocol:
-    - Architecture: ResNet-50 / EfficientNet-B4 / DenseNet-121 pretrained on ImageNet
+    - Architecture: ResNet-50 / EfficientNet-B3 / B4 / DenseNet-121 pretrained on ImageNet
     - Input: 3-channel multi-window CT (brain/subdural/bone as RGB)
     - Loss: BCEWithLogitsLoss (default) or FocalLoss (--loss focal)
     - Augmentation: MixUp (--mixup-alpha, default 0 = disabled)
@@ -48,6 +48,7 @@ from experiments.ml_training.datasets import (
 )
 from experiments.ml_training.models import (
     MultiWindowDenseNet121,
+    MultiWindowEfficientNetB3,
     MultiWindowEfficientNetB4,
     MultiWindowResNet50,
     get_device,
@@ -56,6 +57,7 @@ from experiments.ml_training.models import (
 # Map CLI arch names to model classes
 ARCH_REGISTRY: dict[str, type] = {
     "resnet50": MultiWindowResNet50,
+    "efficientnet_b3": MultiWindowEfficientNetB3,
     "efficientnet_b4": MultiWindowEfficientNetB4,
     "densenet121": MultiWindowDenseNet121,
 }

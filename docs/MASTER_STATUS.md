@@ -42,6 +42,7 @@ A clinical decision support system for the South African stroke care pathway —
 | Ischaemic detection | ISLES 2022 (250 MRI cases) | ResNet-50 | 0.776 slice / 0.811 patient | — |
 | Outcome prediction | IST (19,435 patients) | Logistic Regression | 0.786 [0.769, 0.803] | — |
 | DenseNet-121 ICH | RSNA 2019 | DenseNet-121 | 0.975 [0.974, 0.976] (any), 0.973 macro | Pending CQ500 eval |
+| EfficientNet-B3 ICH | RSNA 2019 | EfficientNet-B3 | Training on Kaggle | Pending |
 
 ### Telestroke Platform
 - **Spoke** (mobile-first, blue): login, dashboard, session creation, clinical data entry, CT upload
@@ -187,10 +188,13 @@ Everything that still needs to be done, in order. Work top to bottom.
 
 **Kaggle notebooks** (blocked on GPU quota):
 - [x] Upload DenseNet checkpoint to Kaggle dataset (~5 min)
-- [ ] Push ablation notebook (~6h run) — RUNNING on Kaggle
+- [x] Push ablation notebook (~6h run) — SUPERSEDED by 3-way comparison notebook
 - [x] Push DenseNet eval notebook (~3h run) — COMPLETE
 - [x] Download outputs → copy PDFs to `experiments/figures/` + `thesis/figures/`
-- [ ] Update Ch6 with ablation results (multi-window comparison section) — awaiting ablation notebook
+- [x] Push 3-way architecture comparison + winner ablation notebook — RUNNING on Kaggle (`jaimekruger/rsna-architecture-comparison-winner-ablation`)
+- [ ] Download 3-way comparison + ablation outputs when notebook completes
+- [ ] Upload EfficientNet-B3 checkpoint to Kaggle dataset
+- [ ] Update Ch6 with 3-way comparison results + ablation section — awaiting notebook
 - [x] Update Ch6 with architecture comparison results (ResNet vs DenseNet)
 
 **Screening ML** (Ch8 placeholder):
@@ -594,3 +598,4 @@ cat /tmp/log/*.log | python3 -c "import sys,json; [print(e['data'].rstrip()) for
 | 8 | 2026-04-02 | Thesis Overleaf prep (figures copied, paths fixed, screenshot placeholders, cross-refs fixed, 8 bib entries added). Ch8 outcome prediction text updated. Ablation + DenseNet notebooks fixed. |
 | 9 | 2026-04-02 | Supervisor name added. 5-agent comprehensive audit (~140 issues). PhD roadmap: UQ, domain adaptation, federated learning, formal decision theory. Restructured MASTER_STATUS.md (single §6 roadmap, no duplication). Streamlined CLAUDE.md + MEMORY.md with start/end session protocol. Next: start §6.1 (Kaggle notebooks + screening ML). |
 | 10 | 2026-04-08 | 4-agent team sprint: §6.1 screening ML (5 models, 3 figs, Ch8 tables replaced), §6.2 ML stats fixes (patient-level bootstrap CIs, Brier/PR curves, power analysis, requirements-frozen.txt), §6.3 all 6 quick engine fixes (SBAR, age validation, glucose, mri_available, INTERSTROKE), §6.10 thesis strengthening (Ch5 +4 subsections, Ch8 §8.12 design rationale, Ch11 limitations expanded to ~12 pages, Ch11 future work 8 subsections, Ch1 data availability, 15 verified refs). Re-ran IST outcome eval + ablation/sensitivity with updated code — results verified consistent. 932 tests, 86% coverage. +912 lines across 14 files. |
+| 11 | 2026-04-08 | Added MultiWindowEfficientNetB3 to models.py + ARCH_REGISTRY (10.7M params, 1536 features). Created 22-cell Kaggle notebook for 3-way architecture comparison (ResNet-50 vs DenseNet-121 vs EfficientNet-B3) + dynamic winner ablation across window configs. Pushed to Kaggle as `rsna-architecture-comparison-winner-ablation` (RUNNING). Old ResNet-50 ablation notebook superseded. 932 tests pass. |
