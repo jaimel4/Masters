@@ -17,7 +17,7 @@
 | **Reference thesis** | Faure (2023) — dental X-ray DL system, Stellenbosch MEng |
 | **Tests** | 1008 passing, 86% coverage |
 | **Source** | ~15,500 lines Python across `src/stroke_engine/` |
-| **Thesis** | 11 chapters, ~5,400 lines LaTeX, 153 bib entries, 44 figures |
+| **Thesis** | 11 chapters, ~5,500 lines LaTeX, 153 bib entries, 46 figures |
 
 A clinical decision support system for the South African stroke care pathway — from prehospital triage through district hospital telestroke to tertiary centre decision-making. Includes ML-based haemorrhage and ischaemic stroke detection, a hub-and-spoke telestroke platform, offline-capable PWA triage, stroke outcome prediction, risk screening, quality analytics, and cloud deployment. Research and education only — not for clinical use.
 
@@ -42,7 +42,7 @@ A clinical decision support system for the South African stroke care pathway —
 | Ischaemic detection | ISLES 2022 (250 MRI cases) | ResNet-50 | 0.776 slice / 0.811 patient | — |
 | Outcome prediction | IST (19,435 patients) | Logistic Regression | 0.786 [0.769, 0.803] | — |
 | DenseNet-121 ICH | RSNA 2019 | DenseNet-121 | 0.975 [0.974, 0.976] (any), 0.973 macro | Pending CQ500 eval |
-| EfficientNet-B3 ICH | RSNA 2019 | EfficientNet-B3 | Training on Kaggle | Pending |
+| EfficientNet-B3 ICH | RSNA 2019 | EfficientNet-B3 | 0.974 [0.973, 0.975] (any), 0.970 macro | Pending CQ500 eval |
 
 ### Telestroke Platform
 - **Spoke** (mobile-first, blue): login, dashboard, session creation, clinical data entry, CT upload
@@ -78,7 +78,7 @@ A clinical decision support system for the South African stroke care pathway —
 |---|---|
 | 1. Infrastructure (PostgreSQL, Supabase, Docker, Vercel, JWT) | ✅ COMPLETE |
 | 2. Telestroke Platform (spoke, hub, WebSockets, Jitsi, CT viewer, PWA) | ✅ COMPLETE |
-| 3. ML Experiments (base RSNA, CQ500, ISLES, outcome prediction) | ⚠️ NEARLY COMPLETE — awaiting GPU for ablation + DenseNet |
+| 3. ML Experiments (base RSNA, CQ500, ISLES, outcome prediction) | ✅ COMPLETE — 3-way architecture comparison + ablation done |
 | 4. Thesis Restructure (7→11 chapters, de-AI pass, cross-ref audit) | ✅ COMPLETE |
 | A. Risk Screening Engine | ✅ COMPLETE |
 | B. Follow-up Tracking (outcome prediction, IST data, trajectory) | ✅ COMPLETE |
@@ -97,14 +97,14 @@ Overleaf-ready: all figures copied, paths fixed to `figures/`, screenshot placeh
 | 3 | Brain Imaging and Preprocessing | 175 | **Done** |
 | 4 | Stroke Pathophysiology and SA Context | 138 | **Done** — "200 neurologists" citation (Bryer2011) could be more recent |
 | 5 | Related Work | ~465 | **Improved** — added RSNA challenge, domain adaptation, calibration/UQ, algorithmic bias subsections (+4 subsections, +15 refs) |
-| 6 | Haemorrhagic Stroke Detection | 679 | **Nearly done** — awaiting ablation + architecture comparison Kaggle outputs |
+| 6 | Haemorrhagic Stroke Detection | ~730 | **Done** — 3-way architecture comparison (ResNet/DenseNet/EfficientNet) + window ablation results |
 | 7 | Ischaemic Stroke Detection | 306 | **Done** — Grad-CAM IoU weakness could be discussed more critically |
 | 8 | Clinical Decision Support Engines | ~1,490 | **Improved** — screening ML tables filled with real results, §8.12 Design Rationale added |
 | 9 | The Telestroke Platform | 169 | **Needs work** — 7 screenshot placeholders, zero quantitative evaluation |
 | 10 | Architecture and Deployment | 648 | **Needs work** — 4 screenshot placeholders, no SA deployment discussion |
 | 11 | Conclusion | ~510 | **Improved** — limitations expanded to ~12 pages (5 new subsections), future work expanded to 8 structured subsections |
 
-**Figures**: 27 real PDFs + 11 screenshot placeholders + 3 TikZ diagrams = 41 total
+**Figures**: 29 real PDFs + 11 screenshot placeholders + 3 TikZ diagrams = 43 total
 
 ---
 
@@ -117,7 +117,8 @@ Overleaf-ready: all figures copied, paths fixed to `figures/`, screenshot placeh
 | Random Forest | 0.805 | 0.553 |
 | SVM (RBF) | 0.772 | 0.500 |
 | Logistic Regression | 0.763 | 0.500 |
-| DenseNet-121 | 0.9732 (val) | Pending eval notebook |
+| DenseNet-121 | 0.975 [0.974, 0.976] (any), 0.973 macro | Pending CQ500 eval |
+| EfficientNet-B3 | 0.974 [0.973, 0.975] (any), 0.970 macro | Pending CQ500 eval |
 
 **Domain shift**: 0.117 AUROC drop RSNA→CQ500 for ResNet-50; classical ML drops to chance.
 
@@ -156,8 +157,9 @@ DeLong: all ML > PLAN and iScore (p<0.001).
 | RSNA main (v22) | `jaimekruger/rsna-ich-classical-ml-vs-deep-learning` | Partial (5 figs, DeLong crashed). Local DeLong done. |
 | ISLES (v10) | `jaimekruger/isles2022-ischemic-stroke-resnet50` | ✅ COMPLETE — 5 figures downloaded |
 | Grad-CAM (v6) | `jaimekruger/rsna-ich-grad-cam-visualizations` | ✅ COMPLETE — figure in Ch6 |
-| Ablation | `jaimekruger/rsna-window-ablation` | Fixed locally, ready to push (~6h GPU) |
-| DenseNet eval | `jaimekruger/rsna-ich-densenet-architecture-comparison` | Fixed locally, ready to push (~3h GPU) |
+| Ablation | `jaimekruger/rsna-window-ablation` | SUPERSEDED by 3-way comparison notebook |
+| DenseNet eval | `jaimekruger/rsna-ich-densenet-architecture-comparison` | SUPERSEDED by 3-way comparison notebook |
+| 3-way comparison | `jaimekruger/rsna-architecture-comparison-winner-ablation` | ✅ COMPLETE — ResNet/DenseNet/EfficientNet + window ablation |
 
 **GPU quota**: 30h/week rolling. Check: `kaggle kernels push -p experiments/notebooks/rsna-densenet` — if "quota reached", still blocked.
 
@@ -192,10 +194,10 @@ Everything that still needs to be done, in order. Work top to bottom.
 - [x] Push DenseNet eval notebook (~3h run) — COMPLETE
 - [x] Download outputs → copy PDFs to `experiments/figures/` + `thesis/figures/`
 - [x] Push 3-way architecture comparison + winner ablation notebook — RUNNING on Kaggle (`jaimekruger/rsna-architecture-comparison-winner-ablation`)
-- [ ] Download 3-way comparison + ablation outputs when notebook completes
+- [x] Download 3-way comparison + ablation outputs when notebook completes
 - [x] Upload EfficientNet-B3 checkpoint to Kaggle dataset
-- [ ] Update Ch6 with 3-way comparison results + ablation section — awaiting notebook
-- [x] Update Ch6 with architecture comparison results (ResNet vs DenseNet)
+- [x] Update Ch6 with 3-way comparison results + ablation section
+- [x] Update Ch6 with architecture comparison results (ResNet vs DenseNet vs EfficientNet)
 
 **Screening ML** (Ch8 placeholder):
 - [x] Build screening ML models on Kaggle stroke prediction dataset
@@ -599,4 +601,4 @@ cat /tmp/log/*.log | python3 -c "import sys,json; [print(e['data'].rstrip()) for
 | 9 | 2026-04-02 | Supervisor name added. 5-agent comprehensive audit (~140 issues). PhD roadmap: UQ, domain adaptation, federated learning, formal decision theory. Restructured MASTER_STATUS.md (single §6 roadmap, no duplication). Streamlined CLAUDE.md + MEMORY.md with start/end session protocol. Next: start §6.1 (Kaggle notebooks + screening ML). |
 | 10 | 2026-04-08 | 4-agent team sprint: §6.1 screening ML (5 models, 3 figs, Ch8 tables replaced), §6.2 ML stats fixes (patient-level bootstrap CIs, Brier/PR curves, power analysis, requirements-frozen.txt), §6.3 all 6 quick engine fixes (SBAR, age validation, glucose, mri_available, INTERSTROKE), §6.10 thesis strengthening (Ch5 +4 subsections, Ch8 §8.12 design rationale, Ch11 limitations expanded to ~12 pages, Ch11 future work 8 subsections, Ch1 data availability, 15 verified refs). Re-ran IST outcome eval + ablation/sensitivity with updated code — results verified consistent. 932 tests, 86% coverage. +912 lines across 14 files. |
 | 11 | 2026-04-08 | Added MultiWindowEfficientNetB3 to models.py + ARCH_REGISTRY (10.7M params, 1536 features). Created 22-cell Kaggle notebook for 3-way architecture comparison (ResNet-50 vs DenseNet-121 vs EfficientNet-B3) + dynamic winner ablation across window configs. Pushed to Kaggle as `rsna-architecture-comparison-winner-ablation` (RUNNING). Old ResNet-50 ablation notebook superseded. 932 tests pass. |
-| 12 | 2026-04-09 | Ripple-effect fixes from team sprint. Fixed ICH safety bug in transfer.py (never transfer ICH for EVT). Rewrote 3 cross-engine test files (41 tests, all passing) — fixed systematic field name mismatches. Added YAML config entries (eGFR CI-AKI threshold, posterior circulation EVT window) + wired config lookups in engine.py. Added CSRF protection (double-submit cookie middleware + 9 tests). Added 15 synthetic cases (eGFR, posterior circulation, FacilityProfile). 1008 tests, 86% coverage, 0 failures. |
+| 12 | 2026-04-09 | Ripple-effect fixes from team sprint. Fixed ICH safety bug in transfer.py (never transfer ICH for EVT). Rewrote 3 cross-engine test files (41 tests, all passing) — fixed systematic field name mismatches. Added YAML config entries (eGFR CI-AKI threshold, posterior circulation EVT window) + wired config lookups in engine.py. Added CSRF protection (double-submit cookie middleware + 9 tests). Added 15 synthetic cases (eGFR, posterior circulation, FacilityProfile). Integrated 3-way Kaggle results: DenseNet-121 0.975, EfficientNet-B3 0.974, ResNet-50 0.900 (any ICH AUROC). Updated Ch6 §6.12 to 3-way comparison table + §6.13 summary. Window ablation: all-windows 0.975 → brain-only 0.808. 1008 tests, 86% coverage, 0 failures. |

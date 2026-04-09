@@ -1,0 +1,22 @@
+variant,label,auroc,ci_lower,ci_upper
+Brain only,epidural,0.6487,0.6294,0.667
+Brain only,intraparenchymal,0.9245,0.9209,0.9282
+Brain only,intraventricular,0.9741,0.9718,0.9762
+Brain only,subarachnoid,0.8065,0.8011,0.8116
+Brain only,subdural,0.6868,0.6818,0.6919
+Brain only,any,0.8076,0.804,0.8111
+Brain only,macro,0.808,,
+Brain + Subdural,epidural,0.783,0.7671,0.7992
+Brain + Subdural,intraparenchymal,0.8934,0.8894,0.8971
+Brain + Subdural,intraventricular,0.9421,0.9387,0.9454
+Brain + Subdural,subarachnoid,0.8604,0.8562,0.8644
+Brain + Subdural,subdural,0.8167,0.8119,0.8216
+Brain + Subdural,any,0.8567,0.8536,0.8596
+Brain + Subdural,macro,0.8587,,
+All windows,epidural,0.9572,0.9491,0.965
+All windows,intraparenchymal,0.9839,0.9826,0.9853
+All windows,intraventricular,0.9929,0.992,0.9937
+All windows,subarachnoid,0.9653,0.9633,0.9671
+All windows,subdural,0.9623,0.9603,0.9644
+All windows,any,0.975,0.9738,0.9761
+All windows,macro,0.9728,,

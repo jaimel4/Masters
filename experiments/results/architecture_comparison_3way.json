@@ -1,0 +1,107 @@
+{
+  "ResNet-50": {
+    "epidural": {
+      "auroc": 0.7713,
+      "ci_lower": 0.7484,
+      "ci_upper": 0.7928
+    },
+    "intraparenchymal": {
+      "auroc": 0.9321,
+      "ci_lower": 0.9284,
+      "ci_upper": 0.9358
+    },
+    "intraventricular": {
+      "auroc": 0.9424,
+      "ci_lower": 0.9378,
+      "ci_upper": 0.9468
+    },
+    "subarachnoid": {
+      "auroc": 0.8806,
+      "ci_lower": 0.876,
+      "ci_upper": 0.8853
+    },
+    "subdural": {
+      "auroc": 0.8516,
+      "ci_lower": 0.8472,
+      "ci_upper": 0.8562
+    },
+    "any": {
+      "auroc": 0.8996,
+      "ci_lower": 0.8968,
+      "ci_upper": 0.9024
+    },
+    "macro": {
+      "auroc": 0.8796
+    }
+  },
+  "DenseNet-121": {
+    "epidural": {
+      "auroc": 0.9572,
+      "ci_lower": 0.9491,
+      "ci_upper": 0.965
+    },
+    "intraparenchymal": {
+      "auroc": 0.9839,
+      "ci_lower": 0.9826,
+      "ci_upper": 0.9853
+    },
+    "intraventricular": {
+      "auroc": 0.9929,
+      "ci_lower": 0.992,
+      "ci_upper": 0.9937
+    },
+    "subarachnoid": {
+      "auroc": 0.9653,
+      "ci_lower": 0.9633,
+      "ci_upper": 0.9671
+    },
+    "subdural": {
+      "auroc": 0.9623,
+      "ci_lower": 0.9603,
+      "ci_upper": 0.9644
+    },
+    "any": {
+      "auroc": 0.975,
+      "ci_lower": 0.9738,
+      "ci_upper": 0.9761
+    },
+    "macro": {
+      "auroc": 0.9728
+    }
+  },
+  "EfficientNet-B3": {
+    "epidural": {
+      "auroc": 0.9484,
+      "ci_lower": 0.938,
+      "ci_upper": 0.9583
+    },
+    "intraparenchymal": {
+      "auroc": 0.9837,
+      "ci_lower": 0.9824,
+      "ci_upper": 0.9851
+    },
+    "intraventricular": {
+      "auroc": 0.9908,
+      "ci_lower": 0.9897,
+      "ci_upper": 0.9918
+    },
+    "subarachnoid": {
+      "auroc": 0.9626,
+      "ci_lower": 0.9602,
+      "ci_upper": 0.9646
+    },
+    "subdural": {
+      "auroc": 0.9613,
+      "ci_lower": 0.9592,
+      "ci_upper": 0.9634
+    },
+    "any": {
+      "auroc": 0.974,
+      "ci_lower": 0.9728,
+      "ci_upper": 0.9752
+    },
+    "macro": {
+      "auroc": 0.9701
+    }
+  }
+}

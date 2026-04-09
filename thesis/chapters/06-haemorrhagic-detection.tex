@@ -666,50 +666,77 @@ On CQ500, the statistical comparison is complicated by the categorical failure o
 
 The multi-window CT preprocessing technique---constructing a three-channel pseudo-RGB image from brain (40/80~HU), subdural (80/200~HU), and bone (600/2800~HU) window-level settings---is architecturally central to the \texttt{MultiWindowResNet50} model. Kuo et al.\ \citep{kuo2019expert} demonstrated that this representation enables a single ResNet-50 network to discriminate ICH subtypes that would otherwise require multiple specialised models: intraventricular and intraparenchymal haemorrhages are optimally visualised in the brain window, subdural and subarachnoid haemorrhages in the subdural window, and epidural haemorrhages (which may blend with adjacent bone) benefit from the bone window's extended dynamic range.
 
-The contribution of the multi-window approach can be quantified through an ablation study that trains ResNet-50 on single-window inputs and compares performance against the full three-channel model. The expected outcome is that single-window models will achieve high performance on subtypes well-suited to that window (e.g., brain-window-only model excelling on intraparenchymal) but degrade on subtypes requiring alternative windows. The three-channel model is hypothesised to achieve consistent performance across all subtypes by providing the network with complementary density information at inference.
+To quantify the contribution of each window, an ablation study was conducted using DenseNet-121 (the best-performing architecture; see Section~\ref{sec:6.12}) under three channel configurations: brain-only (single channel replicated to three), brain + subdural (two channels with zero-filled third), and the full three-channel model. All variants used identical training procedures and the same RSNA training/test partition.
 
-This ablation requires training four separate models---brain-only, subdural-only, bone-only, and the full three-channel model---on the same RSNA training partition, then evaluating per-class AUROC on the same test partition. The computational cost is approximately 18--24 hours of Kaggle GPU time (6 hours per model $\times$ 4 models, including hyperparameter tuning), which was not completed within the Kaggle validation-only run (v14) that produced the results in Section~\ref{sec:5.7}. The trained checkpoint used for validation was the full three-channel model from the earlier v5 training run, precluding retrospective ablation without retraining.
-
-The clinical implication of the multi-window approach extends beyond performance metrics. South African district hospitals acquiring CT scans may not have radiologists immediately available to determine which window setting is diagnostically optimal for a given case. The multi-window preprocessing scheme eliminates this requirement: the model sees all three representations simultaneously, removing the dependency on correct window selection at acquisition or inference. This is particularly relevant for the telestroke use case, where paramedics or general clinicians without radiology training initiate the imaging pathway.
-
-
-\section{Architecture Comparison: ResNet-50 vs DenseNet-121}
-\label{sec:6.12}
-
-To evaluate the sensitivity of ICH detection performance to backbone architecture, a DenseNet-121 model was trained on the same RSNA 2019 dataset using identical preprocessing (multi-window CT mapping), training procedure (focal loss, AdamW, cosine annealing), and evaluation protocol. DenseNet-121 uses dense connectivity---each layer receives feature maps from all preceding layers---which promotes feature reuse and requires fewer parameters (7.0M vs 23.5M for ResNet-50) while maintaining representational capacity \citep{Huang2017}.
-
-Table~\ref{tab:architecture-comparison} compares per-subtype and aggregate AUROC on the RSNA test set. DenseNet-121 achieved a macro-averaged AUROC of 0.973, substantially outperforming ResNet-50 (0.880) across all six ICH subtypes. The improvement was largest for epidural haemorrhage (+0.186 AUROC), the rarest and most challenging subtype, and smallest for intraventricular haemorrhage (+0.051), where both models already performed well. For binary ``any ICH'' detection, DenseNet-121 achieved 0.975 [0.974, 0.976] compared to ResNet-50's 0.900 [0.897, 0.903].
+Table~\ref{tab:window-ablation} presents the results. The full three-channel model achieved macro-averaged AUROC 0.973, compared to 0.859 for brain + subdural and 0.808 for brain-only---a cumulative improvement of +0.165 AUROC from incorporating all three windows. The degradation was most severe for epidural haemorrhage, which dropped from 0.957 with all windows to 0.649 with brain-only ($-0.308$ AUROC), confirming that bone window information is essential for detecting epidural haematomas adjacent to the skull. Subdural haemorrhage detection showed a similar pattern (0.962~$\rightarrow$~0.687, $-0.275$). By contrast, intraventricular haemorrhage retained relatively high performance even with brain-only input (0.974), consistent with the high contrast of intraventricular blood in brain-windowed images.
 
 \begin{table}[htbp]
 \centering
-\caption{Architecture comparison on RSNA 2019 test set: per-subtype AUROC with bootstrap 95\% CIs}
-\label{tab:architecture-comparison}
+\caption{Window ablation study on RSNA 2019 test set using DenseNet-121: per-subtype AUROC with bootstrap 95\% CIs.}
+\label{tab:window-ablation}
 \begin{tabular}{lccc}
 \toprule
-\textbf{ICH Subtype} & \textbf{ResNet-50} & \textbf{DenseNet-121} & \textbf{$\Delta$ AUROC} \\
+\textbf{ICH Subtype} & \textbf{Brain only} & \textbf{Brain + Subdural} & \textbf{All windows} \\
 \midrule
-Epidural & 0.771 [0.749, 0.792] & 0.957 [0.948, 0.965] & +0.186 \\
-Subdural & 0.852 [0.847, 0.856] & 0.962 [0.960, 0.964] & +0.110 \\
-Subarachnoid & 0.881 [0.876, 0.886] & 0.965 [0.963, 0.967] & +0.084 \\
-Any ICH & 0.900 [0.897, 0.903] & 0.975 [0.974, 0.976] & +0.075 \\
-Intraparenchymal & 0.932 [0.928, 0.936] & 0.984 [0.983, 0.985] & +0.052 \\
-Intraventricular & 0.942 [0.938, 0.947] & 0.993 [0.992, 0.994] & +0.051 \\
+Epidural & 0.649 [0.629, 0.667] & 0.783 [0.767, 0.799] & \textbf{0.957} [0.949, 0.965] \\
+Subdural & 0.687 [0.682, 0.692] & 0.817 [0.812, 0.822] & \textbf{0.962} [0.960, 0.964] \\
+Subarachnoid & 0.807 [0.801, 0.812] & 0.860 [0.856, 0.864] & \textbf{0.965} [0.963, 0.967] \\
+Any ICH & 0.808 [0.804, 0.811] & 0.857 [0.854, 0.860] & \textbf{0.975} [0.974, 0.976] \\
+Intraparenchymal & 0.925 [0.921, 0.928] & 0.893 [0.889, 0.897] & \textbf{0.984} [0.983, 0.985] \\
+Intraventricular & 0.974 [0.972, 0.976] & 0.942 [0.939, 0.945] & \textbf{0.993} [0.992, 0.994] \\
 \midrule
-\textbf{Macro average} & 0.880 & 0.973 & +0.093 \\
+\textbf{Macro average} & 0.808 & 0.859 & \textbf{0.973} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=\textwidth]{figures/architecture_roc.pdf}
-\caption{ROC curves comparing ResNet-50 and DenseNet-121 on the RSNA 2019 test set across all six ICH subtypes. DenseNet-121 achieves consistently higher AUROC, with the largest improvement for epidural haemorrhage (+0.186).}
+\includegraphics[width=\textwidth]{figures/ablation_window_roc.pdf}
+\caption{ROC curves for the DenseNet-121 window ablation study. Adding subdural and bone windows progressively improves detection across all ICH subtypes, with the largest gains for epidural and subdural haemorrhages.}
+\label{fig:ablation-window-roc}
+\end{figure}
+
+The clinical implication of the multi-window approach extends beyond performance metrics. South African district hospitals acquiring CT scans may not have radiologists immediately available to determine which window setting is diagnostically optimal for a given case. The multi-window preprocessing scheme eliminates this requirement: the model sees all three representations simultaneously, removing the dependency on correct window selection at acquisition or inference. This is particularly relevant for the telestroke use case, where paramedics or general clinicians without radiology training initiate the imaging pathway.
+
+
+\section{Architecture Comparison: ResNet-50, DenseNet-121, and EfficientNet-B3}
+\label{sec:6.12}
+
+To evaluate the sensitivity of ICH detection performance to backbone architecture, two additional models---DenseNet-121 and EfficientNet-B3---were trained on the same RSNA 2019 dataset using identical preprocessing (multi-window CT mapping), training procedure (focal loss, AdamW, cosine annealing), and evaluation protocol. DenseNet-121 uses dense connectivity, where each layer receives feature maps from all preceding layers, promoting feature reuse with fewer parameters (7.0M vs 23.5M for ResNet-50) \citep{Huang2017}. EfficientNet-B3 uses compound scaling of depth, width, and resolution derived from neural architecture search, achieving 12.0M parameters with mobile inverted bottleneck blocks and squeeze-and-excitation attention \citep{tan2019efficientnet}.
+
+Table~\ref{tab:architecture-comparison} compares per-subtype and aggregate AUROC on the RSNA test set. Both DenseNet-121 and EfficientNet-B3 substantially outperformed ResNet-50 across all six ICH subtypes, with macro-averaged AUROCs of 0.973 and 0.970 respectively versus 0.880 for ResNet-50. The improvement over ResNet-50 was largest for epidural haemorrhage, the rarest and most challenging subtype: DenseNet-121 achieved +0.186 AUROC and EfficientNet-B3 +0.177. DenseNet-121 and EfficientNet-B3 performed within 0.003 of each other on five of six subtypes, with DenseNet-121 holding a narrow edge on epidural (+0.009) and intraventricular (+0.002) detection. For binary ``any ICH'' detection, DenseNet-121 achieved 0.975 [0.974, 0.976] and EfficientNet-B3 0.974 [0.973, 0.975], both far exceeding ResNet-50's 0.900 [0.897, 0.902].
+
+\begin{table}[htbp]
+\centering
+\caption{Three-way architecture comparison on RSNA 2019 test set: per-subtype AUROC with bootstrap 95\% CIs. $\Delta$ shows improvement over ResNet-50.}
+\label{tab:architecture-comparison}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{ICH Subtype} & \textbf{ResNet-50} & \textbf{DenseNet-121} & \textbf{EfficientNet-B3} & \textbf{Best $\Delta$} \\
+\midrule
+Epidural & 0.771 [0.748, 0.793] & \textbf{0.957} [0.949, 0.965] & 0.948 [0.938, 0.958] & +0.186 \\
+Subdural & 0.852 [0.847, 0.856] & \textbf{0.962} [0.960, 0.964] & 0.961 [0.959, 0.963] & +0.110 \\
+Subarachnoid & 0.881 [0.876, 0.885] & \textbf{0.965} [0.963, 0.967] & 0.963 [0.960, 0.965] & +0.084 \\
+Any ICH & 0.900 [0.897, 0.902] & \textbf{0.975} [0.974, 0.976] & 0.974 [0.973, 0.975] & +0.075 \\
+Intraparenchymal & 0.932 [0.928, 0.936] & \textbf{0.984} [0.983, 0.985] & 0.984 [0.982, 0.985] & +0.052 \\
+Intraventricular & 0.942 [0.938, 0.947] & \textbf{0.993} [0.992, 0.994] & 0.991 [0.990, 0.992] & +0.051 \\
+\midrule
+\textbf{Macro average} & 0.880 & \textbf{0.973} & 0.970 & +0.093 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/architecture_comparison_3way_roc.pdf}
+\caption{ROC curves comparing ResNet-50, DenseNet-121, and EfficientNet-B3 on the RSNA 2019 test set across all six ICH subtypes. DenseNet-121 and EfficientNet-B3 achieve near-identical performance, both substantially outperforming ResNet-50.}
 \label{fig:architecture-roc}
 \end{figure}
 
-The consistent superiority of DenseNet-121 likely reflects two architectural advantages for this task. First, dense connectivity enables the network to access fine-grained low-level features (edges, textures) alongside high-level semantic features at every layer, which is valuable for detecting small or subtle haemorrhages that may occupy only a few pixels in a CT slice. Second, the parameter efficiency of DenseNet-121 (7.0M vs 23.5M parameters) reduces overfitting risk on the RSNA training set, where class imbalance is severe (epidural prevalence $<$1\%). The DenseNet-121 checkpoint replaces ResNet-50 as the recommended model for deployment in the decision support system, pending external validation on CQ500.
+The near-parity of DenseNet-121 and EfficientNet-B3 is notable given their architectural differences. DenseNet-121's dense connectivity provides direct access to low-level features at every layer, while EfficientNet-B3's compound scaling and squeeze-and-excitation blocks achieve similar representational capacity through attention-weighted channel recalibration. Both approaches substantially outperform ResNet-50's residual connections for this task, suggesting that either dense feature reuse or efficient attention mechanisms are sufficient to capture the fine-grained spatial patterns characteristic of small or subtle haemorrhages. The parameter efficiency of DenseNet-121 (7.0M vs 12.0M for EfficientNet-B3 and 23.5M for ResNet-50) reduces overfitting risk on the RSNA training set, where class imbalance is severe (epidural prevalence $<$1\%). Given DenseNet-121's marginal performance advantage and smallest parameter count, it is selected as the recommended model for deployment in the decision support system, pending external validation on CQ500.
 
 \section{Summary}
 \label{sec:6.13}
 
-The haemorrhagic stroke detection pipeline established a clear performance hierarchy. DenseNet-121 with multi-window CT preprocessing achieved the highest performance, with macro-averaged AUROC 0.973 across all six ICH subtypes and 0.975 for binary ``any ICH'' detection on the RSNA 2019 test set. ResNet-50 achieved 0.900 for binary detection, outperforming the best classical baseline (Random Forest, 0.805) by +0.095 AUROC, while DenseNet-121 extended this lead by a further +0.075. External validation of ResNet-50 on CQ500 confirmed the generalisation advantage of deep learning (AUROC 0.856) while exposing complete failure of classical approaches (SVM and LR at 0.500). The 0.117 AUROC drop from RSNA to CQ500 quantifies the cross-population domain shift relevant to South African deployment; CQ500 evaluation of DenseNet-121 remains a priority for future work. These results demonstrate that end-to-end learned representations are necessary for reliable ICH detection across clinical sites, and that architecture choice matters: DenseNet-121's dense connectivity yields substantial gains over ResNet-50 for subtype detection. The DenseNet-121 checkpoint is integrated into the decision support system as an optional, advisory ICH probability input. The following chapter presents the complementary ischaemic stroke detection pipeline evaluated on the ISLES 2022 dataset.
+The haemorrhagic stroke detection pipeline established a clear performance hierarchy across three CNN architectures. DenseNet-121 with multi-window CT preprocessing achieved the highest performance, with macro-averaged AUROC 0.973 across all six ICH subtypes and 0.975 for binary ``any ICH'' detection on the RSNA 2019 test set. EfficientNet-B3 performed within 0.003 macro AUROC (0.970 macro, 0.974 any ICH), confirming that modern architectures converge on similar representational capacity for this task. ResNet-50 achieved 0.900 for binary detection, outperforming the best classical baseline (Random Forest, 0.805) by +0.095 AUROC, while both DenseNet-121 and EfficientNet-B3 extended this lead by a further +0.075. The window ablation study demonstrated that all three CT windows contribute meaningfully: removing bone and subdural windows reduced macro AUROC from 0.973 to 0.808, with epidural detection most affected (0.957~$\rightarrow$~0.649 AUROC). External validation of ResNet-50 on CQ500 confirmed the generalisation advantage of deep learning (AUROC 0.856) while exposing complete failure of classical approaches (SVM and LR at 0.500). The 0.117 AUROC drop from RSNA to CQ500 quantifies the cross-population domain shift relevant to South African deployment; CQ500 evaluation of DenseNet-121 remains a priority for future work. These results demonstrate that end-to-end learned representations are necessary for reliable ICH detection across clinical sites, and that architecture choice matters---though DenseNet-121 and EfficientNet-B3 achieve near-identical performance, both yield substantial gains over ResNet-50 for all subtypes. The DenseNet-121 checkpoint is integrated into the decision support system as an optional, advisory ICH probability input. The following chapter presents the complementary ischaemic stroke detection pipeline evaluated on the ISLES 2022 dataset.

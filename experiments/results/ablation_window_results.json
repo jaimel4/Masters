@@ -1,0 +1,103 @@
+{
+  "brain_only": {
+    "epidural": {
+      "auroc": 0.6487,
+      "ci_lower": 0.6294,
+      "ci_upper": 0.667
+    },
+    "intraparenchymal": {
+      "auroc": 0.9245,
+      "ci_lower": 0.9209,
+      "ci_upper": 0.9282
+    },
+    "intraventricular": {
+      "auroc": 0.9741,
+      "ci_lower": 0.9718,
+      "ci_upper": 0.9762
+    },
+    "subarachnoid": {
+      "auroc": 0.8065,
+      "ci_lower": 0.8011,
+      "ci_upper": 0.8116
+    },
+    "subdural": {
+      "auroc": 0.6868,
+      "ci_lower": 0.6818,
+      "ci_upper": 0.6919
+    },
+    "any": {
+      "auroc": 0.8076,
+      "ci_lower": 0.804,
+      "ci_upper": 0.8111
+    },
+    "macro_auroc": 0.808
+  },
+  "brain_subdural": {
+    "epidural": {
+      "auroc": 0.783,
+      "ci_lower": 0.7671,
+      "ci_upper": 0.7992
+    },
+    "intraparenchymal": {
+      "auroc": 0.8934,
+      "ci_lower": 0.8894,
+      "ci_upper": 0.8971
+    },
+    "intraventricular": {
+      "auroc": 0.9421,
+      "ci_lower": 0.9387,
+      "ci_upper": 0.9454
+    },
+    "subarachnoid": {
+      "auroc": 0.8604,
+      "ci_lower": 0.8562,
+      "ci_upper": 0.8644
+    },
+    "subdural": {
+      "auroc": 0.8167,
+      "ci_lower": 0.8119,
+      "ci_upper": 0.8216
+    },
+    "any": {
+      "auroc": 0.8567,
+      "ci_lower": 0.8536,
+      "ci_upper": 0.8596
+    },
+    "macro_auroc": 0.8587
+  },
+  "all_windows": {
+    "epidural": {
+      "auroc": 0.9572,
+      "ci_lower": 0.9491,
+      "ci_upper": 0.965
+    },
+    "intraparenchymal": {
+      "auroc": 0.9839,
+      "ci_lower": 0.9826,
+      "ci_upper": 0.9853
+    },
+    "intraventricular": {
+      "auroc": 0.9929,
+      "ci_lower": 0.992,
+      "ci_upper": 0.9937
+    },
+    "subarachnoid": {
+      "auroc": 0.9653,
+      "ci_lower": 0.9633,
+      "ci_upper": 0.9671
+    },
+    "subdural": {
+      "auroc": 0.9623,
+      "ci_lower": 0.9603,
+      "ci_upper": 0.9644
+    },
+    "any": {
+      "auroc": 0.975,
+      "ci_lower": 0.9738,
+      "ci_upper": 0.9761
+    },
+    "macro_auroc": 0.9728
+  },
+  "winner": "DenseNet-121",
+  "winner_key": "densenet121"
+}
