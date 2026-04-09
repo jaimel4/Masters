@@ -408,9 +408,9 @@ Everything that still needs to be done, in order. Work top to bottom.
 - [x] Add ~15 new references (Chilamkurthy 2018, Oakden-Rayner 2020, Guo 2017, etc.) — 15 added, 153 total
 
 **Evaluation additions across chapters**:
-- [ ] Add RSNA leaderboard comparison table to Ch6
+- [x] Add RSNA leaderboard comparison table to Ch6
 - [ ] Add ISLES leaderboard comparison table to Ch7
-- [ ] Add published IST outcome prediction comparison to Ch8
+- [x] Add published IST outcome prediction comparison to Ch8
 - [x] Add §8.12 "Design Rationale and Alternatives"
 - [ ] Add §9.9 "Platform Evaluation" with measured metrics
 - [ ] Add §10.11 "SA Deployment Considerations" (regulatory, NHI, operational barriers)
@@ -455,7 +455,7 @@ Five parallel audits reviewed every component. Issues are tracked in §6 (Roadma
 **Most critical**: CT viewer is a canvas hack applying windowing to 8-bit images — not a real DICOM viewer. ~~Auth is demo-only (Supabase JWT class exists but isn't wired in).~~ JWT auth wired in (session 11). ~~No CSRF protection.~~ CSRF added via double-submit cookie middleware (session 11). WebSocket has no authentication. ML predictions aren't logged. Outcome tracking (90-day mRS) doesn't exist. Locking mechanisms are implemented but not used in routes.
 
 ### Thesis Chapters (18 issues found)
-**Most critical**: Ch5 ML literature covers ~3 pages — insufficient for a thesis making ML contributions. No RSNA/ISLES challenge leaderboard comparisons anywhere. Ch8 has placeholder screening tables. Ch9 has zero quantitative evaluation of the platform. Ch11 limitations section is ~40 lines (should be 2–3 pages). No algorithmic bias discussion despite using datasets from high-income countries for SA deployment.
+**Most critical**: ~~Ch5 ML literature covers ~3 pages~~ Ch5 expanded (+4 subsections, +15 refs). ~~No RSNA/ISLES challenge leaderboard comparisons~~ RSNA leaderboard in Ch6, IST comparison in Ch8; ISLES leaderboard still missing in Ch7. ~~Ch8 has placeholder screening tables~~ Replaced with real results. Ch9 has zero quantitative evaluation of the platform. ~~Ch11 limitations section is ~40 lines~~ Expanded to ~12 pages. ~~No algorithmic bias discussion~~ Added to Ch5.
 
 ### Test Suite (932 tests)
 Tests are comprehensive for functional correctness. 1008 tests at 86% coverage. Cross-engine consistency, cross-module integration, and monotonicity tests added (session 11). Gaps: all ML tests use synthetic data (appropriate for CI, but no integration test with real DICOMs), no tests for new PhD features yet.
