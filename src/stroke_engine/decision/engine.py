@@ -488,8 +488,23 @@ class DecisionEngine:
             )
 
         # ASPECTS score
+        # NOTE: ASPECTS is not applicable for posterior circulation strokes — use pc-ASPECTS or BATMAN score
         aspects_min = self.config.get_threshold("evt_eligibility", "aspects_min")
-        if case.aspects is not None:
+        if case.posterior_circulation:
+            # Posterior circulation: ASPECTS not applicable
+            criteria.append(
+                Criterion(
+                    name="aspects",
+                    met=True,
+                    required=False,
+                    reason="Posterior circulation stroke — ASPECTS not applicable, use pc-ASPECTS or BATMAN score",
+                    guideline_ref="AHA/ASA 2026 - Posterior Circulation Stroke",
+                )
+            )
+            self._guidelines_referenced.append(
+                "AHA/ASA 2026 Guidelines - Posterior Circulation EVT (Basilar Occlusion)"
+            )
+        elif case.aspects is not None:
             if case.aspects >= aspects_min:
                 criteria.append(
                     Criterion(
@@ -531,7 +546,28 @@ class DecisionEngine:
                 )
             elif time_since_onset <= (extended_window * 60):
                 # Extended window 6-24h: DAWN/DEFUSE require favorable perfusion imaging
-                if case.favorable_perfusion_imaging is True:
+                # Posterior circulation (basilar artery) has its own extended window (BEST Trial)
+                posterior_window = (
+                    self.config.get_threshold(
+                        "evt_eligibility", "posterior_circulation_window_hours"
+                    )
+                    or extended_window
+                )
+                if case.posterior_circulation and time_since_onset <= (posterior_window * 60):
+                    criteria.append(
+                        Criterion(
+                            name="time_window_extended",
+                            met=True,
+                            value=time_since_onset,
+                            threshold=posterior_window * 60,
+                            reason="Posterior circulation stroke — extended 24h window for basilar artery occlusion",
+                            guideline_ref="BEST Trial (Liu et al. NEJM 2024); AHA/ASA 2026",
+                        )
+                    )
+                    self._guidelines_referenced.append(
+                        "BEST Trial - Basilar Artery Extended Window"
+                    )
+                elif case.favorable_perfusion_imaging is True:
                     criteria.append(
                         Criterion(
                             name="time_window_extended",
@@ -1094,6 +1130,27 @@ class DecisionEngine:
 
         if case.aspects and case.aspects < 6:
             warnings.append("Low ASPECTS: Reduced benefit from EVT expected")
+
+        # eGFR warning for contrast-induced acute kidney injury (CI-AKI) risk
+        egfr_threshold = self.config.get_threshold("imaging_safety", "egfr_ci_aki_threshold") or 30
+        if case.egfr_ml_min is not None and case.egfr_ml_min < egfr_threshold:
+            warnings.append(
+                f"eGFR {case.egfr_ml_min:.1f} mL/min/1.73m² — increased contrast-induced AKI risk with CTA/CTP. "
+                "Consider hydration, minimize contrast volume, or use non-contrast MRI if EVT-selection imaging needed."
+            )
+
+        # Posterior circulation stroke handling
+        if case.posterior_circulation:
+            pc_window = (
+                self.config.get_threshold("evt_eligibility", "posterior_circulation_window_hours")
+                or 24
+            )
+            warnings.append(
+                "Posterior circulation stroke suspected — ASPECTS not applicable (use pc-ASPECTS or BATMAN score). "
+                f"EVT time window may extend to {pc_window}h for basilar artery occlusion "
+                "(BEST Trial; AHA/ASA 2026 guidelines). "
+                "Consider advanced imaging (CTA/MRA) for vertebrobasilar assessment."
+            )
 
         return warnings
 

@@ -96,6 +96,12 @@ evt_eligibility:
     evidence_level: "Class I, Level A"
     notes: "Requires favorable perfusion imaging (mismatch)"
 
+  posterior_circulation_window_hours:
+    value: 24
+    source: "BEST Trial (Liu et al. NEJM 2024); AHA/ASA 2026 Guidelines"
+    evidence_level: "Class I, Level A"
+    notes: "Basilar artery occlusion EVT window up to 24h (BEST trial: NNT 3.3 for mRS 0-3)"
+
   aspects_min:
     value: 6
     source: "HERMES meta-analysis (Goyal et al. Lancet 2016)"
@@ -107,6 +113,16 @@ evt_eligibility:
     source: "HERMES meta-analysis"
     evidence_level: "Class IIa, Level B-R"
     notes: "Benefit demonstrated for NIHSS ≥6"
+
+# --- Imaging Safety Parameters ---
+
+imaging_safety:
+  egfr_ci_aki_threshold:
+    value: 30
+    unit: "mL/min/1.73m²"
+    source: "AHA/ASA Guidelines; ACR Manual on Contrast Media 2024"
+    evidence_level: "Class IIa, Level B-NR"
+    notes: "eGFR <30 increases risk of contrast-induced acute kidney injury (CI-AKI) with CTA/CTP. Consider hydration, minimize contrast, or use non-contrast alternatives."
 
 risk_calculations:
   sich_base_rate:

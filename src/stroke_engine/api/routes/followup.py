@@ -10,11 +10,11 @@ retrieving patient trajectories:
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from stroke_engine.api.dependencies import verify_api_key
+from stroke_engine.api.dependencies import get_current_user
 from stroke_engine.core.models import FollowUpAssessment, FollowUpResult, OutcomePrediction
 from stroke_engine.decision.followup import FollowUpEngine
 
-router = APIRouter(dependencies=[Depends(verify_api_key)])
+router = APIRouter(dependencies=[Depends(get_current_user)])
 
 _engine = FollowUpEngine()
 

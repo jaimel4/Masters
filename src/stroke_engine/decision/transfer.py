@@ -16,6 +16,7 @@ from datetime import datetime
 
 from stroke_engine.core.config import get_clinical_config
 from stroke_engine.core.models import (
+    FacilityProfile,
     FacilityTier,
     StrokeCase,
     TransferDecision,
@@ -87,6 +88,7 @@ class TransferEngine:
         transfer_minutes: int | None = None,
         origin_facility: FacilityTier | None = None,
         direct_to_hub_minutes: int | None = None,
+        facility_profile: FacilityProfile | None = None,
     ) -> TransferDecision:
         """Evaluate whether transfer for EVT is beneficial.
 
@@ -98,11 +100,30 @@ class TransferEngine:
             direct_to_hub_minutes: Optional direct transport time to hub
                 (bypassing spoke). When provided, enables mothership vs
                 drip-and-ship route comparison.
+            facility_profile: Optional per-facility capabilities and targets.
+                When provided, used to override default imaging/treatment capabilities.
 
         Returns:
             TransferDecision with recommendation, benefit analysis, and checklist.
         """
         warnings: list[str] = []
+
+        # ICH detected — EVT is contraindicated; never transfer for thrombectomy
+        if case.ich_detected:
+            return TransferDecision(
+                case_id=case.case_id,
+                recommendation=TransferRecommendation.NOT_INDICATED,
+                rationale=(
+                    "Intracranial hemorrhage detected — endovascular thrombectomy is "
+                    "absolutely contraindicated. Manage hemorrhage at current facility."
+                ),
+                evt_benefit_at_origin=0.0,
+                evt_benefit_after_transfer=0.0,
+                benefit_reduction_pct=0.0,
+                estimated_transfer_minutes=0,
+                origin_facility=origin_facility,
+                warnings=["ICH detected — transfer for EVT contraindicated"],
+            )
 
         # Age validation (stroke treatment is validated for adults ≥18)
         if case.age is not None and case.age < 18:
@@ -427,6 +448,7 @@ def evaluate_transfer(
     transfer_minutes: int | None = None,
     origin_facility: FacilityTier | None = None,
     direct_to_hub_minutes: int | None = None,
+    facility_profile: FacilityProfile | None = None,
 ) -> TransferDecision:
     """Module-level convenience function for transfer evaluation.
 
@@ -435,9 +457,12 @@ def evaluate_transfer(
         transfer_minutes: Override estimated transfer time.
         origin_facility: Current facility tier.
         direct_to_hub_minutes: Optional direct transport to hub for route comparison.
+        facility_profile: Optional per-facility capabilities and targets.
 
     Returns:
         TransferDecision with recommendation and benefit analysis.
     """
     engine = TransferEngine()
-    return engine.evaluate(case, transfer_minutes, origin_facility, direct_to_hub_minutes)
+    return engine.evaluate(
+        case, transfer_minutes, origin_facility, direct_to_hub_minutes, facility_profile
+    )

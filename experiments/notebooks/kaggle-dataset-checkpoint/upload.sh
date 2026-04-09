@@ -8,6 +8,6 @@ echo "Files to upload:"
 ls -lh best_*.pth
 
 # Create new version
-kaggle datasets version -p . -m "Add DenseNet-121 checkpoint (AUROC 0.9732)" --dir-mode zip
+kaggle datasets version -p . -m "Add EfficientNet-B3 checkpoint (AUROC 0.9713)" --dir-mode zip
 
 echo "Done! Dataset updated: jaimekruger/rsna-ich-resnet50-checkpoint"

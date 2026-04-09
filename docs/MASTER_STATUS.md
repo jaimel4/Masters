@@ -1,6 +1,6 @@
 # Master Status — Stroke Decision Support System
 
-**Last updated**: 2026-04-08
+**Last updated**: 2026-04-09
 
 ---
 
@@ -15,7 +15,7 @@
 | **Repo** | `git@github.com:jaimel4/Masters.git` (branch: `main`) |
 | **Stack** | Python 3.11+, FastAPI, SQLAlchemy, PostgreSQL (Supabase), Jinja2, PyTorch, Docker, Vercel |
 | **Reference thesis** | Faure (2023) — dental X-ray DL system, Stellenbosch MEng |
-| **Tests** | 932 passing, 86% coverage |
+| **Tests** | 1008 passing, 86% coverage |
 | **Source** | ~15,500 lines Python across `src/stroke_engine/` |
 | **Thesis** | 11 chapters, ~5,400 lines LaTeX, 153 bib entries, 44 figures |
 
@@ -193,7 +193,7 @@ Everything that still needs to be done, in order. Work top to bottom.
 - [x] Download outputs → copy PDFs to `experiments/figures/` + `thesis/figures/`
 - [x] Push 3-way architecture comparison + winner ablation notebook — RUNNING on Kaggle (`jaimekruger/rsna-architecture-comparison-winner-ablation`)
 - [ ] Download 3-way comparison + ablation outputs when notebook completes
-- [ ] Upload EfficientNet-B3 checkpoint to Kaggle dataset
+- [x] Upload EfficientNet-B3 checkpoint to Kaggle dataset
 - [ ] Update Ch6 with 3-way comparison results + ablation section — awaiting notebook
 - [x] Update Ch6 with architecture comparison results (ResNet vs DenseNet)
 
@@ -227,7 +227,7 @@ Everything that still needs to be done, in order. Work top to bottom.
 - [x] Add precision-recall curves (important for imbalanced ICH ~15%)
 - [ ] Add per-subtype calibration analysis (not just "any" label) — needs RSNA data
 - [ ] Add per-subtype confusion matrices (6 ICH subtypes) — needs RSNA data
-- [ ] Add SHAP/permutation importance for IST outcome model features
+- [x] Add SHAP/permutation importance for IST outcome model features
 
 **Training improvements**:
 - [ ] Add learning rate warmup (first 5% of steps)
@@ -248,17 +248,17 @@ Everything that still needs to be done, in order. Work top to bottom.
 - [x] Document INTERSTROKE limitation (only 5/10 factors)
 
 **Deeper fixes** (addressed further in PhD additions):
-- [ ] Add `FacilityProfile` model with per-facility DTN, DTP, imaging availability (DE-4)
-- [ ] Add `egfr_ml_min` to StrokeCase for renal function modeling
-- [ ] Add posterior circulation handling (basilar EVT, pc-ASPECTS)
+- [x] Add `FacilityProfile` model with per-facility DTN, DTP, imaging availability (DE-4)
+- [x] Add `egfr_ml_min` to StrokeCase for renal function modeling
+- [x] Add posterior circulation handling (basilar EVT, pc-ASPECTS)
 - [ ] Add 2D sensitivity grids (NIHSS × time interaction heatmaps)
 - [ ] Re-run ablation studies with bootstrap CIs + McNemar tests
 
 ### 6.4 Webapp & Platform Fixes
 
 **Security** (critical for any real deployment):
-- [ ] Wire Supabase JWT auth into FastAPI (`auth/supabase.py` → `api/main.py`)
-- [ ] Add CSRF protection to all forms
+- [x] Wire Supabase JWT auth into FastAPI (`auth/supabase.py` → `api/main.py`)
+- [x] Add CSRF protection to all forms (double-submit cookie pattern in `ui/middleware.py`)
 - [ ] Add WebSocket authentication (validate JWT on upgrade)
 - [ ] Add Jitsi room passwords (currently anyone with UUID can join)
 
@@ -426,9 +426,9 @@ Everything that still needs to be done, in order. Work top to bottom.
 
 ### 6.11 Integration & Final Polish
 
-- [ ] Cross-module integration tests (screening → acute → follow-up → registry)
-- [ ] Cross-engine consistency tests (triage EMERGENT → engine not DEFER)
-- [ ] Property-based monotonicity tests across all engines
+- [x] Cross-module integration tests (screening → acute → follow-up → registry)
+- [x] Cross-engine consistency tests (triage EMERGENT → engine not DEFER)
+- [x] Property-based monotonicity tests across all engines
 - [ ] All figures real (0 placeholders)
 - [ ] All tables populated (0 placeholders)
 - [ ] Cross-reference audit (0 missing refs)
@@ -450,13 +450,13 @@ Five parallel audits reviewed every component. Issues are tracked in §6 (Roadma
 **Most critical**: Benefit calculations use ad-hoc constants with no formal justification (e.g., `base_p_good = 0.35`, `sich_penalty = 0.5`). No uncertainty propagation — all outputs are point estimates. Transfer engine uses inconsistent decay models. No facility-level parameters despite thesis claiming "SA-specific." Silent data imputation in screening (missing SBP defaults to 120). Recovery trajectory model cites papers but doesn't implement their actual models.
 
 ### Webapp/Platform (12 components audited)
-**Most critical**: CT viewer is a canvas hack applying windowing to 8-bit images — not a real DICOM viewer. Auth is demo-only (Supabase JWT class exists but isn't wired in). No CSRF protection. WebSocket has no authentication. ML predictions aren't logged. Outcome tracking (90-day mRS) doesn't exist. Locking mechanisms are implemented but not used in routes.
+**Most critical**: CT viewer is a canvas hack applying windowing to 8-bit images — not a real DICOM viewer. ~~Auth is demo-only (Supabase JWT class exists but isn't wired in).~~ JWT auth wired in (session 11). ~~No CSRF protection.~~ CSRF added via double-submit cookie middleware (session 11). WebSocket has no authentication. ML predictions aren't logged. Outcome tracking (90-day mRS) doesn't exist. Locking mechanisms are implemented but not used in routes.
 
 ### Thesis Chapters (18 issues found)
 **Most critical**: Ch5 ML literature covers ~3 pages — insufficient for a thesis making ML contributions. No RSNA/ISLES challenge leaderboard comparisons anywhere. Ch8 has placeholder screening tables. Ch9 has zero quantitative evaluation of the platform. Ch11 limitations section is ~40 lines (should be 2–3 pages). No algorithmic bias discussion despite using datasets from high-income countries for SA deployment.
 
 ### Test Suite (932 tests)
-Tests are comprehensive for functional correctness. Gaps: all ML tests use synthetic data (appropriate for CI, but no integration test with real DICOMs), no property-based tests for engine monotonicity, no cross-engine consistency tests, no tests for new PhD features yet.
+Tests are comprehensive for functional correctness. 1008 tests at 86% coverage. Cross-engine consistency, cross-module integration, and monotonicity tests added (session 11). Gaps: all ML tests use synthetic data (appropriate for CI, but no integration test with real DICOMs), no tests for new PhD features yet.
 
 ---
 
@@ -599,3 +599,4 @@ cat /tmp/log/*.log | python3 -c "import sys,json; [print(e['data'].rstrip()) for
 | 9 | 2026-04-02 | Supervisor name added. 5-agent comprehensive audit (~140 issues). PhD roadmap: UQ, domain adaptation, federated learning, formal decision theory. Restructured MASTER_STATUS.md (single §6 roadmap, no duplication). Streamlined CLAUDE.md + MEMORY.md with start/end session protocol. Next: start §6.1 (Kaggle notebooks + screening ML). |
 | 10 | 2026-04-08 | 4-agent team sprint: §6.1 screening ML (5 models, 3 figs, Ch8 tables replaced), §6.2 ML stats fixes (patient-level bootstrap CIs, Brier/PR curves, power analysis, requirements-frozen.txt), §6.3 all 6 quick engine fixes (SBAR, age validation, glucose, mri_available, INTERSTROKE), §6.10 thesis strengthening (Ch5 +4 subsections, Ch8 §8.12 design rationale, Ch11 limitations expanded to ~12 pages, Ch11 future work 8 subsections, Ch1 data availability, 15 verified refs). Re-ran IST outcome eval + ablation/sensitivity with updated code — results verified consistent. 932 tests, 86% coverage. +912 lines across 14 files. |
 | 11 | 2026-04-08 | Added MultiWindowEfficientNetB3 to models.py + ARCH_REGISTRY (10.7M params, 1536 features). Created 22-cell Kaggle notebook for 3-way architecture comparison (ResNet-50 vs DenseNet-121 vs EfficientNet-B3) + dynamic winner ablation across window configs. Pushed to Kaggle as `rsna-architecture-comparison-winner-ablation` (RUNNING). Old ResNet-50 ablation notebook superseded. 932 tests pass. |
+| 12 | 2026-04-09 | Ripple-effect fixes from team sprint. Fixed ICH safety bug in transfer.py (never transfer ICH for EVT). Rewrote 3 cross-engine test files (41 tests, all passing) — fixed systematic field name mismatches. Added YAML config entries (eGFR CI-AKI threshold, posterior circulation EVT window) + wired config lookups in engine.py. Added CSRF protection (double-submit cookie middleware + 9 tests). Added 15 synthetic cases (eGFR, posterior circulation, FacilityProfile). 1008 tests, 86% coverage, 0 failures. |

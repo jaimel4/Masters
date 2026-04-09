@@ -53,7 +53,7 @@ class TestGetCurrentUserAPIKeyMode:
     """Tests for get_current_user with API key authentication (backwards compat)."""
 
     def test_api_key_mode_returns_role_string(self, mock_settings_no_supabase):
-        """When Supabase is not configured, should return role string."""
+        """When Supabase is not configured, should return synthetic CurrentUser."""
         with patch(
             "stroke_engine.api.dependencies.get_settings", return_value=mock_settings_no_supabase
         ):
@@ -63,8 +63,10 @@ class TestGetCurrentUserAPIKeyMode:
                 x_user_role="clinician",
             )
 
-        assert isinstance(result, str)
-        assert result == "clinician"
+        assert isinstance(result, CurrentUser)
+        assert result.role == "clinician"
+        assert result.id == "api-key-user"
+        assert result.email == "clinician@api-key.local"
 
     def test_api_key_mode_defaults_to_clinician(self, mock_settings_no_supabase):
         """When no role header provided, defaults to clinician."""
@@ -77,7 +79,8 @@ class TestGetCurrentUserAPIKeyMode:
                 x_user_role=None,
             )
 
-        assert result == "clinician"
+        assert isinstance(result, CurrentUser)
+        assert result.role == "clinician"
 
     def test_api_key_mode_case_insensitive_role(self, mock_settings_no_supabase):
         """Role header should be case insensitive."""
@@ -90,7 +93,8 @@ class TestGetCurrentUserAPIKeyMode:
                 x_user_role="SPECIALIST",
             )
 
-        assert result == "specialist"
+        assert isinstance(result, CurrentUser)
+        assert result.role == "specialist"
 
     def test_api_key_mode_invalid_api_key_raises_401(self, mock_settings_no_supabase):
         """Wrong API key should raise 401."""
@@ -157,7 +161,8 @@ class TestGetCurrentUserAPIKeyMode:
                 x_user_role="specialist",
             )
 
-        assert result == "specialist"
+        assert isinstance(result, CurrentUser)
+        assert result.role == "specialist"
 
 
 class TestGetCurrentUserJWTMode:
@@ -261,5 +266,5 @@ class TestGetCurrentUserJWTMode:
                 x_user_role="paramedic",
             )
 
-        assert isinstance(result, str)
-        assert result == "paramedic"
+        assert isinstance(result, CurrentUser)
+        assert result.role == "paramedic"

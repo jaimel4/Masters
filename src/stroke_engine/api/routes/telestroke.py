@@ -22,7 +22,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSock
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from stroke_engine.api.dependencies import verify_api_key
+from stroke_engine.api.dependencies import get_current_user
 from stroke_engine.core.models import (
     FacilityTier,
     StrokeCase,
@@ -35,7 +35,10 @@ from stroke_engine.db import TelestrokeSessionRepository, get_db
 from stroke_engine.decision import evaluate_case
 from stroke_engine.decision.transfer import TransferEngine
 
-router = APIRouter(dependencies=[Depends(verify_api_key)])
+# Main router with auth dependency for REST endpoints
+router = APIRouter(dependencies=[Depends(get_current_user)])
+# Separate router for WebSocket endpoints (no auth dependency - WebSocket auth is a separate task)
+ws_router = APIRouter()
 logger = structlog.get_logger()
 
 _transfer_engine = TransferEngine()
@@ -96,7 +99,7 @@ manager = ConnectionManager()
 
 
 # Hub-feed must be registered BEFORE {session_id} to avoid path parameter capture
-@router.websocket("/sessions/hub-feed/ws")
+@ws_router.websocket("/sessions/hub-feed/ws")
 async def hub_feed_websocket(websocket: WebSocket):
     """WebSocket endpoint for hub-wide session feed.
 
@@ -125,7 +128,7 @@ async def hub_feed_websocket(websocket: WebSocket):
         manager.disconnect(hub_feed_id, websocket)
 
 
-@router.websocket("/sessions/{session_id}/ws")
+@ws_router.websocket("/sessions/{session_id}/ws")
 async def session_websocket(websocket: WebSocket, session_id: UUID):
     """WebSocket endpoint for real-time session updates.
 

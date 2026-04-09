@@ -6,12 +6,12 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from stroke_engine.api.dependencies import verify_api_key
+from stroke_engine.api.dependencies import get_current_user
 from stroke_engine.core.models import DecisionResult
 from stroke_engine.db import CaseRepository, DecisionRepository, get_db
 from stroke_engine.decision import evaluate_case
 
-router = APIRouter(dependencies=[Depends(verify_api_key)])
+router = APIRouter(dependencies=[Depends(get_current_user)])
 
 
 class DecisionRequest(BaseModel):

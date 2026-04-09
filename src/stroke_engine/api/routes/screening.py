@@ -10,7 +10,7 @@ risk screening:
 
 from fastapi import APIRouter, Depends
 
-from stroke_engine.api.dependencies import verify_api_key
+from stroke_engine.api.dependencies import get_current_user
 from stroke_engine.core.models import (
     ABCD2Result,
     CHA2DS2VAScResult,
@@ -20,7 +20,7 @@ from stroke_engine.core.models import (
 )
 from stroke_engine.decision.screening import ScreeningEngine
 
-router = APIRouter(dependencies=[Depends(verify_api_key)])
+router = APIRouter(dependencies=[Depends(get_current_user)])
 
 # Singleton engine instance (stateless, safe to share)
 _engine = ScreeningEngine()

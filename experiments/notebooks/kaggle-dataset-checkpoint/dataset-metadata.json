@@ -1,8 +1,8 @@
 {
   "id": "jaimekruger/rsna-ich-resnet50-checkpoint",
-  "title": "RSNA ICH ResNet-50 Checkpoint",
-  "subtitle": "Pre-trained ResNet-50 and DenseNet-121 for RSNA ICH detection",
-  "description": "Pre-trained model checkpoints for intracranial hemorrhage detection on RSNA dataset.\n\n**Models included:**\n- `best_resnet50_ich.pth` (90 MB): ResNet-50, AUROC 0.973 on validation\n- `best_densenet121_ich.pth` (27 MB): DenseNet-121, AUROC 0.9732 at epoch 7\n\n**Training details:**\n- Multi-window CT input (brain/subdural/bone windows as 3-channel RGB)\n- Focal loss with class balancing\n- MixUp augmentation\n- 70/15/15 patient-level split\n- Test-time augmentation (horizontal flip)",
+  "title": "RSNA ICH Model Checkpoints",
+  "subtitle": "Pre-trained ResNet-50, DenseNet-121, and EfficientNet-B3 for RSNA ICH detection",
+  "description": "Pre-trained model checkpoints for intracranial hemorrhage detection on RSNA dataset.\n\n**Models included:**\n- `best_resnet50_ich.pth` (90 MB): ResNet-50, AUROC 0.973 on validation\n- `best_densenet121_ich.pth` (27 MB): DenseNet-121, AUROC 0.9732 at epoch 7\n- `best_efficientnet_b3_ich.pth` (41 MB): EfficientNet-B3, AUROC 0.9713 at epoch 5\n\n**Training details:**\n- Multi-window CT input (brain/subdural/bone windows as 3-channel RGB)\n- Focal loss with class balancing\n- MixUp augmentation\n- 70/15/15 patient-level split\n- Test-time augmentation (horizontal flip)",
   "isPrivate": true,
   "licenses": [
     {
@@ -14,7 +14,8 @@
     "deep learning",
     "intracranial hemorrhage",
     "resnet50",
-    "densenet121"
+    "densenet121",
+    "efficientnet-b3"
   ],
   "collaborators": [],
   "data": []

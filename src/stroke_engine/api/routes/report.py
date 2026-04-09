@@ -6,12 +6,12 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
-from stroke_engine.api.dependencies import verify_api_key
+from stroke_engine.api.dependencies import get_current_user
 from stroke_engine.db import CaseRepository, DecisionRepository, get_db
 from stroke_engine.decision import evaluate_case
 from stroke_engine.report import generate_decision_pdf
 
-router = APIRouter(prefix="/report", tags=["report"], dependencies=[Depends(verify_api_key)])
+router = APIRouter(prefix="/report", tags=["report"], dependencies=[Depends(get_current_user)])
 
 
 @router.get(

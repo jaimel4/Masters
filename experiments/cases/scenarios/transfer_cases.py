@@ -5,13 +5,13 @@ Each generator function returns a list of ``(label, StrokeCase)`` tuples.
 The key parameter is ``transfer_time_minutes`` and its interaction with
 onset time and center type.
 
-Target: ~25 cases across 5 transfer scenario categories.
+Target: ~30 cases across 6 transfer scenario categories.
 
 For research/education only. NOT for clinical use.
 """
 
 from experiments.cases.builders import stroke_case, time_ago
-from stroke_engine.core.models import CenterType, StrokeCase
+from stroke_engine.core.models import CenterType, FacilityProfile, StrokeCase
 
 CasePair = tuple[str, StrokeCase]
 
@@ -324,6 +324,164 @@ def time_pressure_cases() -> list[CasePair]:
 
 
 # ---------------------------------------------------------------------------
+# 6. FacilityProfile cases (~5)
+# ---------------------------------------------------------------------------
+
+# Pre-built facility profiles for testing
+FACILITY_PROFILES = {
+    "phc": FacilityProfile(
+        facility_id="phc-001",
+        facility_name="Limpopo PHC Clinic",
+        tier="phc",
+        dtn_target_minutes=90,
+        ct_available=False,
+        cta_available=False,
+        evt_capable=False,
+        tpa_available=False,
+        transfer_to_nearest_evt_minutes=180,
+    ),
+    "district": FacilityProfile(
+        facility_id="dist-001",
+        facility_name="Mopani District Hospital",
+        tier="district",
+        dtn_target_minutes=60,
+        ct_available=True,
+        cta_available=False,
+        evt_capable=False,
+        tpa_available=True,
+        transfer_to_nearest_evt_minutes=90,
+    ),
+    "regional": FacilityProfile(
+        facility_id="reg-001",
+        facility_name="Polokwane Provincial Hospital",
+        tier="regional",
+        dtn_target_minutes=45,
+        ct_available=True,
+        cta_available=True,
+        ctp_available=True,
+        evt_capable=False,
+        tpa_available=True,
+        transfer_to_nearest_evt_minutes=30,
+    ),
+    "tertiary": FacilityProfile(
+        facility_id="tert-001",
+        facility_name="Groote Schuur CSC",
+        tier="tertiary",
+        dtn_target_minutes=40,
+        dtp_target_minutes=90,
+        ct_available=True,
+        cta_available=True,
+        ctp_available=True,
+        mri_available=True,
+        evt_capable=True,
+        tpa_available=True,
+        neurosurgeon_available=True,
+    ),
+    "academic": FacilityProfile(
+        facility_id="acad-001",
+        facility_name="Tygerberg Academic Hospital",
+        tier="tertiary",
+        dtn_target_minutes=35,
+        dtp_target_minutes=80,
+        ct_available=True,
+        cta_available=True,
+        ctp_available=True,
+        mri_available=True,
+        evt_capable=True,
+        tpa_available=True,
+        neurosurgeon_available=True,
+    ),
+}
+
+
+def facility_profile_cases() -> list[CasePair]:
+    """Transfer cases paired with FacilityProfile data for tier-aware routing.
+
+    Tests how facility capabilities affect transfer recommendations.
+    """
+    cases: list[CasePair] = []
+
+    # PHC clinic — no CT, no tPA → always transfer
+    cases.append(
+        (
+            "facility_phc_lvo_early",
+            stroke_case(
+                symptom_onset=time_ago(hours=1, minutes=30),
+                nihss=16,
+                lvo_detected=True,
+                lvo_probability=0.90,
+                transfer_time_minutes=180,
+                center_type=CenterType.PRIMARY,
+            ),
+        )
+    )
+
+    # District hospital — CT available, tPA available → drip and ship
+    cases.append(
+        (
+            "facility_district_lvo_2h",
+            stroke_case(
+                symptom_onset=time_ago(hours=2),
+                nihss=14,
+                lvo_detected=True,
+                lvo_probability=0.88,
+                transfer_time_minutes=90,
+                center_type=CenterType.PRIMARY,
+                cta_available=False,
+            ),
+        )
+    )
+
+    # Regional hospital — CTA/CTP available, can confirm before transfer
+    cases.append(
+        (
+            "facility_regional_lvo_3h",
+            stroke_case(
+                symptom_onset=time_ago(hours=3),
+                nihss=15,
+                lvo_detected=True,
+                lvo_probability=0.92,
+                transfer_time_minutes=30,
+                center_type=CenterType.PRIMARY,
+                cta_available=True,
+            ),
+        )
+    )
+
+    # Tertiary CSC — EVT capable, no transfer needed
+    cases.append(
+        (
+            "facility_tertiary_lvo_2h",
+            stroke_case(
+                symptom_onset=time_ago(hours=2),
+                nihss=18,
+                lvo_detected=True,
+                lvo_probability=0.95,
+                center_type=CenterType.THROMBECTOMY_CAPABLE,
+                cta_available=True,
+            ),
+        )
+    )
+
+    # District hospital with ICH — manage locally, no EVT transfer
+    cases.append(
+        (
+            "facility_district_ich",
+            stroke_case(
+                symptom_onset=time_ago(hours=1),
+                nihss=20,
+                ich_detected=True,
+                lvo_detected=False,
+                transfer_time_minutes=90,
+                center_type=CenterType.PRIMARY,
+            ),
+        )
+    )
+
+    return cases
+
+
+# ---------------------------------------------------------------------------
 # Main aggregator
 # ---------------------------------------------------------------------------
 
@@ -336,4 +494,5 @@ def build_transfer_case_set() -> list[CasePair]:
     all_cases.extend(long_transfer_cases())
     all_cases.extend(at_evt_centre_cases())
     all_cases.extend(time_pressure_cases())
+    all_cases.extend(facility_profile_cases())
     return all_cases

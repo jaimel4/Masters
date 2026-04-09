@@ -11,6 +11,7 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
+from stroke_engine.api.dependencies import get_csrf_token
 from stroke_engine.api.routes.telestroke import _transfer_engine
 from stroke_engine.core.models import (
     CenterType,
@@ -40,17 +41,20 @@ def _ctx(request: Request, **kwargs) -> dict:
     Injects ``lowbw=True`` when the ``?lowbw=1`` query parameter is present,
     so that base.html can conditionally load the low-bandwidth stylesheet.
     Reads user_role and user_name from session cookies set at login.
+    Injects ``csrf_token`` for form protection.
     """
     lowbw = request.query_params.get("lowbw") == "1"
     user_role = request.cookies.get("user_role", "")
     user_name = request.cookies.get("user_name", "")
     user_facility = request.cookies.get("user_facility", "")
+    csrf_token = get_csrf_token(request)
     return {
         "request": request,
         "lowbw": lowbw,
         "user_role": user_role,
         "user_name": user_name,
         "user_facility": user_facility,
+        "csrf_token": csrf_token,
         **kwargs,
     }
 

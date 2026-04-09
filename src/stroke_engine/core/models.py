@@ -51,6 +51,59 @@ class FacilityTier(str, Enum):
     TERTIARY = "tertiary"  # Tertiary / academic — full stroke capability
 
 
+class FacilityProfile(BaseModel):
+    """
+    Facility-specific capabilities and performance targets.
+
+    Enables per-facility customization of quality metrics and transfer decisions.
+    Used by TransferEngine and analytics to account for facility-specific constraints.
+    """
+
+    facility_id: str = Field(description="Unique facility identifier")
+    facility_name: str = Field(description="Human-readable facility name")
+    tier: FacilityTier = Field(description="Facility tier classification")
+
+    # Quality targets (minutes)
+    dtn_target_minutes: int = Field(
+        default=60,
+        ge=20,
+        le=120,
+        description="Door-to-needle target (AHA Mission Lifeline 60 min goal)",
+    )
+    dtp_target_minutes: int | None = Field(
+        default=None,
+        ge=45,
+        le=180,
+        description="Door-to-puncture target for EVT-capable facilities (AHA 90 min goal)",
+    )
+
+    # Imaging capabilities
+    ct_available: bool = Field(default=True, description="Non-contrast CT available")
+    cta_available: bool = Field(default=False, description="CT angiography available")
+    ctp_available: bool = Field(
+        default=False, description="CT perfusion imaging available for extended-window selection"
+    )
+    mri_available: bool = Field(
+        default=False, description="MRI (DWI-FLAIR) available for wake-up stroke assessment"
+    )
+
+    # Treatment capabilities
+    evt_capable: bool = Field(
+        default=False, description="Facility can perform endovascular thrombectomy"
+    )
+    tpa_available: bool = Field(
+        default=True, description="IV thrombolysis (tPA/tenecteplase) available"
+    )
+    neurosurgeon_available: bool = Field(
+        default=False, description="Neurosurgeon available for hemorrhage management"
+    )
+
+    # Transfer logistics (optional — used for mothership vs drip-and-ship routing)
+    transfer_to_nearest_evt_minutes: int | None = Field(
+        None, ge=0, description="Estimated transfer time to nearest EVT-capable facility"
+    )
+
+
 class TreatmentRecommendation(str, Enum):
     """Possible treatment recommendations."""
 
@@ -148,6 +201,12 @@ class StrokeCase(BaseModel):
     creatinine_mg_dl: float | None = Field(
         None, ge=0, le=20, description="Serum creatinine in mg/dL"
     )
+    egfr_ml_min: float | None = Field(
+        None,
+        ge=0,
+        le=150,
+        description="Estimated glomerular filtration rate (eGFR) in mL/min/1.73m² — used to assess contrast-induced acute kidney injury (CI-AKI) risk for CTA/CTP",
+    )
 
     # Medical history
     on_anticoagulation: bool = Field(False, description="Currently on anticoagulation therapy")
@@ -191,6 +250,10 @@ class StrokeCase(BaseModel):
     )
     lvo_detected: bool | None = Field(None, description="Binary LVO detection result")
     lvo_location: str | None = Field(None, description="Suspected LVO location (M1, M2, ICA, BA)")
+    posterior_circulation: bool | None = Field(
+        None,
+        description="True if posterior circulation stroke suspected (basilar artery, vertebral artery, PCA) — affects ASPECTS applicability and EVT time window",
+    )
     model_confidence: float | None = Field(
         None, ge=0.0, le=1.0, description="Model confidence/uncertainty estimate"
     )

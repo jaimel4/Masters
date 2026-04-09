@@ -1,8 +1,82 @@
-"""Middleware for role-based access control on UI routes."""
+"""Middleware for role-based access control and CSRF protection on UI routes."""
+
+import hmac
 
 from fastapi import Request, status
 from fastapi.responses import RedirectResponse
 from starlette.middleware.base import BaseHTTPMiddleware
+
+from stroke_engine.api.dependencies import (
+    CSRF_COOKIE_NAME,
+    CSRF_FORM_FIELD,
+    CSRF_HEADER_NAME,
+    generate_csrf_token,
+    set_csrf_cookie,
+)
+
+
+class CSRFMiddleware(BaseHTTPMiddleware):
+    """Double-submit cookie CSRF protection for UI form routes.
+
+    - On GET requests: sets a CSRF cookie if not already present.
+    - On POST/PUT/DELETE to UI routes: validates the CSRF token from
+      the form body or X-CSRF-Token header against the cookie.
+    - API routes (/api/) are exempt (they use Bearer tokens or API keys).
+    """
+
+    # Routes exempt from CSRF (login forms that create the session)
+    EXEMPT_PATHS = {"/spoke/login", "/hub/login"}
+
+    async def dispatch(self, request: Request, call_next):
+        """Validate CSRF on state-changing UI requests."""
+        path = request.url.path
+        method = request.method.upper()
+
+        # Skip non-UI routes (API, static, docs)
+        if (
+            path.startswith("/api/")
+            or path.startswith("/static/")
+            or path
+            in (
+                "/docs",
+                "/redoc",
+                "/openapi.json",
+                "/health",
+            )
+        ):
+            return await call_next(request)
+
+        # On GET: ensure CSRF cookie is set
+        if method == "GET":
+            response = await call_next(request)
+            if not request.cookies.get(CSRF_COOKIE_NAME):
+                token = generate_csrf_token()
+                set_csrf_cookie(response, token)
+            return response
+
+        # On POST/PUT/DELETE: validate CSRF (except exempt paths)
+        if method in ("POST", "PUT", "DELETE") and path not in self.EXEMPT_PATHS:
+            cookie_token = request.cookies.get(CSRF_COOKIE_NAME)
+            if not cookie_token:
+                return RedirectResponse(url=path, status_code=status.HTTP_303_SEE_OTHER)
+
+            # Read form token
+            form_token = None
+            content_type = request.headers.get("content-type", "")
+            if (
+                "application/x-www-form-urlencoded" in content_type
+                or "multipart/form-data" in content_type
+            ):
+                form = await request.form()
+                form_token = form.get(CSRF_FORM_FIELD)
+
+            if not form_token:
+                form_token = request.headers.get(CSRF_HEADER_NAME)
+
+            if not form_token or not hmac.compare_digest(cookie_token, form_token):
+                return RedirectResponse(url=path, status_code=status.HTTP_303_SEE_OTHER)
+
+        return await call_next(request)
 
 
 class RoleAccessMiddleware(BaseHTTPMiddleware):

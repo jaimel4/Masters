@@ -12,11 +12,11 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
-from stroke_engine.api.dependencies import verify_api_key
+from stroke_engine.api.dependencies import get_current_user
 from stroke_engine.ml import LVOInferenceService
 from stroke_engine.ml.ich_inference import ICHInferenceService
 
-router = APIRouter(prefix="/ml", tags=["ml"], dependencies=[Depends(verify_api_key)])
+router = APIRouter(prefix="/ml", tags=["ml"], dependencies=[Depends(get_current_user)])
 
 # -----------------------------------------------------------------
 # Lazy-loaded inference services

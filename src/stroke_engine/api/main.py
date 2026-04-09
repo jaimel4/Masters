@@ -94,6 +94,11 @@ def create_app() -> FastAPI:
 
     app.add_middleware(AuditMiddleware)
 
+    # CSRF protection for UI form routes
+    from stroke_engine.ui.middleware import CSRFMiddleware
+
+    app.add_middleware(CSRFMiddleware)
+
     # Include API routers
     from stroke_engine.api.routes import (
         analytics,
@@ -114,6 +119,9 @@ def create_app() -> FastAPI:
     app.include_router(decisions.router, prefix="/api/v1/decisions", tags=["Decisions"])
     app.include_router(triage.router, prefix="/api/v1/triage", tags=["Triage"])
     app.include_router(telestroke.router, prefix="/api/v1/telestroke", tags=["Telestroke"])
+    app.include_router(
+        telestroke.ws_router, prefix="/api/v1/telestroke", tags=["Telestroke WebSocket"]
+    )
     app.include_router(screening.router, prefix="/api/v1/screening", tags=["Screening"])
     app.include_router(followup.router, prefix="/api/v1/followup", tags=["Follow-up"])
     app.include_router(analytics.router, prefix="/api/v1/analytics", tags=["Analytics"])

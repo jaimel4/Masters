@@ -748,6 +748,144 @@ def target_recommendation_cases() -> list[CasePair]:
 
 
 # ---------------------------------------------------------------------------
+# 11. eGFR / contrast safety cases (~5)
+# ---------------------------------------------------------------------------
+
+
+def egfr_cases() -> list[CasePair]:
+    """Cases spanning eGFR values for contrast-induced AKI risk assessment.
+
+    Tests the imaging_safety.egfr_ci_aki_threshold (30 mL/min/1.73m²)
+    from clinical_parameters.yaml — patients with low eGFR should receive
+    warnings about CI-AKI risk with CTA/CTP.
+    """
+    cases: list[CasePair] = []
+
+    # Severe renal impairment (eGFR <30 → warning expected)
+    cases.append(
+        (
+            "egfr_15_severe",
+            stroke_case(egfr_ml_min=15.0),
+        )
+    )
+    cases.append(
+        (
+            "egfr_28_borderline_low",
+            stroke_case(egfr_ml_min=28.0),
+        )
+    )
+
+    # Moderate renal impairment (eGFR 30-60 → no CI-AKI warning)
+    cases.append(
+        (
+            "egfr_45_moderate",
+            stroke_case(egfr_ml_min=45.0),
+        )
+    )
+
+    # Normal renal function (eGFR >60 → safe for contrast)
+    cases.append(
+        (
+            "egfr_90_normal",
+            stroke_case(egfr_ml_min=90.0),
+        )
+    )
+
+    # eGFR not available (should proceed without warning)
+    cases.append(
+        (
+            "egfr_none",
+            stroke_case(egfr_ml_min=None),
+        )
+    )
+
+    return cases
+
+
+# ---------------------------------------------------------------------------
+# 12. Posterior circulation cases (~5)
+# ---------------------------------------------------------------------------
+
+
+def posterior_circulation_cases() -> list[CasePair]:
+    """Cases involving posterior circulation stroke (basilar artery occlusion).
+
+    Tests the posterior_circulation_window_hours (24h) from YAML config.
+    Posterior circulation cases should bypass ASPECTS requirements and
+    have extended EVT windows per the BEST Trial (Liu et al. NEJM 2024).
+    """
+    cases: list[CasePair] = []
+
+    # Early posterior (2h) — should be EVT eligible, ASPECTS bypass warning
+    cases.append(
+        (
+            "posterior_2h_early",
+            stroke_case(
+                posterior_circulation=True,
+                lvo_location="BA",
+                nihss=16,
+            ),
+        )
+    )
+
+    # Late posterior (10h) — within extended 24h window
+    cases.append(
+        (
+            "posterior_10h_extended_window",
+            stroke_case(
+                symptom_onset=time_ago(hours=10),
+                posterior_circulation=True,
+                lvo_location="BA",
+                nihss=14,
+                aspects=None,  # ASPECTS not applicable for posterior
+            ),
+        )
+    )
+
+    # Very late posterior (20h) — near edge of 24h window
+    cases.append(
+        (
+            "posterior_20h_near_limit",
+            stroke_case(
+                symptom_onset=time_ago(hours=20),
+                posterior_circulation=True,
+                lvo_location="BA",
+                nihss=18,
+            ),
+        )
+    )
+
+    # Beyond 24h window — should not be eligible
+    cases.append(
+        (
+            "posterior_26h_beyond_window",
+            stroke_case(
+                symptom_onset=time_ago(hours=26),
+                posterior_circulation=True,
+                lvo_location="BA",
+                nihss=14,
+            ),
+        )
+    )
+
+    # Anterior LVO for comparison (same timing as 10h posterior)
+    cases.append(
+        (
+            "anterior_10h_no_perfusion",
+            stroke_case(
+                symptom_onset=time_ago(hours=10),
+                posterior_circulation=False,
+                lvo_location="M1",
+                nihss=14,
+                favorable_perfusion_imaging=False,
+            ),
+        )
+    )
+
+    return cases
+
+
+# ---------------------------------------------------------------------------
 # Main aggregator
 # ---------------------------------------------------------------------------
 
@@ -765,4 +903,6 @@ def build_decision_case_set() -> list[CasePair]:
     all_cases.extend(missing_data_cases())
     all_cases.extend(demographics_cases())
     all_cases.extend(target_recommendation_cases())
+    all_cases.extend(egfr_cases())
+    all_cases.extend(posterior_circulation_cases())
     return all_cases

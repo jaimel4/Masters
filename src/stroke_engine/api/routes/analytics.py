@@ -32,11 +32,11 @@ from stroke_engine.analytics.models import (
     TrendPoint,
 )
 from stroke_engine.analytics.spc import SPCAlertGenerator
-from stroke_engine.api.dependencies import verify_api_key
+from stroke_engine.api.dependencies import get_current_user
 from stroke_engine.db import get_db
 from stroke_engine.db.models import TelestrokeSessionORM
 
-router = APIRouter(dependencies=[Depends(verify_api_key)])
+router = APIRouter(dependencies=[Depends(get_current_user)])
 
 
 @router.get(

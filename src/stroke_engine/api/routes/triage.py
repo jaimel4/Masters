@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from stroke_engine.api.dependencies import verify_api_key
+from stroke_engine.api.dependencies import get_current_user
 from stroke_engine.core.models import (
     FacilityTier,
     FASTAssessment,
@@ -28,7 +28,7 @@ from stroke_engine.db.repository import TriageCaseRepository, TriageResultReposi
 from stroke_engine.db.session import get_db
 from stroke_engine.decision.triage import TriageEngine
 
-router = APIRouter(dependencies=[Depends(verify_api_key)])
+router = APIRouter(dependencies=[Depends(get_current_user)])
 
 # Singleton engine instance (stateless, safe to share)
 _engine = TriageEngine()

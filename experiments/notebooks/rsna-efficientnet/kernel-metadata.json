@@ -1,6 +1,6 @@
 {
-  "id": "jaimekruger/rsna-architecture-comparison",
-  "title": "RSNA Architecture Comparison + Winner Ablation",
+  "id": "jaimekruger/rsna-architecture-comparison-winner-ablation",
+  "title": "RSNA 3-Way Architecture Comparison + Window Ablation (Eval-Only)",
   "code_file": "RSNA_Architecture_Comparison.ipynb",
   "language": "python",
   "kernel_type": "notebook",

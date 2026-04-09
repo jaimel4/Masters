@@ -13,9 +13,9 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from stroke_engine.api.dependencies import verify_api_key
+from stroke_engine.api.dependencies import get_current_user
 
-router = APIRouter(prefix="/imaging", tags=["imaging"], dependencies=[Depends(verify_api_key)])
+router = APIRouter(prefix="/imaging", tags=["imaging"], dependencies=[Depends(get_current_user)])
 
 # Store images in a local directory (production would use Supabase Storage)
 UPLOAD_DIR = Path("data/ct_uploads")
