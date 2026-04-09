@@ -96,13 +96,13 @@ Overleaf-ready: all figures copied, paths fixed to `figures/`, screenshot placeh
 | 2 | Foundations of Deep Learning | 173 | **Done** |
 | 3 | Brain Imaging and Preprocessing | 175 | **Done** |
 | 4 | Stroke Pathophysiology and SA Context | 138 | **Done** — "200 neurologists" citation (Bryer2011) could be more recent |
-| 5 | Related Work | ~465 | **Improved** — added RSNA challenge, domain adaptation, calibration/UQ, algorithmic bias subsections (+4 subsections, +15 refs) |
+| 5 | Related Work | ~465 | **Done** — RSNA challenge, domain adaptation, calibration/UQ, algorithmic bias subsections; de-AI pass complete |
 | 6 | Haemorrhagic Stroke Detection | ~730 | **Done** — 3-way architecture comparison (ResNet/DenseNet/EfficientNet) + window ablation results |
-| 7 | Ischaemic Stroke Detection | 306 | **Done** — Grad-CAM IoU weakness could be discussed more critically |
-| 8 | Clinical Decision Support Engines | ~1,490 | **Improved** — screening ML tables filled with real results, §8.12 Design Rationale added |
+| 7 | Ischaemic Stroke Detection | ~340 | **Done** — ISLES leaderboard comparison table added |
+| 8 | Clinical Decision Support Engines | ~1,490 | **Done** — screening ML tables, §8.12 Design Rationale; de-AI pass complete |
 | 9 | The Telestroke Platform | 169 | **Needs work** — 7 screenshot placeholders, zero quantitative evaluation |
-| 10 | Architecture and Deployment | 648 | **Needs work** — 4 screenshot placeholders, no SA deployment discussion |
-| 11 | Conclusion | ~510 | **Improved** — limitations expanded to ~12 pages (5 new subsections), future work expanded to 8 structured subsections |
+| 10 | Architecture and Deployment | ~745 | **Improved** — §10.11 SA Deployment added; 4 screenshot placeholders remain |
+| 11 | Conclusion | ~510 | **Done** — limitations ~12 pages, future work 8 subsections; de-AI pass complete |
 
 **Figures**: 29 real PDFs + 11 screenshot placeholders + 3 TikZ diagrams = 43 total
 
@@ -409,11 +409,11 @@ Everything that still needs to be done, in order. Work top to bottom.
 
 **Evaluation additions across chapters**:
 - [x] Add RSNA leaderboard comparison table to Ch6
-- [ ] Add ISLES leaderboard comparison table to Ch7
+- [x] Add ISLES leaderboard comparison table to Ch7
 - [x] Add published IST outcome prediction comparison to Ch8
 - [x] Add §8.12 "Design Rationale and Alternatives"
 - [ ] Add §9.9 "Platform Evaluation" with measured metrics
-- [ ] Add §10.11 "SA Deployment Considerations" (regulatory, NHI, operational barriers)
+- [x] Add §10.11 "SA Deployment Considerations" (regulatory, NHI, operational barriers)
 - [ ] Add post-hoc power analysis for 208 synthetic cases
 
 **Conclusion expansion**:
@@ -422,7 +422,7 @@ Everything that still needs to be done, in order. Work top to bottom.
 
 **Cross-cutting**:
 - [x] Add code and data availability statement
-- [ ] Update abstract with ALL quantitative results
+- [x] Update abstract with ALL quantitative results
 - [ ] Add recent SA citations (NHI Act 2023, District Health Barometer 2023)
 - [ ] Update Ch4 neurologist count with more recent source than Bryer2011
 
@@ -435,7 +435,7 @@ Everything that still needs to be done, in order. Work top to bottom.
 - [ ] All tables populated (0 placeholders)
 - [ ] Cross-reference audit (0 missing refs)
 - [ ] Citation audit (0 missing bib entries)
-- [ ] De-AI language pass on all new sections
+- [x] De-AI language pass on all new sections
 - [ ] PDF build via CI — verify clean compilation
 - [ ] Final read-through for consistency
 
@@ -602,3 +602,4 @@ cat /tmp/log/*.log | python3 -c "import sys,json; [print(e['data'].rstrip()) for
 | 10 | 2026-04-08 | 4-agent team sprint: §6.1 screening ML (5 models, 3 figs, Ch8 tables replaced), §6.2 ML stats fixes (patient-level bootstrap CIs, Brier/PR curves, power analysis, requirements-frozen.txt), §6.3 all 6 quick engine fixes (SBAR, age validation, glucose, mri_available, INTERSTROKE), §6.10 thesis strengthening (Ch5 +4 subsections, Ch8 §8.12 design rationale, Ch11 limitations expanded to ~12 pages, Ch11 future work 8 subsections, Ch1 data availability, 15 verified refs). Re-ran IST outcome eval + ablation/sensitivity with updated code — results verified consistent. 932 tests, 86% coverage. +912 lines across 14 files. |
 | 11 | 2026-04-08 | Added MultiWindowEfficientNetB3 to models.py + ARCH_REGISTRY (10.7M params, 1536 features). Created 22-cell Kaggle notebook for 3-way architecture comparison (ResNet-50 vs DenseNet-121 vs EfficientNet-B3) + dynamic winner ablation across window configs. Pushed to Kaggle as `rsna-architecture-comparison-winner-ablation` (RUNNING). Old ResNet-50 ablation notebook superseded. 932 tests pass. |
 | 12 | 2026-04-09 | Ripple-effect fixes from team sprint. Fixed ICH safety bug in transfer.py (never transfer ICH for EVT). Rewrote 3 cross-engine test files (41 tests, all passing) — fixed systematic field name mismatches. Added YAML config entries (eGFR CI-AKI threshold, posterior circulation EVT window) + wired config lookups in engine.py. Added CSRF protection (double-submit cookie middleware + 9 tests). Added 15 synthetic cases (eGFR, posterior circulation, FacilityProfile). Integrated 3-way Kaggle results: DenseNet-121 0.975, EfficientNet-B3 0.974, ResNet-50 0.900 (any ICH AUROC). Updated Ch6 §6.12 to 3-way comparison table + §6.13 summary. Window ablation: all-windows 0.975 → brain-only 0.808. 1008 tests, 86% coverage, 0 failures. |
+| 13 | 2026-04-09 | 4-agent thesis polish team: Ch7 ISLES leaderboard comparison table (§7.4.2, segmentation vs classification distinction), Ch10 §10.11 SA Deployment Considerations (~2 pages: SAHPRA regulatory, NHI Act, infrastructure, POPIA, workforce, implementation pathway), abstract updated with all quantitative results (302 words), de-AI language pass on Ch5/Ch6/Ch8/Ch11 new sections. Roadmap audit — checked off 2 items already done (RSNA leaderboard, IST comparison). Updated MEMORY.md (ML results, stale info removed). |
