@@ -645,4 +645,100 @@ The pre-commit framework runs these checks on staged files, auto-fixing minor is
 
 This chapter described the system architecture, infrastructure, and deployment of the stroke decision support system. The layered architecture separates clinical decision logic from presentation, persistence, and configuration concerns, allowing the same engines to serve REST API, web UI, and PWA interfaces. Clinical thresholds are externalised into evidence-cited YAML configuration, and machine learning integration follows an advisory-only pattern with graceful degradation. The progressive web application enables offline triage via a client-side JavaScript engine with IndexedDB storage and background synchronisation. Risk mitigation addresses clinical, technical, ethical, and regulatory concerns through confidence scoring, input validation, specialist override mechanisms, and audit trail logging.
 
-The production deployment uses PostgreSQL on Supabase for concurrent multi-user access, JWT authentication for role-based access control, Docker for consistent environments, and Vercel for serverless hosting. The test suite of 500+ tests with 85\% coverage verifies clinical logic, ML components, API behaviour, and integration flows, with GitHub Actions enforcing quality on every commit. Chapter~\ref{ch:conclusion} discusses implications of these design and deployment decisions and identifies directions for future work.
+The production deployment uses PostgreSQL on Supabase for concurrent multi-user access, JWT authentication for role-based access control, Docker for consistent environments, and Vercel for serverless hosting. The test suite of 500+ tests with 85\% coverage verifies clinical logic, ML components, API behaviour, and integration flows, with GitHub Actions enforcing quality on every commit. Section~\ref{sec:10.11} discusses the specific considerations for deploying such a system in the South African healthcare environment. Chapter~\ref{ch:conclusion} then discusses broader implications of these design and deployment decisions and identifies directions for future work.
+
+
+\section{South African Deployment Considerations}
+\label{sec:10.11}
+
+The architecture and deployment strategy described in the preceding sections were designed with the South African healthcare context in mind. However, translating the system from a research prototype to an operational clinical tool in South Africa's public health sector requires addressing regulatory, infrastructural, workforce, and data governance constraints that extend beyond technical design alone. This section outlines these considerations.
+
+\subsection{Regulatory Framework}
+
+The South African Health Products Regulatory Authority (SAHPRA) is the statutory body responsible for regulating medical devices in South Africa, including software as a medical device (SaMD) \citep{SAHPRA2025}. The system described in this thesis falls under the International Medical Device Regulators Forum (IMDRF) definition of SaMD: software intended for medical purposes that performs these purposes without being part of a hardware medical device \citep{IMDRF2014}.
+
+The IMDRF SaMD risk categorisation framework classifies devices along two dimensions: the significance of the information provided to the healthcare decision (inform, drive, or treat), and the state of the healthcare situation or condition (critical, serious, or non-critical) \citep{IMDRF2014}. A telestroke decision support system that recommends thrombolysis and endovascular therapy eligibility for acute ischaemic stroke would likely be classified as ``driving'' a clinical management decision in a ``critical'' healthcare situation, placing it in Risk Category III. This classification entails a moderate to high level of regulatory scrutiny and requires evidence of clinical safety and performance before market authorisation.
+
+SAHPRA's approval pathway for SaMD follows a risk-based approach aligned with international frameworks. For a Category III device, the application would require: technical documentation demonstrating software validation and verification (including the test suite described in Section~\ref{sec:10.9}); clinical evidence of safety and performance, ideally from prospective clinical evaluation or retrospective validation studies; a quality management system compliant with ISO~13485; and post-market surveillance plans. The modular architecture (Section~\ref{sec:10.1}) and evidence-cited configuration system (Section~\ref{sec:10.2}) were designed to support this regulatory process by making clinical logic auditable and traceable to published evidence. The audit trail (Section~\ref{sec:10.5}) provides the data infrastructure required for post-market surveillance.
+
+Any deployment in the South African public sector would require SAHPRA registration prior to clinical use. The thesis system remains a research prototype: it has not undergone regulatory review, and no clinical validation study has been conducted. Regulatory approval is beyond the scope of this thesis but represents a necessary precondition for operational deployment.
+
+\subsection{National Health Insurance and Interoperability}
+
+The National Health Insurance Act (Act 20 of 2023) establishes a framework for universal health coverage in South Africa, with implications for digital health infrastructure. Although NHI implementation remains in progress at the time of writing, its core principle---a single-payer system integrating public and private care---will require digital health tools to interoperate with a national health information system. For a stroke decision support platform, this means that case data, referral requests, transfer decisions, and outcome records must eventually integrate with provincial health information systems and the NHI Fund's data architecture.
+
+The system's REST API design (Chapter~\ref{ch:architecture}) and database schema (Section~\ref{sec:10.8}) were designed with interoperability in mind. JSON-based data exchange via REST endpoints allows integration with external electronic health record (EHR) systems, patient administration systems, and ambulance dispatch systems. The use of international clinical terminologies (NIHSS, modified Rankin Scale, ASPECTS) and guideline-aligned data fields supports data exchange with other stroke care systems.
+
+However, full interoperability depends on standards adoption beyond the scope of a single system. The Fast Healthcare Interoperability Resources (FHIR) standard is increasingly becoming the international norm for clinical data exchange. A future production deployment would likely require mapping the system's domain models (Section~\ref{sec:10.1}) to FHIR resource profiles for conditions, observations, procedures, and care plans. This was not implemented in the thesis system but represents a clear path for future development.
+
+\subsection{Infrastructure Constraints}
+
+South Africa's infrastructure presents specific deployment challenges that shaped the system architecture.
+
+\subsubsection{Connectivity and Load Shedding}
+
+Load shedding---scheduled rolling blackouts implemented to manage electricity demand---remains a recurring reality in South Africa's power grid. The progressive web application architecture (Section~\ref{sec:10.4}) addresses this constraint directly. The PWA's service worker enables offline functionality: spoke-site clinicians can perform triage, calculate NIHSS scores, and receive preliminary recommendations even when connectivity or power is unavailable. The IndexedDB storage layer retains patient data locally, and background synchronisation uploads cases to the server once connectivity is restored.
+
+Mobile network coverage is extensive but variable. The 2024 GSMA Mobile Connectivity Index reports 99.5\% 3G population coverage in South Africa, but rural connectivity remains intermittent and latency can be high \citep{GSMA2024}. The system was designed to function over 3G networks: the PWA bundle is under 500~KB after gzip compression, API responses are paginated to limit payload size, and the machine learning inference pipeline (Section~\ref{sec:10.3}) uses server-side processing to avoid transferring large DICOM imaging datasets to client devices.
+
+Future deployment could incorporate edge computing: deploying inference models on local servers at regional hospitals would reduce reliance on internet connectivity for ML-based ICH and ischaemic lesion detection. This approach was not implemented in the thesis prototype but would align with the graceful degradation design (Section~\ref{sec:10.3}).
+
+\subsubsection{Device and Computing Constraints}
+
+District hospitals and primary healthcare facilities often rely on mid-range Android tablets or desktop computers with limited processing power and memory. The PWA architecture minimises client-side computational requirements: triage logic executes in JavaScript but avoids computationally intensive operations, and the decision engines run server-side in Python. The user interface is responsive and functions on screens from 5-inch mobile devices to desktop monitors, ensuring accessibility across the device landscape typical of South African health facilities.
+
+For future deployment, testing on representative device hardware---specifically mid-range Android devices with 2--4~GB RAM and Chrome or WebView browsers---would be necessary to validate real-world performance.
+
+\subsection{Data Governance and Privacy}
+
+The Protection of Personal Information Act (POPIA, Act 4 of 2013) regulates the processing of personal information in South Africa, including health data. POPIA establishes eight processing conditions, including lawfulness, purpose specification, data minimisation, accuracy, and security safeguards. For a clinical decision support system, POPIA compliance requires:
+
+\begin{itemize}
+  \item Lawful basis for processing patient data (consent or legitimate interest for patient care)
+  \item Collection limited to data necessary for clinical decision-making
+  \item Security measures including encryption in transit and at rest
+  \item Access controls restricting data to authorised users
+  \item Audit logging of data access and modifications
+  \item Patient rights to access, correction, and deletion
+\end{itemize}
+
+The system's architecture addresses several of these requirements. HTTPS encryption secures data in transit. The database stores audit trail fields (Section~\ref{sec:10.5}) that log case creation, modification, and access. Role-based access control (Section~\ref{sec:10.8}) ensures that only authenticated users with appropriate roles can view or modify case data. However, full POPIA compliance would require additional features not implemented in the thesis system: patient consent management, formal data retention and deletion policies, data breach notification procedures, and designation of an information officer.
+
+Data sovereignty considerations may constrain deployment options. While the thesis prototype uses Supabase (a cloud-hosted PostgreSQL service with servers outside South Africa), operational deployment in the public sector may require data to remain within South African jurisdiction or be hosted in countries with equivalent data protection standards. POPIA permits cross-border data transfers only to countries with adequate legal protections or under specific contractual safeguards. Hosting options that satisfy data sovereignty requirements include South African cloud providers or on-premises deployment at regional or provincial data centres.
+
+\subsection{Workforce and Training}
+
+South Africa has approximately 200 neurologists for a population of 62 million, and the majority practise in the private sector \citep{Bryer2011}. For the 84\% of the population dependent on the public sector, the effective specialist-to-population ratio is approximately one neurologist per 400,000 people in some provinces, and entire provinces have no public-sector neurology presence. This workforce scarcity is the central motivation for the telestroke platform: a decision support system extends specialist knowledge to non-specialist clinicians at district and regional hospitals where neurologists are unavailable.
+
+The spoke interface was designed for general medical officers, emergency department doctors, and paramedics---users with medical training but often limited stroke-specific expertise. The hub interface serves as the consultation platform for neurologists and stroke physicians at tertiary centres. Community health workers (CHWs), who provide the first point of contact for many South Africans, are not the target users of this system; their role would instead be in prehospital stroke recognition and activation of emergency transport to reach the spoke sites where the system operates.
+
+Deploying the system would require structured training for spoke-site users on:
+
+\begin{itemize}
+  \item Recognition of stroke symptoms and contraindications to reperfusion therapy
+  \item NIHSS assessment (clinical training, not software training)
+  \item Correct data entry into the triage interface
+  \item Interpretation of system recommendations and confidence scores
+  \item When to escalate cases to hub specialists via telestroke consultation
+  \item Offline PWA workflow and synchronisation behaviour
+\end{itemize}
+
+The system's risk mitigation controls (Section~\ref{sec:10.6}) reflect the reality that non-specialist users may lack the experience to detect subtle contraindications. The explicit confidence scoring, mandatory specialist review for borderline cases, and override mechanisms are designed to support, not replace, clinical judgement. Training programmes would need to emphasise that the system provides decision support, not autonomous decision-making, and that final treatment decisions remain with the responsible clinician.
+
+\subsection{Implementation Pathway}
+
+Operational deployment would likely follow a phased approach:
+
+\begin{enumerate}
+  \item \textbf{Pilot study}: Deploy the system at a small number of spoke-hub pairs (e.g., one district hospital linked to a tertiary centre in the Western Cape or Gauteng) to assess usability, technical performance, clinical workflow integration, and user acceptance.
+  \item \textbf{Clinical validation}: Conduct a prospective observational study comparing system recommendations against specialist assessment for a cohort of stroke presentations. Measure recommendation concordance, time to decision, and user-reported confidence.
+  \item \textbf{Regulatory submission}: Compile clinical validation results, technical documentation, and quality management evidence for SAHPRA review and SaMD registration.
+  \item \textbf{Provincial rollout}: Following regulatory approval, expand deployment to additional hospitals within one province, establishing a regional telestroke network.
+  \item \textbf{National scaling}: Integrate with NHI digital health infrastructure and expand to additional provinces, with localisation for provincial health information systems where necessary.
+\end{enumerate}
+
+Each phase would generate data for system refinement, including calibration of the machine learning components against South African imaging data, tuning of clinical thresholds to local population characteristics, and workflow adjustments to match facility-specific referral pathways.
+
+\subsection{Summary}
+
+South African deployment of this stroke decision support system faces regulatory, infrastructural, workforce, and governance constraints that extend beyond technical architecture. The system requires SAHPRA regulatory approval as a Category III SaMD device before clinical use. Infrastructure challenges---load shedding and intermittent connectivity---are addressed through offline-capable PWA architecture and low-bandwidth design, though edge computing for ML inference would further improve robustness. POPIA compliance requires additional features for consent management, data retention, and patient rights. Workforce scarcity motivates the system but demands structured training for non-specialist spoke users. The phased implementation pathway from pilot study through regulatory approval to provincial and national rollout provides a realistic trajectory for translating the thesis prototype into an operational clinical tool within the South African public health sector.
