@@ -158,9 +158,8 @@ async def list_cases(
     repo = CaseRepository(db)
     db_cases = repo.get_all(limit=limit, offset=offset)
 
-    # Get total count (simplified - in production, use a separate count query)
-    all_cases = repo.get_all(limit=10000)
-    total = len(all_cases)
+    # Get total count efficiently with COUNT(*) query
+    total = repo.count()
 
     return CaseListResponse(
         total=total,

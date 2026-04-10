@@ -232,6 +232,18 @@ class TelestrokeSessionORM(Base):
     # Audit
     session_duration_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
+    # Video consultation security
+    jitsi_room_password: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+    # Clinical outcomes (follow-up data)
+    outcome_90day_mrs: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    outcome_90day_assessed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    outcome_mortality: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    outcome_mortality_date: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    outcome_sich: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    outcome_sich_detected_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    outcome_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+
     def __repr__(self) -> str:
         return f"<TelestrokeSessionORM(id={self.id}, case={self.case_id}, status={self.status})>"
 

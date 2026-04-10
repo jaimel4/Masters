@@ -25,6 +25,19 @@
     </div>
   </div>
   <div class="card-body">
+    <!-- Room password display (visible before joining) -->
+    <div id="room-password-info" style="margin-bottom: 1rem; padding: 0.75rem; background: #fef3c7; border: 1px solid #fbbf24; border-radius: 4px;">
+      <div style="font-weight: 600; color: #92400e; margin-bottom: 0.25rem;">
+        🔒 Video Room Password
+      </div>
+      <div style="font-family: 'Courier New', monospace; font-size: 1.25rem; font-weight: 700; color: #1e40af; letter-spacing: 0.15em;">
+        {{ session.jitsi_room_password|default('generating...') }}
+      </div>
+      <div style="font-size: 0.75rem; color: #78350f; margin-top: 0.25rem;">
+        Share this password with authorized participants only. Valid for this session.
+      </div>
+    </div>
+
     <!-- Video container (hidden until call starts) -->
     <div id="jitsi-container" style="display: none; border: 2px solid var(--border); border-radius: 4px; overflow: hidden; min-height: 400px;"></div>
 
@@ -45,13 +58,20 @@ let videoCall = null;
 function startVideoCall() {
   const sessionId = '{{ session.session_id }}';
   const displayName = '{{ user_name|default(user_role|default("Clinician")) }}';
+  const roomPassword = '{{ session.jitsi_room_password|default("") }}';
 
   // Show loading status
   document.getElementById('video-status').style.display = 'block';
 
-  // Initialize video consultation
-  videoCall = new VideoConsultation(sessionId, 'jitsi-container');
+  // Initialize video consultation with password
+  videoCall = new VideoConsultation(sessionId, 'jitsi-container', roomPassword);
   videoCall.start(displayName);
+
+  // Hide password display once call starts
+  const passwordInfo = document.getElementById('room-password-info');
+  if (passwordInfo) {
+    passwordInfo.style.display = 'none';
+  }
 
   // Update UI
   document.getElementById('jitsi-container').style.display = 'block';
@@ -77,6 +97,12 @@ function stopVideoCall() {
   document.getElementById('jitsi-container').style.display = 'none';
   document.getElementById('start-video').style.display = 'inline-block';
   document.getElementById('stop-video').style.display = 'none';
+
+  // Show password info again
+  const passwordInfo = document.getElementById('room-password-info');
+  if (passwordInfo) {
+    passwordInfo.style.display = 'block';
+  }
 }
 
 // Clean up on page unload

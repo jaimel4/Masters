@@ -7,12 +7,17 @@ Tests cover:
 - Hub-feed global notifications
 - Ping/pong keepalive
 - Multiple concurrent connections
+- WebSocket JWT authentication
 """
 
+from datetime import datetime, timedelta
+from unittest.mock import patch
 from uuid import uuid4
 
+import jwt
 import pytest
 from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
 from stroke_engine.api.main import app
 from stroke_engine.db import TelestrokeSessionORM, engine
@@ -264,3 +269,160 @@ class TestMultipleConnections:
             # Note: TestClient WebSocket doesn't timeout, it blocks or raises
             # We can't easily test isolation without a real async WebSocket client
             # So we skip this negative assertion for now
+
+
+class TestWebSocketAuthentication:
+    """Tests for WebSocket authentication via JWT tokens."""
+
+    @pytest.fixture
+    def jwt_secret(self):
+        """Test JWT secret."""
+        return "test-jwt-secret-key"
+
+    def _create_token(
+        self,
+        jwt_secret: str,
+        user_id: str = "test-user-123",
+        email: str = "test@example.com",
+        role: str = "clinician",
+        exp_seconds: int = 3600,
+    ) -> str:
+        """Helper to create a valid JWT token."""
+        payload = {
+            "sub": user_id,
+            "email": email,
+            "aud": "authenticated",
+            "exp": datetime.utcnow() + timedelta(seconds=exp_seconds),
+            "iat": datetime.utcnow(),
+            "app_metadata": {"role": role},
+        }
+        return jwt.encode(payload, jwt_secret, algorithm="HS256")
+
+    def test_websocket_connection_with_valid_jwt(self, client: TestClient, jwt_secret):
+        """WebSocket connection with valid JWT token should succeed."""
+        session_id = _create_session(client)
+
+        # Mock settings to enable JWT auth
+        with patch("stroke_engine.api.routes.telestroke.get_settings") as mock_settings:
+            mock_settings.return_value.supabase_url = "https://test.supabase.co"
+            mock_settings.return_value.supabase_jwt_secret = jwt_secret
+            mock_settings.return_value.secret_key = jwt_secret
+            mock_settings.return_value.api_key_enabled = False
+
+            token = self._create_token(jwt_secret, role="clinician")
+
+            with client.websocket_connect(
+                f"/api/v1/telestroke/sessions/{session_id}/ws?token={token}"
+            ) as websocket:
+                # Connection should be accepted
+                websocket.send_json({"type": "ping"})
+                data = websocket.receive_json()
+                assert data["type"] == "pong"
+
+    def test_hub_feed_with_valid_jwt(self, client: TestClient, jwt_secret):
+        """Hub feed WebSocket with valid JWT token should succeed."""
+        with patch("stroke_engine.api.routes.telestroke.get_settings") as mock_settings:
+            mock_settings.return_value.supabase_url = "https://test.supabase.co"
+            mock_settings.return_value.supabase_jwt_secret = jwt_secret
+            mock_settings.return_value.secret_key = jwt_secret
+            mock_settings.return_value.api_key_enabled = False
+
+            token = self._create_token(jwt_secret, role="specialist")
+
+            with client.websocket_connect(
+                f"/api/v1/telestroke/sessions/hub-feed/ws?token={token}"
+            ) as websocket:
+                websocket.send_json({"type": "ping"})
+                data = websocket.receive_json()
+                assert data["type"] == "pong"
+
+    def test_websocket_connection_with_expired_jwt_rejected(self, client: TestClient, jwt_secret):
+        """WebSocket connection with expired JWT token should be rejected."""
+        session_id = _create_session(client)
+
+        with patch("stroke_engine.api.routes.telestroke.get_settings") as mock_settings:
+            mock_settings.return_value.supabase_url = "https://test.supabase.co"
+            mock_settings.return_value.supabase_jwt_secret = jwt_secret
+            mock_settings.return_value.secret_key = jwt_secret
+            mock_settings.return_value.api_key_enabled = False
+
+            expired_token = self._create_token(jwt_secret, exp_seconds=-10)
+
+            with (
+                pytest.raises((WebSocketDisconnect, Exception)),
+                client.websocket_connect(
+                    f"/api/v1/telestroke/sessions/{session_id}/ws?token={expired_token}"
+                ),
+            ):
+                pass  # Should not reach here
+
+    def test_websocket_connection_with_invalid_jwt_rejected(self, client: TestClient, jwt_secret):
+        """WebSocket connection with invalid JWT token should be rejected."""
+        session_id = _create_session(client)
+
+        with patch("stroke_engine.api.routes.telestroke.get_settings") as mock_settings:
+            mock_settings.return_value.supabase_url = "https://test.supabase.co"
+            mock_settings.return_value.supabase_jwt_secret = jwt_secret
+            mock_settings.return_value.secret_key = jwt_secret
+            mock_settings.return_value.api_key_enabled = False
+
+            invalid_token = "invalid.jwt.token"
+
+            with (
+                pytest.raises((WebSocketDisconnect, Exception)),
+                client.websocket_connect(
+                    f"/api/v1/telestroke/sessions/{session_id}/ws?token={invalid_token}"
+                ),
+            ):
+                pass
+
+    def test_websocket_connection_with_api_key(self, client: TestClient):
+        """WebSocket connection with valid API key should succeed."""
+        session_id = _create_session(client)
+
+        with patch("stroke_engine.api.routes.telestroke.get_settings") as mock_settings:
+            mock_settings.return_value.supabase_url = None
+            mock_settings.return_value.api_key_enabled = True
+            mock_settings.return_value.api_key = "test-api-key"
+            mock_settings.return_value.secret_key = "test-api-key"
+
+            with client.websocket_connect(
+                f"/api/v1/telestroke/sessions/{session_id}/ws?api_key=test-api-key&role=clinician"
+            ) as websocket:
+                websocket.send_json({"type": "ping"})
+                data = websocket.receive_json()
+                assert data["type"] == "pong"
+
+    def test_websocket_connection_with_invalid_api_key_rejected(self, client: TestClient):
+        """WebSocket connection with invalid API key should be rejected."""
+        session_id = _create_session(client)
+
+        with patch("stroke_engine.api.routes.telestroke.get_settings") as mock_settings:
+            mock_settings.return_value.supabase_url = None
+            mock_settings.return_value.api_key_enabled = True
+            mock_settings.return_value.api_key = "correct-key"
+            mock_settings.return_value.secret_key = "correct-key"
+
+            with (
+                pytest.raises((WebSocketDisconnect, Exception)),
+                client.websocket_connect(
+                    f"/api/v1/telestroke/sessions/{session_id}/ws?api_key=wrong-key"
+                ),
+            ):
+                pass
+
+    def test_websocket_connection_in_dev_mode_allowed(self, client: TestClient):
+        """WebSocket connection without auth should succeed in dev mode."""
+        session_id = _create_session(client)
+
+        with patch("stroke_engine.api.routes.telestroke.get_settings") as mock_settings:
+            mock_settings.return_value.supabase_url = None
+            mock_settings.return_value.api_key_enabled = False
+
+            # No token or api_key in query params
+            with client.websocket_connect(
+                f"/api/v1/telestroke/sessions/{session_id}/ws"
+            ) as websocket:
+                websocket.send_json({"type": "ping"})
+                data = websocket.receive_json()
+                assert data["type"] == "pong"

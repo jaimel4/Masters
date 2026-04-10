@@ -21,13 +21,15 @@ class VideoConsultation {
   /**
    * @param {string} sessionId - UUID of the telestroke session
    * @param {string} containerElementId - ID of the DOM element to render video in
+   * @param {string} roomPassword - Password for the Jitsi Meet room (optional)
    */
-  constructor(sessionId, containerElementId) {
+  constructor(sessionId, containerElementId, roomPassword = null) {
     this.sessionId = sessionId;
     this.containerElementId = containerElementId;
     this.container = null;
     this.api = null;
     this.roomName = `stroke-session-${sessionId}`;
+    this.roomPassword = roomPassword;
   }
 
   /**
@@ -51,8 +53,8 @@ class VideoConsultation {
       return;
     }
 
-    // Initialize Jitsi Meet
-    this.api = new JitsiMeetExternalAPI('meet.jit.si', {
+    // Initialize Jitsi Meet with optional password protection
+    const jitsiConfig = {
       roomName: this.roomName,
       parentNode: this.container,
       width: '100%',
@@ -80,7 +82,14 @@ class VideoConsultation {
       userInfo: {
         displayName: displayName,
       },
-    });
+    };
+
+    // Add room password if provided
+    if (this.roomPassword) {
+      jitsiConfig.roomPassword = this.roomPassword;
+    }
+
+    this.api = new JitsiMeetExternalAPI('meet.jit.si', jitsiConfig);
 
     // Listen for video call events
     this.api.addEventListener('videoConferenceJoined', (event) => {

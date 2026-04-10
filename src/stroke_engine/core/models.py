@@ -854,6 +854,34 @@ class TelestrokeSession(BaseModel):
     # Audit
     session_duration_minutes: int | None = Field(None, ge=0)
 
+    # Video consultation security
+    jitsi_room_password: str | None = Field(
+        None, description="Password for Jitsi Meet room (generated on session creation)"
+    )
+
+    # Clinical outcomes (follow-up data)
+    outcome_90day_mrs: int | None = Field(
+        None,
+        ge=0,
+        le=6,
+        description="90-day modified Rankin Scale score (0=no symptoms, 6=death)",
+    )
+    outcome_90day_assessed_at: datetime | None = Field(
+        None, description="When 90-day mRS was assessed"
+    )
+    outcome_mortality: bool | None = Field(None, description="Whether patient died")
+    outcome_mortality_date: datetime | None = Field(None, description="Date of death if applicable")
+    outcome_sich: bool | None = Field(
+        None,
+        description="Symptomatic intracranial hemorrhage within 24-36h (ECASS-III definition)",
+    )
+    outcome_sich_detected_at: datetime | None = Field(
+        None, description="When sICH was detected if applicable"
+    )
+    outcome_notes: str | None = Field(
+        None, description="Free-text outcome notes and follow-up information"
+    )
+
     @property
     def was_overridden(self) -> bool:
         """Check if the specialist overrode the engine recommendation."""

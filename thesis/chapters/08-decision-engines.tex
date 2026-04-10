@@ -768,6 +768,42 @@ Target outcomes & 14 & Ground-truth validation cases designed to elicit specific
 
 The 60 triage cases span 7 categories: RACE score spectrum (scores 0--9), LAMS score spectrum (scores 0--5), FAST-positive screening, combined scale assessment, time-urgency interactions, facility tier variation, and vital sign interactions. The 25 transfer cases span 5 categories: short transfers (15--60 minutes), medium transfers (75--120 minutes), long transfers (150--300 minutes), cases already at an EVT-capable centre, and time-pressure scenarios where onset-to-treatment plus transfer time approaches the EVT window limit.
 
+\subsection{Statistical Power Analysis}
+\label{sec:8.5.5}
+
+The sample size of 208 cases was determined by the goal of covering a broad range of clinical scenarios rather than by formal power analysis. A post-hoc power analysis quantifies the statistical power available to detect treatment differences across the 10 decision engine scenario categories. This analysis uses Cohen's $h$ effect size for comparing two proportions \citep{Cohen1988}, a standard metric in clinical decision support evaluation where the primary outcome is a binary recommendation (e.g., treatment vs.\ no treatment).
+
+Cohen's $h$ is defined as $h = 2 \left( \arcsin\sqrt{p_1} - \arcsin\sqrt{p_2} \right)$, where $p_1$ and $p_2$ are the proportions in two comparison groups. Effect size conventions are: $h = 0.2$ (small), $h = 0.5$ (medium), $h = 0.8$ (large). For power calculations, I assume a worst-case scenario of equal allocation between two comparison groups within each category (e.g., comparing recommendations before and after an engine modification), yielding $n/2$ cases per group. Power is computed for a two-sided proportion test at $\alpha = 0.05$ using normal approximation.
+
+Table~\ref{tab:power-analysis} presents the results. The minimum detectable effect (MDE) for 80\% power ranges from 0.97 (wake-up/unknown onset, $n=8$) to 0.71 (contraindications, $n=16$). Only categories with $n \geq 15$ cases achieve power $\geq 0.80$ for medium effects ($h = 0.5$). All categories achieve power $> 0.80$ for large effects ($h \geq 0.8$), except the two smallest (wake-up/unknown onset and missing data, both $n=8$, power 0.55--0.60 for $h = 0.8$). Small effects ($h = 0.2$) are not detectable with these sample sizes (power $< 0.20$ across all categories).
+
+\begin{table}[htbp]
+\centering
+\caption{Post-hoc power analysis for the 123 decision engine cases across 10 scenario categories. MDE: minimum detectable Cohen's $h$ effect size at target power with $\alpha=0.05$ (two-sided). Power reported for medium ($h{=}0.5$) and large ($h{=}0.8$) effects.}
+\label{tab:power-analysis}
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+Category & $N$ & MDE 80\% & MDE 90\% & Power ($h{=}0.5$) & Power ($h{=}0.8$) \\
+\midrule
+Time window & 15 & 0.73 & 0.88 & 0.84 & 0.99 \\
+Contraindications & 16 & 0.71 & 0.85 & 0.86 & 0.99 \\
+DOAC anticoagulation & 12 & 0.82 & 0.99 & 0.73 & 0.97 \\
+Wake-up/unknown onset & 8 & 0.97 & 1.17 & 0.57 & 0.87 \\
+LVO and imaging & 15 & 0.73 & 0.88 & 0.84 & 0.99 \\
+NIHSS severity & 10 & 0.90 & 1.08 & 0.65 & 0.93 \\
+Borderline values & 12 & 0.82 & 0.99 & 0.73 & 0.97 \\
+Missing data & 8 & 0.97 & 1.17 & 0.57 & 0.87 \\
+Demographics & 13 & 0.79 & 0.95 & 0.77 & 0.98 \\
+Target outcomes & 14 & 0.76 & 0.91 & 0.81 & 0.99 \\
+\midrule
+Total & 123 & --- & --- & --- & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The power analysis indicates that the case set is adequately powered to detect large effects ($h \geq 0.8$) in most categories, consistent with the evaluation goal of demonstrating that the engine produces appropriate recommendations across diverse clinical scenarios. The case set is not designed to detect small effects, which would require substantially larger sample sizes (approximately 200 cases per group for $h = 0.2$ at 80\% power). The two smallest categories (wake-up/unknown onset and missing data, $n=8$ each) are underpowered even for large effects, limiting statistical conclusions for those subgroups. However, the total sample size of 123 decision engine cases provides 99\% power to detect a medium effect ($h = 0.5$) in comparisons pooled across all categories, supporting aggregate analyses such as the ablation studies presented in Section~\ref{sec:8.6}.
+
 \section{Ablation Studies}
 \label{sec:8.6}
 

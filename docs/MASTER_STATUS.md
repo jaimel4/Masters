@@ -1,6 +1,6 @@
 # Master Status — Stroke Decision Support System
 
-**Last updated**: 2026-04-09
+**Last updated**: 2026-04-10
 
 ---
 
@@ -15,7 +15,7 @@
 | **Repo** | `git@github.com:jaimel4/Masters.git` (branch: `main`) |
 | **Stack** | Python 3.11+, FastAPI, SQLAlchemy, PostgreSQL (Supabase), Jinja2, PyTorch, Docker, Vercel |
 | **Reference thesis** | Faure (2023) — dental X-ray DL system, Stellenbosch MEng |
-| **Tests** | 1008 passing, 86% coverage |
+| **Tests** | 1024 passing, 86% coverage |
 | **Source** | ~15,500 lines Python across `src/stroke_engine/` |
 | **Thesis** | 11 chapters, ~5,500 lines LaTeX, 153 bib entries, 46 figures |
 
@@ -64,7 +64,7 @@ A clinical decision support system for the South African stroke care pathway —
 - Statistical process control: CUSUM + EWMA
 - 7 API endpoints, Plotly.js hub dashboard
 
-### Test Suite (932 tests, 86% coverage)
+### Test Suite (1024 tests, 86% coverage)
 | Category | Files | Coverage |
 |---|---|---|
 | Unit | 13 files | Models, engines, DB, auth, audit, outcome prediction |
@@ -261,16 +261,16 @@ Everything that still needs to be done, in order. Work top to bottom.
 **Security** (critical for any real deployment):
 - [x] Wire Supabase JWT auth into FastAPI (`auth/supabase.py` → `api/main.py`)
 - [x] Add CSRF protection to all forms (double-submit cookie pattern in `ui/middleware.py`)
-- [ ] Add WebSocket authentication (validate JWT on upgrade)
-- [ ] Add Jitsi room passwords (currently anyone with UUID can join)
+- [x] Add WebSocket authentication (validate JWT on upgrade)
+- [x] Add Jitsi room passwords (auto-generated 8-char alphanumeric per session)
 
 **Data & audit**:
-- [ ] Add ML prediction logging to audit trail
-- [ ] Add outcome tracking fields to TelestrokeSessionORM (90-day mRS, mortality, sICH)
-- [ ] Add outcome reporting API endpoint
+- [x] Add ML prediction logging to audit trail (background tasks, LVO + ICH)
+- [x] Add outcome tracking fields to TelestrokeSessionORM (90-day mRS, mortality, sICH)
+- [x] Add outcome reporting API endpoint (PATCH /sessions/{id}/outcomes)
 - [ ] Add decision versioning (track engine version per decision)
-- [ ] Fix case list endpoint: SQL COUNT() instead of fetching all records
-- [ ] Add composite DB indexes for analytics queries (facility+date)
+- [x] Fix case list endpoint: SQL COUNT() instead of fetching all records
+- [x] Add composite DB indexes for analytics queries (7 indexes across cases, sessions, audit_logs)
 
 **Robustness**:
 - [ ] Add session timeout/abandonment auto-detection
@@ -412,9 +412,9 @@ Everything that still needs to be done, in order. Work top to bottom.
 - [x] Add ISLES leaderboard comparison table to Ch7
 - [x] Add published IST outcome prediction comparison to Ch8
 - [x] Add §8.12 "Design Rationale and Alternatives"
-- [ ] Add §9.9 "Platform Evaluation" with measured metrics
+- [x] Add §9.9 "Platform Evaluation" (software quality, architecture, security, offline capability; production metrics placeholders)
 - [x] Add §10.11 "SA Deployment Considerations" (regulatory, NHI, operational barriers)
-- [ ] Add post-hoc power analysis for 208 synthetic cases
+- [x] Add post-hoc power analysis for 208 synthetic cases (§8.5.5, Cohen's h table)
 
 **Conclusion expansion**:
 - [x] Expand §11.5 Limitations to 2–3 pages (Data, Validation, Methodological, Deployment, Generalisability)
@@ -423,8 +423,8 @@ Everything that still needs to be done, in order. Work top to bottom.
 **Cross-cutting**:
 - [x] Add code and data availability statement
 - [x] Update abstract with ALL quantitative results
-- [ ] Add recent SA citations (NHI Act 2023, District Health Barometer 2023)
-- [ ] Update Ch4 neurologist count with more recent source than Bryer2011
+- [x] Add recent SA citations (DHB 2022/23 added; NHI Act number unverifiable — softened to "NHI legislation"; feigin2021global cited in Ch4)
+- [ ] Update Ch4 neurologist count with more recent source than Bryer2011 — no verified alternative found
 
 ### 6.11 Integration & Final Polish
 
@@ -433,8 +433,8 @@ Everything that still needs to be done, in order. Work top to bottom.
 - [x] Property-based monotonicity tests across all engines
 - [ ] All figures real (0 placeholders)
 - [ ] All tables populated (0 placeholders)
-- [ ] Cross-reference audit (0 missing refs)
-- [ ] Citation audit (0 missing bib entries)
+- [x] Cross-reference audit (0 missing refs, 0 undefined labels, 0 duplicates — audited session 14)
+- [x] Citation audit (0 missing bib entries; removed fabricated Bryer2022, 1 orphaned ref now cited)
 - [x] De-AI language pass on all new sections
 - [ ] PDF build via CI — verify clean compilation
 - [ ] Final read-through for consistency
@@ -458,7 +458,7 @@ Five parallel audits reviewed every component. Issues are tracked in §6 (Roadma
 **Most critical**: ~~Ch5 ML literature covers ~3 pages~~ Ch5 expanded (+4 subsections, +15 refs). ~~No RSNA/ISLES challenge leaderboard comparisons~~ RSNA leaderboard in Ch6, IST comparison in Ch8; ISLES leaderboard still missing in Ch7. ~~Ch8 has placeholder screening tables~~ Replaced with real results. Ch9 has zero quantitative evaluation of the platform. ~~Ch11 limitations section is ~40 lines~~ Expanded to ~12 pages. ~~No algorithmic bias discussion~~ Added to Ch5.
 
 ### Test Suite (932 tests)
-Tests are comprehensive for functional correctness. 1008 tests at 86% coverage. Cross-engine consistency, cross-module integration, and monotonicity tests added (session 11). Gaps: all ML tests use synthetic data (appropriate for CI, but no integration test with real DICOMs), no tests for new PhD features yet.
+Tests are comprehensive for functional correctness. 1024 tests at 86% coverage. Cross-engine consistency, cross-module integration, and monotonicity tests added (session 11). Gaps: all ML tests use synthetic data (appropriate for CI, but no integration test with real DICOMs), no tests for new PhD features yet.
 
 ---
 
@@ -603,3 +603,4 @@ cat /tmp/log/*.log | python3 -c "import sys,json; [print(e['data'].rstrip()) for
 | 11 | 2026-04-08 | Added MultiWindowEfficientNetB3 to models.py + ARCH_REGISTRY (10.7M params, 1536 features). Created 22-cell Kaggle notebook for 3-way architecture comparison (ResNet-50 vs DenseNet-121 vs EfficientNet-B3) + dynamic winner ablation across window configs. Pushed to Kaggle as `rsna-architecture-comparison-winner-ablation` (RUNNING). Old ResNet-50 ablation notebook superseded. 932 tests pass. |
 | 12 | 2026-04-09 | Ripple-effect fixes from team sprint. Fixed ICH safety bug in transfer.py (never transfer ICH for EVT). Rewrote 3 cross-engine test files (41 tests, all passing) — fixed systematic field name mismatches. Added YAML config entries (eGFR CI-AKI threshold, posterior circulation EVT window) + wired config lookups in engine.py. Added CSRF protection (double-submit cookie middleware + 9 tests). Added 15 synthetic cases (eGFR, posterior circulation, FacilityProfile). Integrated 3-way Kaggle results: DenseNet-121 0.975, EfficientNet-B3 0.974, ResNet-50 0.900 (any ICH AUROC). Updated Ch6 §6.12 to 3-way comparison table + §6.13 summary. Window ablation: all-windows 0.975 → brain-only 0.808. 1008 tests, 86% coverage, 0 failures. |
 | 13 | 2026-04-09 | 4-agent thesis polish team: Ch7 ISLES leaderboard comparison table (§7.4.2, segmentation vs classification distinction), Ch10 §10.11 SA Deployment Considerations (~2 pages: SAHPRA regulatory, NHI Act, infrastructure, POPIA, workforce, implementation pathway), abstract updated with all quantitative results (302 words), de-AI language pass on Ch5/Ch6/Ch8/Ch11 new sections. Roadmap audit — checked off 2 items already done (RSNA leaderboard, IST comparison). Updated MEMORY.md (ML results, stale info removed). |
+| 14 | 2026-04-10 | 4-agent polish sprint. §6.4 webapp: WebSocket JWT auth, Jitsi room passwords, ML prediction audit logging, outcome tracking (90-day mRS/mortality/sICH + PATCH endpoint), case list SQL COUNT() fix, 7 DB indexes, 3 Alembic migrations. §6.10 thesis: §9.9 Platform Evaluation (5 subsections), §8.5.5 post-hoc power analysis (Cohen's h table), cited feigin2021global in Ch4, added DHB 2022/23 to bib, removed fabricated Bryer2022 (rewrote to cite Bryer2011), softened unverifiable NHI Act number. §6.11: cross-ref + citation audit (0 issues), 1 orphaned ref now cited. Ripple fixes: updated §9.9.3 security (all 3 features now implemented), test counts 1008→1024 in abstract/Ch9. 1024 tests, 86% coverage, 0 failures. |

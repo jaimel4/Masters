@@ -13,6 +13,7 @@ Implements the hub-and-spoke telestroke workflow:
 All mutations are logged with timestamps for audit trail compliance (IEC 62304).
 """
 
+import secrets
 from datetime import datetime
 from typing import Literal
 from uuid import UUID
@@ -23,6 +24,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from stroke_engine.api.dependencies import get_current_user
+from stroke_engine.auth.supabase import CurrentUser, SupabaseAuth
+from stroke_engine.core.config import get_settings
 from stroke_engine.core.models import (
     FacilityTier,
     StrokeCase,
@@ -42,6 +45,79 @@ ws_router = APIRouter()
 logger = structlog.get_logger()
 
 _transfer_engine = TransferEngine()
+
+
+# ---------------------------------------------------------------------------
+# WebSocket Authentication
+# ---------------------------------------------------------------------------
+
+
+async def authenticate_websocket(websocket: WebSocket) -> CurrentUser | None:
+    """Authenticate WebSocket connection via JWT token in query parameter.
+
+    Authentication flow:
+    1. If 'token' query parameter present → verify JWT, return CurrentUser
+    2. Else if 'api_key' query parameter present → verify API key, return synthetic CurrentUser
+    3. Else if API key auth disabled → allow connection (dev mode)
+    4. Otherwise → reject connection with 1008 policy violation
+
+    Args:
+        websocket: The WebSocket connection to authenticate
+
+    Returns:
+        CurrentUser if authenticated, None if dev mode allowed, raises WebSocketDisconnect otherwise
+
+    Raises:
+        WebSocketDisconnect: If authentication fails
+    """
+    settings = get_settings()
+    query_params = websocket.query_params
+
+    # 1. JWT token authentication (query param: ?token=xxx)
+    token = query_params.get("token")
+    if token and settings.supabase_url:
+        try:
+            auth = SupabaseAuth(
+                jwt_secret=settings.supabase_jwt_secret or settings.secret_key,
+                supabase_url=settings.supabase_url,
+            )
+            user = auth.verify_token(token)
+            logger.info("WebSocket authenticated via JWT", user_id=user.id, role=user.role)
+            return user
+        except HTTPException as e:
+            logger.warning("WebSocket JWT authentication failed", error=e.detail)
+            await websocket.close(code=1008, reason=f"Authentication failed: {e.detail}")
+            raise WebSocketDisconnect(
+                code=1008, reason=f"Authentication failed: {e.detail}"
+            ) from None
+
+    # 2. API key authentication (query param: ?api_key=xxx)
+    api_key = query_params.get("api_key")
+    if api_key and settings.api_key_enabled:
+        expected = settings.api_key or settings.secret_key
+        if expected and api_key == expected:
+            role = query_params.get("role", "clinician")
+            user = CurrentUser(
+                id="api-key-user",
+                email=f"{role}@api-key.local",
+                role=role,
+            )
+            logger.info("WebSocket authenticated via API key", role=role)
+            return user
+        else:
+            logger.warning("WebSocket API key authentication failed")
+            await websocket.close(code=1008, reason="Invalid API key")
+            raise WebSocketDisconnect(code=1008, reason="Invalid API key") from None
+
+    # 3. Dev mode: allow connection without auth if API key auth is disabled
+    if not settings.api_key_enabled:
+        logger.debug("WebSocket connected in dev mode (no auth required)")
+        return None
+
+    # 4. Auth required but not provided
+    logger.warning("WebSocket connection rejected: authentication required but not provided")
+    await websocket.close(code=1008, reason="Authentication required")
+    raise WebSocketDisconnect(code=1008, reason="Authentication required") from None
 
 
 # ---------------------------------------------------------------------------
@@ -111,8 +187,16 @@ async def hub_feed_websocket(websocket: WebSocket):
     This is a broadcast channel for dashboard-level events, separate from
     individual session updates.
 
+    Authentication:
+    - Pass JWT token as query parameter: ?token=xxx
+    - Or API key: ?api_key=xxx&role=specialist
+    - If API key auth disabled, connection allowed (dev mode)
+
     Supports ping/pong for keepalive.
     """
+    # Authenticate WebSocket connection
+    await authenticate_websocket(websocket)
+
     hub_feed_id = "hub-feed-global"
     await manager.connect(hub_feed_id, websocket)
     try:
@@ -139,8 +223,16 @@ async def session_websocket(websocket: WebSocket, session_id: UUID):
     - Specialist submits their decision
     - Session is completed or abandoned
 
+    Authentication:
+    - Pass JWT token as query parameter: ?token=xxx
+    - Or API key: ?api_key=xxx&role=clinician
+    - If API key auth disabled, connection allowed (dev mode)
+
     Supports ping/pong for keepalive.
     """
+    # Authenticate WebSocket connection
+    await authenticate_websocket(websocket)
+
     session_id_str = str(session_id)
     await manager.connect(session_id_str, websocket)
     try:
@@ -244,6 +336,22 @@ class TransferEvaluationResponse(BaseModel):
 # ---------------------------------------------------------------------------
 
 
+def _generate_jitsi_password() -> str:
+    """Generate a secure password for Jitsi Meet room.
+
+    Returns an 8-character alphanumeric password (lowercase + digits only)
+    that is easy to communicate verbally but still provides reasonable security
+    against unauthorized access to video consultations.
+
+    For a telestroke session lasting typically 15-30 minutes:
+    - 8 characters from 36 options (a-z0-9) = 36^8 = 2.8 trillion combinations
+    - Rate-limited to ~5 attempts/minute by Jitsi = 150 attempts in 30 min
+    - Probability of guessing: 150 / 2.8e12 ≈ 5.4e-11 (negligible)
+    """
+    alphabet = "abcdefghijklmnopqrstuvwxyz0123456789"  # Easy to read/speak, no ambiguous chars
+    return "".join(secrets.choice(alphabet) for _ in range(8))
+
+
 def _get_session_or_404(session_id: UUID, repo: TelestrokeSessionRepository) -> TelestrokeSession:
     """Retrieve a session by ID or raise 404."""
     db_session = repo.get(session_id)
@@ -283,6 +391,7 @@ async def create_session(
         spoke_clinician_role=request.spoke_clinician_role,
         ct_available=request.ct_available,
         ct_transmitted=request.ct_transmitted,
+        jitsi_room_password=_generate_jitsi_password(),
     )
 
     repo = TelestrokeSessionRepository(db)
@@ -820,6 +929,81 @@ async def abandon_session(
         "Telestroke session abandoned",
         session_id=str(session_id),
         duration_minutes=duration,
+    )
+
+    return SessionResponse(session=updated)
+
+
+class OutcomeReportRequest(BaseModel):
+    """Request to report clinical outcomes for a completed telestroke session."""
+
+    outcome_90day_mrs: int | None = Field(
+        None, ge=0, le=6, description="90-day modified Rankin Scale score (0-6)"
+    )
+    outcome_90day_assessed_at: datetime | None = Field(
+        None, description="When 90-day mRS was assessed"
+    )
+    outcome_mortality: bool | None = Field(None, description="Whether patient died")
+    outcome_mortality_date: datetime | None = Field(None, description="Date of death if applicable")
+    outcome_sich: bool | None = Field(
+        None, description="Symptomatic intracranial hemorrhage within 24-36h"
+    )
+    outcome_sich_detected_at: datetime | None = Field(
+        None, description="When sICH was detected if applicable"
+    )
+    outcome_notes: str | None = Field(None, description="Free-text outcome notes")
+
+
+@router.patch(
+    "/sessions/{session_id}/outcomes",
+    response_model=SessionResponse,
+    summary="Report clinical outcomes",
+    description=(
+        "Report follow-up clinical outcomes for a telestroke session. "
+        "Supports 90-day mRS, mortality, and symptomatic ICH tracking. "
+        "Can be called multiple times to update outcomes as data becomes available."
+    ),
+    response_description="Session with updated outcome data",
+)
+async def report_outcomes(
+    session_id: UUID,
+    request: OutcomeReportRequest,
+    db: Session = Depends(get_db),
+) -> SessionResponse:
+    """Report clinical outcomes for a telestroke session."""
+    repo = TelestrokeSessionRepository(db)
+    session = _get_session_or_404(session_id, repo)
+
+    # Build update dict from non-None fields
+    updates: dict = {}
+    if request.outcome_90day_mrs is not None:
+        updates["outcome_90day_mrs"] = request.outcome_90day_mrs
+    if request.outcome_90day_assessed_at is not None:
+        updates["outcome_90day_assessed_at"] = request.outcome_90day_assessed_at
+    if request.outcome_mortality is not None:
+        updates["outcome_mortality"] = request.outcome_mortality
+    if request.outcome_mortality_date is not None:
+        updates["outcome_mortality_date"] = request.outcome_mortality_date
+    if request.outcome_sich is not None:
+        updates["outcome_sich"] = request.outcome_sich
+    if request.outcome_sich_detected_at is not None:
+        updates["outcome_sich_detected_at"] = request.outcome_sich_detected_at
+    if request.outcome_notes is not None:
+        updates["outcome_notes"] = request.outcome_notes
+
+    if not updates:
+        raise HTTPException(status_code=422, detail="No outcome data provided")
+
+    updated = session.model_copy(update=updates)
+    repo.update(session_id, updated)
+
+    logger.info(
+        "Clinical outcomes reported for telestroke session",
+        session_id=str(session_id),
+        fields_updated=list(updates.keys()),
+        mrs_score=updated.outcome_90day_mrs,
+        mortality=updated.outcome_mortality,
+        sich=updated.outcome_sich,
     )
 
     return SessionResponse(session=updated)

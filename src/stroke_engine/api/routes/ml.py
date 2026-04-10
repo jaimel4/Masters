@@ -5,14 +5,16 @@ Provides endpoints for running LVO detection on CT images
 and ICH (Intracerebral Hemorrhage) detection on CT volumes.
 """
 
+import time
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
 from stroke_engine.api.dependencies import get_current_user
+from stroke_engine.audit.helpers import log_ml_inference
 from stroke_engine.ml import LVOInferenceService
 from stroke_engine.ml.ich_inference import ICHInferenceService
 
@@ -101,6 +103,7 @@ class ICHDemoRequest(BaseModel):
 )
 async def predict_lvo(
     file: Annotated[UploadFile, File(description="CT scan image file")],
+    background_tasks: BackgroundTasks,
 ) -> PredictionResponse:
     # Validate file type
     if file.content_type not in ["image/png", "image/jpeg", "image/jpg"]:
@@ -109,6 +112,7 @@ async def predict_lvo(
             detail=f"Unsupported file type: {file.content_type}. Use PNG or JPEG.",
         )
 
+    start_time = time.perf_counter()
     try:
         # Save to temp file
         suffix = Path(file.filename or "image.png").suffix
@@ -123,6 +127,22 @@ async def predict_lvo(
 
         # Clean up
         Path(tmp_path).unlink(missing_ok=True)
+
+        # Log ML inference to audit trail (async)
+        processing_time_ms = int((time.perf_counter() - start_time) * 1000)
+        background_tasks.add_task(
+            log_ml_inference,
+            model_name="LVO",
+            model_version=prediction.model_version,
+            confidence=prediction.confidence,
+            detail={
+                "probability": prediction.probability,
+                "detected": prediction.detected,
+                "risk_level": prediction.risk_level,
+                "processing_time_ms": processing_time_ms,
+                "filename": file.filename,
+            },
+        )
 
         return PredictionResponse(
             probability=prediction.probability,
@@ -178,6 +198,7 @@ async def predict_ich(
         UploadFile,
         File(description="NIfTI CT volume file (.nii or .nii.gz)"),
     ],
+    background_tasks: BackgroundTasks,
 ) -> ICHPredictionResponse:
     # Validate file type
     filename = file.filename or "volume.nii.gz"
@@ -187,6 +208,7 @@ async def predict_ich(
             detail=f"Unsupported file type: {filename}. Use NIfTI (.nii or .nii.gz).",
         )
 
+    start_time = time.perf_counter()
     try:
         # Save to temp file
         suffix = ".nii.gz" if filename.endswith(".nii.gz") else ".nii"
@@ -201,6 +223,25 @@ async def predict_ich(
 
         # Clean up
         Path(tmp_path).unlink(missing_ok=True)
+
+        # Log ML inference to audit trail (async)
+        processing_time_ms = int((time.perf_counter() - start_time) * 1000)
+        background_tasks.add_task(
+            log_ml_inference,
+            model_name="ICH",
+            model_version=prediction.model_version,
+            confidence=prediction.confidence,
+            detail={
+                "probability": prediction.probability,
+                "detected": prediction.detected,
+                "volume_ml": prediction.volume_ml,
+                "risk_level": prediction.risk_level,
+                "subtype": prediction.subtype,
+                "clinical_severity": prediction.clinical_severity,
+                "processing_time_ms": processing_time_ms,
+                "filename": filename,
+            },
+        )
 
         return ICHPredictionResponse(
             probability=prediction.probability,

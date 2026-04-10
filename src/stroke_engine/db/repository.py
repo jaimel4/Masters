@@ -100,6 +100,13 @@ class CaseRepository:
         stmt = select(CaseORM).order_by(CaseORM.created_at.desc()).offset(offset).limit(limit)
         return list(self.db.scalars(stmt).all())
 
+    def count(self) -> int:
+        """Get total count of cases."""
+        from sqlalchemy import func
+
+        stmt = select(func.count()).select_from(CaseORM)
+        return self.db.scalar(stmt) or 0
+
     def update(self, case_id: UUID, case: StrokeCase) -> CaseORM | None:
         """Update an existing case."""
         db_case = self.get(case_id)
@@ -391,6 +398,14 @@ class TelestrokeSessionRepository:
             transfer_initiated=session.transfer_initiated,
             transfer_destination=session.transfer_destination,
             session_duration_minutes=session.session_duration_minutes,
+            jitsi_room_password=session.jitsi_room_password,
+            outcome_90day_mrs=session.outcome_90day_mrs,
+            outcome_90day_assessed_at=session.outcome_90day_assessed_at,
+            outcome_mortality=session.outcome_mortality,
+            outcome_mortality_date=session.outcome_mortality_date,
+            outcome_sich=session.outcome_sich,
+            outcome_sich_detected_at=session.outcome_sich_detected_at,
+            outcome_notes=session.outcome_notes,
         )
         self.db.add(db_session)
         self.db.commit()
@@ -520,6 +535,14 @@ class TelestrokeSessionRepository:
         db_session.transfer_initiated = session.transfer_initiated
         db_session.transfer_destination = session.transfer_destination
         db_session.session_duration_minutes = session.session_duration_minutes
+        db_session.jitsi_room_password = session.jitsi_room_password
+        db_session.outcome_90day_mrs = session.outcome_90day_mrs
+        db_session.outcome_90day_assessed_at = session.outcome_90day_assessed_at
+        db_session.outcome_mortality = session.outcome_mortality
+        db_session.outcome_mortality_date = session.outcome_mortality_date
+        db_session.outcome_sich = session.outcome_sich
+        db_session.outcome_sich_detected_at = session.outcome_sich_detected_at
+        db_session.outcome_notes = session.outcome_notes
 
         # Increment version for optimistic concurrency control
         db_session.version += 1
@@ -676,6 +699,14 @@ class TelestrokeSessionRepository:
             transfer_initiated=orm.transfer_initiated,
             transfer_destination=orm.transfer_destination,
             session_duration_minutes=orm.session_duration_minutes,
+            jitsi_room_password=orm.jitsi_room_password,
+            outcome_90day_mrs=orm.outcome_90day_mrs,
+            outcome_90day_assessed_at=orm.outcome_90day_assessed_at,
+            outcome_mortality=orm.outcome_mortality,
+            outcome_mortality_date=orm.outcome_mortality_date,
+            outcome_sich=orm.outcome_sich,
+            outcome_sich_detected_at=orm.outcome_sich_detected_at,
+            outcome_notes=orm.outcome_notes,
         )
 
 

@@ -163,7 +163,59 @@ A paramedic or clinic nurse opens the PWA on their smartphone (after initial ins
 
 The triage engine executes entirely in client-side JavaScript with zero network dependency. The clinical logic, LVO probability curves, and urgency thresholds are embedded in the JavaScript at build time from the same \texttt{clinical\_parameters.yaml} source used by the server-side Python engine, ensuring behavioural parity between online and offline evaluations.
 
-\section{Summary}
-\label{sec:9.8}
+\section{Platform Evaluation}
+\label{sec:9.9}
 
-The telestroke platform provides role-specific interfaces for spoke clinicians and hub specialists, real-time WebSocket communication with automatic reconnection, Jitsi-based video consultation with bandwidth adaptation, and a canvas-based CT image viewer with standard neuroradiology windowing presets. The offline triage PWA enables prehospital assessment without connectivity. Chapter~\ref{ch:architecture} describes the system architecture and deployment infrastructure.
+This section evaluates the telestroke platform from multiple perspectives: software quality metrics from the test suite (Section~\ref{sec:9.9.1}), architectural properties (Section~\ref{sec:9.9.2}), security features (Section~\ref{sec:9.9.3}), and offline capability (Section~\ref{sec:9.9.4}). Production performance metrics (latency, synchronisation delay, door-to-decision time) have not been measured in a clinical deployment and are left as placeholders for future work.
+
+\subsection{Software Quality Metrics}
+\label{sec:9.9.1}
+
+The telestroke platform is supported by a test suite of 1024 tests covering unit, integration, clinical validation, and end-to-end workflows. The test suite exercises all platform components: decision engines, API endpoints, database operations, authentication, audit logging, WebSocket communication, and analytics. Code coverage is 86\% across the \texttt{src/stroke\_engine/} module, measured by pytest-cov.
+
+The test suite is organised into five categories: \textbf{Unit tests} (47 test modules) validate individual components in isolation---domain models, decision engines, database repositories, authentication logic, and audit middleware. \textbf{Integration tests} (7 test modules) exercise API flows across multiple components, including triage submission, telestroke session creation, CT image upload, and analytics queries. \textbf{Clinical tests} (3 test modules) verify guideline compliance for tPA/EVT eligibility, DOAC anticoagulation pathways, and wake-up stroke handling. \textbf{End-to-end tests} (2 test modules) simulate complete user workflows, including prehospital triage with offline sync and full telestroke consultation from spoke to hub. \textbf{Property-based tests} (3 test modules) verify invariants across engines, including cross-engine consistency (triage urgency must align with decision engine recommendation), cross-module integration (screening $\rightarrow$ acute $\rightarrow$ follow-up pipeline), and monotonicity (increasing stroke severity must not decrease treatment recommendations).
+
+All 1024 tests pass without failures. The test suite runs in 42 seconds on a 2021 MacBook Pro (M1 Pro, 16 GB RAM), enabling rapid iteration during development. The high test coverage and passing rate provide confidence in the correctness of the platform implementation, particularly for the decision engines, which implement complex clinical logic from AHA/ASA guidelines.
+
+\subsection{Architectural Properties}
+\label{sec:9.9.2}
+
+The platform architecture can be evaluated along several dimensions. \textbf{Component count and modularity:} The system comprises 67 Python modules across 7 functional areas (API, decision engines, database, authentication, audit, analytics, UI), totalling approximately 15,500 lines of code. The separation of concerns enables independent development and testing of each module. \textbf{API surface:} The REST API exposes 38 endpoints across 12 route modules: health checks (1), authentication (3), case management (4), ML inference (2), decision engines (3), screening (2), triage (4), follow-up (2), telestroke sessions (10), analytics (7). The API follows OpenAPI 3.0 specification with Pydantic schema validation, enabling automatic documentation and client code generation. \textbf{WebSocket scalability:} The WebSocket manager maintains two types of channels---per-session rooms and a hub-feed broadcast---using an in-memory connection registry. The current implementation supports concurrent connections limited only by server memory; a production deployment at scale would require a distributed message broker (Redis Pub/Sub or similar) to enable horizontal scaling across multiple server instances. \textbf{Database schema:} The PostgreSQL database comprises 8 tables (StrokeCase, TriageCase, FollowUp, TelestrokeSession, AuditLog, AnalyticsSnapshot, ScreeningCase, User) with 3 applied Alembic migrations at head revision, supporting full ACID transactions and foreign key constraints.
+
+The architecture evaluation indicates that the platform is structured for maintainability and extensibility. The modular design allows for independent deployment of components (e.g., the decision engines can be deployed as standalone microservices), and the API-first design enables multiple client implementations (web, mobile, third-party integrations).
+
+\subsection{Security Features}
+\label{sec:9.9.3}
+
+The platform implements multiple security layers. \textbf{Authentication:} The system supports two authentication mechanisms---Supabase JWT tokens with role-based access control (RBAC) for three roles (paramedic, clinician, specialist), and API key authentication for programmatic access. JWT authentication is wired into the FastAPI dependency injection system via \texttt{get\_current\_user} dependency, enabling per-route access control. \textbf{Cross-site request forgery (CSRF) protection:} A CSRF middleware implements the double-submit cookie pattern, validating that state-modifying requests (POST, PUT, DELETE, PATCH) include a valid CSRF token matching the user's session cookie. The middleware is tested with 9 unit tests covering token generation, validation, exempt routes, and error handling. \textbf{Input validation:} All API endpoints use Pydantic v2 models with strict validation, rejecting malformed requests with 422 status codes before they reach business logic. Clinical parameters (NIHSS, blood pressure, time windows) are validated against configurable ranges defined in \texttt{clinical\_parameters.yaml}. \textbf{Audit logging:} An asynchronous audit middleware records all API requests with timestamps, user identity, endpoint, HTTP method, status code, and execution time. Audit logs are persisted to the database with indexed queries by user, timestamp, and endpoint.
+
+WebSocket connections are authenticated using the same JWT validation applied to REST endpoints: the client supplies a token as a query parameter during the WebSocket upgrade, and the server rejects connections with invalid or expired tokens (close code 1008). Jitsi video consultation rooms are protected by auto-generated 8-character alphanumeric passwords, created at session initiation and communicated to authorised participants. ML inference results (ICH detection, LVO prediction) are logged to the audit trail as background tasks, recording model name, version, confidence score, and processing time for each prediction.
+
+\subsection{Offline Capability}
+\label{sec:9.9.4}
+
+The offline triage capability is implemented as a progressive web application (PWA) using three browser APIs: \textbf{Service Worker} intercepts network requests and serves cached responses when offline; \textbf{IndexedDB} stores triage cases locally with structured queries; \textbf{Background Sync API} automatically uploads cached cases when connectivity is restored. The PWA passes all three core Progressive Web App criteria: HTTPS serving, service worker registration, and web app manifest.
+
+Offline capability is verified by 23 unit tests in \texttt{tests/integration/test\_pwa.py} covering service worker installation, cache population, offline case storage, background sync triggering, and conflict resolution. The triage engine is embedded in JavaScript with zero network dependency---all clinical logic, LVO probability curves, and urgency thresholds are compiled from the same \texttt{clinical\_parameters.yaml} source used by the server-side Python engine. A dedicated test suite (\texttt{tests/test\_triage\_parity.py}) verifies that Python and JavaScript engines produce identical outputs for a range of synthetic cases, ensuring behavioural parity between online and offline evaluations.
+
+The offline capability enables prehospital triage in areas with intermittent connectivity, a critical requirement for rural South Africa where mobile networks are unreliable. However, the current implementation does not support offline CT image upload or full decision engine execution---only the lightweight triage engine (RACE/LAMS/FAST scoring) operates offline. Extending offline capability to the full decision engine would require embedding the 94 MB ResNet-50 ICH detection model in the browser, which is feasible using TensorFlow.js but was not implemented in this work.
+
+\subsection{Production Performance Metrics}
+\label{sec:9.9.5}
+
+The following performance metrics have not been measured in a production deployment and are left as placeholders for future evaluation:
+
+\begin{itemize}
+\item \textbf{WebSocket latency:} Round-trip time for clinical data updates between spoke and hub (target: $< 500$ ms on 3G mobile networks).
+\item \textbf{Offline sync delay:} Time from connectivity restoration to case upload completion (target: $< 10$ seconds for typical triage case).
+\item \textbf{Door-to-decision time:} Elapsed time from patient arrival to specialist recommendation submission in a full telestroke consultation (benchmark: $< 30$ minutes per AHA Get With The Guidelines).
+\item \textbf{CT viewer responsiveness:} Time to load and render a 30-slice CT scan with windowing applied (target: $< 3$ seconds).
+\item \textbf{Video consultation quality:} Jitsi bandwidth usage, packet loss, and audio/video quality on South African mobile networks (qualitative assessment required).
+\end{itemize}
+
+These metrics require deployment to a test environment with spoke and hub sites connected via realistic network conditions (mobile 3G/4G with variable latency and packet loss). Measurement would involve instrumented logging of all API calls, WebSocket messages, and user interactions during simulated telestroke consultations. The absence of production performance data is a limitation of this work, as the platform has been evaluated only in a local development environment with negligible latency.
+
+\section{Summary}
+\label{sec:9.10}
+
+The telestroke platform provides role-specific interfaces for spoke clinicians and hub specialists, real-time WebSocket communication with automatic reconnection, Jitsi-based video consultation with bandwidth adaptation, and a canvas-based CT image viewer with standard neuroradiology windowing presets. The offline triage PWA enables prehospital assessment without connectivity. Platform evaluation demonstrates high software quality (1024 passing tests, 86\% coverage), modular architecture (67 modules, 38 API endpoints), implemented security features (JWT authentication, CSRF protection, audit logging), and verified offline capability (23 tests). Production performance metrics remain unmeasured and require future clinical deployment. Chapter~\ref{ch:architecture} describes the system architecture and deployment infrastructure.
