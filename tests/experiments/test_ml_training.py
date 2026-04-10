@@ -1469,3 +1469,149 @@ class TestOutcomeSplits:
         # All rates should be reasonably similar (within 10%)
         assert abs(rate_train - rate_val) < 0.10
         assert abs(rate_train - rate_test) < 0.10
+
+
+# ==============================================================================
+# Tests for §6.2 ML Training Improvements
+# ==============================================================================
+
+
+class TestTrainingImprovements:
+    """Tests for new training features: gradient clipping, warmup, label smoothing."""
+
+    def test_focal_loss_label_smoothing(self):
+        """FocalLoss with label_smoothing smooths targets."""
+        from experiments.ml_training.train_deep import FocalLoss
+
+        criterion = FocalLoss(label_smoothing=0.1)
+        logits = torch.randn(4, 6)
+        targets = torch.tensor(
+            [[1, 0, 0, 0, 0, 1], [0, 0, 1, 0, 0, 1]], dtype=torch.float32
+        ).repeat(2, 1)
+
+        # Should not raise
+        loss = criterion(logits, targets)
+        assert loss.item() > 0
+
+    def test_mri_augmentation_exists(self):
+        """get_mri_augmentation returns a valid transform."""
+        from experiments.ml_training.datasets import get_mri_augmentation
+
+        transform = get_mri_augmentation()
+        assert transform is not None
+
+        # Test on synthetic tensor
+        x = torch.randn(3, 224, 224)
+        y = transform(x)
+        assert y.shape == x.shape
+
+    def test_glcm_distances_updated(self):
+        """GLCM now uses distances [1, 3, 5] by default."""
+        from experiments.ml_training.features import extract_glcm_features
+
+        image = np.random.rand(128, 128).astype(np.float32)
+        features = extract_glcm_features(image)
+
+        # Default: 4 properties × 4 angles = 16 features (averaged over distances)
+        assert len(features) == 16
+
+    def test_glcm_with_multi_distances(self):
+        """GLCM with explicit distances=[1,3,5] works."""
+        from experiments.ml_training.features import extract_glcm_features
+
+        image = np.random.rand(64, 64).astype(np.float32)
+        features = extract_glcm_features(image, distances=[1, 3, 5])
+        assert len(features) == 16
+
+
+class TestEvaluationInfrastructure:
+    """Tests for new evaluation functions requiring RSNA data."""
+
+    def test_verify_train_test_leakage_no_overlap(self):
+        """verify_train_test_leakage detects no leakage when sets are disjoint."""
+        from experiments.ml_training.evaluate import verify_train_test_leakage
+
+        train_ids = np.array(["p001", "p002", "p003"])
+        test_ids = np.array(["p004", "p005"])
+
+        result = verify_train_test_leakage(train_ids, test_ids)
+        assert result["has_leakage"] is False
+        assert result["n_overlap_patients"] == 0
+        assert result["n_train_patients"] == 3
+        assert result["n_test_patients"] == 2
+
+    def test_verify_train_test_leakage_with_overlap(self):
+        """verify_train_test_leakage detects leakage when sets overlap."""
+        from experiments.ml_training.evaluate import verify_train_test_leakage
+
+        train_ids = np.array(["p001", "p002", "p003"])
+        test_ids = np.array(["p002", "p004"])
+
+        result = verify_train_test_leakage(train_ids, test_ids)
+        assert result["has_leakage"] is True
+        assert result["n_overlap_patients"] == 1
+        assert "p002" in result["overlap_ids"]
+
+    def test_compute_subgroup_analysis_synthetic(self):
+        """compute_subgroup_analysis runs on synthetic data (placeholder)."""
+        from experiments.ml_training.evaluate import compute_subgroup_analysis
+
+        n = 200
+        y_true = np.random.randint(0, 2, size=(n, 6))
+        y_prob = np.random.rand(n, 6)
+        patient_ids = np.array([f"p{i:03d}" for i in range(n)])
+
+        # Create synthetic metadata
+        metadata = {
+            f"p{i:03d}": {"age": 40 + (i % 50), "sex": "male" if i % 2 == 0 else "female"}
+            for i in range(n)
+        }
+
+        result = compute_subgroup_analysis(y_true, y_prob, metadata, patient_ids)
+        assert "overall_auroc" in result
+        assert "by_age" in result
+        assert "by_sex" in result
+
+    def test_compute_per_subtype_calibration_synthetic(self):
+        """compute_per_subtype_calibration runs on synthetic data."""
+        from experiments.ml_training.evaluate import compute_per_subtype_calibration
+
+        y_true = np.random.randint(0, 2, size=(150, 6))
+        y_prob = np.random.rand(150, 6)
+
+        result = compute_per_subtype_calibration(y_true, y_prob, n_bins=10)
+        assert len(result) == 6  # 6 ICH subtypes
+        for label in result:
+            assert "ece" in result[label] or "note" in result[label]
+
+    def test_compute_per_subtype_confusion_matrices_synthetic(self):
+        """compute_per_subtype_confusion_matrices generates 6 confusion matrices."""
+        from experiments.ml_training.evaluate import compute_per_subtype_confusion_matrices
+
+        y_true = np.random.randint(0, 2, size=(100, 6))
+        y_prob = np.random.rand(100, 6)
+
+        result = compute_per_subtype_confusion_matrices(y_true, y_prob, threshold=0.5)
+        assert len(result) == 6
+
+        for label in result:
+            cm_data = result[label]
+            assert "confusion_matrix" in cm_data
+            assert "tn" in cm_data
+            assert "tp" in cm_data
+            assert "sensitivity" in cm_data
+            assert "specificity" in cm_data
+
+    def test_per_subtype_confusion_single_class(self):
+        """Confusion matrix handles single-class edge case."""
+        from experiments.ml_training.evaluate import compute_per_subtype_confusion_matrices
+
+        # All zeros for first subtype
+        y_true = np.zeros((50, 6), dtype=int)
+        y_prob = np.random.rand(50, 6)
+
+        result = compute_per_subtype_confusion_matrices(y_true, y_prob)
+        # Should not crash, should return valid structure
+        assert "epidural" in result
+        assert result["epidural"]["tp"] == 0
+        assert result["epidural"]["fn"] == 0

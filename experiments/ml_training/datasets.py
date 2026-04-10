@@ -550,6 +550,39 @@ def get_training_augmentation(image_size: int = 224) -> transforms.Compose:
     )
 
 
+def get_mri_augmentation(image_size: int = 224) -> transforms.Compose:
+    """Get MRI-specific augmentation transforms for ischemic stroke detection.
+
+    MRI augmentations include:
+    - Gaussian noise: simulates scanner noise
+    - Bias field simulation: models intensity inhomogeneity common in MRI
+    - Standard geometric augmentations (flip, rotation)
+
+    NOTE: Bias field augmentation is currently a placeholder using ColorJitter.
+    For production use with real ISLES data, replace with proper B1 field simulation
+    (e.g., scipy.ndimage.gaussian_filter for smooth multiplicative field).
+
+    Args:
+        image_size: Target image size.
+
+    Returns:
+        Composed transform for MRI-specific augmentation.
+    """
+    return transforms.Compose(
+        [
+            transforms.RandomHorizontalFlip(p=0.5),
+            transforms.RandomRotation(degrees=10),
+            # Gaussian noise simulation (simulates scanner noise)
+            transforms.Lambda(
+                lambda x: x + torch.randn_like(x) * 0.02 if torch.rand(1) < 0.5 else x
+            ),
+            # Bias field simulation (placeholder via brightness/contrast jitter)
+            # TODO: Replace with proper smooth multiplicative field for real data
+            transforms.ColorJitter(brightness=0.15, contrast=0.15),
+        ]
+    )
+
+
 # ---------------------------------------------------------------------------
 # MRI preprocessing for ischemic stroke (ISLES 2022)
 # ---------------------------------------------------------------------------

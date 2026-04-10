@@ -9,10 +9,13 @@
  * Background sync:
  *   - Queues offline triage cases for upload when connectivity returns
  *   - Uses Background Sync API where available, polling fallback otherwise
+ *   - Implements retry logic with dead-letter queue (max 3 retries)
+ *
+ * Version: v2 (added DLQ support)
  */
 
-const CACHE_NAME = 'stroke-triage-v1';
-const API_CACHE_NAME = 'stroke-api-v1';
+const CACHE_NAME = 'stroke-triage-v2';
+const API_CACHE_NAME = 'stroke-api-v2';
 
 // App shell files to pre-cache on install
 const APP_SHELL = [
@@ -175,6 +178,12 @@ self.addEventListener('sync', (event) => {
  *
  * Strategy: batch POST to /api/v1/triage/sync (single request).
  * Falls back to individual /evaluate calls if the batch endpoint fails.
+ *
+ * Retry policy:
+ * - Each sync item tracks retry_count (0 to MAX_RETRIES)
+ * - On failure, increment retry_count
+ * - After MAX_RETRIES failures, move to dead-letter queue
+ * - Dead-letter items require manual intervention
  */
 async function syncTriageCases() {
   const db = await openDB();
@@ -210,6 +219,12 @@ async function syncTriageCases() {
         if (result && result.synced) {
           await deleteFromStore(db, 'syncQueue', item.id);
           await markCaseSynced(db, item.case_id);
+        } else {
+          // Increment retry count on failure
+          const movedToDLQ = await incrementRetryCount(db, item.id, result?.error || 'Batch sync failed');
+          if (movedToDLQ) {
+            console.warn(`[SW] Item ${item.id} moved to DLQ after max retries`);
+          }
         }
       }
     } else {
@@ -230,6 +245,7 @@ async function syncTriageCases() {
 
 /**
  * Fallback: sync cases one-by-one via /evaluate if batch endpoint fails.
+ * Implements retry logic with dead-letter queue.
  */
 async function syncTriageCasesIndividual(db, queue) {
   for (const item of queue) {
@@ -245,9 +261,22 @@ async function syncTriageCasesIndividual(db, queue) {
         await deleteFromStore(db, 'syncQueue', item.id);
         await markCaseSynced(db, item.case_id);
         console.log(`[SW] Synced case ${item.case_id} (individual)`);
+      } else {
+        // Server error: increment retry count
+        const errorText = await response.text();
+        const movedToDLQ = await incrementRetryCount(db, item.id, `HTTP ${response.status}: ${errorText}`);
+        if (movedToDLQ) {
+          console.warn(`[SW] Case ${item.case_id} moved to DLQ after max retries`);
+        }
       }
     } catch (error) {
-      console.warn(`[SW] Failed to sync case ${item.case_id}:`, error);
+      // Network error: increment retry count
+      const movedToDLQ = await incrementRetryCount(db, item.id, error.message);
+      if (movedToDLQ) {
+        console.warn(`[SW] Case ${item.case_id} moved to DLQ after max retries`);
+      } else {
+        console.warn(`[SW] Failed to sync case ${item.case_id}, will retry:`, error);
+      }
     }
   }
 }
@@ -295,5 +324,53 @@ function markCaseSynced(db, caseId) {
     };
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
+  });
+}
+
+/**
+ * Increment retry count for a sync queue item.
+ * Moves to dead-letter queue after MAX_RETRIES (3).
+ * @param {IDBDatabase} db
+ * @param {number} id - Sync queue item ID
+ * @param {string} error - Error message
+ * @returns {Promise<boolean>} True if moved to DLQ, false if retrying
+ */
+function incrementRetryCount(db, id, error) {
+  const MAX_RETRIES = 3;
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(['syncQueue', 'deadLetterQueue'], 'readwrite');
+    const syncStore = tx.objectStore('syncQueue');
+    const dlqStore = tx.objectStore('deadLetterQueue');
+
+    const getReq = syncStore.get(id);
+    getReq.onsuccess = () => {
+      const item = getReq.result;
+      if (!item) {
+        resolve(false); // Item already removed
+        return;
+      }
+
+      const retryCount = (item.retry_count ?? 0) + 1;
+
+      if (retryCount >= MAX_RETRIES) {
+        // Move to dead-letter queue
+        dlqStore.add({
+          case_id: item.case_id,
+          payload: item.payload,
+          failed_at: new Date().toISOString(),
+          retry_count: retryCount,
+          error: error || 'Unknown error',
+        });
+        syncStore.delete(id);
+        resolve(true); // Moved to DLQ
+      } else {
+        // Increment retry count
+        item.retry_count = retryCount;
+        syncStore.put(item);
+        resolve(false); // Still retrying
+      }
+    };
+
+    getReq.onerror = () => reject(getReq.error);
   });
 }

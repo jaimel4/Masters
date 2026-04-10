@@ -5,22 +5,30 @@
  * function without network connectivity. Cases are marked with
  * sync status and queued for upload when connectivity returns.
  *
- * Database schema:
+ * Database schema (v2 with dead-letter queue):
  *   - triageCases: { case_id (key), ...caseData, synced, created_at }
  *   - triageResults: { case_id (key), ...resultData, synced, evaluated_at }
- *   - syncQueue: { id (autoIncrement), case_id, action, payload, created_at }
+ *   - syncQueue: { id (autoIncrement), case_id, action, payload, created_at, retry_count }
+ *   - deadLetterQueue: { id (autoIncrement), case_id, payload, failed_at, retry_count, error }
+ *
+ * Sync retry policy:
+ *   - Max 3 retries per item
+ *   - After 3 failures, move to dead-letter queue
+ *   - Dead-letter items require manual intervention or app update
  */
 
 const TriageDB = (() => {
   'use strict';
 
   const DB_NAME = 'StrokeTriageDB';
-  const DB_VERSION = 1;
+  const DB_VERSION = 2; // Incremented for DLQ + retry_count field
+  const MAX_RETRIES = 3;
 
   let _db = null;
 
   /**
    * Open (or create) the IndexedDB database.
+   * Handles migration from v1 to v2 (adds DLQ store and retry_count field).
    * @returns {Promise<IDBDatabase>}
    */
   function open() {
@@ -31,27 +39,42 @@ const TriageDB = (() => {
 
       request.onupgradeneeded = (event) => {
         const db = event.target.result;
+        const oldVersion = event.oldVersion;
 
-        // Triage cases store
-        if (!db.objectStoreNames.contains('triageCases')) {
+        console.log(`[DB] Upgrading from v${oldVersion} to v${DB_VERSION}`);
+
+        // v1 schema: triageCases, triageResults, syncQueue
+        if (oldVersion < 1) {
           const caseStore = db.createObjectStore('triageCases', { keyPath: 'case_id' });
           caseStore.createIndex('synced', 'synced', { unique: false });
           caseStore.createIndex('created_at', 'created_at', { unique: false });
-        }
 
-        // Triage results store
-        if (!db.objectStoreNames.contains('triageResults')) {
           const resultStore = db.createObjectStore('triageResults', { keyPath: 'case_id' });
           resultStore.createIndex('synced', 'synced', { unique: false });
-        }
 
-        // Sync queue for background sync
-        if (!db.objectStoreNames.contains('syncQueue')) {
           const syncStore = db.createObjectStore('syncQueue', {
             keyPath: 'id',
             autoIncrement: true,
           });
           syncStore.createIndex('created_at', 'created_at', { unique: false });
+        }
+
+        // v2 schema: add deadLetterQueue store + retry_count to syncQueue
+        if (oldVersion < 2) {
+          // Add dead-letter queue store
+          if (!db.objectStoreNames.contains('deadLetterQueue')) {
+            const dlqStore = db.createObjectStore('deadLetterQueue', {
+              keyPath: 'id',
+              autoIncrement: true,
+            });
+            dlqStore.createIndex('failed_at', 'failed_at', { unique: false });
+            dlqStore.createIndex('case_id', 'case_id', { unique: false });
+            console.log('[DB] Created deadLetterQueue store');
+          }
+
+          // Migration note: retry_count field will be added on read
+          // (can't alter existing records in onupgradeneeded)
+          console.log('[DB] Migration complete: retry_count will default to 0');
         }
       };
 
@@ -233,6 +256,7 @@ const TriageDB = (() => {
         action: 'sync_triage',
         payload: JSON.stringify(payload),
         created_at: new Date().toISOString(),
+        retry_count: 0,
       });
       tx.oncomplete = () => resolve();
       tx.onerror = (e) => reject(e.target.error);
@@ -241,6 +265,7 @@ const TriageDB = (() => {
 
   /**
    * Get all pending sync items.
+   * Normalizes retry_count field (defaults to 0 for v1 records).
    * @returns {Promise<Object[]>}
    */
   async function getSyncQueue() {
@@ -248,7 +273,13 @@ const TriageDB = (() => {
     return new Promise((resolve, reject) => {
       const tx = db.transaction('syncQueue', 'readonly');
       const request = tx.objectStore('syncQueue').getAll();
-      request.onsuccess = () => resolve(request.result || []);
+      request.onsuccess = () => {
+        const items = (request.result || []).map((item) => ({
+          ...item,
+          retry_count: item.retry_count ?? 0, // Default to 0 for v1 records
+        }));
+        resolve(items);
+      };
       request.onerror = (e) => reject(e.target.error);
     });
   }
@@ -263,6 +294,85 @@ const TriageDB = (() => {
       const tx = db.transaction('syncQueue', 'readwrite');
       tx.objectStore('syncQueue').delete(id);
       tx.oncomplete = () => resolve();
+      tx.onerror = (e) => reject(e.target.error);
+    });
+  }
+
+  /**
+   * Increment retry count for a sync queue item.
+   * If retries exceed MAX_RETRIES, moves item to dead-letter queue.
+   * @param {number} id - Sync queue item ID
+   * @param {string} error - Error message from failed sync attempt
+   * @returns {Promise<boolean>} True if moved to DLQ, false if retrying
+   */
+  async function incrementRetryCount(id, error = 'Unknown error') {
+    const db = await open();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(['syncQueue', 'deadLetterQueue'], 'readwrite');
+      const syncStore = tx.objectStore('syncQueue');
+      const dlqStore = tx.objectStore('deadLetterQueue');
+
+      const getReq = syncStore.get(id);
+      getReq.onsuccess = () => {
+        const item = getReq.result;
+        if (!item) {
+          reject(new Error(`Sync queue item ${id} not found`));
+          return;
+        }
+
+        const retryCount = (item.retry_count ?? 0) + 1;
+
+        if (retryCount >= MAX_RETRIES) {
+          // Move to dead-letter queue
+          dlqStore.add({
+            case_id: item.case_id,
+            payload: item.payload,
+            failed_at: new Date().toISOString(),
+            retry_count: retryCount,
+            error: error,
+          });
+          syncStore.delete(id);
+          console.warn(`[DB] Moved item ${id} to DLQ after ${retryCount} retries`);
+          resolve(true); // Moved to DLQ
+        } else {
+          // Increment retry count
+          item.retry_count = retryCount;
+          syncStore.put(item);
+          console.log(`[DB] Incremented retry count for item ${id}: ${retryCount}/${MAX_RETRIES}`);
+          resolve(false); // Still retrying
+        }
+      };
+
+      getReq.onerror = (e) => reject(e.target.error);
+    });
+  }
+
+  /**
+   * Get all items in the dead-letter queue.
+   * @returns {Promise<Object[]>}
+   */
+  async function getDeadLetterQueue() {
+    const db = await open();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction('deadLetterQueue', 'readonly');
+      const request = tx.objectStore('deadLetterQueue').getAll();
+      request.onsuccess = () => resolve(request.result || []);
+      request.onerror = (e) => reject(e.target.error);
+    });
+  }
+
+  /**
+   * Clear the dead-letter queue (for manual intervention/cleanup).
+   */
+  async function clearDeadLetterQueue() {
+    const db = await open();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction('deadLetterQueue', 'readwrite');
+      tx.objectStore('deadLetterQueue').clear();
+      tx.oncomplete = () => {
+        console.log('[DB] Dead-letter queue cleared');
+        resolve();
+      };
       tx.onerror = (e) => reject(e.target.error);
     });
   }
@@ -311,7 +421,11 @@ const TriageDB = (() => {
     addToSyncQueue,
     getSyncQueue,
     removeSyncItem,
+    incrementRetryCount,
+    getDeadLetterQueue,
+    clearDeadLetterQueue,
     getStats,
+    MAX_RETRIES,
   };
 })();
 

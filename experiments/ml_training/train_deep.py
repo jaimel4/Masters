@@ -76,10 +76,12 @@ class FocalLoss(nn.Module):
         gamma: Focusing parameter (default 2.0). Higher = more focus on hard examples.
         alpha: Weighting factor for the rare class (default 0.25).
         pos_weight: Per-class positive weights (same as BCEWithLogitsLoss). Optional.
+        label_smoothing: Label smoothing factor (default 0.0). Reduces overconfidence.
         reduction: 'mean' or 'sum'.
 
     References:
         Lin et al. (2017): Focal Loss for Dense Object Detection, ICCV.
+        Szegedy et al. (2016): Rethinking the Inception Architecture, CVPR (label smoothing).
     """
 
     def __init__(
@@ -87,16 +89,22 @@ class FocalLoss(nn.Module):
         gamma: float = 2.0,
         alpha: float = 0.25,
         pos_weight: torch.Tensor | None = None,
+        label_smoothing: float = 0.0,
         reduction: str = "mean",
     ) -> None:
         super().__init__()
         self.gamma = gamma
         self.alpha = alpha
         self.pos_weight = pos_weight
+        self.label_smoothing = label_smoothing
         self.reduction = reduction
 
     def forward(self, logits: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
         import torch.nn.functional as F
+
+        # Apply label smoothing if enabled
+        if self.label_smoothing > 0.0:
+            targets = targets * (1.0 - self.label_smoothing) + 0.5 * self.label_smoothing
 
         # Weighted BCE as base — handles positive class imbalance
         bce = F.binary_cross_entropy_with_logits(
@@ -203,11 +211,13 @@ def train_one_epoch(
     optimizer: torch.optim.Optimizer,
     device: torch.device,
     mixup_alpha: float = 0.0,
+    grad_clip_max_norm: float = 0.0,
 ) -> dict:
     """Train for one epoch with optional MixUp augmentation.
 
     Args:
         mixup_alpha: MixUp Beta distribution parameter. 0 = disabled.
+        grad_clip_max_norm: Gradient clipping max norm. 0 = disabled.
 
     Returns:
         Dict with average loss.
@@ -231,6 +241,11 @@ def train_one_epoch(
             loss = criterion(logits, labels)
 
         loss.backward()
+
+        # Gradient clipping to prevent exploding gradients
+        if grad_clip_max_norm > 0.0:
+            torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=grad_clip_max_norm)
+
         optimizer.step()
 
         total_loss += loss.item()
@@ -296,8 +311,12 @@ def train(
     loss_type: str = "bce",
     mixup_alpha: float = 0.0,
     focal_gamma: float = 2.0,
+    label_smoothing: float = 0.0,
+    grad_clip_max_norm: float = 1.0,
+    warmup_fraction: float = 0.05,
+    save_all_checkpoints: bool = False,
 ) -> dict:
-    """Full training loop with early stopping.
+    """Full training loop with early stopping, warmup, gradient clipping.
 
     Args:
         model: The model to train.
@@ -314,6 +333,10 @@ def train(
         loss_type: 'bce' or 'focal'.
         mixup_alpha: MixUp alpha (0 = disabled).
         focal_gamma: Focal loss gamma (used when loss_type='focal').
+        label_smoothing: Label smoothing factor (0 = disabled). Only for focal loss.
+        grad_clip_max_norm: Gradient clipping max norm (0 = disabled).
+        warmup_fraction: Fraction of total steps for LR warmup (e.g., 0.05 = first 5%).
+        save_all_checkpoints: Save checkpoint every epoch (not just best/final).
 
     Returns:
         Dict with training history and best metrics.
@@ -325,13 +348,29 @@ def train(
         pos_weight = pos_weight.to(device)
 
     if loss_type == "focal":
-        criterion = FocalLoss(gamma=focal_gamma, pos_weight=pos_weight)
+        criterion = FocalLoss(
+            gamma=focal_gamma, pos_weight=pos_weight, label_smoothing=label_smoothing
+        )
     else:
         criterion = nn.BCEWithLogitsLoss(pos_weight=pos_weight)
 
-    # Optimiser and scheduler
+    # Optimiser and schedulers
     optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=weight_decay)
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max_epochs)
+
+    # Warmup + Cosine Annealing schedule
+    total_steps = max_epochs * len(train_loader)
+    warmup_steps = int(total_steps * warmup_fraction)
+
+    # Linear warmup from 0 to lr
+    def warmup_lambda(step):
+        if step < warmup_steps:
+            return float(step) / float(max(1, warmup_steps))
+        return 1.0
+
+    warmup_scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda=warmup_lambda)
+    cosine_scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max_epochs)
+
+    current_step = 0
 
     # Training history
     history = {
@@ -355,16 +394,50 @@ def train(
     for epoch in range(max_epochs):
         start = time.time()
 
-        # Train
-        train_metrics = train_one_epoch(
-            model, train_loader, criterion, optimizer, device, mixup_alpha=mixup_alpha
-        )
+        # Train with warmup
+        model.train()
+        total_loss = 0.0
+        n_batches = 0
+
+        for images, labels in train_loader:
+            images = images.to(device)
+            labels = labels.to(device)
+
+            optimizer.zero_grad()
+
+            if mixup_alpha > 0.0:
+                mixed_images, y_a, y_b, lam = mixup_data(images, labels, alpha=mixup_alpha)
+                logits = model(mixed_images)
+                loss = mixup_criterion(criterion, logits, y_a, y_b, lam)
+            else:
+                logits = model(images)
+                loss = criterion(logits, labels)
+
+            loss.backward()
+
+            # Gradient clipping
+            if grad_clip_max_norm > 0.0:
+                torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=grad_clip_max_norm)
+
+            optimizer.step()
+
+            # Warmup step-by-step scheduler
+            if current_step < warmup_steps:
+                warmup_scheduler.step()
+            current_step += 1
+
+            total_loss += loss.item()
+            n_batches += 1
+
+        train_metrics = {"loss": total_loss / max(n_batches, 1)}
 
         # Validate
         val_metrics = evaluate(model, val_loader, criterion, device)
 
-        # Step scheduler
-        scheduler.step()
+        # Cosine scheduler per epoch (after warmup completes)
+        if current_step >= warmup_steps:
+            cosine_scheduler.step()
+
         current_lr = optimizer.param_groups[0]["lr"]
 
         # Record history
@@ -379,6 +452,11 @@ def train(
             f"{val_metrics['loss']:>12.4f} {val_metrics['auroc_macro']:>12.4f} "
             f"{current_lr:>12.6f}  ({elapsed:.1f}s)"
         )
+
+        # Save checkpoint every epoch if requested
+        if save_all_checkpoints and checkpoint_dir:
+            epoch_path = checkpoint_dir / f"epoch_{epoch+1:02d}_{arch_name}_ich.pth"
+            model.save(epoch_path)
 
         # Early stopping check
         if val_metrics["auroc_macro"] > best_auroc:
@@ -448,6 +526,29 @@ def main() -> None:
         type=float,
         default=2.0,
         help="Focal loss gamma parameter (default 2.0)",
+    )
+    parser.add_argument(
+        "--label-smoothing",
+        type=float,
+        default=0.0,
+        help="Label smoothing factor (0=disabled, 0.1 recommended for focal loss)",
+    )
+    parser.add_argument(
+        "--grad-clip",
+        type=float,
+        default=1.0,
+        help="Gradient clipping max norm (0=disabled)",
+    )
+    parser.add_argument(
+        "--warmup-fraction",
+        type=float,
+        default=0.05,
+        help="Fraction of total steps for LR warmup (e.g., 0.05 = first 5%)",
+    )
+    parser.add_argument(
+        "--save-all-checkpoints",
+        action="store_true",
+        help="Save checkpoint every epoch (not just best/final)",
     )
     args = parser.parse_args()
 
@@ -547,6 +648,10 @@ def main() -> None:
         loss_type=args.loss,
         mixup_alpha=args.mixup_alpha,
         focal_gamma=args.focal_gamma,
+        label_smoothing=args.label_smoothing,
+        grad_clip_max_norm=args.grad_clip,
+        warmup_fraction=args.warmup_fraction,
+        save_all_checkpoints=args.save_all_checkpoints,
     )
 
     # Save results

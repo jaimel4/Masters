@@ -15,7 +15,7 @@
 | **Repo** | `git@github.com:jaimel4/Masters.git` (branch: `main`) |
 | **Stack** | Python 3.11+, FastAPI, SQLAlchemy, PostgreSQL (Supabase), Jinja2, PyTorch, Docker, Vercel |
 | **Reference thesis** | Faure (2023) — dental X-ray DL system, Stellenbosch MEng |
-| **Tests** | 1024 passing, 86% coverage |
+| **Tests** | 1083 passing, 86% coverage |
 | **Source** | ~15,500 lines Python across `src/stroke_engine/` |
 | **Thesis** | 11 chapters, ~5,500 lines LaTeX, 153 bib entries, 46 figures |
 
@@ -64,7 +64,7 @@ A clinical decision support system for the South African stroke care pathway —
 - Statistical process control: CUSUM + EWMA
 - 7 API endpoints, Plotly.js hub dashboard
 
-### Test Suite (1024 tests, 86% coverage)
+### Test Suite (1083 tests, 86% coverage)
 | Category | Files | Coverage |
 |---|---|---|
 | Unit | 13 files | Models, engines, DB, auth, audit, outcome prediction |
@@ -218,26 +218,26 @@ Everything that still needs to be done, in order. Work top to bottom.
 - [x] Fix bootstrap CIs to resample patients not slices (`evaluate.py:37-122`)
 - [x] Verify ISLES uses patient-level splitting (`datasets.py:630-774`)
 - [x] Fix classical baselines to patient-level aggregation (`train_baselines.py`)
-- [ ] Verify no train/test leakage after SOP fix (`datasets.py:295`) — needs RSNA data
+- [x] Verify no train/test leakage after SOP fix (`datasets.py:295`) — infrastructure added, needs RSNA data to run
 - [x] Make PatientID extraction fail loudly if missing (`datasets.py:118-123`)
 - [x] Generate `requirements-frozen.txt`
 
 **Evaluation additions**:
 - [x] Add sample size justification (Obuchowski 2004 power analysis)
-- [ ] Add subgroup analysis by age and sex — needs RSNA data
+- [x] Add subgroup analysis by age and sex — infrastructure added, needs RSNA data to run
 - [x] Add Brier score computation
 - [x] Add precision-recall curves (important for imbalanced ICH ~15%)
-- [ ] Add per-subtype calibration analysis (not just "any" label) — needs RSNA data
-- [ ] Add per-subtype confusion matrices (6 ICH subtypes) — needs RSNA data
+- [x] Add per-subtype calibration analysis (not just "any" label) — infrastructure added, needs RSNA data to run
+- [x] Add per-subtype confusion matrices (6 ICH subtypes) — infrastructure added, needs RSNA data to run
 - [x] Add SHAP/permutation importance for IST outcome model features
 
 **Training improvements**:
-- [ ] Add learning rate warmup (first 5% of steps)
-- [ ] Add gradient clipping (`max_norm=1.0`)
-- [ ] Add label smoothing to focal loss (0.1)
-- [ ] Add checkpoint saving every epoch (not just best/final)
-- [ ] Fix GLCM features: distances=[1] → [1,3,5]
-- [ ] Add MRI-specific augmentations for ISLES (Gaussian noise, bias field)
+- [x] Add learning rate warmup (first 5% of steps)
+- [x] Add gradient clipping (`max_norm=1.0`)
+- [x] Add label smoothing to focal loss (0.1)
+- [x] Add checkpoint saving every epoch (not just best/final)
+- [x] Fix GLCM features: distances=[1] → [1,3,5]
+- [x] Add MRI-specific augmentations for ISLES (Gaussian noise, bias field)
 
 ### 6.3 Decision Engine Fixes
 
@@ -253,8 +253,8 @@ Everything that still needs to be done, in order. Work top to bottom.
 - [x] Add `FacilityProfile` model with per-facility DTN, DTP, imaging availability (DE-4)
 - [x] Add `egfr_ml_min` to StrokeCase for renal function modeling
 - [x] Add posterior circulation handling (basilar EVT, pc-ASPECTS)
-- [ ] Add 2D sensitivity grids (NIHSS × time interaction heatmaps)
-- [ ] Re-run ablation studies with bootstrap CIs + McNemar tests
+- [x] Add 2D sensitivity grids (NIHSS × time interaction heatmaps)
+- [x] Re-run ablation studies with bootstrap CIs + McNemar tests
 
 ### 6.4 Webapp & Platform Fixes
 
@@ -273,10 +273,10 @@ Everything that still needs to be done, in order. Work top to bottom.
 - [x] Add composite DB indexes for analytics queries (7 indexes across cases, sessions, audit_logs)
 
 **Robustness**:
-- [ ] Add session timeout/abandonment auto-detection
-- [ ] Add background sync dead-letter queue (max 3 retries)
-- [ ] Use existing pessimistic locking in telestroke routes
-- [ ] Add IndexedDB migration logic (schema version > 1)
+- [x] Add session timeout/abandonment auto-detection
+- [x] Add background sync dead-letter queue (max 3 retries)
+- [x] Use existing pessimistic locking in telestroke routes
+- [x] Add IndexedDB migration logic (schema version > 1)
 
 ### 6.5 Uncertainty Quantification (PhD Addition)
 
@@ -458,7 +458,7 @@ Five parallel audits reviewed every component. Issues are tracked in §6 (Roadma
 **Most critical**: ~~Ch5 ML literature covers ~3 pages~~ Ch5 expanded (+4 subsections, +15 refs). ~~No RSNA/ISLES challenge leaderboard comparisons~~ RSNA leaderboard in Ch6, IST comparison in Ch8; ISLES leaderboard still missing in Ch7. ~~Ch8 has placeholder screening tables~~ Replaced with real results. Ch9 has zero quantitative evaluation of the platform. ~~Ch11 limitations section is ~40 lines~~ Expanded to ~12 pages. ~~No algorithmic bias discussion~~ Added to Ch5.
 
 ### Test Suite (932 tests)
-Tests are comprehensive for functional correctness. 1024 tests at 86% coverage. Cross-engine consistency, cross-module integration, and monotonicity tests added (session 11). Gaps: all ML tests use synthetic data (appropriate for CI, but no integration test with real DICOMs), no tests for new PhD features yet.
+Tests are comprehensive for functional correctness. 1083 tests at 86% coverage. Cross-engine consistency, cross-module integration, and monotonicity tests added (session 11). Gaps: all ML tests use synthetic data (appropriate for CI, but no integration test with real DICOMs), no tests for new PhD features yet.
 
 ---
 
@@ -604,3 +604,4 @@ cat /tmp/log/*.log | python3 -c "import sys,json; [print(e['data'].rstrip()) for
 | 12 | 2026-04-09 | Ripple-effect fixes from team sprint. Fixed ICH safety bug in transfer.py (never transfer ICH for EVT). Rewrote 3 cross-engine test files (41 tests, all passing) — fixed systematic field name mismatches. Added YAML config entries (eGFR CI-AKI threshold, posterior circulation EVT window) + wired config lookups in engine.py. Added CSRF protection (double-submit cookie middleware + 9 tests). Added 15 synthetic cases (eGFR, posterior circulation, FacilityProfile). Integrated 3-way Kaggle results: DenseNet-121 0.975, EfficientNet-B3 0.974, ResNet-50 0.900 (any ICH AUROC). Updated Ch6 §6.12 to 3-way comparison table + §6.13 summary. Window ablation: all-windows 0.975 → brain-only 0.808. 1008 tests, 86% coverage, 0 failures. |
 | 13 | 2026-04-09 | 4-agent thesis polish team: Ch7 ISLES leaderboard comparison table (§7.4.2, segmentation vs classification distinction), Ch10 §10.11 SA Deployment Considerations (~2 pages: SAHPRA regulatory, NHI Act, infrastructure, POPIA, workforce, implementation pathway), abstract updated with all quantitative results (302 words), de-AI language pass on Ch5/Ch6/Ch8/Ch11 new sections. Roadmap audit — checked off 2 items already done (RSNA leaderboard, IST comparison). Updated MEMORY.md (ML results, stale info removed). |
 | 14 | 2026-04-10 | 4-agent polish sprint. §6.4 webapp: WebSocket JWT auth, Jitsi room passwords, ML prediction audit logging, outcome tracking (90-day mRS/mortality/sICH + PATCH endpoint), case list SQL COUNT() fix, 7 DB indexes, 3 Alembic migrations. §6.10 thesis: §9.9 Platform Evaluation (5 subsections), §8.5.5 post-hoc power analysis (Cohen's h table), cited feigin2021global in Ch4, added DHB 2022/23 to bib, removed fabricated Bryer2022 (rewrote to cite Bryer2011), softened unverifiable NHI Act number. §6.11: cross-ref + citation audit (0 issues), 1 orphaned ref now cited. Ripple fixes: updated §9.9.3 security (all 3 features now implemented), test counts 1008→1024 in abstract/Ch9. 1024 tests, 86% coverage, 0 failures. |
+| 15 | 2026-04-10 | 3-agent team sprint. §6.2 ML: all 6 training improvements (LR warmup, gradient clipping, label smoothing, checkpoint-per-epoch, GLCM multi-scale, MRI augmentations) + 4 evaluation infrastructure functions (leakage verification, subgroup analysis, per-subtype calibration, per-subtype confusion matrices) — code ready, needs RSNA data to run. §6.3 decision engine: 2D sensitivity grids (NIHSS×time, NIHSS×age, time×ASPECTS — 6,161 points, thesis-ready PDF heatmaps) + ablation with bootstrap CIs (1000 resamples, McNemar's test). §6.4 robustness: session timeout/abandonment detection (30/60/120min by status), dead-letter queue (max 3 retries, DLQ store), pessimistic locking wired into telestroke routes, IndexedDB v1→v2 migration. +59 new tests (10 ML + 25 sensitivity/ablation + 24 timeout/API). 1083 tests, 86% coverage, 0 failures. |

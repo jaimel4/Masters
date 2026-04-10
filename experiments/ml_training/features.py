@@ -60,14 +60,15 @@ def extract_glcm_features(
 
     Args:
         image: 2D array normalised to [0, 1].
-        distances: Pixel distances for GLCM computation.
+        distances: Pixel distances for GLCM computation. Default [1, 3, 5] captures
+                   texture at multiple scales.
         angles: Angles in radians for GLCM computation.
 
     Returns:
         Feature vector of shape (4 * len(angles),) — 4 properties per angle.
     """
     if distances is None:
-        distances = [1]
+        distances = [1, 3, 5]
     if angles is None:
         angles = [0, np.pi / 4, np.pi / 2, 3 * np.pi / 4]
 

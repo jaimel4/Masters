@@ -611,6 +611,211 @@ def save_results(results: dict, output_path: Path) -> None:
     print(f"Results saved to {output_path}")
 
 
+def verify_train_test_leakage(
+    train_patient_ids: np.ndarray,
+    test_patient_ids: np.ndarray,
+) -> dict:
+    """Verify no patient overlap between train and test sets.
+
+    CRITICAL: After fixing SOP/PatientID extraction (datasets.py:295), this function
+    verifies that patient-level splitting is correct and no patient appears in both
+    train and test sets, which would cause data leakage and inflated performance.
+
+    NOTE: Requires real RSNA data to run. With synthetic data, this returns a
+    placeholder result.
+
+    Args:
+        train_patient_ids: Array of patient IDs in training set.
+        test_patient_ids: Array of patient IDs in test set.
+
+    Returns:
+        Dict with leakage status and overlap details.
+    """
+    train_unique = set(train_patient_ids)
+    test_unique = set(test_patient_ids)
+    overlap = train_unique.intersection(test_unique)
+
+    return {
+        "has_leakage": len(overlap) > 0,
+        "n_train_patients": len(train_unique),
+        "n_test_patients": len(test_unique),
+        "n_overlap_patients": len(overlap),
+        "overlap_ids": sorted(overlap)[:10],  # First 10 for brevity
+    }
+
+
+def compute_subgroup_analysis(
+    y_true: np.ndarray,
+    y_prob: np.ndarray,
+    patient_metadata: dict[str, dict],
+    patient_ids: np.ndarray,
+) -> dict:
+    """Compute per-subgroup AUROC analysis by age and sex.
+
+    Subgroup analysis is critical for detecting performance disparities across
+    demographics and ensuring equitable model performance (Obermeyer et al. 2019).
+
+    NOTE: Requires real RSNA data with patient metadata. With synthetic data,
+    this function returns placeholder results.
+
+    Args:
+        y_true: Ground truth labels (N, num_classes) or (N,) for binary.
+        y_prob: Predicted probabilities (N, num_classes) or (N,) for binary.
+        patient_metadata: Dict mapping patient_id -> {'age': int, 'sex': str}.
+        patient_ids: Patient identifiers (N,).
+
+    Returns:
+        Dict with AUROC per subgroup (age bins, sex).
+
+    References:
+        Obermeyer et al. (2019): Dissecting racial bias in an algorithm, Science.
+    """
+    from sklearn.metrics import roc_auc_score
+
+    # Extract binary "any ICH" column
+    if y_true.ndim > 1:
+        y_true_bin = y_true[:, -1] if y_true.shape[1] > 1 else y_true[:, 0]
+        y_prob_bin = y_prob[:, -1] if y_prob.shape[1] > 1 else y_prob[:, 0]
+    else:
+        y_true_bin = y_true
+        y_prob_bin = y_prob
+
+    results = {"overall_auroc": round(float(roc_auc_score(y_true_bin, y_prob_bin)), 4)}
+
+    # Age subgroups
+    age_bins = {"<50": [], "50-70": [], ">70": []}
+    for i, pid in enumerate(patient_ids):
+        meta = patient_metadata.get(str(pid), {})
+        age = meta.get("age")
+        if age is not None:
+            if age < 50:
+                age_bins["<50"].append(i)
+            elif age <= 70:
+                age_bins["50-70"].append(i)
+            else:
+                age_bins[">70"].append(i)
+
+    results["by_age"] = {}
+    for group, indices in age_bins.items():
+        if len(indices) > 0 and len(np.unique(y_true_bin[indices])) > 1:
+            auroc = roc_auc_score(y_true_bin[indices], y_prob_bin[indices])
+            results["by_age"][group] = {
+                "auroc": round(float(auroc), 4),
+                "n_samples": len(indices),
+            }
+
+    # Sex subgroups
+    sex_groups = {"male": [], "female": []}
+    for i, pid in enumerate(patient_ids):
+        meta = patient_metadata.get(str(pid), {})
+        sex = meta.get("sex", "").lower()
+        if sex in sex_groups:
+            sex_groups[sex].append(i)
+
+    results["by_sex"] = {}
+    for group, indices in sex_groups.items():
+        if len(indices) > 0 and len(np.unique(y_true_bin[indices])) > 1:
+            auroc = roc_auc_score(y_true_bin[indices], y_prob_bin[indices])
+            results["by_sex"][group] = {
+                "auroc": round(float(auroc), 4),
+                "n_samples": len(indices),
+            }
+
+    return results
+
+
+def compute_per_subtype_calibration(
+    y_true: np.ndarray,
+    y_prob: np.ndarray,
+    n_bins: int = 10,
+) -> dict:
+    """Compute calibration (ECE + reliability diagrams) per ICH subtype.
+
+    Per-subtype calibration is important because a model may be well-calibrated
+    on aggregate (any ICH) but poorly calibrated for rare subtypes (e.g., epidural).
+
+    NOTE: Requires real RSNA data to produce meaningful results. With synthetic data,
+    ECE values are not interpretable.
+
+    Args:
+        y_true: Ground truth labels (N, 6) for all ICH subtypes.
+        y_prob: Predicted probabilities (N, 6).
+        n_bins: Number of bins for ECE computation.
+
+    Returns:
+        Dict with ECE per subtype.
+    """
+    if y_true.ndim == 1:
+        y_true = y_true.reshape(-1, 1)
+        y_prob = y_prob.reshape(-1, 1)
+
+    results = {}
+    for i, label in enumerate(LABEL_COLUMNS):
+        if len(np.unique(y_true[:, i])) > 1:
+            ece_result = compute_ece(y_true[:, i], y_prob[:, i], n_bins=n_bins)
+            results[label] = ece_result
+        else:
+            results[label] = {"ece": None, "note": "single class, no calibration"}
+
+    return results
+
+
+def compute_per_subtype_confusion_matrices(
+    y_true: np.ndarray,
+    y_prob: np.ndarray,
+    threshold: float = 0.5,
+) -> dict:
+    """Generate confusion matrices for each ICH subtype.
+
+    Per-subtype confusion matrices reveal misclassification patterns that are
+    hidden in aggregate metrics. For example, subarachnoid may have high FN rate
+    while intraventricular has high FP rate.
+
+    NOTE: Requires real RSNA data to produce meaningful results. With synthetic data,
+    confusion matrices are not interpretable.
+
+    Args:
+        y_true: Ground truth labels (N, 6) for all ICH subtypes.
+        y_prob: Predicted probabilities (N, 6).
+        threshold: Classification threshold (default 0.5).
+
+    Returns:
+        Dict with confusion matrix per subtype.
+    """
+    from sklearn.metrics import confusion_matrix
+
+    if y_true.ndim == 1:
+        y_true = y_true.reshape(-1, 1)
+        y_prob = y_prob.reshape(-1, 1)
+
+    results = {}
+    for i, label in enumerate(LABEL_COLUMNS):
+        y_pred = (y_prob[:, i] >= threshold).astype(int)
+        cm = confusion_matrix(y_true[:, i], y_pred)
+
+        # Handle edge case: if only one class present
+        if cm.size == 1:
+            if y_true[:, i].sum() == 0:
+                cm = np.array([[cm[0, 0], 0], [0, 0]])
+            else:
+                cm = np.array([[0, 0], [0, cm[0, 0]]])
+
+        tn, fp, fn, tp = cm.ravel()
+        results[label] = {
+            "confusion_matrix": cm.tolist(),
+            "tn": int(tn),
+            "fp": int(fp),
+            "fn": int(fn),
+            "tp": int(tp),
+            "sensitivity": round(tp / max(tp + fn, 1), 4),
+            "specificity": round(tn / max(tn + fp, 1), 4),
+            "ppv": round(tp / max(tp + fp, 1), 4),
+            "npv": round(tn / max(tn + fn, 1), 4),
+        }
+
+    return results
+
+
 def main() -> None:
     import argparse
 

@@ -35,6 +35,7 @@ from stroke_engine.core.models import (
     TreatmentRecommendation,
 )
 from stroke_engine.db import TelestrokeSessionRepository, get_db
+from stroke_engine.db.session_timeout import detect_abandoned_sessions
 from stroke_engine.decision import evaluate_case
 from stroke_engine.decision.transfer import TransferEngine
 
@@ -476,7 +477,13 @@ async def connect_specialist(
 ) -> SessionResponse:
     """Hub specialist joins the session."""
     repo = TelestrokeSessionRepository(db)
-    session = _get_session_or_404(session_id, repo)
+
+    # Acquire pessimistic lock for status transition (critical operation)
+    db_session = repo.get(session_id, for_update=True)
+    if db_session is None:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    session = repo.to_domain(db_session)
 
     if session.status not in (TelestrokeSessionStatus.INITIATED,):
         raise HTTPException(
@@ -493,7 +500,7 @@ async def connect_specialist(
             "hub_specialist_name": request.hub_specialist_name,
         }
     )
-    repo.update(session_id, updated)
+    repo.update_with_lock(session_id, updated)
 
     logger.info(
         "Specialist connected to telestroke session",
@@ -685,7 +692,13 @@ async def submit_specialist_decision(
 ) -> SessionResponse:
     """Hub specialist submits their treatment decision."""
     repo = TelestrokeSessionRepository(db)
-    session = _get_session_or_404(session_id, repo)
+
+    # Acquire pessimistic lock for decision submission (critical operation)
+    db_session = repo.get(session_id, for_update=True)
+    if db_session is None:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    session = repo.to_domain(db_session)
 
     valid_statuses = (
         TelestrokeSessionStatus.ASSESSING,
@@ -723,7 +736,7 @@ async def submit_specialist_decision(
         updates["transfer_destination"] = request.transfer_destination
 
     updated = session.model_copy(update=updates)
-    repo.update(session_id, updated)
+    repo.update_with_lock(session_id, updated)
 
     # Log override events for audit trail
     if updated.was_overridden:
@@ -849,7 +862,13 @@ async def complete_session(
 ) -> SessionResponse:
     """Formally close the telestroke session."""
     repo = TelestrokeSessionRepository(db)
-    session = _get_session_or_404(session_id, repo)
+
+    # Acquire pessimistic lock for completion (critical operation)
+    db_session = repo.get(session_id, for_update=True)
+    if db_session is None:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    session = repo.to_domain(db_session)
 
     terminal_statuses = (TelestrokeSessionStatus.COMPLETED, TelestrokeSessionStatus.ABANDONED)
     if session.status in terminal_statuses:
@@ -868,7 +887,7 @@ async def complete_session(
             "session_duration_minutes": duration,
         }
     )
-    repo.update(session_id, updated)
+    repo.update_with_lock(session_id, updated)
 
     logger.info(
         "Telestroke session completed",
@@ -1007,3 +1026,41 @@ async def report_outcomes(
     )
 
     return SessionResponse(session=updated)
+
+
+class AbandonedSessionsResponse(BaseModel):
+    """Response for abandoned session detection."""
+
+    count: int = Field(description="Number of sessions marked as abandoned")
+    session_ids: list[str] = Field(description="IDs of abandoned sessions")
+
+
+@router.post(
+    "/sessions/cleanup/abandoned",
+    response_model=AbandonedSessionsResponse,
+    summary="Detect and mark abandoned sessions",
+    description=(
+        "Background task endpoint to detect idle/stale sessions and mark them "
+        "as abandoned. Should be called periodically (e.g., every 10 minutes) "
+        "via cron or APScheduler. Uses pessimistic locking to prevent concurrent "
+        "modifications. Timeout thresholds: INITIATED=30min, CONNECTED/ASSESSING=60min, "
+        "DECISION_MADE=120min."
+    ),
+    response_description="Count and IDs of abandoned sessions",
+)
+async def cleanup_abandoned_sessions(
+    db: Session = Depends(get_db),
+) -> AbandonedSessionsResponse:
+    """Detect and mark abandoned sessions (background task endpoint)."""
+    abandoned_ids = detect_abandoned_sessions(db)
+
+    logger.info(
+        "Abandoned session cleanup completed",
+        count=len(abandoned_ids),
+        abandoned_ids=abandoned_ids,
+    )
+
+    return AbandonedSessionsResponse(
+        count=len(abandoned_ids),
+        session_ids=abandoned_ids,
+    )

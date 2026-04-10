@@ -73,7 +73,13 @@ const TriageApp = (() => {
 
     try {
       const stats = await TriageDB.getStats();
-      if (stats.pending > 0) {
+      const dlqItems = await TriageDB.getDeadLetterQueue();
+      const dlqCount = dlqItems.length;
+
+      if (dlqCount > 0) {
+        el.textContent = `${stats.pending} pending, ${dlqCount} failed (max retries)`;
+        el.className = 'sync-info sync-error';
+      } else if (stats.pending > 0) {
         el.textContent = `${stats.pending} case(s) pending sync`;
         el.className = 'sync-info sync-pending';
       } else {
