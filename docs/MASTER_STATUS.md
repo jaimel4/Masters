@@ -1,6 +1,6 @@
 # Master Status — Stroke Decision Support System
 
-**Last updated**: 2026-04-10
+**Last updated**: 2026-04-13
 
 ---
 
@@ -280,123 +280,333 @@ Everything that still needs to be done, in order. Work top to bottom.
 
 ### 6.5 Uncertainty Quantification (PhD Addition)
 
-**MC Dropout**:
-- [ ] Add `enable_dropout_at_inference()` to ResNet-50/DenseNet models
-- [ ] Implement MC Dropout inference (20 forward passes)
-- [ ] Return mean ± std for each prediction
-- [ ] Add to `ICHInference` and `LVOInference` classes
+**Already done** (from earlier sessions):
+- [x] ECE computation function (`evaluate.py:336-393`)
+- [x] Per-subtype calibration function (`evaluate.py:727-760`)
+- [x] Temperature scaling function (in Kaggle notebook — needs porting to production)
+- [x] 4 calibration figures generated (ICH, ISLES, outcome, screening)
+- [x] Ch2 §2.6.3 calibration theory written
+- [x] Ch6 §6.9 calibration analysis written
+- [x] Ch11 §11.9.1 UQ future work section written
+- [x] 3 key references in bib (Gal2016, Lakshminarayanan2017, Guo2017)
 
-**Deep ensembles**:
-- [ ] Train 5 ResNet-50 models with different random seeds
-- [ ] Implement ensemble prediction (mean + disagreement)
-- [ ] Compare ensemble uncertainty vs MC Dropout
+**Phase A: Literature & References** (research only — no code):
+- [ ] Read & annotate key UQ papers: Kendall & Gal 2017 (epistemic vs aleatoric), Ovadia 2019 (UQ under dataset shift), Kompa 2021 (communicating uncertainty in medical ML), Angelopoulos & Bates 2021 (conformal prediction intro)
+- [ ] Find ICH-specific UQ papers: Gamble et al. 2024 (conformal prediction for ICH, arXiv:2401.08058)
+- [ ] Find selective prediction papers: Geifman & El-Yaniv 2017 (selective classification for DNNs)
+- [ ] Add ~15-20 verified references to `references.bib` (core UQ + medical imaging UQ + conformal prediction)
+- [ ] Write literature review subsection (aleatoric vs epistemic taxonomy, methods comparison, medical imaging applications, conformal prediction)
 
-**Calibration**:
-- [ ] Implement Platt scaling on validation set
-- [ ] Implement temperature scaling
-- [ ] Compute ECE before/after (target: ECE < 0.05)
-- [ ] Generate reliability diagrams (calibration curves + histogram)
+**Phase B: Core UQ Methods** (local — no GPU needed):
+- [ ] Create `src/stroke_engine/ml/uncertainty.py`:
+  - `enable_mc_dropout(model)` — enable dropout layers while keeping batch norm in eval mode
+  - `mc_dropout_predict(model, input, n_samples=20)` — N stochastic forward passes, return mean ± std
+  - `tta_predict(model, input, transforms)` — test-time augmentation baseline (5 augmented versions)
+- [ ] Wire MC Dropout into `ICHInferenceService.predict_with_uncertainty()`
+- [ ] Wire MC Dropout into `LVOInferenceService.predict_with_uncertainty()`
+- [ ] Port temperature scaling from Kaggle notebook to `evaluate.py` and production inference
+- [ ] Implement Mondrian Conformal Prediction for 6 ICH subtypes (distribution-free coverage guarantees)
+- [ ] Add evaluation metrics: NLL, coverage-accuracy curves, conformal set size
 
-**Decision engine UQ**:
+**Phase C: Epistemic vs Aleatoric Decomposition** (may need fine-tuning):
+- [ ] Add aleatoric uncertainty head to DenseNet-121 (predict μ and σ² per class)
+- [ ] Decompose total uncertainty = epistemic (MC Dropout/ensemble disagreement) + aleatoric (learned variance)
+- [ ] Analyse: do high-aleatoric cases correspond to ambiguous/borderline ICH?
+
+**Phase D: Deep Ensembles** (needs Kaggle GPU):
+- [ ] Train 5 DenseNet-121 models with different random seeds
+- [ ] Upload all 5 checkpoints to Kaggle dataset
+- [ ] Implement ensemble prediction (mean + disagreement score)
+- [ ] Ablation: ensemble size (3 vs 5) effect on uncertainty quality
+
+**Phase E: Evaluation & Analysis** (needs trained models + data):
+- [ ] In-distribution: ECE, NLL, Brier, reliability diagrams before/after temperature scaling
+- [ ] OOD: uncertainty quality on CQ500 (does high uncertainty correlate with errors under domain shift?)
+- [ ] Selective prediction: coverage-accuracy curves ("abstain on X% most uncertain → accuracy improves to Y")
+- [ ] Per-subtype uncertainty (rare subtypes like EDH should show higher uncertainty)
+- [ ] Failure mode characterisation: confidently wrong vs uncertain but correct (2×2 grid)
+- [ ] Method comparison table: MC Dropout vs TTA vs Deep Ensembles vs Conformal Prediction
+- [ ] MC Dropout ablation: number of passes (10, 20, 50)
+- [ ] Computational cost benchmarks (inference time per method — relevant to SA resource constraints)
+
+**Phase F: Decision Engine Integration** (local code):
 - [ ] Monte Carlo uncertainty propagation through benefit calculations
 - [ ] Sample from input distributions (LVO probability, time, ASPECTS)
 - [ ] Report 95% CI on expected utility per recommendation
-- [ ] Add abstention threshold ("insufficient confidence" when CI spans multiple recommendations)
+- [ ] Abstention threshold: "insufficient confidence" when CI spans multiple recommendations
+- [ ] Define confidence tiers for telestroke workflow (>0.95 auto-triage / 0.80–0.95 clinician review / <0.80 specialist referral)
+- [ ] Challenging case flagging: route high-uncertainty cases to hub specialist
 
-**Thesis & tests**:
-- [ ] Write §6.X "Uncertainty Quantification for ICH Detection"
-- [ ] Write §8.X "Uncertainty-Aware Decision Support"
-- [ ] Property tests: uncertainty increases with OOD inputs
+**Phase G: Tests**:
+- [ ] MC Dropout: variance > 0, mean ≈ deterministic prediction
+- [ ] TTA: variance > 0 for non-symmetric inputs
+- [ ] Property tests: uncertainty increases with OOD/corrupted inputs
 - [ ] Coverage tests: 95% of outcomes within reported CIs
+- [ ] Calibration tests: ECE < 0.05 after temperature scaling
+- [ ] Conformal prediction: empirical coverage ≥ nominal coverage
+- [ ] Abstention: engine defers when uncertainty exceeds threshold
+- [ ] Epistemic vs aleatoric: epistemic decreases with more data, aleatoric stays constant
+
+**Phase H: Thesis Sections**:
+- [ ] Write §6.X "Uncertainty Quantification for ICH Detection" (methods + in-dist + OOD results + method comparison)
+- [ ] Write §8.X "Uncertainty-Aware Decision Support" (engine integration + abstention + confidence tiers)
+- [ ] Update Ch2 background with UQ foundations (epistemic vs aleatoric, conformal prediction)
+- [ ] Update Ch5 related work with UQ literature review
+- [ ] Figures: reliability diagrams, coverage-accuracy curves, uncertainty histograms, epistemic vs aleatoric decomposition, conformal set sizes, method comparison table
+
+**Dependencies**: A (now) → B (local) → C (local, may need fine-tuning) → D (Kaggle GPU) → E (needs B+C+D) → F (needs B) → G (alongside B–F) → H (last, needs all results)
 
 ### 6.6 Domain Adaptation (PhD Addition)
 
-**DANN**:
-- [ ] Add gradient reversal layer to ResNet-50
-- [ ] Implement DANN training (shared encoder + task head + domain head)
-- [ ] Train on RSNA (source) with CQ500 as target (no labels)
-- [ ] Evaluate: DANN vs baseline on CQ500 (target: improve over 0.856)
+**Already done** (from earlier sessions):
+- [x] Ch5 §5.5.13 literature review covering DANN, fine-tuning, TTA
+- [x] CQ500 external validation baseline (ResNet-50: 0.856 AUROC, 0.117 gap from RSNA 0.973)
+- [x] 3 key references in bib (Ganin2016, Wang2022, Stacke2021)
 
-**Test-time adaptation**:
-- [ ] Implement TENT (entropy minimization at test time)
-- [ ] Evaluate on CQ500 without target labels
-- [ ] Compare TENT vs DANN vs baseline
+**Phase A: Literature & References** (research only):
+- [ ] Read key DA papers: Long 2015 (DAN), Sun 2016 (Deep CORAL), Tzeng 2017 (ADDA), Liang 2020 (SHOT — source-free DA), Wang 2021 (TENT), Wang 2022 (CoTTA — continual TTA)
+- [ ] Find medical imaging DA papers: Kamnitsas 2017 (brain lesion DA), Pooch 2020 (domain shift impact in chest X-ray)
+- [ ] Survey source-free DA literature (SHOT, AdaContrast) — key PhD differentiator vs vanilla DANN
+- [ ] Add ~10-12 verified references to `references.bib`
+- [ ] Write literature review subsection (DA taxonomy, source-free vs source-dependent, TTA, medical imaging applications)
 
-**Analysis**:
-- [ ] t-SNE of features colored by source domain
-- [ ] Simulate SA scanner shift (noise/blur/resolution)
+**Phase B: Shift Characterisation** (local analysis — needs CQ500 data):
+- [ ] Quantify RSNA→CQ500 covariate shift: HU histogram divergence (KL, Wasserstein distance)
+- [ ] Quantify label shift: compare P(ICH subtype) in RSNA vs CQ500
+- [ ] t-SNE/UMAP of features colored by source domain (before adaptation)
+- [ ] Compute A-distance (classifier's ability to distinguish source vs target features)
+
+**Phase C: Adaptation Methods** (needs Kaggle GPU):
+- [ ] Implement Deep CORAL (covariance alignment — simple, often competitive with adversarial methods)
+- [ ] Implement DANN (gradient reversal layer on DenseNet-121 — baseline adversarial DA)
+- [ ] Implement SHOT (source-free DA — information maximisation + pseudo-labelling, no source data needed)
+- [ ] Implement TENT (test-time entropy minimisation — source-free TTA baseline)
+- [ ] Implement CoTTA (continual TTA with weight restoration — handles non-stationary shift across SA hospitals)
+- [ ] Implement supervised fine-tuning with varying labeled target samples (10/50/100/all — oracle upper bound)
+
+**Phase D: Evaluation & Analysis** (needs trained models + data):
+- [ ] Method comparison table: baseline vs CORAL vs DANN vs SHOT vs TENT vs CoTTA vs fine-tuning (AUROC, gap-closed %, ECE, inference time)
+- [ ] Per-ICH-subtype results before/after adaptation (rare subtypes like EDH should show larger shift)
+- [ ] Calibration analysis: ECE and reliability diagrams before/after adaptation
+- [ ] Data efficiency curves: how many unlabeled CQ500 samples needed for adaptation?
+- [ ] Failure mode analysis: negative transfer (does adaptation on CQ500 hurt RSNA performance?)
+- [ ] Computational cost benchmarks (training time, inference time, memory — SA resource constraints)
+
+**Phase E: Simulated SA Scanner Shift** (controlled experiments):
+- [ ] Design shift simulation matched to CQ500 empirical shift: Gaussian noise (σ = 10-30 HU), blur (kernel 3-7), HU offset (±50-100), resolution downsample
 - [ ] Evaluate all methods on simulated shift
+- [ ] Compare simulated vs real CQ500 results (validate simulation realism)
 
-**Thesis & tests**:
-- [ ] Write §6.X "Domain Adaptation for Cross-Site Deployment"
-- [ ] Add shift detection tests
-- [ ] References: Ganin 2016, Wang 2021, Stacke 2020
+**Phase F: Clinical Impact** (local code):
+- [ ] Run 208 synthetic cases through decision engine with baseline (0.856) vs adapted ICH model
+- [ ] Report: how many treatment recommendations change with improved ICH detection?
+- [ ] Integrate with §6.5 UQ — does adaptation improve or worsen calibration?
+
+**Phase G: Tests**:
+- [ ] Shift detection tests (divergence metrics flag known shifts)
+- [ ] CORAL/DANN/SHOT produce models with lower A-distance than baseline
+- [ ] Adapted model AUROC ≥ baseline on target domain
+- [ ] No catastrophic forgetting: adapted model still reasonable on source domain
+- [ ] CoTTA weight restoration prevents error accumulation over sequential batches
+
+**Phase H: Thesis Sections**:
+- [ ] Write §6.X "Domain Adaptation for Cross-Site Deployment" (shift characterisation → methods → results → clinical impact)
+- [ ] Update Ch5 related work with source-free DA and TTA literature
+- [ ] Figures: t-SNE before/after, AUROC gap-closed bar chart, data efficiency curves, per-subtype heatmap, reliability diagrams
+- [ ] Key framing: "First comparison of modern DA methods (CORAL/DANN/SHOT/TENT/CoTTA) for ICH detection"
+
+**Dependencies**: A (now) → B (needs CQ500 data) → C (Kaggle GPU) → D (needs C) → E (parallel with D) → F (needs C) → G (alongside C–F) → H (last)
 
 ### 6.7 Federated Learning (PhD Addition)
 
-**Setup**:
-- [ ] Partition RSNA by PatientID into 3–5 simulated "hospitals" (non-IID via Dirichlet)
+**Already done** (from earlier sessions):
+- [x] 3 key references in bib (McMahan2017, Li2019, Rieke2020)
+- [x] Ch5 mentions federated learning in DA context
+
+**Phase A: Literature & References** (research only):
+- [ ] Read key FL papers: McMahan 2017 (FedAvg), Li 2020 (FedProx), Li 2021 (FedBN — critical for medical imaging), Abadi 2016 (DP-SGD), Kairouz 2021 (FL survey)
+- [ ] Find medical imaging FL papers: FeTS 2024 Challenge (glioma), FL-MedSegBench 2026
+- [ ] Add ~8-10 verified references to `references.bib`
+- [ ] Write literature review subsection (FL fundamentals, medical imaging FL, privacy mechanisms, non-IID challenges)
+- [ ] Key framing: "First FL application to intracranial hemorrhage detection"
+
+**Phase B: Data Partitioning & Setup** (local):
+- [ ] Partition RSNA by PatientID into 5-8 simulated "hospitals" (non-IID via Dirichlet α ∈ {0.1, 0.5, 1.0, ∞})
 - [ ] Verify no patient overlap between partitions
+- [ ] Add scanner heterogeneity simulation: per-hospital CT protocol variations (window/level, noise levels)
+- [ ] Install Flower library, verify DenseNet-121 works as FL client
 
-**Training**:
-- [ ] Install Flower library
-- [ ] Implement FedAvg + FedProx strategies
-- [ ] Train federated models, compare vs centralized
-- [ ] Generate convergence curves (AUROC vs communication rounds)
+**Phase C: Algorithm Implementation** (needs Kaggle GPU):
+- [ ] Implement FedAvg (McMahan 2017) — baseline
+- [ ] Implement FedProx (Li 2020) — handles systems + statistical heterogeneity
+- [ ] Implement FedBN (Li 2021) — keeps batch norm local per client, critical for scanner heterogeneity
+- [ ] Generate convergence curves (AUROC vs communication rounds for each algorithm)
 
-**Privacy**:
-- [ ] Implement DP-SGD (clip + noise)
-- [ ] Privacy budget sweep (ε = 1, 2, 4, 8, ∞)
-- [ ] Plot privacy-accuracy tradeoff
+**Phase D: Privacy** (needs Kaggle GPU):
+- [ ] Implement DP-SGD (gradient clipping + calibrated noise)
+- [ ] Privacy budget sweep: ε ∈ {0.5, 1, 2, 5, 10, ∞}
+- [ ] Plot privacy-accuracy tradeoff (AUROC vs ε, per ICH subtype)
+- [ ] Report: "Privacy budget required to maintain AUROC ≥ 0.90" (clinically acceptable threshold)
+- [ ] Implement secure aggregation baseline (zero-privacy-budget comparison)
 
-**Evaluation**:
-- [ ] Compare federated vs centralized AUROC
-- [ ] Per-hospital performance analysis (heterogeneity)
-- [ ] POPIA compliance mapping table (principle → FL mechanism)
+**Phase E: Communication Efficiency** (needs Kaggle GPU):
+- [ ] Implement top-k gradient compression (k = 1%, 10%, 100%)
+- [ ] Implement partial client participation (20%, 50%, 100% per round)
+- [ ] Report: MB uploaded per client, rounds to convergence
 
-**Thesis & tests**:
-- [ ] Write thesis section/chapter on federated learning
-- [ ] Federation correctness tests (AUROC within 2% of centralized)
-- [ ] References: McMahan 2017, Li 2020, Rieke 2020
+**Phase F: Evaluation & Analysis**:
+- [ ] Baselines: centralized (oracle), local-only (no federation), federated IID
+- [ ] Algorithm comparison: FedAvg vs FedProx vs FedBN (AUROC, per-subtype, ECE)
+- [ ] Heterogeneity sweep: α = 0.1, 0.5, 1.0, ∞ (label imbalance + scanner variation)
+- [ ] Fairness analysis: per-hospital AUROC (min/max/std dev, worst-hospital performance)
+- [ ] Per-ICH-subtype results (rare subtypes under non-IID — does EDH suffer more?)
+- [ ] Convergence: rounds to 95% of final AUROC (efficiency metric)
+- [ ] Computational cost: training time, communication overhead per method
+
+**Phase G: POPIA Compliance** (research + writing):
+- [ ] POPIA compliance mapping table (principle → FL design choice): purpose limitation, data minimisation, security safeguards
+- [ ] Compare to GDPR-FL literature (Rieke 2020), extend to SA regulatory context
+- [ ] NHI Act implications for federated hospital networks
+
+**Phase H: Tests**:
+- [ ] Federation correctness: federated AUROC within 3% of centralized
+- [ ] No patient overlap across partitions (data integrity)
+- [ ] DP noise correctly calibrated (verify gradient norms clipped)
+- [ ] FedBN local batch norm diverges across clients (as expected)
+- [ ] Convergence: loss decreases monotonically (or near-monotonically) across rounds
+
+**Phase I: Thesis Sections**:
+- [ ] Write §X.X "Federated Learning for Privacy-Preserving ICH Detection" (methods → IID/non-IID results → privacy-utility → fairness → POPIA)
+- [ ] Update Ch5 related work with FL literature
+- [ ] Figures: convergence curves, privacy-accuracy tradeoff, per-hospital AUROC bar chart, heterogeneity heatmap, POPIA mapping table
+- [ ] Key framing: first FL on ICH, comprehensive privacy-utility-fairness analysis, SA regulatory context
+
+**Dependencies**: A (now) → B (local) → C (Kaggle GPU) → D+E (parallel with C) → F (needs C+D+E) → G (parallel, research) → H (alongside C–F) → I (last)
 
 ### 6.8 Formal Decision Theory (PhD Addition)
 
-**Utility model**:
-- [ ] Design QALY-based utility function for stroke outcomes
-- [ ] Calibrate weights from IST outcome data
-- [ ] Validate against published stroke utility studies (Gage 2002)
+**Already done** (from earlier sessions):
+- [x] Ad-hoc benefit calculations in engine.py (base_p_good, sich_penalty, etc. — to be replaced)
+- [x] 208 synthetic test cases for comparison
+- [x] IST outcome model (LR, AUROC 0.786) provides P(outcome|treatment, patient)
 
-**Framework**:
-- [ ] Implement expected utility maximization: argmax_a Σ U(s) × P(s|a,x)
-- [ ] Replace ad-hoc benefit calculations in engine.py
-- [ ] Run on 208 cases — compare EU vs current heuristic
+**Phase A: Literature & References** (research only):
+- [ ] Read key decision theory papers: Hunink 2014 (medical decision making textbook), Post 2001 (mRS-based stroke utilities), Eckman 2015 (stroke treatment decision analysis), Vickers & Elkin 2006 (Decision Curve Analysis)
+- [ ] Read MDP/clinical papers: Schaefer 2005 (MDPs in medical decision making), Hauskrecht & Fraser 2000 (POMDP for chronic disease)
+- [ ] Read cost-effectiveness: Sandercock 2004 (IST cost-effectiveness), McMeekin 2015 (individualised stroke outcome prediction)
+- [ ] Add ~10-15 verified references to `references.bib`
+- [ ] Write literature review subsection (utility theory, EU maximisation, decision analysis in stroke, cost-effectiveness)
 
-**Formal properties**:
+**Phase B: Utility Model** (local code):
+- [ ] Define outcome states based on mRS: {mRS 0-1 (good), mRS 2-3 (moderate), mRS 4-5 (severe), mRS 6 (dead)}
+- [ ] Implement mRS-based utility weights from Post 2001 (published values, not invented)
+- [ ] Calibrate transition probabilities from IST dataset: P(mRS category | treatment, patient features)
+- [ ] Validate utilities against published stroke utility studies (Post 2001, Gage 2002)
+
+**Phase C: Expected Utility Framework** (local code):
+- [ ] Implement EU maximisation: argmax_a Σ U(s) × P(s|a,x) for actions {tPA, EVT, bridging, conservative}
+- [ ] Replace ad-hoc benefit calculations in engine.py with EU-based recommendations
+- [ ] Run on 208 synthetic cases — compare EU vs current heuristic (agreement rate, cases where they disagree)
+- [ ] Implement Decision Curve Analysis (Vickers 2006) — net benefit at different threshold probabilities
+
+**Phase D: Value of Information** (local code):
+- [ ] Implement Expected Value of Perfect Information (EVPI) for key uncertain inputs
+- [ ] Calculate VOI for specific clinical decisions: "Is CTA worth 15-min delay?" "Is MRI worth waiting for in wake-up stroke?"
+- [ ] Report: which additional tests have highest information value for the decision?
+
+**Phase E: Cost-Effectiveness** (local code + research):
+- [ ] Gather SA-specific cost data: tPA (~R30k), EVT (~R150k), transfer (ambulance distance-based), ICU stay
+- [ ] Implement incremental cost-effectiveness ratio (ICER) calculation
+- [ ] Plot cost-effectiveness frontier (cost vs QALY for each treatment strategy)
+- [ ] Compare to SA willingness-to-pay threshold (if published) or WHO GDP-based thresholds
+
+**Phase F: MDP Formulation** (local code):
+- [ ] Formulate stroke treatment as MDP: states (patient condition × time × facility), actions (treat/transfer/wait/image), transitions (from IST + literature), rewards (mRS-based utility)
+- [ ] Solve via value iteration on tractable state space
+- [ ] Compare MDP-optimal policy with EU recommendations and current heuristic on 208 cases
+- [ ] Document where MDP and EU agree/disagree (sequential decisions vs single-shot)
+
+**Phase G: Formal Properties & Sensitivity**:
 - [ ] Test monotonicity (increasing severity → changed recommendations)
-- [ ] Test dominance (A dominates B → A always preferred)
-- [ ] Test independence (irrelevant alternatives don't change result)
-- [ ] Document proofs or counterexamples
+- [ ] Test dominance (if A dominates B in all states → A always preferred)
+- [ ] Test independence of irrelevant alternatives
+- [ ] Document proofs or counterexamples for each property
+- [ ] Sensitivity analysis: vary utility weights ±20%, check recommendation stability
+- [ ] Tornado diagram: which parameters most affect recommendations?
 
-**MDP/POMDP comparison**:
-- [ ] Formulate stroke treatment as MDP (states, actions, transitions, rewards)
-- [ ] Formulate as POMDP (add observation uncertainty)
-- [ ] Solve both, compare with EU recommendations on same 208 cases
+**Phase H: Tests**:
+- [ ] Property-based tests using Hypothesis library (random patient inputs → valid EU output)
+- [ ] EU ≥ current heuristic utility on IST-calibrated outcomes (or document why not)
+- [ ] Monotonicity: worse NIHSS → non-decreasing expected cost
+- [ ] VOI ≥ 0 for all tests (information never hurts)
+- [ ] Cost-effectiveness: ICER calculation matches hand-computed examples
 
-**Sensitivity & thesis**:
-- [ ] Vary utility weights ±20%, check recommendation stability
-- [ ] Write §8.X "Formal Decision Theory"
-- [ ] Property-based tests using Hypothesis library
-- [ ] References: Hunink 2014, Siebert 2012
+**Phase I: Thesis Sections**:
+- [ ] Write §8.X "Formal Decision-Theoretic Framework" (utility model → EU → VOI → cost-effectiveness → MDP → comparison with heuristic)
+- [ ] Update Ch2 with decision theory foundations
+- [ ] Figures: decision tree diagram, cost-effectiveness frontier, tornado diagram, EU vs heuristic agreement matrix, VOI bar chart
+- [ ] Key framing: replacing ad-hoc clinical heuristics with formally justified decision logic, calibrated to SA costs and outcomes
 
-### 6.9 CHW Mobile Tool
+**Dependencies**: A (now) → B (needs IST data) → C (needs B) → D+E (parallel, need C) → F (needs B) → G (needs C+F) → H (alongside C–G) → I (last)
 
-- [ ] `CHWScreeningCase` + `CHWScreeningResult` models
-- [ ] `CHWScreeningEngine` (BEFAST scoring, BP/glucose flags, referral logic)
-- [ ] Offline PWA (`chw-app.js`, service worker, IndexedDB, PIN auth)
-- [ ] Multi-language i18n (en, af, xh, zu)
+### 6.9 CHW Mobile Tool (PhD Addition)
+
+**Already done** (from earlier sessions):
+- [x] Offline PWA infrastructure (service worker, IndexedDB, background sync, DLQ) — in main app
+- [x] References: Osei2021 (mHealth in LMIC), Mohammed2022 (PWA in Africa), WHO2019CVD
+- [x] Glucose mimic detection in TriageCase (§6.3)
+
+**Phase A: Literature & Design Rationale** (research only):
+- [ ] Review CHW stroke screening evidence: systematic search for CHW-administered stroke tools (likely null result → research gap)
+- [ ] Review SA CHW mHealth literature: Watkins 2018 (CVD task-shifting SA), Leon 2015 (mHealth adoption SA), Gaziano 2017 (PASCAR CHW guidelines)
+- [ ] Review design methodology: user-centred design for health workers in LMIC
+- [ ] Add ~8-10 verified references to `references.bib`
+- [ ] Write design requirements specification: what CHWs can/cannot reliably assess (FAST yes, BEFAST Balance/Eyes too complex for lay workers)
+- [ ] Document regulatory pathway: SAHPRA classification (Class I decision support, not diagnostic), HREC ethics requirements, POPIA compliance for patient screening data
+
+**Phase B: Clinical Logic** (local code):
+- [ ] `CHWScreeningCase` + `CHWScreeningResult` Pydantic models
+- [ ] `CHWScreeningEngine` with simplified 3-item FAST (Face/Arms/Speech — more evidence for lay use than BEFAST)
+- [ ] Critical vitals: BP measurement (CHW-trained skill), optional glucose if glucometer available
+- [ ] Protocol-based referral logic (not complex scoring):
+  - IMMEDIATE: any FAST positive <6h + BP stable → call ambulance
+  - URGENT: FAST positive 6-24h OR BP >180/110 → clinic same day
+  - ROUTINE: recurrent TIA-like symptoms, no current deficit → clinic this week
+  - SAFETY NET: if unsure → refer (sensitivity > specificity for CHW tools)
+- [ ] Stroke mimic flags: hypoglycaemia (<3.0 mmol/L), seizure history, Bell's palsy history
+- [ ] Patient consent workflow (verbal consent logging before screening)
+
+**Phase C: Prototype PWA** (local code):
+- [ ] Offline PWA (`chw-app.html`, service worker, IndexedDB)
+- [ ] PIN authentication + 15-min session timeout + audit logging
+- [ ] Multi-language i18n (en, af, xh, zu — covers ~80% SA population, flag remaining 7 languages as future work)
+- [ ] Sync status indicator ("3 screenings pending upload")
 - [ ] API endpoints (`POST /api/chw/screen`, `POST /api/chw/sync`)
-- [ ] Tests
-- [ ] Thesis: §8.6 CHW Screening Engine, §9.x CHW Mobile Tool
+
+**Phase D: Evaluation Framework** (research + writing — defer execution to future work):
+- [ ] Design usability evaluation protocol: SUS survey, task completion time, error rate with 5-8 CHWs
+- [ ] Design pilot study: 1-2 clinics, 4-6 weeks, primary outcome = proportion of strokes presenting <4.5h
+- [ ] Cost model: device provisioning, mobile data costs, CHW time per screening
+- [ ] DHIS2 integration plan (SA's national health information system)
+- [ ] Training materials outline (FAST recognition, BP measurement, app navigation, referral protocol)
+- [ ] Explicitly label all of Phase D as **FUTURE WORK** (not executed in thesis)
+
+**Phase E: Tests**:
+- [ ] FAST scoring: known positive/negative cases produce correct referral tier
+- [ ] Mimic detection: hypoglycaemia flagged correctly
+- [ ] Referral protocol: IMMEDIATE/URGENT/ROUTINE correctly assigned based on timing + vitals
+- [ ] Consent: screening blocked without consent logged
+- [ ] Offline: screening completes without network, syncs when connectivity restored
+- [ ] i18n: all strings present in all 4 languages
+
+**Phase F: Thesis Sections**:
+- [ ] Write §8.X "Community Health Worker Screening Engine" (evidence gap → design rationale → FAST logic → mimic detection → referral protocol)
+- [ ] Write §9.X "Community Health Worker Mobile Tool" (architecture → offline capability → multi-language → regulatory considerations)
+- [ ] Write §11.9.X "Future Work: CHW Pilot Evaluation" (usability study → pilot → RCT pathway)
+- [ ] Figures: app screenshots, referral flowchart, FAST assessment diagram
+- [ ] Key framing: evidence-based design for underserved-population stroke screening, not just "another mHealth app"
+
+**Dependencies**: A (now) → B (needs A for clinical requirements) → C (needs B) → D (parallel with C, research) → E (needs B+C) → F (last)
 
 ### 6.10 Thesis Strengthening
 
@@ -605,3 +815,4 @@ cat /tmp/log/*.log | python3 -c "import sys,json; [print(e['data'].rstrip()) for
 | 13 | 2026-04-09 | 4-agent thesis polish team: Ch7 ISLES leaderboard comparison table (§7.4.2, segmentation vs classification distinction), Ch10 §10.11 SA Deployment Considerations (~2 pages: SAHPRA regulatory, NHI Act, infrastructure, POPIA, workforce, implementation pathway), abstract updated with all quantitative results (302 words), de-AI language pass on Ch5/Ch6/Ch8/Ch11 new sections. Roadmap audit — checked off 2 items already done (RSNA leaderboard, IST comparison). Updated MEMORY.md (ML results, stale info removed). |
 | 14 | 2026-04-10 | 4-agent polish sprint. §6.4 webapp: WebSocket JWT auth, Jitsi room passwords, ML prediction audit logging, outcome tracking (90-day mRS/mortality/sICH + PATCH endpoint), case list SQL COUNT() fix, 7 DB indexes, 3 Alembic migrations. §6.10 thesis: §9.9 Platform Evaluation (5 subsections), §8.5.5 post-hoc power analysis (Cohen's h table), cited feigin2021global in Ch4, added DHB 2022/23 to bib, removed fabricated Bryer2022 (rewrote to cite Bryer2011), softened unverifiable NHI Act number. §6.11: cross-ref + citation audit (0 issues), 1 orphaned ref now cited. Ripple fixes: updated §9.9.3 security (all 3 features now implemented), test counts 1008→1024 in abstract/Ch9. 1024 tests, 86% coverage, 0 failures. |
 | 15 | 2026-04-10 | 3-agent team sprint. §6.2 ML: all 6 training improvements (LR warmup, gradient clipping, label smoothing, checkpoint-per-epoch, GLCM multi-scale, MRI augmentations) + 4 evaluation infrastructure functions (leakage verification, subgroup analysis, per-subtype calibration, per-subtype confusion matrices) — code ready, needs RSNA data to run. §6.3 decision engine: 2D sensitivity grids (NIHSS×time, NIHSS×age, time×ASPECTS — 6,161 points, thesis-ready PDF heatmaps) + ablation with bootstrap CIs (1000 resamples, McNemar's test). §6.4 robustness: session timeout/abandonment detection (30/60/120min by status), dead-letter queue (max 3 retries, DLQ store), pessimistic locking wired into telestroke routes, IndexedDB v1→v2 migration. +59 new tests (10 ML + 25 sensitivity/ablation + 24 timeout/API). 1083 tests, 86% coverage, 0 failures. |
+| 16 | 2026-04-13 | PhD roadmap expansion. Researched and validated §6.5–6.9 against current literature standards, then rewrote all 5 sections as detailed phased plans. §6.5 UQ: added TTA, epistemic/aleatoric decomposition, Mondrian conformal prediction, dropped redundant Platt scaling. §6.6 DA: SHOT (source-free) as primary contribution over vanilla DANN, added CoTTA, Deep CORAL, shift characterisation, clinical impact evaluation. §6.7 FL: added FedBN (scanner heterogeneity), fairness analysis, communication efficiency, adjusted privacy sweep. §6.8 Decision Theory: mRS-based utilities (Post 2001), added VOI analysis, cost-effectiveness for SA, dropped POMDP. §6.9 CHW: replaced BEFAST with 3-item FAST, added regulatory pathway, evaluation framework (deferred to future work), protocol-based referral. Each section now has already-done items, lettered phases with dependencies, and thesis framing. No code changes — planning only. |
