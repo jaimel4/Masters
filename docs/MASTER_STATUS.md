@@ -1,6 +1,6 @@
 # Master Status — Stroke Decision Support System
 
-**Last updated**: 2026-04-13
+**Last updated**: 2026-04-20
 
 ---
 
@@ -15,9 +15,9 @@
 | **Repo** | `git@github.com:jaimel4/Masters.git` (branch: `main`) |
 | **Stack** | Python 3.11+, FastAPI, SQLAlchemy, PostgreSQL (Supabase), Jinja2, PyTorch, Docker, Vercel |
 | **Reference thesis** | Faure (2023) — dental X-ray DL system, Stellenbosch MEng |
-| **Tests** | 1083 passing, 86% coverage |
+| **Tests** | 1104 passing, 83% coverage |
 | **Source** | ~15,500 lines Python across `src/stroke_engine/` |
-| **Thesis** | 11 chapters, ~5,500 lines LaTeX, 153 bib entries, 46 figures |
+| **Thesis** | 11 chapters, ~5,500 lines LaTeX, 170 bib entries, 46 figures |
 
 A clinical decision support system for the South African stroke care pathway — from prehospital triage through district hospital telestroke to tertiary centre decision-making. Includes ML-based haemorrhage and ischaemic stroke detection, a hub-and-spoke telestroke platform, offline-capable PWA triage, stroke outcome prediction, risk screening, quality analytics, and cloud deployment. Research and education only — not for clinical use.
 
@@ -41,8 +41,8 @@ A clinical decision support system for the South African stroke care pathway —
 | ICH classical ML | RSNA 2019 (56-dim features) | Random Forest | 0.805 | CQ500: 0.553 |
 | Ischaemic detection | ISLES 2022 (250 MRI cases) | ResNet-50 | 0.776 slice / 0.811 patient | — |
 | Outcome prediction | IST (19,435 patients) | Logistic Regression | 0.786 [0.769, 0.803] | — |
-| DenseNet-121 ICH | RSNA 2019 | DenseNet-121 | 0.975 [0.974, 0.976] (any), 0.973 macro | Pending CQ500 eval |
-| EfficientNet-B3 ICH | RSNA 2019 | EfficientNet-B3 | 0.974 [0.973, 0.975] (any), 0.970 macro | Pending CQ500 eval |
+| DenseNet-121 ICH | RSNA 2019 | DenseNet-121 | 0.975 [0.974, 0.976] (any), 0.973 macro | CQ500: 0.832 [0.782, 0.881] |
+| EfficientNet-B3 ICH | RSNA 2019 | EfficientNet-B3 | 0.974 [0.973, 0.975] (any), 0.970 macro | CQ500: 0.833 [0.781, 0.881] |
 
 ### Telestroke Platform
 - **Spoke** (mobile-first, blue): login, dashboard, session creation, clinical data entry, CT upload
@@ -117,10 +117,10 @@ Overleaf-ready: all figures copied, paths fixed to `figures/`, screenshot placeh
 | Random Forest | 0.805 | 0.553 |
 | SVM (RBF) | 0.772 | 0.500 |
 | Logistic Regression | 0.763 | 0.500 |
-| DenseNet-121 | 0.975 [0.974, 0.976] (any), 0.973 macro | Pending CQ500 eval |
-| EfficientNet-B3 | 0.974 [0.973, 0.975] (any), 0.970 macro | Pending CQ500 eval |
+| DenseNet-121 | 0.975 [0.974, 0.976] (any), 0.973 macro | 0.832 [0.782, 0.881] |
+| EfficientNet-B3 | 0.974 [0.973, 0.975] (any), 0.970 macro | 0.833 [0.781, 0.881] |
 
-**Domain shift**: 0.117 AUROC drop RSNA→CQ500 for ResNet-50; classical ML drops to chance.
+**Domain shift**: ResNet-50 drops 0.117 (12.0% relative), DenseNet-121 drops 0.143 (14.7% relative), EfficientNet-B3 drops 0.141 (14.5% relative). Surprising inversion: higher in-distribution models show LARGER domain shift; classical ML drops to chance.
 
 ### ISLES Ischaemic Detection (Chapter 7)
 | Level | AUROC [95% CI] |
@@ -160,6 +160,7 @@ DeLong: all ML > PLAN and iScore (p<0.001).
 | Ablation | `jaimekruger/rsna-window-ablation` | SUPERSEDED by 3-way comparison notebook |
 | DenseNet eval | `jaimekruger/rsna-ich-densenet-architecture-comparison` | SUPERSEDED by 3-way comparison notebook |
 | 3-way comparison | `jaimekruger/rsna-architecture-comparison-winner-ablation` | ✅ COMPLETE — ResNet/DenseNet/EfficientNet + window ablation |
+| CQ500 eval (v7) | `jaimekruger/cq500-external-validation` | ✅ COMPLETE — DenseNet 0.832, EfficientNet 0.833 CQ500 AUROC |
 
 **GPU quota**: 30h/week rolling. Check: `kaggle kernels push -p experiments/notebooks/rsna-densenet` — if "quota reached", still blocked.
 
@@ -198,6 +199,11 @@ Everything that still needs to be done, in order. Work top to bottom.
 - [x] Upload EfficientNet-B3 checkpoint to Kaggle dataset
 - [x] Update Ch6 with 3-way comparison results + ablation section
 - [x] Update Ch6 with architecture comparison results (ResNet vs DenseNet vs EfficientNet)
+
+**CQ500 external validation** (blocked on Kaggle GPU or CHPC):
+- [x] Run DenseNet-121 on CQ500 dataset — AUROC 0.832 [0.782, 0.881]
+- [x] Run EfficientNet-B3 on CQ500 dataset — AUROC 0.833 [0.781, 0.881]
+- [x] Update Ch6 results table and §6.12 with CQ500 numbers for all 3 architectures
 
 **Screening ML** (Ch8 placeholder):
 - [x] Build screening ML models on Kaggle stroke prediction dataset
@@ -291,22 +297,22 @@ Everything that still needs to be done, in order. Work top to bottom.
 - [x] 3 key references in bib (Gal2016, Lakshminarayanan2017, Guo2017)
 
 **Phase A: Literature & References** (research only — no code):
-- [ ] Read & annotate key UQ papers: Kendall & Gal 2017 (epistemic vs aleatoric), Ovadia 2019 (UQ under dataset shift), Kompa 2021 (communicating uncertainty in medical ML), Angelopoulos & Bates 2021 (conformal prediction intro)
-- [ ] Find ICH-specific UQ papers: Gamble et al. 2024 (conformal prediction for ICH, arXiv:2401.08058)
-- [ ] Find selective prediction papers: Geifman & El-Yaniv 2017 (selective classification for DNNs)
-- [ ] Add ~15-20 verified references to `references.bib` (core UQ + medical imaging UQ + conformal prediction)
-- [ ] Write literature review subsection (aleatoric vs epistemic taxonomy, methods comparison, medical imaging applications, conformal prediction)
+- [x] Read & annotate key UQ papers: Kendall & Gal 2017 (epistemic vs aleatoric), Ovadia 2019 (UQ under dataset shift), Kompa 2021 (communicating uncertainty in medical ML), Angelopoulos & Bates 2021 (conformal prediction intro)
+- [x] Find ICH-specific UQ papers: Gamble et al. 2024 (conformal prediction for ICH, arXiv:2401.08058)
+- [x] Find selective prediction papers: Geifman & El-Yaniv 2017 (selective classification for DNNs)
+- [x] Add ~15-20 verified references to `references.bib` (core UQ + medical imaging UQ + conformal prediction) — 15 new entries added (155→170 total)
+- [x] Write literature review subsection (aleatoric vs epistemic taxonomy, methods comparison, medical imaging applications, conformal prediction) — expanded §5.5.14 + new §2.6.4
 
 **Phase B: Core UQ Methods** (local — no GPU needed):
-- [ ] Create `src/stroke_engine/ml/uncertainty.py`:
+- [x] Create `src/stroke_engine/ml/uncertainty.py`:
   - `enable_mc_dropout(model)` — enable dropout layers while keeping batch norm in eval mode
   - `mc_dropout_predict(model, input, n_samples=20)` — N stochastic forward passes, return mean ± std
   - `tta_predict(model, input, transforms)` — test-time augmentation baseline (5 augmented versions)
-- [ ] Wire MC Dropout into `ICHInferenceService.predict_with_uncertainty()`
-- [ ] Wire MC Dropout into `LVOInferenceService.predict_with_uncertainty()`
-- [ ] Port temperature scaling from Kaggle notebook to `evaluate.py` and production inference
-- [ ] Implement Mondrian Conformal Prediction for 6 ICH subtypes (distribution-free coverage guarantees)
-- [ ] Add evaluation metrics: NLL, coverage-accuracy curves, conformal set size
+- [x] Wire MC Dropout into `ICHInferenceService.predict_with_uncertainty()`
+- [x] Wire MC Dropout into `LVOInferenceService.predict_with_uncertainty()`
+- [x] Port temperature scaling from Kaggle notebook to `evaluate.py` and production inference
+- [x] Implement Mondrian Conformal Prediction for 6 ICH subtypes (distribution-free coverage guarantees)
+- [x] Add evaluation metrics: NLL, coverage-accuracy curves, conformal set size
 
 **Phase C: Epistemic vs Aleatoric Decomposition** (may need fine-tuning):
 - [ ] Add aleatoric uncertainty head to DenseNet-121 (predict μ and σ² per class)
@@ -330,12 +336,12 @@ Everything that still needs to be done, in order. Work top to bottom.
 - [ ] Computational cost benchmarks (inference time per method — relevant to SA resource constraints)
 
 **Phase F: Decision Engine Integration** (local code):
-- [ ] Monte Carlo uncertainty propagation through benefit calculations
-- [ ] Sample from input distributions (LVO probability, time, ASPECTS)
-- [ ] Report 95% CI on expected utility per recommendation
-- [ ] Abstention threshold: "insufficient confidence" when CI spans multiple recommendations
-- [ ] Define confidence tiers for telestroke workflow (>0.95 auto-triage / 0.80–0.95 clinician review / <0.80 specialist referral)
-- [ ] Challenging case flagging: route high-uncertainty cases to hub specialist
+- [x] Monte Carlo uncertainty propagation through benefit calculations
+- [x] Sample from input distributions (LVO probability, time, ASPECTS)
+- [x] Report 95% CI on expected utility per recommendation
+- [x] Abstention threshold: "insufficient confidence" when CI spans multiple recommendations
+- [x] Define confidence tiers for telestroke workflow (>0.95 auto-triage / 0.80–0.95 clinician review / <0.80 specialist referral)
+- [x] Challenging case flagging: route high-uncertainty cases to hub specialist
 
 **Phase G: Tests**:
 - [ ] MC Dropout: variance > 0, mean ≈ deterministic prediction
@@ -816,3 +822,6 @@ cat /tmp/log/*.log | python3 -c "import sys,json; [print(e['data'].rstrip()) for
 | 14 | 2026-04-10 | 4-agent polish sprint. §6.4 webapp: WebSocket JWT auth, Jitsi room passwords, ML prediction audit logging, outcome tracking (90-day mRS/mortality/sICH + PATCH endpoint), case list SQL COUNT() fix, 7 DB indexes, 3 Alembic migrations. §6.10 thesis: §9.9 Platform Evaluation (5 subsections), §8.5.5 post-hoc power analysis (Cohen's h table), cited feigin2021global in Ch4, added DHB 2022/23 to bib, removed fabricated Bryer2022 (rewrote to cite Bryer2011), softened unverifiable NHI Act number. §6.11: cross-ref + citation audit (0 issues), 1 orphaned ref now cited. Ripple fixes: updated §9.9.3 security (all 3 features now implemented), test counts 1008→1024 in abstract/Ch9. 1024 tests, 86% coverage, 0 failures. |
 | 15 | 2026-04-10 | 3-agent team sprint. §6.2 ML: all 6 training improvements (LR warmup, gradient clipping, label smoothing, checkpoint-per-epoch, GLCM multi-scale, MRI augmentations) + 4 evaluation infrastructure functions (leakage verification, subgroup analysis, per-subtype calibration, per-subtype confusion matrices) — code ready, needs RSNA data to run. §6.3 decision engine: 2D sensitivity grids (NIHSS×time, NIHSS×age, time×ASPECTS — 6,161 points, thesis-ready PDF heatmaps) + ablation with bootstrap CIs (1000 resamples, McNemar's test). §6.4 robustness: session timeout/abandonment detection (30/60/120min by status), dead-letter queue (max 3 retries, DLQ store), pessimistic locking wired into telestroke routes, IndexedDB v1→v2 migration. +59 new tests (10 ML + 25 sensitivity/ablation + 24 timeout/API). 1083 tests, 86% coverage, 0 failures. |
 | 16 | 2026-04-13 | PhD roadmap expansion. Researched and validated §6.5–6.9 against current literature standards, then rewrote all 5 sections as detailed phased plans. §6.5 UQ: added TTA, epistemic/aleatoric decomposition, Mondrian conformal prediction, dropped redundant Platt scaling. §6.6 DA: SHOT (source-free) as primary contribution over vanilla DANN, added CoTTA, Deep CORAL, shift characterisation, clinical impact evaluation. §6.7 FL: added FedBN (scanner heterogeneity), fairness analysis, communication efficiency, adjusted privacy sweep. §6.8 Decision Theory: mRS-based utilities (Post 2001), added VOI analysis, cost-effectiveness for SA, dropped POMDP. §6.9 CHW: replaced BEFAST with 3-item FAST, added regulatory pathway, evaluation framework (deferred to future work), protocol-based referral. Each section now has already-done items, lettered phases with dependencies, and thesis framing. No code changes — planning only. |
+| 17 | 2026-04-14 | §6.5 Phase A complete (UQ literature & references). Added 15 verified bib entries (155→170): Kendall2017, Ovadia2019, Kompa2021, Angelopoulos2023, Gamble2024, Geifman2017, Naeini2015, Vovk2005, Romano2020, ElYaniv2010, Leibig2017, Blundell2015, Mukhoti2018, Jungo2020, Mehrtash2020. Expanded Ch5 §5.5.14 from 4 to 10 paragraphs: epistemic vs aleatoric taxonomy, UQ under dataset shift (Ovadia benchmark), medical imaging UQ applications, conformal prediction (Vovk→Romano→Gamble), selective prediction/abstention, clinical communication. Added new Ch2 §2.6.4 Uncertainty Decomposition (epistemic vs aleatoric foundations). 1083 tests, 86% coverage. |
+| 18 | 2026-04-20 | §6.5 Phase B complete (Core UQ Methods). Created `src/stroke_engine/ml/uncertainty.py` (206 lines): MC Dropout (`enable_mc_dropout`, `mc_dropout_predict`), TTA (`tta_predict` with 5 CT-appropriate augmentations), `TemperatureScaling` (LBFGS optimiser, save/load), `MondrianConformalPredictor` (per-class coverage with finite-sample correction), evaluation metrics (NLL, ECE, Brier, selective prediction curves). Wired `predict_with_uncertainty()` into `ICHInferenceService` and `LVOInferenceService` (lazy imports, try/finally eval restore). Ported temperature scaling to `experiments/ml_training/evaluate.py` with `--calibrate` CLI flag + 21 new tests. CQ500 external validation notebook debugged (7 versions: fixed dataset mount paths, JPEG Lossless codec, CUDA P100 compat) — running on Kaggle v7. 1104 tests, 83% coverage. |
+| 19 | 2026-04-20 | §6.5 Phase F complete (MC uncertainty propagation through decision engine: uncertainty_propagation.py, ConfidenceTier/UncertaintyResult models, evaluate_with_uncertainty() method, 54 new tests, 1158 total). CQ500 external validation complete: DenseNet-121 0.832 [0.782, 0.881], EfficientNet-B3 0.833 [0.781, 0.881] — surprising domain shift inversion (higher-capacity models drop more). Ch6 updated with all 3 architectures on CQ500. Figures copied. |

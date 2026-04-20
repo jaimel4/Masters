@@ -162,8 +162,13 @@ where $B_m$ is the set of predictions in bin $m$, $\text{acc}(B_m)$ is the fract
 
 Calibration matters for clinical decision support, where predicted probabilities feed directly into downstream decision logic. An overconfident ICH detection probability of 0.95 when the true positive rate at that threshold is 0.70 leads to inappropriate treatment decisions.
 
-\subsection{Slice-Level and Patient-Level Evaluation}
+\subsection{Uncertainty Decomposition}
 \label{sec:2.6.4}
+
+Predictive uncertainty decomposes into two components \citep{Kendall2017}. \textbf{Epistemic uncertainty} (model uncertainty) arises from limited training data and can be reduced by collecting more examples. It is estimated by observing disagreement across model instances: either multiple stochastic forward passes with dropout enabled at test time (MC Dropout; \citealp{Gal2016}) or predictions from independently trained ensemble members \citep{Lakshminarayanan2017}. \textbf{Aleatoric uncertainty} (data uncertainty) captures inherent noise in the observations---label ambiguity, measurement imprecision---and cannot be reduced with more data. \citet{Kendall2017} proposed learning aleatoric uncertainty as a second output head that predicts per-input variance $\sigma^2(x)$, trained via a heteroscedastic loss. Total predictive variance is the sum of epistemic and aleatoric components. In clinical imaging, high epistemic uncertainty flags unfamiliar inputs (rare subtypes, novel scanner artefacts) requiring human review, while high aleatoric uncertainty flags inherently ambiguous cases where multiple experts may disagree.
+
+\subsection{Slice-Level and Patient-Level Evaluation}
+\label{sec:2.6.5}
 
 CT and MRI studies contain multiple slices per patient. Models typically classify individual slices, but the clinical decision is at the patient level. Patient-level aggregation assigns the study-level probability as the maximum slice-level probability across all slices, following \citet{chilamkurthy2018deep}. This conservative approach ensures that a single high-probability slice is sufficient to flag the study, at the cost of potential sensitivity to outlier predictions. Both slice-level and patient-level metrics are reported in the experimental chapters.
 

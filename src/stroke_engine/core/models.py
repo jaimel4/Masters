@@ -114,6 +114,20 @@ class TreatmentRecommendation(str, Enum):
     DEFER = "defer"  # Insufficient confidence, defer to clinician
 
 
+class ConfidenceTier(str, Enum):
+    """Telestroke workflow confidence tier for uncertainty-aware routing.
+
+    Based on Monte Carlo recommendation stability:
+    - AUTO_TRIAGE: >=95% MC samples agree — automated triage acceptable
+    - CLINICIAN_REVIEW: 80-95% agree — clinician should verify
+    - SPECIALIST_REFERRAL: <80% agree — route to hub specialist
+    """
+
+    AUTO_TRIAGE = "auto_triage"
+    CLINICIAN_REVIEW = "clinician_review"
+    SPECIALIST_REFERRAL = "specialist_referral"
+
+
 class TriageUrgency(str, Enum):
     """Urgency level for triage destination recommendation."""
 
@@ -393,6 +407,12 @@ class DecisionResult(BaseModel):
     warnings: list[str] = Field(default_factory=list)
     missing_data: list[str] = Field(default_factory=list)
 
+    # Uncertainty quantification (populated by evaluate_with_uncertainty)
+    uncertainty_result: "UncertaintyResult | None" = Field(
+        default=None,
+        description="Monte Carlo uncertainty propagation results (if requested)",
+    )
+
     # Audit trail
     guidelines_referenced: list[str] = Field(default_factory=list)
     decision_engine_version: str = "0.1.0"
@@ -402,6 +422,63 @@ class DecisionResult(BaseModel):
     # Explanation
     explanation: str | None = None
     key_factors: list[str] = Field(default_factory=list)
+
+
+class UncertaintyResult(BaseModel):
+    """Result of Monte Carlo uncertainty propagation through benefit calculations.
+
+    Produced by DecisionEngine.evaluate_with_uncertainty(). Captures how
+    sensitive the treatment recommendation is to input uncertainty
+    (LVO probability, time, ASPECTS, NIHSS).
+    """
+
+    mean_utilities: dict[str, float] = Field(
+        default_factory=dict,
+        description="Mean expected utility per treatment across MC samples",
+    )
+    ci_lower: dict[str, float] = Field(
+        default_factory=dict,
+        description="2.5th percentile utility per treatment (lower bound of 95% CI)",
+    )
+    ci_upper: dict[str, float] = Field(
+        default_factory=dict,
+        description="97.5th percentile utility per treatment (upper bound of 95% CI)",
+    )
+    std_utilities: dict[str, float] = Field(
+        default_factory=dict,
+        description="Standard deviation of utility per treatment",
+    )
+    dominant_recommendation: TreatmentRecommendation = Field(
+        default=TreatmentRecommendation.CONSERVATIVE,
+        description="Most frequent recommendation across MC samples",
+    )
+    recommendation_stability: float = Field(
+        default=0.0,
+        ge=0.0,
+        le=1.0,
+        description="Fraction of MC samples agreeing with dominant recommendation",
+    )
+    abstention_recommended: bool = Field(
+        default=False,
+        description="True when CI spans multiple recommendations — defer to clinician",
+    )
+    confidence_tier: ConfidenceTier = Field(
+        default=ConfidenceTier.SPECIALIST_REFERRAL,
+        description="Telestroke routing tier based on recommendation stability",
+    )
+    specialist_referral_flagged: bool = Field(
+        default=False,
+        description="True when case is flagged as challenging for hub specialist review",
+    )
+    n_samples: int = Field(
+        default=0,
+        ge=0,
+        description="Number of Monte Carlo samples used",
+    )
+    recommendation_distribution: dict[str, int] = Field(
+        default_factory=dict,
+        description="Count of each recommendation across MC samples",
+    )
 
 
 class InferenceResult(BaseModel):

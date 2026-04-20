@@ -11,10 +11,24 @@ Metrics:
     Secondary: Sensitivity at 90% specificity, specificity at 90% sensitivity,
                F1 at optimal threshold (Youden's J), confusion matrix
     Statistical: 95% CIs via bootstrapping (1000 resamples)
+    Calibration: ECE (pre/post temperature scaling), NLL, reliability diagram data
+
+Temperature scaling:
+    A post-hoc calibration method (Guo et al. 2017) that learns a single scalar T
+    on a held-out validation set.  Calibrated probabilities are obtained by dividing
+    the raw logits by T before applying sigmoid.  T > 1 softens predictions
+    (reduces overconfidence); T < 1 sharpens them.  Only T and the resulting ECE
+    change are saved — model weights are never modified.
+
+    Reference:
+        Guo C, Pleiss G, Sun Y, Weinberger KQ (2017). "On Calibration of Modern
+        Neural Networks." ICML. https://arxiv.org/abs/1706.04599
 
 Usage:
-    python experiments/ml_training/evaluate.py --model resnet50
-    python experiments/ml_training/evaluate.py --model resnet50 --external
+    python experiments/ml_training/evaluate.py --model resnet50 --synthetic
+    python experiments/ml_training/evaluate.py --model resnet50 --synthetic --calibrate
+    python experiments/ml_training/evaluate.py --model resnet50 --predictions test.npz \\
+        --calibrate --val-predictions val.npz
 """
 
 from __future__ import annotations
@@ -393,6 +407,242 @@ def compute_ece(
     }
 
 
+def compute_nll(
+    y_true: np.ndarray,
+    y_prob: np.ndarray,
+    eps: float = 1e-7,
+) -> float:
+    """Compute binary negative log-likelihood (cross-entropy) of probabilistic predictions.
+
+    NLL is a strictly proper scoring rule: minimised only when predicted probabilities
+    equal the true probabilities.  Lower values indicate better calibration and
+    sharper predictions.
+
+    Args:
+        y_true: Ground truth binary labels (N,).
+        y_prob: Predicted probabilities (N,).
+        eps: Small constant to avoid log(0).
+
+    Returns:
+        Mean NLL per sample (nats).
+    """
+    p = np.clip(y_prob, eps, 1.0 - eps)
+    return float(-np.mean(y_true * np.log(p) + (1.0 - y_true) * np.log(1.0 - p)))
+
+
+def _prob_to_logit(prob: np.ndarray, eps: float = 1e-7) -> np.ndarray:
+    """Convert probabilities to logits (inverse sigmoid).
+
+    Args:
+        prob: Predicted probabilities, values in (0, 1).
+        eps: Clipping value to avoid log(0).
+
+    Returns:
+        Logits array with the same shape as ``prob``.
+    """
+    p = np.clip(prob, eps, 1.0 - eps)
+    return np.log(p / (1.0 - p))
+
+
+def _sigmoid(x: np.ndarray) -> np.ndarray:
+    """Numerically stable sigmoid."""
+    return np.where(x >= 0, 1.0 / (1.0 + np.exp(-x)), np.exp(x) / (1.0 + np.exp(x)))
+
+
+def fit_temperature(
+    y_true: np.ndarray,
+    y_prob: np.ndarray,
+    t_min: float = 0.05,
+    t_max: float = 20.0,
+    n_iter: int = 100,
+    eps: float = 1e-7,
+) -> float:
+    """Fit a temperature scalar T by minimising NLL on a validation set.
+
+    Uses golden-section search (pure numpy, no scipy dependency) to find the
+    scalar T in [t_min, t_max] that minimises the negative log-likelihood when
+    the raw logits are divided by T.
+
+    The optimisation is over logits space:
+        calibrated_prob = sigmoid(logit / T)
+
+    Args:
+        y_true: Ground truth binary labels (N,).
+        y_prob: Raw (uncalibrated) predicted probabilities (N,).
+        t_min: Lower bound for temperature search.
+        t_max: Upper bound for temperature search.
+        n_iter: Number of golden-section iterations (100 gives ~1e-15 precision).
+        eps: Clipping for log stability.
+
+    Returns:
+        Optimal temperature T (float).  T > 1 means the model was overconfident;
+        T < 1 means it was underconfident.
+    """
+    logits = _prob_to_logit(y_prob, eps=eps)
+    y = y_true.astype(np.float64)
+
+    def nll(t: float) -> float:
+        p = np.clip(_sigmoid(logits / t), eps, 1.0 - eps)
+        return float(-np.mean(y * np.log(p) + (1.0 - y) * np.log(1.0 - p)))
+
+    # Golden-section search over [t_min, t_max]
+    phi = (np.sqrt(5.0) - 1.0) / 2.0  # 1/golden_ratio ≈ 0.618
+    a, b = t_min, t_max
+    c = b - phi * (b - a)
+    d = a + phi * (b - a)
+    for _ in range(n_iter):
+        if nll(c) < nll(d):
+            b = d
+        else:
+            a = c
+        c = b - phi * (b - a)
+        d = a + phi * (b - a)
+
+    return float((a + b) / 2.0)
+
+
+def apply_temperature(
+    y_prob: np.ndarray,
+    temperature: float,
+    eps: float = 1e-7,
+) -> np.ndarray:
+    """Apply temperature scaling to predicted probabilities.
+
+    Converts probabilities to logits, divides by temperature, then converts
+    back to probabilities.  The shape and range of the output match the input.
+
+    Args:
+        y_prob: Raw predicted probabilities, shape (N,) or (N, C).
+        temperature: Learned temperature scalar (> 0).
+        eps: Clipping value for logit conversion.
+
+    Returns:
+        Temperature-scaled probabilities with the same shape as ``y_prob``.
+    """
+    if temperature <= 0:
+        raise ValueError(f"Temperature must be positive, got {temperature}")
+    logits = _prob_to_logit(y_prob, eps=eps)
+    return _sigmoid(logits / temperature).astype(np.float32)
+
+
+def compute_calibration_summary(
+    y_true: np.ndarray,
+    y_prob_raw: np.ndarray,
+    val_true: np.ndarray | None = None,
+    val_prob_raw: np.ndarray | None = None,
+    n_bins: int = 10,
+) -> dict:
+    """Compute calibration metrics before and after temperature scaling.
+
+    Fits temperature on the validation split (val_true / val_prob_raw) and
+    evaluates calibration improvement on the test split (y_true / y_prob_raw).
+    If no validation data is provided, temperature is fitted on the test split
+    itself (optimistic estimate — treat with caution).
+
+    Returned dict structure::
+
+        {
+          "temperature": float,           # learned T
+          "uncalibrated": {
+              "ece": float,
+              "nll": float,
+              "bin_confidences": [...],   # reliability diagram x-axis
+              "bin_accuracies":  [...],   # reliability diagram y-axis
+              "bin_counts":      [...],
+          },
+          "calibrated": {
+              "ece": float,
+              "nll": float,
+              "bin_confidences": [...],
+              "bin_accuracies":  [...],
+              "bin_counts":      [...],
+          },
+          "ece_improvement": float,       # positive = calibration improved
+          "nll_improvement": float,
+          "val_split_used": bool,         # True if separate val data provided
+        }
+
+    Args:
+        y_true: Ground truth binary labels for test split (N,).
+        y_prob_raw: Raw uncalibrated probabilities for test split (N,).
+        val_true: Ground truth binary labels for validation split (M,).
+                  If None, temperature is fitted on y_true (not recommended
+                  for reporting final numbers, but safe for --synthetic mode).
+        val_prob_raw: Raw probabilities for validation split (M,).
+        n_bins: Number of bins for ECE / reliability diagram.
+
+    Returns:
+        Dict summarising calibration before and after temperature scaling.
+    """
+    # Fit temperature on val split if available, else on test split
+    fit_true = val_true if val_true is not None else y_true
+    fit_prob = val_prob_raw if val_prob_raw is not None else y_prob_raw
+    val_split_used = val_true is not None
+
+    temperature = fit_temperature(fit_true, fit_prob)
+
+    # Apply temperature to test probabilities
+    y_prob_cal = apply_temperature(y_prob_raw, temperature)
+
+    # Uncalibrated metrics
+    ece_raw = compute_ece(y_true, y_prob_raw, n_bins=n_bins)
+    nll_raw = compute_nll(y_true, y_prob_raw)
+
+    # Calibrated metrics
+    ece_cal = compute_ece(y_true, y_prob_cal, n_bins=n_bins)
+    nll_cal = compute_nll(y_true, y_prob_cal)
+
+    return {
+        "temperature": round(temperature, 6),
+        "uncalibrated": {
+            "ece": ece_raw["ece"],
+            "nll": round(nll_raw, 6),
+            "bin_confidences": ece_raw["bin_confidences"],
+            "bin_accuracies": ece_raw["bin_accuracies"],
+            "bin_counts": ece_raw["bin_counts"],
+        },
+        "calibrated": {
+            "ece": ece_cal["ece"],
+            "nll": round(nll_cal, 6),
+            "bin_confidences": ece_cal["bin_confidences"],
+            "bin_accuracies": ece_cal["bin_accuracies"],
+            "bin_counts": ece_cal["bin_counts"],
+        },
+        "ece_improvement": round(ece_raw["ece"] - ece_cal["ece"], 6),
+        "nll_improvement": round(nll_raw - nll_cal, 6),
+        "val_split_used": val_split_used,
+    }
+
+
+def save_temperature(
+    temperature: float,
+    model_name: str,
+    output_path: Path,
+    extra_meta: dict | None = None,
+) -> None:
+    """Save the learned temperature value to a JSON sidecar file.
+
+    The sidecar is written alongside the model checkpoint so it can be
+    loaded by the inference pipeline to produce calibrated probabilities.
+
+    Args:
+        temperature: Learned temperature scalar.
+        model_name: Model identifier (e.g. "resnet50").
+        output_path: Path to write the JSON file (e.g. ``best_resnet50_temperature.json``).
+        extra_meta: Optional dict of additional metadata to include.
+    """
+    payload: dict = {
+        "model": model_name,
+        "temperature": temperature,
+    }
+    if extra_meta:
+        payload.update(extra_meta)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(output_path, "w") as f:
+        json.dump(payload, f, indent=2)
+    print(f"Temperature sidecar saved to {output_path}")
+
+
 def mcnemar_test(
     y_true: np.ndarray,
     y_pred_a: np.ndarray,
@@ -451,10 +701,16 @@ def evaluate_model(
     patient_ids: np.ndarray | None = None,
     model_name: str = "model",
     n_bootstrap: int = 1000,
+    calibrate: bool = False,
+    val_true: np.ndarray | None = None,
+    val_prob: np.ndarray | None = None,
+    n_calibration_bins: int = 10,
 ) -> dict:
     """Full evaluation of a model's predictions.
 
-    Computes all primary, secondary, and statistical metrics.
+    Computes all primary, secondary, and statistical metrics.  When
+    ``calibrate=True``, also fits temperature scaling and reports calibration
+    metrics before and after scaling.
 
     Args:
         y_true: Ground truth labels (N, num_classes) or (N,) for binary.
@@ -462,9 +718,20 @@ def evaluate_model(
         patient_ids: Patient identifiers (N,) for patient-level bootstrap resampling.
         model_name: Name identifier for the model.
         n_bootstrap: Number of bootstrap resamples for CIs.
+        calibrate: If True, fit temperature scaling and include calibration
+                   metrics in results.  Requires that binary predictions are
+                   available (uses the ``any`` column for multi-label inputs).
+        val_true: Validation-split ground truth (M,) for fitting temperature.
+                  If None and calibrate=True, temperature is fitted on the test
+                  split (optimistic — fine for synthetic/dev mode).
+        val_prob: Validation-split probabilities (M,).  Same constraint as
+                  ``val_true``.
+        n_calibration_bins: Number of bins for ECE / reliability diagram.
 
     Returns:
-        Comprehensive evaluation results dict.
+        Comprehensive evaluation results dict.  When ``calibrate=True`` the
+        dict includes a ``calibration`` key with pre/post ECE, NLL, reliability
+        diagram data, and the learned temperature.
     """
     is_binary = y_true.ndim == 1 or y_true.shape[1] == 1
 
@@ -521,6 +788,24 @@ def evaluate_model(
             ),
         },
     }
+
+    # --- Temperature scaling calibration (optional) ---
+    if calibrate and len(np.unique(y_true_bin)) > 1:
+        # Align validation split to binary "any" column if multi-label
+        val_true_bin: np.ndarray | None = None
+        val_prob_bin: np.ndarray | None = None
+        if val_true is not None and val_prob is not None:
+            val_true_bin = val_true.ravel() if val_true.ndim == 1 else val_true[:, -1]
+            val_prob_bin = val_prob.ravel() if val_prob.ndim == 1 else val_prob[:, -1]
+
+        cal_summary = compute_calibration_summary(
+            y_true_bin,
+            y_prob_bin,
+            val_true=val_true_bin,
+            val_prob_raw=val_prob_bin,
+            n_bins=n_calibration_bins,
+        )
+        results["calibration"] = cal_summary
 
     return results
 
@@ -827,11 +1112,38 @@ def main() -> None:
         choices=["resnet50", "svm", "logistic_regression", "random_forest"],
     )
     parser.add_argument(
-        "--predictions", type=str, default=None, help="Path to predictions .npz file"
+        "--predictions", type=str, default=None, help="Path to test predictions .npz file"
+    )
+    parser.add_argument(
+        "--val-predictions",
+        type=str,
+        default=None,
+        dest="val_predictions",
+        help=(
+            "Path to validation-split predictions .npz file used to fit temperature scaling. "
+            "Required for unbiased calibration when --calibrate is set. "
+            "If omitted, temperature is fitted on the test split (optimistic)."
+        ),
     )
     parser.add_argument("--bootstrap", type=int, default=1000)
     parser.add_argument(
         "--synthetic", action="store_true", help="Run evaluation on synthetic data for testing"
+    )
+    parser.add_argument(
+        "--calibrate",
+        action="store_true",
+        help=(
+            "Fit temperature scaling on the validation split and report ECE / NLL "
+            "before and after calibration. Saves a temperature sidecar JSON alongside "
+            "the evaluation results."
+        ),
+    )
+    parser.add_argument(
+        "--calibration-bins",
+        type=int,
+        default=10,
+        dest="calibration_bins",
+        help="Number of bins for ECE and reliability diagram (default: 10)",
     )
     args = parser.parse_args()
 
@@ -840,23 +1152,42 @@ def main() -> None:
         rng = np.random.default_rng(42)
         n = 500
 
-        # Generate synthetic predictions
+        # Generate synthetic test predictions
         y_true = np.zeros((n, 6), dtype=np.int32)
         y_prob = rng.random((n, 6)).astype(np.float32)
 
-        # Make some positive
         for i in range(n):
             if rng.random() < 0.15:
                 y_true[i, 5] = 1
                 subtype = rng.integers(0, 5)
                 y_true[i, subtype] = 1
-                # Increase predicted probability for positives
                 y_prob[i, 5] += 0.3
                 y_prob[i, subtype] += 0.2
-
         y_prob = np.clip(y_prob, 0, 1)
 
-        results = evaluate_model(y_true, y_prob, model_name=args.model, n_bootstrap=args.bootstrap)
+        # Generate a small synthetic validation split for temperature fitting
+        val_true: np.ndarray | None = None
+        val_prob: np.ndarray | None = None
+        if args.calibrate:
+            n_val = 200
+            val_true = np.zeros((n_val, 6), dtype=np.int32)
+            val_prob = rng.random((n_val, 6)).astype(np.float32)
+            for i in range(n_val):
+                if rng.random() < 0.15:
+                    val_true[i, 5] = 1
+                    val_prob[i, 5] += 0.3
+            val_prob = np.clip(val_prob, 0, 1)
+
+        results = evaluate_model(
+            y_true,
+            y_prob,
+            model_name=args.model,
+            n_bootstrap=args.bootstrap,
+            calibrate=args.calibrate,
+            val_true=val_true,
+            val_prob=val_prob,
+            n_calibration_bins=args.calibration_bins,
+        )
 
         print(f"\nEvaluation results for {args.model}:")
         print(f"  AUROC (macro): {results['auroc']['macro_avg']['auroc']}")
@@ -871,19 +1202,94 @@ def main() -> None:
             print(f"  Sensitivity: {t.get('sensitivity', 'N/A')}")
             print(f"  Specificity: {t.get('specificity', 'N/A')}")
 
+        if args.calibrate and "calibration" in results:
+            _print_calibration_summary(results["calibration"])
+
         output_path = RESULTS_DIR / "deep" / f"{args.model}_evaluation.json"
         save_results(results, output_path)
+
+        if args.calibrate and "calibration" in results:
+            temp_path = RESULTS_DIR / "deep" / f"{args.model}_temperature.json"
+            save_temperature(
+                results["calibration"]["temperature"],
+                model_name=args.model,
+                output_path=temp_path,
+                extra_meta={
+                    "ece_before": results["calibration"]["uncalibrated"]["ece"],
+                    "ece_after": results["calibration"]["calibrated"]["ece"],
+                    "nll_before": results["calibration"]["uncalibrated"]["nll"],
+                    "nll_after": results["calibration"]["calibrated"]["nll"],
+                    "val_split_used": results["calibration"]["val_split_used"],
+                },
+            )
 
     elif args.predictions:
         data = np.load(args.predictions)
         y_true = data["y_true"]
         y_prob = data["y_prob"]
-        results = evaluate_model(y_true, y_prob, model_name=args.model, n_bootstrap=args.bootstrap)
+
+        val_true = val_prob = None
+        if args.val_predictions:
+            val_data = np.load(args.val_predictions)
+            val_true = val_data["y_true"]
+            val_prob = val_data["y_prob"]
+        elif args.calibrate:
+            print(
+                "Warning: --calibrate is set but --val-predictions was not provided. "
+                "Temperature will be fitted on the test split (optimistic estimate)."
+            )
+
+        results = evaluate_model(
+            y_true,
+            y_prob,
+            model_name=args.model,
+            n_bootstrap=args.bootstrap,
+            calibrate=args.calibrate,
+            val_true=val_true,
+            val_prob=val_prob,
+            n_calibration_bins=args.calibration_bins,
+        )
+
+        if args.calibrate and "calibration" in results:
+            _print_calibration_summary(results["calibration"])
+
         output_path = RESULTS_DIR / "deep" / f"{args.model}_evaluation.json"
         save_results(results, output_path)
+
+        if args.calibrate and "calibration" in results:
+            temp_path = RESULTS_DIR / "deep" / f"{args.model}_temperature.json"
+            save_temperature(
+                results["calibration"]["temperature"],
+                model_name=args.model,
+                output_path=temp_path,
+                extra_meta={
+                    "ece_before": results["calibration"]["uncalibrated"]["ece"],
+                    "ece_after": results["calibration"]["calibrated"]["ece"],
+                    "nll_before": results["calibration"]["uncalibrated"]["nll"],
+                    "nll_after": results["calibration"]["calibrated"]["nll"],
+                    "val_split_used": results["calibration"]["val_split_used"],
+                },
+            )
     else:
         print("Provide --predictions or --synthetic flag")
         sys.exit(1)
+
+
+def _print_calibration_summary(cal: dict) -> None:
+    """Print a human-readable calibration summary to stdout."""
+    print("\n  --- Calibration (Temperature Scaling) ---")
+    print(f"  Temperature T: {cal['temperature']:.4f}")
+    print(
+        f"  ECE  before: {cal['uncalibrated']['ece']:.4f}  "
+        f"after: {cal['calibrated']['ece']:.4f}  "
+        f"(delta: {cal['ece_improvement']:+.4f})"
+    )
+    print(
+        f"  NLL  before: {cal['uncalibrated']['nll']:.4f}  "
+        f"after: {cal['calibrated']['nll']:.4f}  "
+        f"(delta: {cal['nll_improvement']:+.4f})"
+    )
+    print(f"  Val split used for fitting: {'yes' if cal['val_split_used'] else 'no (test split)'}")
 
 
 if __name__ == "__main__":

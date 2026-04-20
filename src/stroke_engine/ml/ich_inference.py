@@ -328,6 +328,80 @@ class ICHInferenceService:
         )
         return self.predict(dummy_volume)
 
+    def predict_with_uncertainty(
+        self,
+        volume: np.ndarray,
+        spacing: tuple[float, float, float] | None = None,
+        method: Literal["mc_dropout", "tta"] = "mc_dropout",
+        n_samples: int = 20,
+    ) -> dict:
+        """Run ICH detection with uncertainty quantification.
+
+        Uses either Monte Carlo dropout or test-time augmentation to
+        estimate predictive uncertainty alongside the mean prediction.
+
+        The active model (3D U-Net or 2D ResNet-50 if loaded) is used.
+        After MC dropout the model is restored to standard eval mode.
+
+        Args:
+            volume: CT volume in Hounsfield units (D, H, W).
+            spacing: Voxel spacing (z, y, x) in mm for resampling.
+                     If None, skips resampling.
+            method: Uncertainty estimation method.
+                    'mc_dropout' — Monte Carlo dropout (Gal & Ghahramani, 2016).
+                    'tta' — Test-time augmentation.
+            n_samples: Number of stochastic forward passes (MC dropout)
+                       or augmented samples (TTA).
+
+        Returns:
+            Dict with keys:
+                'predictions' — mean class probabilities (numpy array).
+                'uncertainty' — std deviation per class (numpy array).
+                'method'      — the method used.
+                'n_samples'   — number of samples used.
+
+        Raises:
+            ImportError: If the uncertainty module is not available.
+            ValueError: If method is not 'mc_dropout' or 'tta'.
+        """
+        try:
+            from .uncertainty import enable_mc_dropout, mc_dropout_predict, tta_predict
+        except ImportError as exc:
+            raise ImportError(
+                "Uncertainty module not available. "
+                "Ensure src/stroke_engine/ml/uncertainty.py exists."
+            ) from exc
+
+        # Select the active model
+        active_model = self._trained_2d_model if self._using_trained_model else self.model
+
+        # Preprocess input to tensor
+        tensor = preprocess_ct_volume(
+            volume,
+            spacing=spacing,
+            use_multi_window=self.use_multi_window,
+        )
+        tensor = tensor.to(self.device)
+
+        if method == "mc_dropout":
+            enable_mc_dropout(active_model)
+            try:
+                result = mc_dropout_predict(active_model, tensor, n_samples=n_samples)
+            finally:
+                # Always restore eval mode, even if prediction raises
+                active_model.eval()
+        elif method == "tta":
+            result = tta_predict(active_model, tensor)
+        else:
+            raise ValueError(f"Unknown uncertainty method: {method!r}. Use 'mc_dropout' or 'tta'.")
+
+        return {
+            "predictions": result["mean"],
+            "uncertainty": result["std"],
+            "method": method,
+            "n_samples": n_samples,
+        }
+
 
 # -----------------------------------------------------------------
 # Singleton and convenience functions

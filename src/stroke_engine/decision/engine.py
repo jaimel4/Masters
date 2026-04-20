@@ -19,11 +19,13 @@ from stroke_engine.core.config import get_clinical_config
 from stroke_engine.core.models import (
     BenefitEstimate,
     ClinicalStep,
+    ConfidenceTier,
     Criterion,
     DecisionResult,
     EligibilityResult,
     StrokeCase,
     TreatmentRecommendation,
+    UncertaintyResult,
 )
 
 logger = structlog.get_logger()
@@ -1211,6 +1213,82 @@ class DecisionEngine:
             explanation=reason,
             key_factors=[reason],
         )
+
+    def evaluate_with_uncertainty(
+        self,
+        case: StrokeCase,
+        n_samples: int = 500,
+        seed: int | None = None,
+    ) -> DecisionResult:
+        """
+        Evaluate treatment options with uncertainty quantification via Monte Carlo simulation.
+
+        Args:
+            case: The stroke case to evaluate
+            n_samples: Number of Monte Carlo samples for uncertainty propagation (default 500)
+            seed: Random seed for reproducibility (optional)
+
+        Returns:
+            DecisionResult with uncertainty_result populated. If abstention is recommended,
+            the recommendation will be overridden to DEFER with low confidence.
+        """
+        # Lazy import to avoid circular dependencies
+        from stroke_engine.decision.uncertainty_propagation import (
+            check_abstention,
+            classify_confidence_tier,
+            monte_carlo_benefit_propagation,
+            should_flag_for_specialist,
+        )
+
+        # Step 1: Get standard decision
+        result = self.evaluate(case)
+
+        # Step 2: Run Monte Carlo uncertainty propagation
+        mc_result = monte_carlo_benefit_propagation(self, case, n_samples, seed)
+
+        # Step 3: Check abstention, confidence tier, and specialist referral
+        abstention_recommended = check_abstention(mc_result)
+        confidence_tier_str = classify_confidence_tier(mc_result)
+        specialist_referral_flagged = should_flag_for_specialist(mc_result)
+
+        # Step 4: Build recommendation distribution
+        recommendation_distribution: dict[str, int] = {}
+        for rec in mc_result["mc_recommendations"]:
+            rec_str = rec.value if hasattr(rec, "value") else str(rec)
+            recommendation_distribution[rec_str] = recommendation_distribution.get(rec_str, 0) + 1
+
+        # Step 5: Map confidence tier string to enum
+        tier_mapping = {
+            "auto_triage": ConfidenceTier.AUTO_TRIAGE,
+            "clinician_review": ConfidenceTier.CLINICIAN_REVIEW,
+            "specialist_referral": ConfidenceTier.SPECIALIST_REFERRAL,
+        }
+        confidence_tier = tier_mapping.get(confidence_tier_str, ConfidenceTier.CLINICIAN_REVIEW)
+
+        # Step 6: Build UncertaintyResult
+        uncertainty_result = UncertaintyResult(
+            mean_utilities=mc_result["mean_utilities"],
+            ci_lower=mc_result["ci_lower"],
+            ci_upper=mc_result["ci_upper"],
+            std_utilities=mc_result["std_utilities"],
+            dominant_recommendation=mc_result["dominant_recommendation"],
+            recommendation_stability=mc_result["recommendation_stability"],
+            abstention_recommended=abstention_recommended,
+            confidence_tier=confidence_tier,
+            specialist_referral_flagged=specialist_referral_flagged,
+            n_samples=mc_result["n_samples"],
+            recommendation_distribution=recommendation_distribution,
+        )
+
+        # Step 7: Override recommendation if abstention is recommended
+        if abstention_recommended:
+            result.recommendation = TreatmentRecommendation.DEFER
+            result.confidence_level = "low"
+
+        # Step 8: Attach uncertainty result
+        result.uncertainty_result = uncertainty_result
+
+        return result
 
 
 # Convenience function

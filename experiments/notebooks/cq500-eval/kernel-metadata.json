@@ -1,0 +1,14 @@
+{
+  "id": "jaimekruger/cq500-external-validation",
+  "title": "CQ500 External Validation",
+  "code_file": "cq500-external-validation.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": true,
+  "dataset_sources": [
+    "jaimekruger/rsna-ich-resnet50-checkpoint",
+    "snikhilrao/cq500-ich-classification-patient-level"
+  ]
+}

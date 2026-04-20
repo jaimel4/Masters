@@ -6,6 +6,7 @@ from stroke_engine.core.models import (
     CenterType,
     CHA2DS2VAScResult,
     ClinicalStep,
+    ConfidenceTier,
     DecisionResult,
     EligibilityResult,
     ESRSResult,
@@ -25,6 +26,7 @@ from stroke_engine.core.models import (
     StrokeSeverity,
     TrajectoryClass,
     TreatmentRecommendation,
+    UncertaintyResult,
 )
 
 __all__ = [
@@ -33,6 +35,8 @@ __all__ = [
     "EligibilityResult",
     "ClinicalStep",
     "TreatmentRecommendation",
+    "ConfidenceTier",
+    "UncertaintyResult",
     "StrokeSeverity",
     "CenterType",
     "ScreeningCase",

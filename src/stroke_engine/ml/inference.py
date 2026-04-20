@@ -157,6 +157,71 @@ class LVOInferenceService:
         dummy_image = create_dummy_ct_image(has_lvo=has_lvo)
         return self.predict(dummy_image)
 
+    def predict_with_uncertainty(
+        self,
+        image: np.ndarray,
+        method: Literal["mc_dropout", "tta"] = "mc_dropout",
+        n_samples: int = 20,
+    ) -> dict:
+        """
+        Run LVO detection with uncertainty quantification.
+
+        Uses either Monte Carlo dropout or test-time augmentation to
+        estimate predictive uncertainty alongside the mean prediction.
+
+        The model is restored to standard eval mode after MC dropout,
+        even if the forward passes raise an exception.
+
+        Args:
+            image: CT image as numpy array.
+            method: Uncertainty estimation method.
+                    'mc_dropout' — Monte Carlo dropout (Gal & Ghahramani, 2016).
+                    'tta' — Test-time augmentation.
+            n_samples: Number of stochastic forward passes (MC dropout)
+                       or augmented samples (TTA).
+
+        Returns:
+            Dict with keys:
+                'predictions' — mean class probabilities (numpy array).
+                'uncertainty' — std deviation per class (numpy array).
+                'method'      — the method used.
+                'n_samples'   — number of samples used.
+
+        Raises:
+            ImportError: If the uncertainty module is not available.
+            ValueError: If method is not 'mc_dropout' or 'tta'.
+        """
+        try:
+            from .uncertainty import enable_mc_dropout, mc_dropout_predict, tta_predict
+        except ImportError as exc:
+            raise ImportError(
+                "Uncertainty module not available. "
+                "Ensure src/stroke_engine/ml/uncertainty.py exists."
+            ) from exc
+
+        # Preprocess input to tensor
+        tensor = preprocess_ct_image(image)
+        tensor = tensor.to(self.device)
+
+        if method == "mc_dropout":
+            enable_mc_dropout(self.model)
+            try:
+                result = mc_dropout_predict(self.model, tensor, n_samples=n_samples)
+            finally:
+                # Always restore eval mode, even if prediction raises
+                self.model.eval()
+        elif method == "tta":
+            result = tta_predict(self.model, tensor)
+        else:
+            raise ValueError(f"Unknown uncertainty method: {method!r}. Use 'mc_dropout' or 'tta'.")
+
+        return {
+            "predictions": result["mean"],
+            "uncertainty": result["std"],
+            "method": method,
+            "n_samples": n_samples,
+        }
+
 
 # Singleton instance for the application
 _inference_service: LVOInferenceService | None = None

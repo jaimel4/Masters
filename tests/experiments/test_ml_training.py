@@ -5,6 +5,7 @@ data splitting, and evaluation metrics using synthetic data.
 No real DICOM files are required — all tests use generated data.
 """
 
+import json
 from pathlib import Path
 
 import numpy as np
@@ -1615,3 +1616,308 @@ class TestEvaluationInfrastructure:
         assert "epidural" in result
         assert result["epidural"]["tp"] == 0
         assert result["epidural"]["fn"] == 0
+
+
+# ---------------------------------------------------------------------------
+# Temperature scaling calibration — §6.5 UQ additions
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.skipif(not HAS_SKLEARN, reason="scikit-learn not installed")
+class TestTemperatureScaling:
+    """Tests for temperature scaling calibration functions in evaluate.py."""
+
+    # --- compute_nll ---
+
+    def test_compute_nll_perfect_predictions(self):
+        """NLL is near zero for near-perfect probabilistic predictions."""
+        from experiments.ml_training.evaluate import compute_nll
+
+        n = 1000
+        y_true = np.random.randint(0, 2, size=n)
+        # Push probabilities very close to true labels
+        y_prob = np.where(y_true == 1, 0.99, 0.01).astype(np.float64)
+        nll = compute_nll(y_true, y_prob)
+        assert nll < 0.05
+
+    def test_compute_nll_random_predictions_high(self):
+        """NLL for random predictions is close to log(2) ≈ 0.693."""
+        from experiments.ml_training.evaluate import compute_nll
+
+        rng = np.random.default_rng(0)
+        y_true = rng.integers(0, 2, size=2000)
+        y_prob = np.full(2000, 0.5)  # Maximally uncertain
+        nll = compute_nll(y_true, y_prob)
+        assert abs(nll - np.log(2)) < 0.01
+
+    def test_compute_nll_returns_float(self):
+        """compute_nll returns a plain Python float."""
+        from experiments.ml_training.evaluate import compute_nll
+
+        rng = np.random.default_rng(42)
+        y_true = rng.integers(0, 2, size=100)
+        y_prob = rng.random(100)
+        result = compute_nll(y_true, y_prob)
+        assert isinstance(result, float)
+        assert result > 0.0
+
+    # --- fit_temperature ---
+
+    def test_fit_temperature_overconfident_model(self):
+        """T > 1 is learned when the model is overconfident."""
+        from experiments.ml_training.evaluate import fit_temperature
+
+        rng = np.random.default_rng(7)
+        n = 500
+        y_true = rng.integers(0, 2, size=n)
+        # Create overconfident predictions: push probs toward 0 / 1 extremes
+        y_prob = np.where(y_true == 1, 0.97, 0.03).astype(np.float64)
+        # Add noise so half are wrong
+        flip = rng.random(n) < 0.35
+        y_prob[flip] = 1.0 - y_prob[flip]
+        T = fit_temperature(y_true, y_prob)
+        # Overconfident model needs T > 1 to soften predictions
+        assert T > 1.0
+
+    def test_fit_temperature_perfect_calibration_near_one(self):
+        """T ≈ 1 when predictions are already well-calibrated."""
+        from experiments.ml_training.evaluate import fit_temperature
+
+        rng = np.random.default_rng(42)
+        n = 2000
+        y_prob = rng.random(n)  # Uniform in [0, 1]
+        # Label with Bernoulli(p) so calibration is perfect by construction
+        y_true = rng.random(n) < y_prob
+        T = fit_temperature(y_true.astype(int), y_prob)
+        # Should be close to 1 (within reasonable tolerance)
+        assert 0.5 < T < 2.5
+
+    def test_fit_temperature_returns_positive_float(self):
+        """fit_temperature always returns a positive float."""
+        from experiments.ml_training.evaluate import fit_temperature
+
+        rng = np.random.default_rng(3)
+        y_true = rng.integers(0, 2, size=200)
+        y_prob = rng.random(200)
+        T = fit_temperature(y_true, y_prob)
+        assert isinstance(T, float)
+        assert T > 0.0
+
+    # --- apply_temperature ---
+
+    def test_apply_temperature_identity_at_one(self):
+        """T=1.0 leaves probabilities unchanged (up to floating point)."""
+        from experiments.ml_training.evaluate import apply_temperature
+
+        rng = np.random.default_rng(9)
+        y_prob = rng.random(100).astype(np.float32)
+        scaled = apply_temperature(y_prob, temperature=1.0)
+        assert np.allclose(y_prob, scaled, atol=1e-5)
+
+    def test_apply_temperature_softens_with_high_T(self):
+        """T > 1 moves extreme probabilities toward 0.5."""
+        from experiments.ml_training.evaluate import apply_temperature
+
+        # Extreme probabilities near 0 and 1
+        y_prob = np.array([0.02, 0.98, 0.5], dtype=np.float32)
+        scaled = apply_temperature(y_prob, temperature=5.0)
+        # After scaling, extremes should move toward 0.5
+        assert scaled[0] > y_prob[0]  # 0.02 should increase
+        assert scaled[1] < y_prob[1]  # 0.98 should decrease
+        assert abs(scaled[2] - 0.5) < abs(y_prob[2] - 0.5) + 0.01  # midpoint stays near 0.5
+
+    def test_apply_temperature_sharpens_with_low_T(self):
+        """T < 1 pushes probabilities away from 0.5 (sharpens)."""
+        from experiments.ml_training.evaluate import apply_temperature
+
+        y_prob = np.array([0.4, 0.6], dtype=np.float32)
+        scaled = apply_temperature(y_prob, temperature=0.3)
+        assert scaled[0] < y_prob[0]  # 0.4 should move toward 0
+        assert scaled[1] > y_prob[1]  # 0.6 should move toward 1
+
+    def test_apply_temperature_output_in_range(self):
+        """Scaled probabilities are always in [0, 1]."""
+        from experiments.ml_training.evaluate import apply_temperature
+
+        rng = np.random.default_rng(11)
+        y_prob = rng.random(500).astype(np.float32)
+        for T in [0.1, 0.5, 1.0, 2.0, 10.0]:
+            scaled = apply_temperature(y_prob, temperature=T)
+            assert scaled.min() >= 0.0, f"T={T}: min < 0"
+            assert scaled.max() <= 1.0, f"T={T}: max > 1"
+
+    def test_apply_temperature_invalid_raises(self):
+        """Negative or zero temperature raises ValueError."""
+        from experiments.ml_training.evaluate import apply_temperature
+
+        with pytest.raises(ValueError):
+            apply_temperature(np.array([0.5]), temperature=0.0)
+        with pytest.raises(ValueError):
+            apply_temperature(np.array([0.5]), temperature=-1.0)
+
+    # --- compute_calibration_summary ---
+
+    def test_calibration_summary_keys(self):
+        """compute_calibration_summary returns all expected keys."""
+        from experiments.ml_training.evaluate import compute_calibration_summary
+
+        rng = np.random.default_rng(42)
+        y_true = rng.integers(0, 2, size=300)
+        y_prob = rng.random(300)
+
+        result = compute_calibration_summary(y_true, y_prob)
+        assert "temperature" in result
+        assert "uncalibrated" in result
+        assert "calibrated" in result
+        assert "ece_improvement" in result
+        assert "nll_improvement" in result
+        assert "val_split_used" in result
+
+    def test_calibration_summary_inner_keys(self):
+        """Both uncalibrated and calibrated sub-dicts have ECE, NLL, bin data."""
+        from experiments.ml_training.evaluate import compute_calibration_summary
+
+        rng = np.random.default_rng(5)
+        y_true = rng.integers(0, 2, size=200)
+        y_prob = rng.random(200)
+        result = compute_calibration_summary(y_true, y_prob, n_bins=10)
+
+        for key in ("uncalibrated", "calibrated"):
+            sub = result[key]
+            assert "ece" in sub
+            assert "nll" in sub
+            assert "bin_confidences" in sub
+            assert "bin_accuracies" in sub
+            assert "bin_counts" in sub
+            assert len(sub["bin_confidences"]) == 10
+            assert len(sub["bin_accuracies"]) == 10
+            assert len(sub["bin_counts"]) == 10
+
+    def test_calibration_summary_no_val_split(self):
+        """val_split_used is False when no val data is provided."""
+        from experiments.ml_training.evaluate import compute_calibration_summary
+
+        rng = np.random.default_rng(0)
+        y_true = rng.integers(0, 2, size=100)
+        y_prob = rng.random(100)
+        result = compute_calibration_summary(y_true, y_prob)
+        assert result["val_split_used"] is False
+
+    def test_calibration_summary_with_val_split(self):
+        """val_split_used is True when separate val data is provided."""
+        from experiments.ml_training.evaluate import compute_calibration_summary
+
+        rng = np.random.default_rng(1)
+        y_true = rng.integers(0, 2, size=200)
+        y_prob = rng.random(200)
+        val_true = rng.integers(0, 2, size=100)
+        val_prob = rng.random(100)
+        result = compute_calibration_summary(
+            y_true, y_prob, val_true=val_true, val_prob_raw=val_prob
+        )
+        assert result["val_split_used"] is True
+
+    def test_calibration_summary_ece_values_are_valid(self):
+        """ECE values are non-negative floats."""
+        from experiments.ml_training.evaluate import compute_calibration_summary
+
+        rng = np.random.default_rng(99)
+        y_true = rng.integers(0, 2, size=300)
+        y_prob = rng.random(300)
+        result = compute_calibration_summary(y_true, y_prob)
+        assert result["uncalibrated"]["ece"] >= 0.0
+        assert result["calibrated"]["ece"] >= 0.0
+
+    # --- evaluate_model with calibrate=True ---
+
+    def test_evaluate_model_calibrate_adds_key(self):
+        """evaluate_model with calibrate=True includes a 'calibration' key."""
+        from experiments.ml_training.evaluate import evaluate_model
+
+        rng = np.random.default_rng(42)
+        n = 200
+        y_true = np.zeros((n, 6), dtype=np.int32)
+        y_prob = rng.random((n, 6)).astype(np.float32)
+        for i in range(n):
+            if rng.random() < 0.15:
+                y_true[i, 5] = 1
+
+        results = evaluate_model(y_true, y_prob, model_name="test", n_bootstrap=20, calibrate=True)
+        assert "calibration" in results
+
+    def test_evaluate_model_no_calibrate_no_key(self):
+        """evaluate_model without calibrate=True does not include 'calibration' key."""
+        from experiments.ml_training.evaluate import evaluate_model
+
+        rng = np.random.default_rng(42)
+        n = 200
+        y_true = np.zeros((n, 6), dtype=np.int32)
+        y_prob = rng.random((n, 6)).astype(np.float32)
+        for i in range(n):
+            if rng.random() < 0.15:
+                y_true[i, 5] = 1
+
+        results = evaluate_model(y_true, y_prob, model_name="test", n_bootstrap=20, calibrate=False)
+        assert "calibration" not in results
+
+    def test_evaluate_model_calibrate_with_val_split(self):
+        """evaluate_model passes val split to calibration summary correctly."""
+        from experiments.ml_training.evaluate import evaluate_model
+
+        rng = np.random.default_rng(7)
+        n = 200
+        y_true = np.zeros((n, 6), dtype=np.int32)
+        y_prob = rng.random((n, 6)).astype(np.float32)
+        for i in range(n):
+            if rng.random() < 0.15:
+                y_true[i, 5] = 1
+
+        n_val = 100
+        val_true = np.zeros((n_val, 6), dtype=np.int32)
+        val_prob = rng.random((n_val, 6)).astype(np.float32)
+        for i in range(n_val):
+            if rng.random() < 0.15:
+                val_true[i, 5] = 1
+
+        results = evaluate_model(
+            y_true,
+            y_prob,
+            model_name="test",
+            n_bootstrap=20,
+            calibrate=True,
+            val_true=val_true,
+            val_prob=val_prob,
+        )
+        assert results["calibration"]["val_split_used"] is True
+        assert "temperature" in results["calibration"]
+
+    # --- save_temperature ---
+
+    def test_save_temperature_creates_file(self, tmp_path):
+        """save_temperature creates a JSON file with required keys."""
+        from experiments.ml_training.evaluate import save_temperature
+
+        out = tmp_path / "resnet50_temperature.json"
+        save_temperature(1.42, model_name="resnet50", output_path=out)
+        assert out.exists()
+
+        with open(out) as f:
+            data = json.load(f)
+        assert data["model"] == "resnet50"
+        assert abs(data["temperature"] - 1.42) < 1e-9
+
+    def test_save_temperature_includes_extra_meta(self, tmp_path):
+        """save_temperature writes extra_meta keys into the JSON."""
+        from experiments.ml_training.evaluate import save_temperature
+
+        out = tmp_path / "densenet_temp.json"
+        save_temperature(
+            0.87,
+            model_name="densenet121",
+            output_path=out,
+            extra_meta={"ece_before": 0.12, "ece_after": 0.04},
+        )
+        with open(out) as f:
+            data = json.load(f)
+        assert data["ece_before"] == 0.12
+        assert data["ece_after"] == 0.04
