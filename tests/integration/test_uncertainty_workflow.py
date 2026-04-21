@@ -47,9 +47,10 @@ class TestUncertaintyWorkflowIntegration:
             ich_detected=False,
         )
 
-        # Standard decision
+        # Standard decision — should recommend active treatment
+        # tPA can dominate at early times (Emberson 2014: OR 1.55 at 91-180 min)
         decision = engine.evaluate(case)
-        assert decision.recommendation.value in ["evt_only", "bridging"]
+        assert decision.recommendation.value in ["tpa_only", "evt_only", "bridging"]
 
         # MC uncertainty propagation
         mc_result = monte_carlo_benefit_propagation(engine, case, n_samples=100, seed=42)

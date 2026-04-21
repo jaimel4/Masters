@@ -215,7 +215,37 @@ The following performance metrics have not been measured in a production deploym
 
 These metrics require deployment to a test environment with spoke and hub sites connected via realistic network conditions (mobile 3G/4G with variable latency and packet loss). Measurement would involve instrumented logging of all API calls, WebSocket messages, and user interactions during simulated telestroke consultations. The absence of production performance data is a limitation of this work, as the platform has been evaluated only in a local development environment with negligible latency.
 
+\section{Community Health Worker Mobile Tool}
+\label{sec:9.8}
+
+The CHW screening engine described in Section~\ref{sec:8.15} requires a dedicated mobile interface distinct from the spoke and hub interfaces. CHWs operate in community settings with intermittent connectivity, use budget Android devices, and have limited technical training. The CHW tool is implemented as a standalone progressive web application (PWA) accessible at \texttt{/chw/screen}, separate from the main telestroke platform templates.
+
+\subsection{Interface Design}
+\label{sec:9.8.1}
+
+The tool uses a green colour scheme (\texttt{\#047857}) to distinguish it visually from the blue spoke interface and navy hub interface. A six-step wizard guides the CHW through consent, demographics, FAST assessment, onset timing, vital signs, and medical history. Each step uses large touch targets, toggle buttons rather than free-text entry, and plain-language instructions suitable for users with secondary school education.
+
+Authentication uses a four-digit PIN with a 15-minute session timeout, balancing security against the constraint that CHWs conducting household visits cannot perform complex authentication workflows. The PIN is validated client-side against a stored hash; the 15-minute timeout requires re-authentication after periods of inactivity.
+
+\subsection{Multilingual Support}
+\label{sec:9.8.2}
+
+The tool supports four South African languages: English, Afrikaans, isiXhosa, and isiZulu, covering approximately 80\% of the South African population by first language. A lightweight internationalisation layer maps 63 translation keys per language to all user-facing strings. Language selection persists across sessions via \texttt{localStorage}. Translation completeness is enforced by 9 automated tests that parse the translation file and verify that all four languages contain identical key sets with no missing or extraneous entries.
+
+\subsection{Offline Capability and Synchronisation}
+\label{sec:9.8.3}
+
+The tool stores completed screenings in an IndexedDB database when the device is offline. Each record includes a timestamp, the full screening input, a client-side referral tier estimate, and a synchronisation flag. When connectivity is restored, the tool uploads pending cases to \texttt{POST /api/v1/chw/sync}, which accepts batches of up to 50 cases with partial failure handling (individual case errors do not block the batch). Successfully synchronised cases are marked in the local database to prevent duplicate submissions. The \texttt{online}/\texttt{offline} event listeners update a status badge in the top bar and trigger automatic synchronisation on reconnection.
+
+The client-side tier estimate uses a conservative algorithm that over-refers: any FAST-positive case is classified as IMMEDIATE or URGENT regardless of onset timing. This ensures that CHWs receive actionable referral guidance even when no server connection is available, at the cost of higher false-positive rates that are acceptable given the consequences of missing a stroke.
+
+\subsection{Regulatory Classification}
+\label{sec:9.8.4}
+
+Under the SAHPRA classification framework \citep{SAHPRA2025}, which follows the IMDRF risk-based classification \citep{IMDRF2014}, the CHW screening tool is a software-only medical device that provides screening recommendations based on clinical inputs. It does not directly control treatment, measure physiological parameters, or interface with imaging hardware. The tool would likely classify as \textbf{Class IIa} (medium risk): it influences clinical decisions (referral tier) but does not autonomously initiate treatment. Deployment beyond research use would require SAHPRA registration, clinical validation, and post-market surveillance as specified in the IMDRF Software as a Medical Device guidance.
+
+
 \section{Summary}
 \label{sec:9.10}
 
-The telestroke platform provides role-specific interfaces for spoke clinicians and hub specialists, real-time WebSocket communication with automatic reconnection, Jitsi-based video consultation with bandwidth adaptation, and a canvas-based CT image viewer with standard neuroradiology windowing presets. The offline triage PWA enables prehospital assessment without connectivity. Platform evaluation demonstrates high software quality (1024 passing tests, 86\% coverage), modular architecture (67 modules, 38 API endpoints), implemented security features (JWT authentication, CSRF protection, audit logging), and verified offline capability (23 tests). Production performance metrics remain unmeasured and require future clinical deployment. Chapter~\ref{ch:architecture} describes the system architecture and deployment infrastructure.
+The telestroke platform provides role-specific interfaces for spoke clinicians and hub specialists, real-time WebSocket communication with automatic reconnection, Jitsi-based video consultation with bandwidth adaptation, and a canvas-based CT image viewer with standard neuroradiology windowing presets. The offline triage PWA enables prehospital assessment without connectivity. A dedicated CHW mobile tool extends the platform to community health workers with a standalone PWA supporting four-language internationalisation, offline IndexedDB storage with batch synchronisation, and PIN-based authentication suited to community screening workflows. Platform evaluation demonstrates high software quality (1024 passing tests, 86\% coverage), modular architecture (67 modules, 38 API endpoints), implemented security features (JWT authentication, CSRF protection, audit logging), and verified offline capability (23 tests). Production performance metrics remain unmeasured and require future clinical deployment. Chapter~\ref{ch:architecture} describes the system architecture and deployment infrastructure.

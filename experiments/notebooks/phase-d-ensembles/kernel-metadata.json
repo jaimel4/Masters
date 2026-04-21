@@ -1,7 +1,7 @@
 {
-  "id": "jaimekruger/rsna-ich-deep-ensembles",
-  "title": "RSNA ICH Deep Ensembles (Seeds 42/123/456)",
-  "code_file": "deep_ensembles.ipynb",
+  "id": "jaimekruger/rsna-ich-ensemble-seed-456",
+  "title": "RSNA ICH Ensemble Seed 456",
+  "code_file": "ensemble-seed-456.ipynb",
   "language": "python",
   "kernel_type": "notebook",
   "is_private": true,
@@ -12,5 +12,7 @@
   ],
   "dataset_sources": [
     "jaimekruger/rsna-ich-resnet50-checkpoint"
-  ]
+  ],
+  "kernel_sources": [],
+  "category_ids": []
 }

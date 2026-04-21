@@ -10,7 +10,6 @@ This module implements the main decision logic, combining:
 All thresholds reference evidence-based guidelines.
 """
 
-import math
 from datetime import datetime
 
 import structlog
@@ -27,6 +26,10 @@ from stroke_engine.core.models import (
     TreatmentRecommendation,
     UncertaintyResult,
 )
+from stroke_engine.decision.decision_theory import (
+    ExpectedUtilityCalculator,
+    TransitionModel,
+)
 
 logger = structlog.get_logger()
 
@@ -41,6 +44,9 @@ class DecisionEngine:
     def __init__(self) -> None:
         self.config = get_clinical_config()
         self._guidelines_referenced: list[str] = []
+        self._eu_calculator = ExpectedUtilityCalculator(
+            transition_model=TransitionModel(),
+        )
 
     def evaluate(self, case: StrokeCase) -> DecisionResult:
         """
@@ -673,101 +679,141 @@ class DecisionEngine:
         )
 
     def _calculate_tpa_benefit(self, case: StrokeCase) -> BenefitEstimate:
-        """Calculate expected benefit from tPA."""
-        # Base probability of good outcome with tPA
-        # From Emberson et al. meta-analysis: OR ~1.75 at 0-90 min
-        base_p_good = 0.35  # Baseline without treatment ~0.25, with tPA ~0.35
+        """Calculate expected benefit from tPA using formal EU framework.
 
-        # Time decay (clamp time >= 0 to handle bad input e.g. onset in future)
+        Uses mRS-based utility weights (Hong & Saver 2009) and time-dependent
+        odds ratios from Emberson et al. 2014 Lancet meta-analysis.
+        """
         time_since_onset = max(0, case.time_since_onset_minutes or 120)
-        half_life = (
-            self.config.get_threshold("risk_calculations", "benefit_decay_half_life_minutes") or 90
+
+        tpa_dist = self._eu_calculator.transitions.get_tpa_distribution(
+            time_since_onset_minutes=time_since_onset,
+            nihss=case.nihss,
+            age=case.age,
         )
-        time_factor = math.exp(-0.693 * time_since_onset / half_life)
-        time_penalty = max(0.0, 1 - time_factor)
+        cons_dist = self._eu_calculator.transitions.get_conservative_distribution(
+            nihss=case.nihss,
+            age=case.age,
+        )
 
-        p_good = base_p_good * time_factor
+        eu = tpa_dist.expected_utility(self._eu_calculator.utilities)
+        p_good = tpa_dist.probability_good_outcome()
 
-        # SICH risk
-        sich_base = self.config.get_threshold("risk_calculations", "sich_base_rate") or 0.062
-        p_sich = sich_base
-
-        # Age modifier
+        sich_rate = self._eu_calculator.transitions.TPA_SICH_RATE
         if case.age and case.age > 80:
-            p_sich *= 1.5  # Increased risk in elderly
+            sich_rate *= 1.5
 
-        # Calculate utility
-        sich_penalty = self.config.get("utility_weights.sich_penalty") or 0.5
-        expected_utility = max(0, min(1, p_good - (sich_penalty * p_sich)))
+        # Time penalty as fraction of benefit lost relative to immediate treatment
+        immediate_dist = self._eu_calculator.transitions.get_tpa_distribution(
+            time_since_onset_minutes=0,
+            nihss=case.nihss,
+            age=case.age,
+        )
+        immediate_eu = immediate_dist.expected_utility(self._eu_calculator.utilities)
+        cons_eu = cons_dist.expected_utility(self._eu_calculator.utilities)
+        benefit_range = immediate_eu - cons_eu
+        current_benefit = eu - cons_eu
+        time_penalty = (
+            max(0.0, 1.0 - (current_benefit / benefit_range)) if benefit_range > 0 else 0.0
+        )
 
+        # Confidence interval from mRS distribution spread
+        ci_half = 0.08 + 0.04 * time_penalty  # Wider CI at later times
         return BenefitEstimate(
             treatment=TreatmentRecommendation.TPA_ONLY,
-            expected_utility=expected_utility,
+            expected_utility=max(0, min(1, eu)),
             probability_good_outcome=p_good,
-            probability_sich=p_sich,
+            probability_sich=sich_rate,
             time_penalty=time_penalty,
-            confidence_interval=(max(0, expected_utility - 0.1), min(1, expected_utility + 0.1)),
+            confidence_interval=(max(0, eu - ci_half), min(1, eu + ci_half)),
         )
 
     def _calculate_evt_benefit(self, case: StrokeCase) -> BenefitEstimate:
-        """Calculate expected benefit from EVT."""
-        # Base benefit from HERMES: ~46% functional independence with EVT vs ~27% control
-        base_p_good = 0.46
+        """Calculate expected benefit from EVT using formal EU framework.
 
-        # LVO probability modifier
-        lvo_prob = case.lvo_probability or 0.5
-        p_good = base_p_good * lvo_prob
-
-        # Time decay (Saver et al.); clamp time >= 0 to handle bad input
+        Uses HERMES pooled OR (Goyal et al. 2016) with time decay
+        from Saver et al. 2016 and ASPECTS/LVO modifiers.
+        """
         time_since_onset = max(0, case.time_since_onset_minutes or 120)
-        time_penalty_rate = (
-            self.config.get_threshold("risk_calculations", "evt_benefit_loss_per_minute") or 0.01
+        lvo_prob = case.lvo_probability or 0.5
+
+        evt_dist = self._eu_calculator.transitions.get_evt_distribution(
+            time_since_onset_minutes=time_since_onset,
+            lvo_probability=lvo_prob,
+            nihss=case.nihss,
+            age=case.age,
+            aspects=case.aspects,
         )
-        time_penalty = min(0.5, max(0.0, time_penalty_rate * time_since_onset))
-        p_good *= 1 - time_penalty
+        cons_dist = self._eu_calculator.transitions.get_conservative_distribution(
+            nihss=case.nihss,
+            age=case.age,
+        )
 
-        # ASPECTS modifier
-        if case.aspects is not None and case.aspects < 6:
-            p_good *= 0.7  # Reduced benefit with low ASPECTS
+        eu = evt_dist.expected_utility(self._eu_calculator.utilities)
+        p_good = evt_dist.probability_good_outcome()
 
-        # Procedural risk (~5% SICH with EVT)
-        p_sich = 0.05
+        # Time penalty
+        immediate_dist = self._eu_calculator.transitions.get_evt_distribution(
+            time_since_onset_minutes=0,
+            lvo_probability=lvo_prob,
+            nihss=case.nihss,
+            age=case.age,
+            aspects=case.aspects,
+        )
+        immediate_eu = immediate_dist.expected_utility(self._eu_calculator.utilities)
+        cons_eu = cons_dist.expected_utility(self._eu_calculator.utilities)
+        benefit_range = immediate_eu - cons_eu
+        current_benefit = eu - cons_eu
+        time_penalty = (
+            max(0.0, 1.0 - (current_benefit / benefit_range)) if benefit_range > 0 else 0.0
+        )
 
-        # Calculate utility
-        sich_penalty = self.config.get("utility_weights.sich_penalty") or 0.5
-        expected_utility = max(0, min(1, p_good - (sich_penalty * p_sich)))
-
+        ci_half = 0.08 + 0.04 * time_penalty
         return BenefitEstimate(
             treatment=TreatmentRecommendation.EVT_ONLY,
-            expected_utility=expected_utility,
+            expected_utility=max(0, min(1, eu)),
             probability_good_outcome=p_good,
-            probability_sich=p_sich,
+            probability_sich=self._eu_calculator.transitions.EVT_SICH_RATE,
             time_penalty=time_penalty,
-            confidence_interval=(max(0, expected_utility - 0.1), min(1, expected_utility + 0.1)),
+            confidence_interval=(max(0, eu - ci_half), min(1, eu + ci_half)),
         )
 
     def _calculate_bridging_benefit(self, case: StrokeCase) -> BenefitEstimate:
-        """Calculate expected benefit from bridging therapy (tPA + EVT)."""
-        tpa_benefit = self._calculate_tpa_benefit(case)
+        """Calculate expected benefit from bridging therapy (tPA + EVT).
+
+        Uses combined treatment effect with bridging premium from
+        EXTEND-IA and IMS-III meta-analyses.
+        """
+        time_since_onset = max(0, case.time_since_onset_minutes or 120)
+        lvo_prob = case.lvo_probability or 0.5
+
+        bridging_dist = self._eu_calculator.transitions.get_bridging_distribution(
+            time_since_onset_minutes=time_since_onset,
+            lvo_probability=lvo_prob,
+            nihss=case.nihss,
+            age=case.age,
+            aspects=case.aspects,
+        )
+
+        eu = bridging_dist.expected_utility(self._eu_calculator.utilities)
+        p_good = bridging_dist.probability_good_outcome()
+
+        sich_combined = self._eu_calculator.transitions.BRIDGING_SICH_RATE
+        if case.age and case.age > 80:
+            sich_combined *= 1.3
+
+        # Time penalty relative to EVT (bridging shares EVT time dependency)
         evt_benefit = self._calculate_evt_benefit(case)
+        time_penalty = max(0.0, evt_benefit.time_penalty)
 
-        # Combined benefit (not simply additive)
-        # Meta-analyses suggest bridging is slightly better than EVT alone
-        p_good = evt_benefit.probability_good_outcome * 1.05  # ~5% additional benefit
-
-        # Combined risk
-        p_sich = min(0.15, tpa_benefit.probability_sich + evt_benefit.probability_sich * 0.5)
-
-        sich_penalty = self.config.get("utility_weights.sich_penalty") or 0.5
-        expected_utility = max(0, min(1, p_good - (sich_penalty * p_sich)))
-
+        ci_half = 0.10 + 0.04 * time_penalty  # Slightly wider for combined therapy
         return BenefitEstimate(
             treatment=TreatmentRecommendation.BRIDGING,
-            expected_utility=expected_utility,
+            expected_utility=max(0, min(1, eu)),
             probability_good_outcome=p_good,
-            probability_sich=p_sich,
-            time_penalty=max(0.0, evt_benefit.time_penalty),
-            confidence_interval=(max(0, expected_utility - 0.12), min(1, expected_utility + 0.12)),
+            probability_sich=sich_combined,
+            time_penalty=time_penalty,
+            confidence_interval=(max(0, eu - ci_half), min(1, eu + ci_half)),
         )
 
     def _select_recommendation(

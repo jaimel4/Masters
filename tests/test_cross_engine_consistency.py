@@ -363,8 +363,10 @@ class TestFullPathwayConsistency:
             platelet_count=220,
         )
         main_result = main_engine.evaluate(main_case)
-        # Should recommend bridging or EVT
+        # Should recommend active reperfusion treatment
+        # tPA can dominate at early times (Emberson 2014: OR 1.55 at 91-180 min)
         assert main_result.recommendation in [
+            TreatmentRecommendation.TPA_ONLY,
             TreatmentRecommendation.BRIDGING,
             TreatmentRecommendation.EVT_ONLY,
         ]

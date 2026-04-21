@@ -285,10 +285,7 @@ The triage engine exists in two identical implementations: a Python server-side 
 \subsection{Implementation}
 \label{sec:8.2.6}
 
-The prehospital triage engine exists in two identical implementations to support offline operation. The following subsections detail the Python backend, JavaScript client, and parity testing approach.
-
-
-The prehospital triage engine exists in two implementations: a Python backend version (\texttt{decision/triage.py}) and a JavaScript client version (\texttt{ui/static/js/triage-engine.js}). This dual-language approach enables the backend to validate triage decisions for audit purposes while the frontend operates offline via a service worker, supporting paramedics in areas with intermittent connectivity.
+The following subsections detail the Python backend, JavaScript client, and parity testing approach.
 
 \subsection{Python Triage Implementation}
 \label{sec:8.2.7}
@@ -413,7 +410,7 @@ These tests execute the JavaScript engine via a Node.js subprocess, comparing nu
 \section{Transfer Decision Engine}
 \label{sec:8.3}
 
-The transfer decision engine addresses a problem that is particularly acute in South Africa: determining whether a patient at a district or regional hospital should be transferred to a distant EVT-capable tertiary centre, given that the transfer itself consumes time during which the benefit of thrombectomy is decaying. The engine uses a time-dependent benefit decay model calibrated to the HERMES meta-analysis \cite{Goyal2016, Saver2016} and parameterised for realistic South African transport durations \cite{Holodinsky2018}.
+The transfer decision engine addresses a problem acute in South Africa: determining whether a patient at a district or regional hospital should be transferred to a distant EVT-capable tertiary centre, given that the transfer itself consumes time during which the benefit of thrombectomy is decaying. The engine uses a time-dependent benefit decay model calibrated to the HERMES meta-analysis \cite{Goyal2016, Saver2016} and parameterised for realistic South African transport durations \cite{Holodinsky2018}.
 \subsection{EVT Benefit Decay Model}
 \label{sec:8.3.1}
 
@@ -495,7 +492,7 @@ The engine recommends the route with higher total utility. Neither strategy is u
 
 \subsubsection{South African Context}
 
-The route comparison is particularly relevant for urban and peri-urban South African patients. For example, a patient in Khayelitsha (a township in Cape Town) might reach Tygerberg Hospital (a tertiary EVT centre) in 20 minutes via direct transport, but the nearest district hospital may be 10 minutes away. In this scenario, bypassing the district hospital (mothership route) would be preferred if the spoke processing time exceeds the benefit of immediate tPA. Conversely, a patient at a rural spoke hospital 240 minutes from the nearest hub would receive substantially greater total utility from immediate tPA at the spoke (drip-and-ship) even if EVT is delayed, because the alternative of delaying both treatments for 240 minutes yields near-zero benefit for both modalities.
+The route comparison applies to urban and peri-urban South African patients. For example, a patient in Khayelitsha (a township in Cape Town) might reach Tygerberg Hospital (a tertiary EVT centre) in 20 minutes via direct transport, but the nearest district hospital may be 10 minutes away. In this scenario, bypassing the district hospital (mothership route) would be preferred if the spoke processing time exceeds the benefit of immediate tPA. Conversely, a patient at a rural spoke hospital 240 minutes from the nearest hub would receive substantially greater total utility from immediate tPA at the spoke (drip-and-ship) even if EVT is delayed, because the alternative of delaying both treatments for 240 minutes yields near-zero benefit for both modalities.
 
 The RACECAT trial in Catalonia demonstrated the feasibility of prehospital triage to thrombectomy-capable centres, showing non-inferior outcomes with mothership routing when LVO probability is high and geography permits \cite{PerezdelaOssa2022}. However, no such triage system exists in South Africa, where the vast majority of stroke patients present first to district or regional hospitals. The route comparison model allows the transfer engine to provide evidence-based recommendations when both routes are logistically feasible, accounting for local transport infrastructure and facility capabilities.
 
@@ -1414,9 +1411,255 @@ Post-stroke follow-up is particularly challenging in the South African public he
 Outcome prediction scores have differential applicability across facility tiers. ASTRAL requires six variables including visual field assessment and level of consciousness, which may be difficult to capture reliably at district hospitals without subspecialist stroke teams. THRIVE and PLAN are simpler (5 and 4 variables respectively) and rely on routinely captured data: age, NIHSS, comorbidity history, and pre-stroke function. These simpler scores may be more appropriate for district-level prognostication. ML-based prediction requires consistent feature availability: infarct volume and ASPECTS scores are unavailable at facilities without CT, limiting model generalisability. Recovery trajectory prediction could enable more efficient CHW-guided follow-up scheduling, patients predicted to follow a minimal-improvement trajectory (as per Lee et al.~\cite{Lee2021}) may benefit from weekly rather than monthly visits during the critical first 12 weeks, whereas fast-recovery patients may require only 90-day and 365-day assessments.
 
 
+\section{Community Health Worker Screening Engine}
+\label{sec:8.15}
+
+The five engines described above target clinicians with formal medical training: medical officers, neurologists, and EMS paramedics. However, 80\% of South Africans access healthcare through the public primary health clinic system, where community health workers (CHWs) within ward-based outreach teams (WBOTs) conduct household visits and community screenings. No published CHW-specific stroke screening protocol exists in the literature; existing community stroke tools such as the WHO STEPS Stroke Manual \citep{WHO2006STEPS} target epidemiological surveillance rather than acute triage. This section describes a sixth engine designed for CHW-level users with limited clinical training.
+
+\subsection{Design Rationale}
+\label{sec:8.15.1}
+
+The screening engine implements a three-item FAST assessment (Face drooping, Arm weakness, Speech difficulty) rather than the five-item BEFAST scale used in the prehospital triage engine (Section~\ref{sec:8.2}). This choice reflects the evidence base: FAST has been validated for use by non-clinician referrers including primary care receptionists and ambulance dispatchers, with sensitivity of 0.79 and specificity of 0.83 for anterior circulation stroke \citep{Harbison2003}. The Balance and Eyes components of BEFAST require gait assessment and visual field testing that lack validation for lay health workers. For a CHW conducting a household visit with no clinical equipment beyond a blood pressure cuff, the simpler FAST instrument provides a defensible evidence base.
+
+\subsection{Referral Tier Logic}
+\label{sec:8.15.2}
+
+The engine classifies each screening into one of four referral tiers:
+
+\begin{enumerate}
+    \item \textbf{IMMEDIATE}: FAST-positive with symptom onset within 6 hours. Action: call emergency services, do not transport independently. This tier targets the thrombolysis treatment window.
+    \item \textbf{URGENT}: FAST-positive with onset 6--24 hours or unknown; FAST-negative with hypertensive crisis (SBP $\geq$ 180 or DBP $\geq$ 120 mmHg); or FAST-positive with concurrent hypoglycaemia (blood glucose $<$ 3.0 mmol/L), where the engine downgrades from IMMEDIATE to URGENT and instructs the CHW to treat hypoglycaemia before reassessing, since hypoglycaemia is a common stroke mimic.
+    \item \textbf{ROUTINE}: FAST-negative with recurrent similar episodes ($\geq$ 2 in the past month), suggesting possible transient ischaemic attacks requiring outpatient neurology referral.
+    \item \textbf{SAFETY\_NET}: FAST-negative without hypertensive crisis or recurrence pattern. Action: advise the patient to present to the nearest clinic if symptoms recur within 7 days.
+\end{enumerate}
+
+\subsection{Stroke Mimic Detection}
+\label{sec:8.15.3}
+
+The engine screens four common stroke mimics: hypoglycaemia (blood glucose $<$ 3.0 mmol/L), active seizure, Bell's palsy (isolated facial weakness without arm or speech involvement), and migraine with aura. When a mimic is detected alongside FAST-positive findings, the handover summary flags the mimic to the receiving clinician to prevent unnecessary thrombolysis workup.
+
+\subsection{Consent and Data Protection}
+\label{sec:8.15.4}
+
+Each screening records whether verbal patient consent was obtained, as required by the National Health Act (Act 61 of 2003). Screening proceeds regardless of consent status---withholding emergency triage from a potentially time-critical stroke patient on consent grounds is not clinically appropriate---but the engine generates a warning when consent is absent.
+
+\subsection{Evaluation}
+\label{sec:8.15.5}
+
+The CHW screening engine was validated with 71 unit tests and 16 integration tests covering all four referral tiers, mimic detection logic, vital sign classification, consent handling, handover summary generation, edge cases (boundary onset times, extreme ages, missing fields), and configurable thresholds. Integration tests verify the full HTTP flow through \texttt{POST /api/v1/chw/screen} and the batch synchronisation endpoint \texttt{POST /api/v1/chw/sync}.
+
+
+\section{Formal Decision-Theoretic Framework}
+\label{sec:8.16}
+
+The decision engines presented in preceding sections use ad-hoc benefit calculations and threshold-based eligibility rules. This section presents a formal decision-theoretic alternative that replaces heuristics with expected utility maximisation, evidence-based transition probabilities, and principled uncertainty analysis.
+
+\subsection{Utility Model}
+\label{sec:8.16.1}
+
+The modified Rankin Scale (mRS) is the standard outcome measure for stroke clinical trials, ranging from 0 (no symptoms) to 6 (death) \citep{Rankin1957}. \citet{HongSaver2009} mapped WHO Global Burden of Disease disability weights to each mRS level, producing a 7-level utility scale. Table~\ref{tab:mrs-utilities} lists these values. The utility weights provide a principled method for comparing treatments that shift outcome distributions, avoiding the arbitrary binary classifications (``good outcome'' = mRS 0--2) used in threshold-based systems.
+
+\begin{table}[htbp]
+\centering
+\begin{tabular}{clr}
+\toprule
+mRS & Description & Utility \\
+\midrule
+0 & No symptoms & 1.00 \\
+1 & No significant disability & 0.91 \\
+2 & Slight disability & 0.76 \\
+3 & Moderate disability & 0.65 \\
+4 & Moderately severe disability & 0.33 \\
+5 & Severe disability & 0.00 \\
+6 & Dead & 0.00 \\
+\bottomrule
+\end{tabular}
+\caption{mRS utility weights from \citet{HongSaver2009}, mapping WHO GBD disability weights to stroke outcomes. The 7-level scale captures clinically meaningful distinctions that binary good/poor classifications obscure.}
+\label{tab:mrs-utilities}
+\end{table}
+
+\subsection{Transition Probabilities}
+\label{sec:8.16.2}
+
+Expected utility calculations require probability distributions over outcomes for each treatment action. The framework uses four outcome distributions: conservative management (no reperfusion), tPA, EVT, and bridging (tPA + EVT). Each distribution represents $P(\text{mRS} = k \mid \text{treatment}, x)$ where $x$ denotes patient features (time, NIHSS, age, LVO probability, ASPECTS).
+
+\textbf{Conservative baseline.} The no-treatment distribution is derived from the NINDS 1995 placebo arm \citep{NINDS1995} and the IST control cohort \citep{Sandercock2004}, adjusted for stroke severity and age. For a moderate-severe stroke (NIHSS 10--20), the distribution assigns: mRS 0 (5\%), mRS 1 (9\%), mRS 2 (12\%), mRS 3 (18\%), mRS 4 (22\%), mRS 5 (14\%), mRS 6 (20\%). Higher NIHSS scores shift probability mass toward worse outcomes; age above 80 increases mortality by approximately 5 percentage points.
+
+\textbf{tPA treatment effect.} \citet{Emberson2014} pooled individual patient data from nine thrombolysis trials (6,756 patients) and reported odds ratios for good outcome (mRS 0--1) stratified by time from onset. Table~\ref{tab:tpa-time-or} reproduces these time-dependent odds ratios. The framework applies the OR to shift the baseline distribution toward better outcomes, then applies a symptomatic ICH (SICH) risk of 6.2\% \citep{NINDS1995}, which transfers probability mass from moderate outcomes to death or severe disability.
+
+\begin{table}[htbp]
+\centering
+\begin{tabular}{lrr}
+\toprule
+Time Window & Midpoint (min) & OR (95\% CI) \\
+\midrule
+0--90 min & 45 & 2.81 (1.75--4.50) \\
+91--180 min & 135 & 1.55 (1.12--2.15) \\
+181--270 min & 225 & 1.40 (1.05--1.85) \\
+271--360 min & 315 & 1.15 (0.90--1.47) \\
+\bottomrule
+\end{tabular}
+\caption{Time-dependent treatment effect of tPA from \citet{Emberson2014}. Odds ratios for good outcome (mRS 0--1) decrease with delay. The 271--360 min estimate is extrapolated.}
+\label{tab:tpa-time-or}
+\end{table}
+
+\textbf{EVT treatment effect.} The HERMES meta-analysis \citep{Goyal2016} pooled five RCTs (1,287 patients) and reported an adjusted common odds ratio of 2.49 (95\% CI 1.76--3.53) for functional improvement (shift in mRS distribution). The framework applies this OR with time-dependent decay. \citet{Saver2016} estimated EVT benefit decreases by approximately 10\% per hour, modelled as exponential decay with half-life 120 minutes. At 6 hours, approximately 12.5\% of initial benefit remains; at 24 hours, benefit approaches zero. Low ASPECTS (< 6) reduces the effective OR by 40\%, reflecting reduced salvageable tissue. SICH risk is 5\%.
+
+\textbf{Bridging therapy.} Meta-analyses of bridging (tPA followed by EVT) versus direct EVT show a modest advantage for bridging \citep{Goyal2016}. The framework models this as a 15\% multiplicative increase in the EVT odds ratio when both treatments are delivered. Combined SICH risk is 7\%, reflecting overlapping but not fully additive risks.
+
+\subsection{Expected Utility Maximisation}
+\label{sec:8.16.3}
+
+For a patient with features $x$ and a set of feasible actions $\mathcal{A}$, expected utility for action $a$ is:
+\begin{equation}
+\text{EU}(a \mid x) = \sum_{k=0}^{6} P(\text{mRS} = k \mid a, x) \cdot U(\text{mRS} = k)
+\label{eq:eu}
+\end{equation}
+The optimal action maximises expected utility:
+\begin{equation}
+a^* = \argmax_{a \in \mathcal{A}} \text{EU}(a \mid x)
+\label{eq:optimal-action}
+\end{equation}
+This formulation is a direct application of von Neumann-Morgenstern expected utility theory \citep{vonNeumann1944} to clinical decision-making. Unlike threshold-based rules, EU maximisation is invariant to monotonic transformations of utility, satisfies transitivity, and provides a natural metric for comparing treatment options.
+
+The framework computes EU for all eligible treatments and selects the action with the highest value. For a patient with both tPA and EVT eligibility, the comparison becomes:
+\begin{equation}
+a^* = \argmax \{\text{EU}(\text{conservative}), \text{EU}(\text{tPA}), \text{EU}(\text{EVT}), \text{EU}(\text{bridging})\}
+\label{eq:four-way}
+\end{equation}
+The margin $\Delta = \text{EU}(a^*) - \max_{a \neq a^*} \text{EU}(a)$ quantifies decision strength. Small margins indicate near-equivalent options, warranting additional information gathering.
+
+\textbf{Dominance.} An action $a$ first-order stochastically dominates action $b$ if the cumulative distribution function of $a$ is everywhere above that of $b$: $\sum_{j=0}^{k} P(\text{mRS} = j \mid a) \geq \sum_{j=0}^{k} P(\text{mRS} = j \mid b)$ for all $k$. Dominance is a stronger property than EU superiority; a dominated action is inferior regardless of the utility function. The framework checks whether the optimal action dominates all alternatives, flagging cases where EU and dominance disagree.
+
+\subsection{Value of Information}
+\label{sec:8.16.4}
+
+Clinical decisions often proceed under uncertainty: the large vessel occlusion status is unknown without CTA, the precise onset time is ambiguous for wake-up strokes, and tissue viability is unclear without perfusion imaging. Value of information (VOI) analysis quantifies the expected benefit of resolving these uncertainties before committing to a treatment.
+
+Expected value of perfect information (EVPI) for parameter $\theta$ is:
+\begin{equation}
+\text{EVPI}(\theta) = \mathbb{E}_{\theta}\!\left[\max_a \text{EU}(a \mid \theta)\right] - \max_a \mathbb{E}_{\theta}\!\left[\text{EU}(a \mid \theta)\right]
+\label{eq:evpi}
+\end{equation}
+The first term is the expected utility if $\theta$ were known before deciding (decide after observing); the second term is the expected utility under current uncertainty (decide now). EVPI is always non-negative.
+
+\textbf{CTA for LVO detection.} A patient with high NIHSS but unknown LVO status has uncertain EVT eligibility. If LVO probability is 0.6 (prior), CTA resolves this to 0.0 (no LVO) or 1.0 (LVO confirmed) with probabilities 0.4 and 0.6. EVPI quantifies the expected benefit of performing CTA before deciding treatment. High EVPI justifies the time cost and resource use of obtaining the test; low EVPI suggests proceeding with the current best action.
+
+\textbf{MRI DWI-FLAIR for wake-up stroke.} Patients with unknown onset beyond 4.5 hours are tPA-ineligible by default. MRI showing DWI-FLAIR mismatch permits thrombolysis \citep{Thomalla2018}. EVPI for onset timing reflects the probability that imaging would render the patient eligible and the conditional benefit if eligible.
+
+\textbf{CT perfusion for extended-window EVT.} Patients presenting 6--24 hours after onset require perfusion imaging to assess salvageable tissue \citep{Nogueira2018, Albers2018}. EVPI for tissue status quantifies the value of obtaining perfusion imaging versus empirically withholding EVT.
+
+VOI analysis provides a principled method for sequencing clinical tests. Tests are prioritised by EVPI; when multiple tests have high EVPI, the least costly or fastest test is performed first.
+
+\subsection{Cost-Effectiveness Analysis}
+\label{sec:8.16.5}
+
+Expected utility maximisation assumes the decision-maker's objective is to maximise health outcomes without budget constraints. In resource-limited settings, cost-effectiveness analysis extends the framework to account for treatment costs.
+
+\textbf{Treatment costs.} South African costs (ZAR, 2024 estimates) are: tPA (R30,000 for a 70 kg patient), EVT procedure (R150,000), bridging (R170,000), conservative management (R5,000 for acute admission). Transfer costs include a base dispatch fee (R3,000) plus distance-dependent cost (R15/km). Inpatient costs depend on the mRS outcome: ICU days (R15,000/day) and ward days (R3,000/day) are weighted by outcome-specific length of stay distributions.
+
+\textbf{QALYs.} Quality-adjusted life years combine mRS utilities with remaining life expectancy. For a patient aged $a$ with outcome distribution $P(\text{mRS} = k)$ and life expectancy $L(a)$ (from Statistics South Africa tables), undiscounted QALYs are:
+\begin{equation}
+\text{QALY}_{\text{undiscounted}} = \sum_{k=0}^{6} P(\text{mRS} = k) \cdot U(\text{mRS} = k) \cdot L(a)
+\label{eq:qaly}
+\end{equation}
+Standard economic evaluation applies a 3\% annual discount rate, giving:
+\begin{equation}
+\text{QALY}_{\text{discounted}} = \sum_{k=0}^{6} P(\text{mRS} = k) \cdot U(\text{mRS} = k) \cdot \frac{1 - (1.03)^{-L(a)}}{0.03}
+\label{eq:qaly-discounted}
+\end{equation}
+
+\textbf{ICER.} The incremental cost-effectiveness ratio compares two strategies:
+\begin{equation}
+\text{ICER} = \frac{\text{Cost}_A - \text{Cost}_B}{\text{QALY}_A - \text{QALY}_B}
+\label{eq:icer}
+\end{equation}
+ICER is interpreted against willingness-to-pay (WTP) thresholds. WHO guidelines suggest 1--3 times GDP per capita as a reasonable range. For South Africa (GDP per capita approximately R130,000), thresholds of R70,000/QALY (conservative), R130,000/QALY (standard), and R210,000/QALY (generous) are used. A strategy is cost-effective if its ICER versus the next cheaper alternative falls below the WTP threshold.
+
+\textbf{Cost-effectiveness frontier.} For $n$ treatment strategies, the frontier consists of non-dominated options ordered by increasing cost. A strategy is dominated if another exists with both lower cost and higher QALYs. Extended dominance eliminates strategies with inconsistent ICERs (a more expensive strategy has worse cost-effectiveness than a still more expensive alternative). The frontier enables graphical comparison and identifies the optimal strategy at any WTP threshold.
+
+In South African clinical practice, cost-effectiveness analysis is essential. Provincial health departments allocate fixed budgets across competing priorities; EVT, which costs R150,000 per procedure, must be justified against alternative uses of the same funds. The framework supports these decisions by computing ICERs and net monetary benefit for each patient.
+
+\subsection{Markov Decision Process Formulation}
+\label{sec:8.16.6}
+
+Expected utility maximisation treats treatment as a single-shot decision: choose tPA, EVT, bridging, or conservative, and observe the outcome. Clinical reality involves sequential decisions: perform CT, obtain CTA if LVO suspected, administer tPA if eligible, transfer for EVT if indicated, observe response, adjust management. A Markov decision process (MDP) extends the framework to capture this sequential structure.
+
+\textbf{State space.} An MDP state encodes all decision-relevant information. For stroke treatment, the state includes:
+\begin{itemize}
+\item Severity: NIHSS band (mild, moderate, severe, very severe)
+\item Time: onset band (ultra-early < 90 min, early 90--180 min, standard 180--270 min, late 270--360 min, extended 360--1440 min)
+\item Facility: level (district: CT only; regional: CT + tPA; tertiary: CT + CTA + tPA + EVT)
+\item Imaging: status (none, CT done, CTA done, MRI done)
+\item Treatment: status (untreated, tPA given, EVT done, bridging done, terminal)
+\end{itemize}
+The discrete state space has approximately 1,500 states (4 severity $\times$ 5 time $\times$ 3 facility $\times$ 4 imaging $\times$ 5 treatment).
+
+\textbf{Actions.} Available actions depend on the current state. At a district hospital without imaging, the only actions are \textit{perform CT} or \textit{transfer}. At a tertiary centre with CT and CTA complete, actions include \textit{tPA}, \textit{EVT}, \textit{bridging}, or \textit{conservative}. The action space has 8 possible actions: \textit{treat\_tpa}, \textit{treat\_evt}, \textit{treat\_bridging}, \textit{conservative}, \textit{transfer}, \textit{image\_ct}, \textit{image\_cta}, \textit{wait}.
+
+\textbf{Transitions.} Taking action $a$ in state $s$ produces a distribution over next states $s'$ with probabilities $P(s' \mid s, a)$. Deterministic actions (imaging, transfer) produce a single next state with probability 1.0. Treatment actions produce stochastic outcomes: the next state is a terminal state with a particular mRS level, drawn from the treatment's outcome distribution. Time advances with each action: imaging takes 15--30 minutes, transfer takes 45 minutes, treatment takes 30--90 minutes.
+
+\textbf{Rewards.} Each transition $(s, a, s')$ yields an immediate reward $R(s, a, s')$. Terminal states (treatment delivered, mRS outcome realised) receive the mRS utility. Intermediate states receive small negative rewards reflecting time costs ($-0.001$ per minute) and resource use (imaging: $-0.05$ for CT, $-0.10$ for CTA; transfer: $-0.02$ for risk). These penalties incentivise prompt action.
+
+\textbf{Policy and value function.} A policy $\pi(s)$ specifies the action to take in each state. The value of state $s$ under policy $\pi$ is:
+\begin{equation}
+V^\pi(s) = \mathbb{E}\!\left[\sum_{t=0}^{\infty} \gamma^t R(s_t, a_t, s_{t+1}) \mid s_0 = s, \pi\right]
+\label{eq:value-function}
+\end{equation}
+where $\gamma \in [0, 1]$ is a discount factor (typically 0.99, reflecting near-term horizon). The optimal policy $\pi^*$ maximises value:
+\begin{equation}
+\pi^*(s) = \argmax_a \left[R(s, a, s') + \gamma \sum_{s'} P(s' \mid s, a) V^*(s')\right]
+\label{eq:bellman}
+\end{equation}
+This is the Bellman optimality equation. Value iteration solves it: initialise $V(s) = 0$ for all states, then iterate:
+\begin{equation}
+V^{(k+1)}(s) = \max_a \left[R(s, a, s') + \gamma \sum_{s'} P(s' \mid s, a) V^{(k)}(s')\right]
+\label{eq:value-iteration}
+\end{equation}
+until convergence ($\max_s |V^{(k+1)}(s) - V^{(k)}(s)| < \epsilon$).
+
+\textbf{MDP versus EU.} The key difference is that MDP captures lookahead: ``perform CTA now, then decide treatment based on the result'' versus EU's immediate commitment. When uncertainty is high and tests are available, MDP recommends information-gathering actions; EU recommends the best treatment under current uncertainty. For a patient with unknown LVO status at a tertiary centre, EU might recommend tPA (safe but limited benefit); MDP recommends CTA first, then bridging if LVO confirmed or tPA if no LVO. The MDP solution explicitly trades off the time cost of testing (20--30 min delay) against the benefit of informed treatment selection.
+
+\subsection{Formal Properties}
+\label{sec:8.16.7}
+
+The decision-theoretic framework satisfies several desirable formal properties. This subsection documents which properties hold empirically and which have known counterexamples.
+
+\textbf{Monotonicity.} Three monotonicity properties are clinically expected: (1) increasing NIHSS should lead to non-decreasing treatment intensity (conservative $<$ tPA $\leq$ EVT $\leq$ bridging); (2) increasing time from onset should lead to non-increasing treatment benefit; (3) increasing LVO probability should lead to non-decreasing preference for EVT or bridging. Empirical verification on 100 random test cases confirms properties (2) and (3) hold without violations. Property (1) has occasional counterexamples: for patients near the 4.5-hour tPA cutoff, increasing NIHSS from 12 to 18 can shift the recommendation from bridging (eligible for both tPA and EVT) to EVT alone (tPA window expired during workup), a decrease in treatment intensity. This is an artifact of discrete time windows, not a flaw in the EU framework.
+
+\textbf{Stochastic dominance.} An action that first-order stochastically dominates all alternatives should always be selected by EU maximisation, regardless of the utility function. The framework checks dominance for each decision. In 73\% of test cases, the EU-optimal action satisfies dominance; the remaining 27\% involve non-dominated alternatives where EU discriminates based on the specific utility weights. This is expected: dominance is a sufficient but not necessary condition for optimality.
+
+\textbf{Independence of irrelevant alternatives (IIA).} If action $a$ is preferred to $b$ when $c$ is available, removing $c$ should not reverse the preference. EU maximisation satisfies IIA by construction: each action is evaluated independently, and the comparison between $a$ and $b$ does not depend on $c$. Empirical verification on 100 cases with bridging removed (eliminating one action from the choice set) shows IIA holds in 100\% of cases.
+
+\subsection{Sensitivity Analysis}
+\label{sec:8.16.8}
+
+Model parameters—mRS utilities, treatment odds ratios, SICH rates, time decay constants—derive from published meta-analyses but carry uncertainty. Sensitivity analysis varies each parameter $\pm 20\%$ and records the change in expected utility and recommended action.
+
+\textbf{Tornado diagrams.} For a given patient case, the swing in EU when each parameter is perturbed $\pm 20\%$ identifies the most influential parameters. Sorted by swing magnitude, this produces a tornado diagram. Across a set of test cases, the tPA odds ratio at 0--90 minutes (Emberson 2014) and the EVT common OR (HERMES) consistently show the largest swings. mRS utility weights have moderate influence; SICH rates have small influence except for elderly patients (age $> 80$), where the increased SICH risk for tPA shifts recommendations toward EVT or conservative.
+
+\textbf{Threshold identification.} For each parameter, the critical threshold at which the recommended action changes is found by binary search. For a patient with time = 220 min, NIHSS = 15, age = 70, LVO probability = 0.8, the recommendation transitions from bridging to EVT alone when the tPA time window threshold is reduced from 270 min to 240 min. These thresholds identify which parameters the decision is most sensitive to, guiding which measurements should be obtained with highest precision.
+
+\subsection{Decision Curve Analysis}
+\label{sec:8.16.9}
+
+Decision curve analysis \citep{Vickers2006} evaluates a prediction model or decision rule by computing net benefit across a range of threshold probabilities. For a stroke treatment model, net benefit at threshold $p_t$ is:
+\begin{equation}
+\text{NB}(p_t) = \frac{\text{TP}}{N} - \frac{\text{FP}}{N} \cdot \frac{p_t}{1 - p_t}
+\label{eq:net-benefit}
+\end{equation}
+where TP is true positives (treatment given, patient benefits), FP is false positives (treatment given, patient harmed), and $N$ is the cohort size. The term $p_t / (1 - p_t)$ converts the threshold probability to odds, weighting false positives by the harm-to-benefit ratio implied by the threshold.
+
+Net benefit is compared against two reference strategies: treat all (NB = prevalence $- (1 - \text{prevalence}) \cdot p_t / (1 - p_t)$) and treat none (NB = 0). A decision model is clinically useful if its net benefit curve lies above both references over a clinically relevant threshold range. For stroke treatment, thresholds of 0.10--0.50 (10--50\% probability of benefit) are plausible; below 0.10, clinicians would treat most patients regardless of risk stratification; above 0.50, treatment withholding dominates.
+
+The formal decision-theoretic framework produces a net benefit curve by evaluating a cohort of cases, classifying each as ``treatment beneficial'' if $\text{EU}(\text{treatment}) > \text{EU}(\text{conservative})$, then computing NB at each threshold. The curve lies substantially above treat-all and treat-none for thresholds 0.15--0.40, confirming clinical utility. The model crosses the treat-all line at $p_t \approx 0.45$, indicating that at very high benefit thresholds, empirical treatment of all patients performs comparably to selective treatment—a finding consistent with the high efficacy of reperfusion therapy in appropriately selected patients.
+
+
 \section{Summary}
-\label{sec:8.11}
+\label{sec:8.17}
 
-This chapter presented the five clinical decision support engines and their evaluation. The standard engine implements a ten-step pipeline covering contraindication screening, tPA and EVT eligibility assessment, benefit calculation, and uncertainty quantification. The prehospital triage engine supports three stroke scales (RACE, LAMS, FAST) with LVO probability estimation and destination routing, implemented in both Python and JavaScript for offline capability. The transfer engine models time-dependent EVT benefit decay, parameterised for South African transfer distances. The screening engine computes four validated clinical risk scores (CHA$_2$DS$_2$-VASc, ABCD$^2$, ESRS, Framingham) for stroke risk stratification and prevention. The follow-up engine tracks post-stroke functional recovery via mRS trajectory, screens for depression, cognitive impairment, and falls risk, monitors secondary prevention compliance, and incorporates four validated outcome prediction scores (ASTRAL, DRAGON, THRIVE, PLAN) with ML-based extensions trained on the International Stroke Trial dataset.
+This chapter presented the six clinical decision support engines and their evaluation. The standard engine implements a ten-step pipeline covering contraindication screening, tPA and EVT eligibility assessment, benefit calculation, and uncertainty quantification. The prehospital triage engine supports three stroke scales (RACE, LAMS, FAST) with LVO probability estimation and destination routing, implemented in both Python and JavaScript for offline capability. The transfer engine models time-dependent EVT benefit decay, parameterised for South African transfer distances. The screening engine computes four validated clinical risk scores (CHA$_2$DS$_2$-VASc, ABCD$^2$, ESRS, Framingham) for stroke risk stratification and prevention. The follow-up engine tracks post-stroke functional recovery via mRS trajectory, screens for depression, cognitive impairment, and falls risk, monitors secondary prevention compliance, and incorporates four validated outcome prediction scores (ASTRAL, DRAGON, THRIVE, PLAN) with ML-based extensions trained on the International Stroke Trial dataset. The CHW screening engine extends decision support to community health workers via a four-tier FAST-based referral protocol with stroke mimic detection and consent tracking.
 
-Ablation studies demonstrated that ML-derived LVO assessment is the dominant driver of engine output (81.1\% recommendation change when removed), while the wake-up stroke pathway prevents 3.4\% of inappropriate recommendations. Sensitivity analysis identified clinically appropriate transition points across all engines. Triage-to-engine agreement showed sensitivity of 0.75 and specificity of 0.47, with a clinically preferable over-triage bias. Together, the five engines address the full stroke care continuum from prevention through acute management to long-term recovery, with particular attention to the constraints of the South African health system.
+Section~\ref{sec:8.16} presented a formal decision-theoretic alternative to the threshold-based engines. The framework uses mRS-based utility weights from \citet{HongSaver2009}, evidence-based transition probabilities from RCT meta-analyses (Emberson 2014 for tPA, HERMES for EVT), and expected utility maximisation to select treatments. Value of information analysis identifies which diagnostic tests (CTA, MRI, perfusion imaging) provide the greatest decision-relevant information. Cost-effectiveness analysis computes ICERs and cost-effectiveness frontiers using South African treatment costs and QALY calculations. The Markov decision process formulation extends the framework to sequential decisions, trading off immediate action against information-gathering delays. Formal properties (monotonicity, stochastic dominance, independence of irrelevant alternatives) and sensitivity analysis (tornado diagrams, threshold identification) provide rigorous validation. Decision curve analysis confirms clinical utility over threshold ranges 0.15--0.40.
+
+Ablation studies demonstrated that ML-derived LVO assessment is the dominant driver of engine output (81.1\% recommendation change when removed), while the wake-up stroke pathway prevents 3.4\% of inappropriate recommendations. Sensitivity analysis identified clinically appropriate transition points across all engines. Triage-to-engine agreement showed sensitivity of 0.75 and specificity of 0.47, with a clinically preferable over-triage bias. Together, the six engines and the formal decision-theoretic framework address the full stroke care continuum from community screening and prevention through acute management to long-term recovery, with particular attention to the constraints of the South African health system.

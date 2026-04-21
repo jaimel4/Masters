@@ -104,6 +104,7 @@ def create_app() -> FastAPI:
         analytics,
         auth,
         cases,
+        chw,
         decisions,
         followup,
         health,
@@ -123,6 +124,7 @@ def create_app() -> FastAPI:
         telestroke.ws_router, prefix="/api/v1/telestroke", tags=["Telestroke WebSocket"]
     )
     app.include_router(screening.router, prefix="/api/v1/screening", tags=["Screening"])
+    app.include_router(chw.router, prefix="/api/v1/chw", tags=["CHW Screening"])
     app.include_router(followup.router, prefix="/api/v1/followup", tags=["Follow-up"])
     app.include_router(analytics.router, prefix="/api/v1/analytics", tags=["Analytics"])
     app.include_router(imaging.router, prefix="/api/v1", tags=["Imaging"])

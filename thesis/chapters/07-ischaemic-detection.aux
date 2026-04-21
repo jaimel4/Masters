@@ -1,0 +1,111 @@
+\relax
+\providecommand\hyper@newdestlabel[2]{}
+\citation{hernandez2022isles}
+\@writefile{toc}{\contentsline {chapter}{\numberline {7}Ischaemic Stroke Detection}{115}{chapter.7}\protected@file@percent }
+\@writefile{lof}{\addvspace {10\p@ }}
+\@writefile{lot}{\addvspace {10\p@ }}
+\newlabel{ch:ischaemic}{{7}{115}{Ischaemic Stroke Detection}{chapter.7}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {7.1}The ISLES 2022 Dataset}{115}{section.7.1}\protected@file@percent }
+\newlabel{sec:7.1}{{7.1}{115}{The ISLES 2022 Dataset}{section.7.1}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {7.2}Preprocessing and Data Pipeline}{116}{section.7.2}\protected@file@percent }
+\newlabel{sec:7.2}{{7.2}{116}{Preprocessing and Data Pipeline}{section.7.2}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {7.2.1}Slice Extraction and Channel Construction}{116}{subsection.7.2.1}\protected@file@percent }
+\newlabel{sec:7.2.1}{{7.2.1}{116}{Slice Extraction and Channel Construction}{subsection.7.2.1}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {7.2.2}Data Splitting}{116}{subsection.7.2.2}\protected@file@percent }
+\newlabel{sec:7.2.2}{{7.2.2}{116}{Data Splitting}{subsection.7.2.2}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {7.3}Training Configuration and Challenges}{117}{section.7.3}\protected@file@percent }
+\newlabel{sec:7.3}{{7.3}{117}{Training Configuration and Challenges}{section.7.3}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {7.3.1}Failed Approach 1: Data Augmentation}{117}{subsection.7.3.1}\protected@file@percent }
+\newlabel{sec:7.3.1}{{7.3.1}{117}{Failed Approach 1: Data Augmentation}{subsection.7.3.1}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {7.3.2}Failed Approach 2: Frozen Backbone Layers}{117}{subsection.7.3.2}\protected@file@percent }
+\newlabel{sec:7.3.2}{{7.3.2}{117}{Failed Approach 2: Frozen Backbone Layers}{subsection.7.3.2}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {7.3.3}Failed Approach 3: Focal Loss with Positive Weight}{117}{subsection.7.3.3}\protected@file@percent }
+\newlabel{sec:7.3.3}{{7.3.3}{117}{Failed Approach 3: Focal Loss with Positive Weight}{subsection.7.3.3}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {7.3.4}Final Training Configuration}{118}{subsection.7.3.4}\protected@file@percent }
+\newlabel{sec:7.3.4}{{7.3.4}{118}{Final Training Configuration}{subsection.7.3.4}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {7.4}Results}{118}{section.7.4}\protected@file@percent }
+\newlabel{sec:7.4}{{7.4}{118}{Results}{section.7.4}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {7.4.1}Quantitative Performance}{118}{subsection.7.4.1}\protected@file@percent }
+\newlabel{sec:7.4.1}{{7.4.1}{118}{Quantitative Performance}{subsection.7.4.1}{}}
+\citation{hernandez2022isles}
+\citation{hernandez2022isles}
+\citation{hernandez2022isles}
+\@writefile{lot}{\contentsline {table}{\numberline {7.1}{\ignorespaces Ischaemic stroke detection results on ISLES 2022. Bootstrap 95\% CIs from 1,000 resamples. Patient-level aggregation via mean-pooling of slice-level predictions.}}{119}{table.7.1}\protected@file@percent }
+\newlabel{tab:7.1}{{7.1}{119}{Ischaemic stroke detection results on ISLES 2022. Bootstrap 95\% CIs from 1,000 resamples. Patient-level aggregation via mean-pooling of slice-level predictions}{table.7.1}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {7.4.2}Comparison with ISLES 2022 Challenge Methods}{119}{subsection.7.4.2}\protected@file@percent }
+\newlabel{sec:7.4.2}{{7.4.2}{119}{Comparison with ISLES 2022 Challenge Methods}{subsection.7.4.2}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {7.2}{\ignorespaces Comparison of ISLES 2022 challenge results (segmentation) and this work (classification). Challenge methods optimised Dice score; this work optimised AUROC. The tasks are not directly comparable. Challenge Dice scores and rankings are representative estimates based on the published challenge overview \citep  {hernandez2022isles}---the formal leaderboard was hosted on a temporary platform and final rankings were not published in a peer-reviewed venue.}}{120}{table.7.2}\protected@file@percent }
+\newlabel{tab:7.1b}{{7.2}{120}{Comparison of ISLES 2022 challenge results (segmentation) and this work (classification). Challenge methods optimised Dice score; this work optimised AUROC. The tasks are not directly comparable. Challenge Dice scores and rankings are representative estimates based on the published challenge overview \citep {hernandez2022isles}---the formal leaderboard was hosted on a temporary platform and final rankings were not published in a peer-reviewed venue}{table.7.2}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {7.4.3}Confusion Matrices}{120}{subsection.7.4.3}\protected@file@percent }
+\newlabel{sec:7.4.3}{{7.4.3}{120}{Confusion Matrices}{subsection.7.4.3}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {7.3}{\ignorespaces Confusion matrices for ischaemic stroke detection at Youden's $J$ optimal thresholds.}}{121}{table.7.3}\protected@file@percent }
+\newlabel{tab:7.2}{{7.3}{121}{Confusion matrices for ischaemic stroke detection at Youden's $J$ optimal thresholds}{table.7.3}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {7.4.4}Figures}{121}{subsection.7.4.4}\protected@file@percent }
+\newlabel{sec:7.4.4}{{7.4.4}{121}{Figures}{subsection.7.4.4}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {7.5}Analysis and Lessons Learned}{121}{section.7.5}\protected@file@percent }
+\newlabel{sec:7.5}{{7.5}{121}{Analysis and Lessons Learned}{section.7.5}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {7.5.1}Overfitting Dynamics}{121}{subsection.7.5.1}\protected@file@percent }
+\newlabel{sec:7.5.1}{{7.5.1}{121}{Overfitting Dynamics}{subsection.7.5.1}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {7.1}{\ignorespaces ROC curves for ischaemic stroke detection on ISLES 2022. Slice-level AUROC = 0.776 [0.736, 0.819]; patient-level AUROC = 0.811 [0.632, 0.949]. The patient-level curve shows greater variability due to the small test set (38 patients).}}{122}{figure.7.1}\protected@file@percent }
+\newlabel{fig:7.1}{{7.1}{122}{ROC curves for ischaemic stroke detection on ISLES 2022. Slice-level AUROC = 0.776 [0.736, 0.819]; patient-level AUROC = 0.811 [0.632, 0.949]. The patient-level curve shows greater variability due to the small test set (38 patients)}{figure.7.1}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {7.2}{\ignorespaces Confusion matrix heatmap for slice-level ischaemic stroke detection at the optimal threshold (0.724). The 182 false negatives reflect slices with small or peripheral lesions below the detection threshold.}}{123}{figure.7.2}\protected@file@percent }
+\newlabel{fig:7.2}{{7.2}{123}{Confusion matrix heatmap for slice-level ischaemic stroke detection at the optimal threshold (0.724). The 182 false negatives reflect slices with small or peripheral lesions below the detection threshold}{figure.7.2}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {7.3}{\ignorespaces Distribution of predicted probabilities for ischaemic and normal slices. The distributions overlap substantially in the 0.4--0.8 range, reflecting the difficulty of the classification task on this dataset.}}{123}{figure.7.3}\protected@file@percent }
+\newlabel{fig:7.3}{{7.3}{123}{Distribution of predicted probabilities for ischaemic and normal slices. The distributions overlap substantially in the 0.4--0.8 range, reflecting the difficulty of the classification task on this dataset}{figure.7.3}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {7.4}{\ignorespaces Calibration reliability diagram for ischaemic stroke detection. The model shows moderate calibration, with predicted probabilities broadly tracking observed frequencies but with systematic overconfidence in high-probability bins.}}{124}{figure.7.4}\protected@file@percent }
+\newlabel{fig:7.4}{{7.4}{124}{Calibration reliability diagram for ischaemic stroke detection. The model shows moderate calibration, with predicted probabilities broadly tracking observed frequencies but with systematic overconfidence in high-probability bins}{figure.7.4}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {7.5}{\ignorespaces Representative failure cases: slices where the model predicted normal but ground truth was ischaemic. These typically involve small, peripheral, or low-contrast lesions that produce insufficient DWI signal for reliable detection.}}{125}{figure.7.5}\protected@file@percent }
+\newlabel{fig:7.5}{{7.5}{125}{Representative failure cases: slices where the model predicted normal but ground truth was ischaemic. These typically involve small, peripheral, or low-contrast lesions that produce insufficient DWI signal for reliable detection}{figure.7.5}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {7.5.2}Comparison with Haemorrhagic Pipeline}{125}{subsection.7.5.2}\protected@file@percent }
+\newlabel{sec:7.5.2}{{7.5.2}{125}{Comparison with Haemorrhagic Pipeline}{subsection.7.5.2}{}}
+\citation{selvaraju2017gradcam}
+\citation{zhang2018excitation}
+\@writefile{toc}{\contentsline {subsection}{\numberline {7.5.3}Practical Lessons for Small Medical Datasets}{126}{subsection.7.5.3}\protected@file@percent }
+\newlabel{sec:7.5.3}{{7.5.3}{126}{Practical Lessons for Small Medical Datasets}{subsection.7.5.3}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {7.5.4}Interpretability Analysis}{126}{subsection.7.5.4}\protected@file@percent }
+\newlabel{sec:7.5.4}{{7.5.4}{126}{Interpretability Analysis}{subsection.7.5.4}{}}
+\citation{arun2021trustworthiness}
+\citation{saporta2022benchmarking}
+\citation{zhou2016cam}
+\@writefile{lot}{\contentsline {table}{\numberline {7.4}{\ignorespaces Grad-CAM localisation validation on 209 true-positive test slices. IoU computed at multiple thresholds. Inside/outside ratio measures mean CAM activation inside versus outside the ground truth mask.}}{127}{table.7.4}\protected@file@percent }
+\newlabel{tab:7.3}{{7.4}{127}{Grad-CAM localisation validation on 209 true-positive test slices. IoU computed at multiple thresholds. Inside/outside ratio measures mean CAM activation inside versus outside the ground truth mask}{table.7.4}{}}
+\@writefile{toc}{\contentsline {subsubsection}{Size-Stratified Analysis}{127}{section*.36}\protected@file@percent }
+\newlabel{sec:7.5.4.1}{{7.5.4}{127}{Size-Stratified Analysis}{section*.36}{}}
+\citation{arun2021trustworthiness}
+\citation{arun2021trustworthiness}
+\@writefile{lot}{\contentsline {table}{\numberline {7.5}{\ignorespaces Size-stratified Grad-CAM localisation. Lesion size measured as fraction of total image area. IoU computed at $t = 0.2$. The vast majority of test lesions are small ($<$5\% of image area).}}{128}{table.7.5}\protected@file@percent }
+\newlabel{tab:7.4}{{7.5}{128}{Size-stratified Grad-CAM localisation. Lesion size measured as fraction of total image area. IoU computed at $t = 0.2$. The vast majority of test lesions are small ($<$5\% of image area)}{table.7.5}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {7.6}Summary}{128}{section.7.6}\protected@file@percent }
+\newlabel{sec:7.6}{{7.6}{128}{Summary}{section.7.6}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {7.6}{\ignorespaces Grad-CAM visualisations for ischaemic stroke detection on ISLES 2022. Rows show true positives (TP), a false positive (FP), and a false negative (FN). Columns: DWI input, Grad-CAM heatmap overlay, ground truth lesion mask, and contour overlay (yellow = Grad-CAM $t = 0.5$, red = ground truth). The model attends to lesion regions (2.4$\times $ inside/outside ratio) but with spatially diffuse activation, consistent with classifiers trained without spatial supervision \citep  {arun2021trustworthiness}.}}{129}{figure.7.6}\protected@file@percent }
+\newlabel{fig:7.6}{{7.6}{129}{Grad-CAM visualisations for ischaemic stroke detection on ISLES 2022. Rows show true positives (TP), a false positive (FP), and a false negative (FN). Columns: DWI input, Grad-CAM heatmap overlay, ground truth lesion mask, and contour overlay (yellow = Grad-CAM $t = 0.5$, red = ground truth). The model attends to lesion regions (2.4$\times $ inside/outside ratio) but with spatially diffuse activation, consistent with classifiers trained without spatial supervision \citep {arun2021trustworthiness}}{figure.7.6}{}}
+\@setckpt{chapters/07-ischaemic-detection}{
+\setcounter{page}{130}
+\setcounter{equation}{0}
+\setcounter{enumi}{5}
+\setcounter{enumii}{0}
+\setcounter{enumiii}{0}
+\setcounter{enumiv}{0}
+\setcounter{footnote}{0}
+\setcounter{mpfootnote}{0}
+\setcounter{part}{0}
+\setcounter{chapter}{7}
+\setcounter{section}{6}
+\setcounter{subsection}{0}
+\setcounter{subsubsection}{0}
+\setcounter{paragraph}{0}
+\setcounter{subparagraph}{0}
+\setcounter{figure}{6}
+\setcounter{table}{5}
+\setcounter{LT@tables}{0}
+\setcounter{LT@chunks}{0}
+\setcounter{parentequation}{0}
+\setcounter{float@type}{8}
+\setcounter{lstnumber}{1}
+\setcounter{NAT@ctr}{0}
+\setcounter{section@level}{1}
+\setcounter{Item}{35}
+\setcounter{Hfootnote}{0}
+\setcounter{bookmark@seq@number}{174}
+\setcounter{lstlisting}{0}
+}

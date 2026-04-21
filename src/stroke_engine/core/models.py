@@ -1337,3 +1337,153 @@ class OutcomePrediction(BaseModel):
         default_factory=dict, description="Scores that could not be computed and why"
     )
     calibration_note: str = "Scores validated on non-SA populations; local calibration pending"
+
+
+# ============================================================================
+# CHW Screening Models (Module 6: Community Health Worker Screening)
+# ============================================================================
+
+
+class CHWReferralTier(str, Enum):
+    """Referral urgency tier for CHW stroke screening.
+
+    Four-tier system designed for lay health workers with limited
+    clinical training, following SA Department of Health CHW guidelines.
+    """
+
+    IMMEDIATE = "immediate"  # FAST+ <6h, stable BP → call ambulance
+    URGENT = "urgent"  # FAST+ 6-24h OR hypertensive crisis → same-day facility
+    ROUTINE = "routine"  # Recurrent TIA-like symptoms → refer this week
+    SAFETY_NET = "safety_net"  # Uncertain presentation → refer within 48h
+
+
+class CHWMimicFlag(BaseModel):
+    """Stroke mimic indicator detected during CHW screening."""
+
+    condition: str
+    detected: bool = False
+    detail: str = ""
+
+
+class CHWScreeningCase(BaseModel):
+    """CHW community stroke screening input.
+
+    Simplified assessment designed for community health workers with
+    minimal clinical training. Uses 3-item FAST (no Time component —
+    onset time captured separately) plus critical vitals.
+
+    Source: Harbison et al. (2003) — FAST validation for paramedics.
+    SA context: Schneider et al. (2018) — ward-based outreach teams.
+    """
+
+    case_id: UUID = Field(default_factory=uuid4)
+    created_at: datetime = Field(default_factory=datetime.now)
+    created_offline: bool = Field(False, description="True if captured without connectivity")
+    synced_at: datetime | None = None
+
+    # CHW identification
+    chw_id: str | None = Field(None, description="CHW badge or ID number")
+    facility_code: str | None = Field(None, description="Linked PHC facility code")
+
+    # Patient demographics
+    patient_age: int = Field(ge=0, le=120)
+    patient_sex: Literal["male", "female"]
+
+    # FAST assessment (reuses existing FASTAssessment)
+    fast: FASTAssessment = Field(default_factory=FASTAssessment)
+
+    # Onset timing
+    symptom_onset_known: bool = False
+    hours_since_onset: float | None = Field(
+        None, ge=0, le=168, description="Hours since symptom onset (max 7 days)"
+    )
+
+    # Critical vitals (CHW can measure with basic equipment)
+    sbp_mmhg: int | None = Field(None, ge=50, le=300)
+    dbp_mmhg: int | None = Field(None, ge=30, le=200)
+    blood_glucose_mmol: float | None = Field(
+        None, ge=0.5, le=40.0, description="Finger-prick glucose (mmol/L)"
+    )
+
+    # Mimic history (yes/no questions for CHW)
+    history_seizures: bool = False
+    history_bells_palsy: bool = False
+    history_migraine_aura: bool = False
+    on_diabetes_medication: bool = False
+
+    # Recurrence pattern
+    similar_episodes_past: bool = False
+    episodes_in_last_month: int | None = Field(None, ge=0, le=100)
+
+    # Patient consent
+    patient_consent_given: bool = Field(
+        False,
+        description="Patient or guardian verbal consent for screening and referral",
+    )
+    consent_witness: str | None = Field(None, description="Name of consent witness (if applicable)")
+
+    @property
+    def has_hypertensive_crisis(self) -> bool:
+        """SBP >180 or DBP >110 — needs urgent referral regardless of FAST."""
+        return (self.sbp_mmhg is not None and self.sbp_mmhg > 180) or (
+            self.dbp_mmhg is not None and self.dbp_mmhg > 110
+        )
+
+    @property
+    def has_hypoglycaemia(self) -> bool:
+        """Glucose <3.0 mmol/L — common stroke mimic."""
+        return self.blood_glucose_mmol is not None and self.blood_glucose_mmol < 3.0
+
+    @property
+    def in_treatment_window(self) -> bool:
+        """Within 6-hour window where thrombolysis may be considered."""
+        if not self.symptom_onset_known or self.hours_since_onset is None:
+            return False
+        return self.hours_since_onset <= 6.0
+
+    @property
+    def in_extended_window(self) -> bool:
+        """Within 24-hour window (EVT may still apply for LVO)."""
+        if not self.symptom_onset_known or self.hours_since_onset is None:
+            return False
+        return self.hours_since_onset <= 24.0
+
+
+class CHWScreeningResult(BaseModel):
+    """CHW community stroke screening output.
+
+    Provides a clear referral tier, plain-language instructions for
+    the CHW, mimic flags, and documentation for the receiving facility.
+    """
+
+    screening_id: UUID = Field(default_factory=uuid4)
+    case_id: UUID
+    timestamp: datetime = Field(default_factory=datetime.now)
+
+    # Core result
+    referral_tier: CHWReferralTier
+    fast_positive: bool
+    fast_components_assessed: int
+
+    # Referral instructions (plain language for CHW)
+    action_required: str  # e.g. "Call ambulance immediately"
+    time_frame: str  # e.g. "Within 1 hour"
+    facility_instruction: str  # e.g. "Request CT scan on arrival"
+
+    # Mimic screening
+    mimic_flags: list[CHWMimicFlag] = Field(default_factory=list)
+    mimic_suspected: bool = False
+
+    # Vitals summary
+    bp_category: str | None = None  # "normal", "elevated", "crisis"
+    glucose_category: str | None = None  # "low", "normal", "high", None
+
+    # Clinical notes for receiving facility
+    handover_summary: str = ""
+
+    # Consent
+    consent_recorded: bool = False
+
+    # Metadata
+    warnings: list[str] = Field(default_factory=list)
+    engine_version: str = "0.1.0"

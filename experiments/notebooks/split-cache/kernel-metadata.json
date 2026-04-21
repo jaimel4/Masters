@@ -1,0 +1,14 @@
+{
+    "id": "jaimekruger/rsna-ich-patient-split-cache",
+    "title": "RSNA ICH Patient Split Cache",
+    "code_file": "split-cache.ipynb",
+    "language": "python",
+    "kernel_type": "notebook",
+    "is_private": true,
+    "enable_gpu": false,
+    "enable_internet": true,
+    "competition_sources": ["rsna-intracranial-hemorrhage-detection"],
+    "dataset_sources": [],
+    "kernel_sources": [],
+    "category_ids": []
+}

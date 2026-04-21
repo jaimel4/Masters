@@ -141,6 +141,16 @@ risk_calculations:
     notes: "~1% relative reduction in good outcome per minute delay"
 
 utility_weights:
+  # mRS-based utility weights from Hong & Saver (2009), Stroke 40:3828-3833.
+  # WHO Global Burden of Disease disability weights mapped to mRS.
+  mrs_0: 1.00    # No symptoms
+  mrs_1: 0.91    # No significant disability
+  mrs_2: 0.76    # Slight disability
+  mrs_3: 0.65    # Moderate disability
+  mrs_4: 0.33    # Moderately severe disability
+  mrs_5: 0.00    # Severe disability
+  mrs_6: 0.00    # Dead
+  # Legacy weights (retained for backward compatibility)
   good_outcome: 1.0
   poor_outcome: 0.0
   sich_penalty: 0.5

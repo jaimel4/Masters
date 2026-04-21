@@ -1,0 +1,145 @@
+\relax
+\providecommand\hyper@newdestlabel[2]{}
+\citation{flanders2020construction}
+\@writefile{toc}{\contentsline {chapter}{\numberline {1}Haemorrhagic Stroke Detection}{2}{chapter.1}\protected@file@percent }
+\@writefile{lof}{\addvspace {10\p@ }}
+\@writefile{lot}{\addvspace {10\p@ }}
+\newlabel{ch:haemorrhagic}{{1}{2}{Haemorrhagic Stroke Detection}{chapter.1}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {1.1}ML Training Pipeline}{2}{section.1.1}\protected@file@percent }
+\newlabel{sec:6.1}{{1.1}{2}{ML Training Pipeline}{section.1.1}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.1.1}Dataset Loading and Preprocessing}{2}{subsection.1.1.1}\protected@file@percent }
+\newlabel{sec:6.1.1}{{1.1.1}{2}{Dataset Loading and Preprocessing}{subsection.1.1.1}{}}
+\citation{haralick1973textural}
+\citation{He2016}
+\citation{raghu2019transfusion}
+\citation{tajbakhsh2016convolutional}
+\citation{Fluss2005}
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.1.2}Feature Extraction for Classical ML}{3}{subsection.1.1.2}\protected@file@percent }
+\newlabel{sec:6.1.2}{{1.1.2}{3}{Feature Extraction for Classical ML}{subsection.1.1.2}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.1.3}Model Architectures}{3}{subsection.1.1.3}\protected@file@percent }
+\newlabel{sec:6.1.3}{{1.1.3}{3}{Model Architectures}{subsection.1.1.3}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.1.4}Training Procedure}{3}{subsection.1.1.4}\protected@file@percent }
+\newlabel{sec:6.1.4}{{1.1.4}{3}{Training Procedure}{subsection.1.1.4}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.1.5}Evaluation Metrics}{3}{subsection.1.1.5}\protected@file@percent }
+\newlabel{sec:6.1.5}{{1.1.5}{3}{Evaluation Metrics}{subsection.1.1.5}{}}
+\citation{Fluss2005}
+\citation{selvaraju2017gradcam}
+\citation{flanders2020construction}
+\citation{chilamkurthy2018deep}
+\citation{flanders2020construction}
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.1.6}Visualisation}{4}{subsection.1.1.6}\protected@file@percent }
+\newlabel{sec:6.1.6}{{1.1.6}{4}{Visualisation}{subsection.1.1.6}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {1.2}Haemorrhage Detection Model Evaluation}{4}{section.1.2}\protected@file@percent }
+\newlabel{sec:6.5}{{1.2}{4}{Haemorrhage Detection Model Evaluation}{section.1.2}{}}
+\citation{chilamkurthy2018deep}
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.2.1}Dataset and Experimental Setup}{5}{subsection.1.2.1}\protected@file@percent }
+\newlabel{sec:6.5.1}{{1.2.1}{5}{Dataset and Experimental Setup}{subsection.1.2.1}{}}
+\citation{kuo2019expert}
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.2.2}Classical Baseline Results}{6}{subsection.1.2.2}\protected@file@percent }
+\newlabel{sec:6.5.2}{{1.2.2}{6}{Classical Baseline Results}{subsection.1.2.2}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {1.1}{\ignorespaces Classical ML baseline performance on RSNA 2019 test partition (113,734 slices, slice-level, any-ICH label). AUROC and confusion matrix entries at the Youden's J optimal threshold. Bootstrap 95\% CIs were not computed for classical baselines; estimated DeLong 95\% CIs are approximately $\pm $0.005--0.008 AUROC at this sample size (see Section~\ref {sec:6.5.1}).}}{6}{table.1.1}\protected@file@percent }
+\newlabel{tab:5.6}{{1.1}{6}{Classical ML baseline performance on RSNA 2019 test partition (113,734 slices, slice-level, any-ICH label). AUROC and confusion matrix entries at the Youden's J optimal threshold. Bootstrap 95\% CIs were not computed for classical baselines; estimated DeLong 95\% CIs are approximately $\pm $0.005--0.008 AUROC at this sample size (see Section~\ref {sec:6.5.1})}{table.1.1}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.2.3}Deep Learning Results, RSNA Evaluation}{6}{subsection.1.2.3}\protected@file@percent }
+\newlabel{sec:6.5.3}{{1.2.3}{6}{Deep Learning Results, RSNA Evaluation}{subsection.1.2.3}{}}
+\citation{chilamkurthy2018deep,kuo2019expert}
+\@writefile{lot}{\contentsline {table}{\numberline {1.2}{\ignorespaces ResNet-50 +TTA per-subtype AUROC on RSNA 2019 test set (full dataset, slice-level). Bootstrap CIs computed from 1,000 stratified resamples of the 113,734-slice test partition.}}{7}{table.1.2}\protected@file@percent }
+\newlabel{tab:5.7}{{1.2}{7}{ResNet-50 +TTA per-subtype AUROC on RSNA 2019 test set (full dataset, slice-level). Bootstrap CIs computed from 1,000 stratified resamples of the 113,734-slice test partition}{table.1.2}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.2.4}Patient-Level versus Slice-Level Evaluation}{7}{subsection.1.2.4}\protected@file@percent }
+\newlabel{sec:6.5.4}{{1.2.4}{7}{Patient-Level versus Slice-Level Evaluation}{subsection.1.2.4}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {1.3}{\ignorespaces Slice-level versus patient-level evaluation of ResNet-50 +TTA on the RSNA 2019 test set. Patient-level predictions use max-probability aggregation across slices within each study.}}{7}{table.1.3}\protected@file@percent }
+\newlabel{tab:5.8}{{1.3}{7}{Slice-level versus patient-level evaluation of ResNet-50 +TTA on the RSNA 2019 test set. Patient-level predictions use max-probability aggregation across slices within each study}{table.1.3}{}}
+\citation{chilamkurthy2018deep}
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.2.5}External Validation on CQ500}{8}{subsection.1.2.5}\protected@file@percent }
+\newlabel{sec:6.5.5}{{1.2.5}{8}{External Validation on CQ500}{subsection.1.2.5}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {1.4}{\ignorespaces External validation on CQ500 (322 studies, study-level evaluation). Bootstrap 95\% CIs computed from 1,000 study-level resamples. Classical ML models were applied using the same handcrafted features and RSNA-optimised thresholds.}}{8}{table.1.4}\protected@file@percent }
+\newlabel{tab:5.9}{{1.4}{8}{External validation on CQ500 (322 studies, study-level evaluation). Bootstrap 95\% CIs computed from 1,000 study-level resamples. Classical ML models were applied using the same handcrafted features and RSNA-optimised thresholds}{table.1.4}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.2.6}Domain Shift Analysis}{8}{subsection.1.2.6}\protected@file@percent }
+\newlabel{sec:6.5.6}{{1.2.6}{8}{Domain Shift Analysis}{subsection.1.2.6}{}}
+\citation{chilamkurthy2018deep}
+\@writefile{lot}{\contentsline {table}{\numberline {1.5}{\ignorespaces Domain shift from RSNA 2019 (US) to CQ500 (India). RSNA AUROC is slice-level for all models (any-ICH, test partition) to allow a consistent baseline across model families. CQ500 AUROC is study-level (322 studies) for all models. ResNet-50 patient-level RSNA AUROC (0.9779) is separately reported in Table~\ref {tab:5.8}; slice-level is used here to maintain comparability with classical ML baselines. Relative drop = absolute drop / RSNA AUROC.}}{9}{table.1.5}\protected@file@percent }
+\newlabel{tab:5.10}{{1.5}{9}{Domain shift from RSNA 2019 (US) to CQ500 (India). RSNA AUROC is slice-level for all models (any-ICH, test partition) to allow a consistent baseline across model families. CQ500 AUROC is study-level (322 studies) for all models. ResNet-50 patient-level RSNA AUROC (0.9779) is separately reported in Table~\ref {tab:5.8}; slice-level is used here to maintain comparability with classical ML baselines. Relative drop = absolute drop / RSNA AUROC}{table.1.5}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.2.7}Classical ML Failure Analysis}{9}{subsection.1.2.7}\protected@file@percent }
+\newlabel{sec:6.5.7}{{1.2.7}{9}{Classical ML Failure Analysis}{subsection.1.2.7}{}}
+\citation{kuo2019expert}
+\citation{kuo2019expert}
+\citation{chilamkurthy2018deep}
+\citation{kuo2019expert}
+\citation{kuo2019expert}
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.2.8}Unified Model Comparison}{10}{subsection.1.2.8}\protected@file@percent }
+\newlabel{sec:6.5.8}{{1.2.8}{10}{Unified Model Comparison}{subsection.1.2.8}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {1.6}{\ignorespaces Unified comparison across RSNA 2019 (in-distribution) and CQ500 (out-of-distribution). RSNA metrics are slice-level for all models. CQ500 metrics are study-level.}}{10}{table.1.6}\protected@file@percent }
+\newlabel{tab:5.11}{{1.6}{10}{Unified comparison across RSNA 2019 (in-distribution) and CQ500 (out-of-distribution). RSNA metrics are slice-level for all models. CQ500 metrics are study-level}{table.1.6}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.2.9}Comparison with Published Results}{10}{subsection.1.2.9}\protected@file@percent }
+\newlabel{sec:6.5.9}{{1.2.9}{10}{Comparison with Published Results}{subsection.1.2.9}{}}
+\citation{chilamkurthy2018deep}
+\citation{selvaraju2017gradcam}
+\citation{kuo2019expert}
+\@writefile{lot}{\contentsline {table}{\numberline {1.7}{\ignorespaces Comparison with published ICH detection results (any-ICH AUROC). $\dagger $Kuo et al.\ \citep  {kuo2019expert} trained and evaluated on UCSF institutional CT data; their result is cited for architectural reference, not dataset-level comparison. $\ddagger $This work reports both slice-level AUROC (0.9729, test partition: 113,734 slices) and patient-level AUROC (0.9779, 2,843 studies); slice-level is used for comparability with competition benchmarks.}}{11}{table.1.7}\protected@file@percent }
+\newlabel{tab:5.12}{{1.7}{11}{Comparison with published ICH detection results (any-ICH AUROC). $\dagger $Kuo et al.\ \citep {kuo2019expert} trained and evaluated on UCSF institutional CT data; their result is cited for architectural reference, not dataset-level comparison. $\ddagger $This work reports both slice-level AUROC (0.9729, test partition: 113,734 slices) and patient-level AUROC (0.9779, 2,843 studies); slice-level is used for comparability with competition benchmarks}{table.1.7}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.2.10}Interpretability Analysis}{11}{subsection.1.2.10}\protected@file@percent }
+\newlabel{sec:6.5.10}{{1.2.10}{11}{Interpretability Analysis}{subsection.1.2.10}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {1.1}{\ignorespaces Grad-CAM visualisations for ICH detection across four diagnostic quadrants (TP, TN, FP, FN), each with five representative cases from the RSNA test set. Heatmaps are generated from the final convolutional layer (layer4) of the ResNet-50 model. True-positive activations localise to the haemorrhage site; false-positive activations concentrate on density mimics (calcifications, beam-hardening artefacts).}}{12}{figure.1.1}\protected@file@percent }
+\newlabel{fig:6.gcam}{{1.1}{12}{Grad-CAM visualisations for ICH detection across four diagnostic quadrants (TP, TN, FP, FN), each with five representative cases from the RSNA test set. Heatmaps are generated from the final convolutional layer (layer4) of the ResNet-50 model. True-positive activations localise to the haemorrhage site; false-positive activations concentrate on density mimics (calcifications, beam-hardening artefacts)}{figure.1.1}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {1.2}{\ignorespaces RSNA 2019 full dataset label distribution across six ICH subtypes and three data splits (train/validation/test). Approximately 85\% of slices are ICH-negative; intraparenchymal and subdural are the most common positive subtypes.}}{13}{figure.1.2}\protected@file@percent }
+\newlabel{fig:5.8}{{1.2}{13}{RSNA 2019 full dataset label distribution across six ICH subtypes and three data splits (train/validation/test). Approximately 85\% of slices are ICH-negative; intraparenchymal and subdural are the most common positive subtypes}{figure.1.2}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {1.3}Feature Importance Analysis}{13}{section.1.3}\protected@file@percent }
+\newlabel{sec:6.8}{{1.3}{13}{Feature Importance Analysis}{section.1.3}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {1.3}{\ignorespaces ROC curves for all four models on the RSNA 2019 test set (any-ICH, slice-level). ResNet-50 +TTA achieves AUROC 0.9729, substantially outperforming classical baselines (SVM 0.772, LR 0.763, RF 0.805).}}{14}{figure.1.3}\protected@file@percent }
+\newlabel{fig:5.9}{{1.3}{14}{ROC curves for all four models on the RSNA 2019 test set (any-ICH, slice-level). ResNet-50 +TTA achieves AUROC 0.9729, substantially outperforming classical baselines (SVM 0.772, LR 0.763, RF 0.805)}{figure.1.3}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {1.4}{\ignorespaces ROC curves for all four models on CQ500 external validation (322 studies, study-level). ResNet-50 +TTA achieves AUROC 0.856; classical ML models fail categorically (SVM/LR AUROC 0.500, RF AUROC 0.553).}}{15}{figure.1.4}\protected@file@percent }
+\newlabel{fig:5.10}{{1.4}{15}{ROC curves for all four models on CQ500 external validation (322 studies, study-level). ResNet-50 +TTA achieves AUROC 0.856; classical ML models fail categorically (SVM/LR AUROC 0.500, RF AUROC 0.553)}{figure.1.4}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {1.5}{\ignorespaces Random Forest feature importance (Gini impurity) for ICH detection. The top features are intensity-based (dense region fraction, brain window statistics, maximum density), consistent with haemorrhage presenting as hyperdense regions on non-contrast CT.}}{16}{figure.1.5}\protected@file@percent }
+\newlabel{fig:6.feat}{{1.5}{16}{Random Forest feature importance (Gini impurity) for ICH detection. The top features are intensity-based (dense region fraction, brain window statistics, maximum density), consistent with haemorrhage presenting as hyperdense regions on non-contrast CT}{figure.1.5}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {1.4}Calibration Analysis}{16}{section.1.4}\protected@file@percent }
+\newlabel{sec:6.9}{{1.4}{16}{Calibration Analysis}{section.1.4}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {1.6}{\ignorespaces Calibration reliability diagram for ICH detection models on the RSNA test set. The diagonal represents perfect calibration. ResNet-50 shows systematic overconfidence at high predicted probabilities, a common characteristic of deep networks trained with cross-entropy loss.}}{17}{figure.1.6}\protected@file@percent }
+\newlabel{fig:6.cal}{{1.6}{17}{Calibration reliability diagram for ICH detection models on the RSNA test set. The diagonal represents perfect calibration. ResNet-50 shows systematic overconfidence at high predicted probabilities, a common characteristic of deep networks trained with cross-entropy loss}{figure.1.6}{}}
+\citation{kuo2019expert}
+\@writefile{toc}{\contentsline {section}{\numberline {1.5}Statistical Significance}{18}{section.1.5}\protected@file@percent }
+\newlabel{sec:6.10}{{1.5}{18}{Statistical Significance}{section.1.5}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {1.6}Multi-Window Ablation}{19}{section.1.6}\protected@file@percent }
+\newlabel{sec:6.11}{{1.6}{19}{Multi-Window Ablation}{section.1.6}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {1.8}{\ignorespaces Window ablation study on RSNA 2019 test set using DenseNet-121: per-subtype AUROC with bootstrap 95\% CIs.}}{19}{table.1.8}\protected@file@percent }
+\newlabel{tab:window-ablation}{{1.8}{19}{Window ablation study on RSNA 2019 test set using DenseNet-121: per-subtype AUROC with bootstrap 95\% CIs}{table.1.8}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {1.7}{\ignorespaces ROC curves for the DenseNet-121 window ablation study. Adding subdural and bone windows progressively improves detection across all ICH subtypes, with the largest gains for epidural and subdural haemorrhages.}}{20}{figure.1.7}\protected@file@percent }
+\newlabel{fig:ablation-window-roc}{{1.7}{20}{ROC curves for the DenseNet-121 window ablation study. Adding subdural and bone windows progressively improves detection across all ICH subtypes, with the largest gains for epidural and subdural haemorrhages}{figure.1.7}{}}
+\citation{Huang2017}
+\citation{tan2019efficientnet}
+\@writefile{toc}{\contentsline {section}{\numberline {1.7}Architecture Comparison: ResNet-50, DenseNet-121, and EfficientNet-B3}{21}{section.1.7}\protected@file@percent }
+\newlabel{sec:6.12}{{1.7}{21}{Architecture Comparison: ResNet-50, DenseNet-121, and EfficientNet-B3}{section.1.7}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {1.9}{\ignorespaces Three-way architecture comparison on RSNA 2019 test set: per-subtype AUROC with bootstrap 95\% CIs. $\Delta $ shows improvement over ResNet-50.}}{21}{table.1.9}\protected@file@percent }
+\newlabel{tab:architecture-comparison}{{1.9}{21}{Three-way architecture comparison on RSNA 2019 test set: per-subtype AUROC with bootstrap 95\% CIs. $\Delta $ shows improvement over ResNet-50}{table.1.9}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {1.8}{\ignorespaces ROC curves comparing ResNet-50, DenseNet-121, and EfficientNet-B3 on the RSNA 2019 test set across all six ICH subtypes. DenseNet-121 and EfficientNet-B3 achieve near-identical performance, both substantially outperforming ResNet-50.}}{22}{figure.1.8}\protected@file@percent }
+\newlabel{fig:architecture-roc}{{1.8}{22}{ROC curves comparing ResNet-50, DenseNet-121, and EfficientNet-B3 on the RSNA 2019 test set across all six ICH subtypes. DenseNet-121 and EfficientNet-B3 achieve near-identical performance, both substantially outperforming ResNet-50}{figure.1.8}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {1.8}Summary}{23}{section.1.8}\protected@file@percent }
+\newlabel{sec:6.13}{{1.8}{23}{Summary}{section.1.8}{}}
+\@setckpt{chapters/06-haemorrhagic-detection}{
+\setcounter{page}{24}
+\setcounter{equation}{0}
+\setcounter{enumi}{0}
+\setcounter{enumii}{0}
+\setcounter{enumiii}{0}
+\setcounter{enumiv}{0}
+\setcounter{footnote}{0}
+\setcounter{mpfootnote}{0}
+\setcounter{part}{0}
+\setcounter{chapter}{1}
+\setcounter{section}{8}
+\setcounter{subsection}{0}
+\setcounter{subsubsection}{0}
+\setcounter{paragraph}{0}
+\setcounter{subparagraph}{0}
+\setcounter{figure}{8}
+\setcounter{table}{9}
+\setcounter{LT@tables}{0}
+\setcounter{LT@chunks}{0}
+\setcounter{parentequation}{0}
+\setcounter{float@type}{8}
+\setcounter{lstnumber}{1}
+\setcounter{NAT@ctr}{0}
+\setcounter{section@level}{1}
+\setcounter{Item}{0}
+\setcounter{Hfootnote}{0}
+\setcounter{bookmark@seq@number}{25}
+\setcounter{lstlisting}{0}
+}

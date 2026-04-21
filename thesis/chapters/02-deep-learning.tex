@@ -151,28 +151,90 @@ where $b$ is the number of cases correctly classified by model~1 but not model~2
 \subsection{Calibration}
 \label{sec:2.6.3}
 
-A model is \textbf{well-calibrated} if its predicted probabilities reflect true outcome frequencies: among all predictions of 0.8, approximately 80\% should be positive. Discrimination (AUROC) and calibration are independent properties---a model can rank examples perfectly while assigning poorly calibrated probabilities.
+A model is \textbf{well-calibrated} if its predicted probabilities reflect true outcome frequencies: among all predictions of 0.8, approximately 80\% should be positive. Discrimination (AUROC) and calibration are independent properties.
 
 The \textbf{expected calibration error} (ECE) \citep{Guo2017} partitions predictions into $M$ equal-width bins by predicted probability and computes the weighted mean absolute difference between predicted confidence and observed accuracy:
 \begin{equation}
 \text{ECE} = \sum_{m=1}^{M} \frac{|B_m|}{N} \left|\text{acc}(B_m) - \text{conf}(B_m)\right|
 \label{eq:ece}
 \end{equation}
-where $B_m$ is the set of predictions in bin $m$, $\text{acc}(B_m)$ is the fraction of positive cases in the bin, and $\text{conf}(B_m)$ is the mean predicted probability. Lower ECE indicates better calibration. \textbf{Temperature scaling}---dividing the logits by a scalar $T > 0$ optimised on a validation set---is the simplest post-hoc calibration method and is applied when ECE exceeds 0.05 in the experimental results.
-
-Calibration matters for clinical decision support, where predicted probabilities feed directly into downstream decision logic. An overconfident ICH detection probability of 0.95 when the true positive rate at that threshold is 0.70 leads to inappropriate treatment decisions.
+where $B_m$ is the set of predictions in bin $m$, $\text{acc}(B_m)$ is the fraction of positive cases in the bin, and $\text{conf}(B_m)$ is the mean predicted probability. Lower ECE indicates better calibration. \textbf{Temperature scaling}---dividing the logits by a scalar $T > 0$ optimised on a validation set---is the simplest post-hoc calibration method and is applied when ECE exceeds 0.05 in the experimental results. Miscalibrated probabilities degrade downstream decision logic.
 
 \subsection{Uncertainty Decomposition}
 \label{sec:2.6.4}
 
-Predictive uncertainty decomposes into two components \citep{Kendall2017}. \textbf{Epistemic uncertainty} (model uncertainty) arises from limited training data and can be reduced by collecting more examples. It is estimated by observing disagreement across model instances: either multiple stochastic forward passes with dropout enabled at test time (MC Dropout; \citealp{Gal2016}) or predictions from independently trained ensemble members \citep{Lakshminarayanan2017}. \textbf{Aleatoric uncertainty} (data uncertainty) captures inherent noise in the observations---label ambiguity, measurement imprecision---and cannot be reduced with more data. \citet{Kendall2017} proposed learning aleatoric uncertainty as a second output head that predicts per-input variance $\sigma^2(x)$, trained via a heteroscedastic loss. Total predictive variance is the sum of epistemic and aleatoric components. In clinical imaging, high epistemic uncertainty flags unfamiliar inputs (rare subtypes, novel scanner artefacts) requiring human review, while high aleatoric uncertainty flags inherently ambiguous cases where multiple experts may disagree.
+Predictive uncertainty decomposes into two components \citep{Kendall2017}. \textbf{Epistemic uncertainty} (model uncertainty) arises from limited training data and can be reduced by collecting more examples. It is estimated by observing disagreement across model instances: either multiple stochastic forward passes with dropout enabled at test time (MC Dropout; \citealp{Gal2016}) or predictions from independently trained ensemble members \citep{Lakshminarayanan2017}. \textbf{Aleatoric uncertainty} (data uncertainty) captures inherent noise in the observations---label ambiguity, measurement imprecision---and cannot be reduced with more data. \citet{Kendall2017} proposed learning aleatoric uncertainty as a second output head that predicts per-input variance $\sigma^2(x)$, trained via a heteroscedastic loss. Total predictive variance is the sum of epistemic and aleatoric components. High epistemic uncertainty indicates unfamiliar inputs; high aleatoric uncertainty indicates inherent label ambiguity \citep{Kendall2017}.
 
 \subsection{Slice-Level and Patient-Level Evaluation}
 \label{sec:2.6.5}
 
-CT and MRI studies contain multiple slices per patient. Models typically classify individual slices, but the clinical decision is at the patient level. Patient-level aggregation assigns the study-level probability as the maximum slice-level probability across all slices, following \citet{chilamkurthy2018deep}. This conservative approach ensures that a single high-probability slice is sufficient to flag the study, at the cost of potential sensitivity to outlier predictions. Both slice-level and patient-level metrics are reported in the experimental chapters.
+CT and MRI studies contain multiple slices per patient. Models typically classify individual slices, but the clinical decision is at the patient level. Patient-level aggregation assigns the study-level probability as the maximum slice-level probability across all slices, following \citet{chilamkurthy2018deep}. This ensures that a single high-probability slice flags the study. Both slice-level and patient-level metrics are reported in the experimental chapters.
 
-\section{Summary}
+\section{Decision Theory Foundations}
 \label{sec:2.7}
 
-This chapter covered convolutional neural networks, transfer learning for medical imaging, three architectures with complementary design principles (ResNet-50, EfficientNet-B4, DenseNet-121), loss functions for class-imbalanced data, training techniques for small medical datasets, and evaluation metrics for clinical classification. Chapter~\ref{ch:brain-imaging} describes the medical imaging modalities and preprocessing techniques that transform raw CT and MRI data into inputs for these models.
+The deep learning models in Chapters~\ref{ch:haemorrhagic} and~\ref{ch:ischaemic} produce risk estimates—probabilities of ICH, LVO, or ischaemic lesions. Converting these estimates into clinical decisions requires a formal decision-theoretic framework. This section introduces the core concepts applied in Chapter~\ref{ch:decision-engines}.
+
+\subsection{Expected Utility Theory}
+\label{sec:2.7.1}
+
+Expected utility theory \citep{vonNeumann1944} provides the axiomatic foundation for decision-making under uncertainty. An agent with preferences satisfying completeness, transitivity, continuity, and independence maximises expected utility:
+\begin{equation}
+\text{EU}(a) = \sum_s P(s \mid a) \cdot U(s)
+\label{eq:eu-theory}
+\end{equation}
+where $a$ is an action, $s$ ranges over possible states (outcomes), $P(s \mid a)$ is the probability of state $s$ given action $a$, and $U(s)$ is the utility of state $s$. The optimal action is $a^* = \argmax_a \text{EU}(a)$.
+
+In medical decision analysis \citep{Hunink2014}, states correspond to health outcomes (e.g., functional independence, disability, death), actions correspond to treatments (e.g., thrombolysis, thrombectomy, conservative management), and utilities represent patient preferences over outcomes, typically measured on a 0--1 scale where 0 = death and 1 = perfect health. For stroke, the modified Rankin Scale (mRS) provides a standardised 7-level outcome measure, and published utility weights \citep{HongSaver2009} map mRS levels to the 0--1 utility scale.
+
+\subsection{Markov Decision Processes}
+\label{sec:2.7.2}
+
+Clinical decisions are sequential: a physician obtains imaging, observes the result, administers treatment, monitors response, and adjusts management. A Markov decision process (MDP) extends single-shot expected utility to sequential decisions \citep{Schaefer2005}. An MDP comprises:
+\begin{itemize}
+\item State space $\mathcal{S}$: all clinically relevant configurations (severity, time from onset, facility level, imaging status, treatment status)
+\item Action space $\mathcal{A}$: available interventions (treat, transfer, image, wait)
+\item Transition function $P(s' \mid s, a)$: probability of moving to state $s'$ after taking action $a$ in state $s$
+\item Reward function $R(s, a, s')$: immediate utility of the transition
+\item Discount factor $\gamma \in [0, 1]$: weight on future versus immediate rewards
+\end{itemize}
+The value of state $s$ under policy $\pi$ (a mapping from states to actions) is the expected discounted sum of rewards:
+\begin{equation}
+V^\pi(s) = \mathbb{E}\!\left[\sum_{t=0}^{\infty} \gamma^t R(s_t, a_t, s_{t+1}) \mid s_0 = s, \pi\right]
+\label{eq:value-mdp}
+\end{equation}
+The Bellman equation $V^*(s) = \max_a [R(s,a) + \gamma \sum_{s'} P(s' \mid s, a) V^*(s')]$ characterises the optimal value function, solvable via value iteration or policy iteration \citep{Puterman1994}. MDPs model the tradeoff between acting immediately and gathering information first—a central concern in acute stroke management where every minute of delay costs brain tissue but premature treatment without diagnostic certainty risks catastrophic harm.
+
+\subsection{Cost-Effectiveness Analysis}
+\label{sec:2.7.3}
+
+Resource-limited health systems must allocate budgets across competing interventions. Cost-effectiveness analysis (CEA) quantifies the health return per unit cost, enabling comparisons across treatments and diseases \citep{Hunink2014}.
+
+Quality-adjusted life years (QALYs) combine outcome utilities with life expectancy: QALY = $\sum_s P(s) \cdot U(s) \cdot L$, where $L$ is remaining life expectancy. The incremental cost-effectiveness ratio (ICER) compares two strategies:
+\begin{equation}
+\text{ICER} = \frac{\text{Cost}_A - \text{Cost}_B}{\text{QALY}_A - \text{QALY}_B}
+\label{eq:icer-theory}
+\end{equation}
+ICER is interpreted against a willingness-to-pay (WTP) threshold $\lambda$ (cost per QALY the decision-maker is willing to pay). Strategy $A$ is cost-effective if ICER $\leq \lambda$. WHO guidelines suggest 1--3 times GDP per capita as a reasonable threshold range \citep{WHO2003}. For multiple competing strategies, the cost-effectiveness frontier identifies non-dominated options (no other strategy has both lower cost and higher QALYs).
+
+CEA is essential in South African stroke care. Endovascular thrombectomy costs R150,000 per procedure; intravenous thrombolysis costs R30,000. Provincial health departments with fixed budgets must justify these expenditures against alternative uses of the same funds. Chapter~\ref{ch:decision-engines} applies CEA to stroke treatment decisions using South African cost data.
+
+\subsection{Value of Information}
+\label{sec:2.7.4}
+
+Clinical tests (CT angiography, MRI, perfusion imaging) consume time and resources. Value of information (VOI) analysis quantifies the expected benefit of obtaining additional data before deciding treatment \citep{Eckman2015}.
+
+Expected value of perfect information (EVPI) for parameter $\theta$ is the difference between (1) deciding after observing $\theta$ and (2) deciding under current uncertainty:
+\begin{equation}
+\text{EVPI}(\theta) = \mathbb{E}_\theta\!\left[\max_a \text{EU}(a \mid \theta)\right] - \max_a \mathbb{E}_\theta\!\left[\text{EU}(a \mid \theta)\right]
+\label{eq:evpi-theory}
+\end{equation}
+EVPI is always non-negative. High EVPI indicates that resolving uncertainty about $\theta$ would substantially improve the decision; low EVPI suggests proceeding with the best current action. VOI analysis prioritises diagnostic tests: perform tests with high EVPI relative to their cost and time requirements.
+
+In acute stroke, CTA resolves uncertainty about large vessel occlusion (LVO), enabling targeted patient selection for EVT. MRI DWI-FLAIR mismatch resolves onset timing for wake-up strokes, determining tPA eligibility. CT perfusion assesses tissue viability for extended-window EVT candidates. VOI provides a formal framework for deciding which tests to obtain and in what order—critical when minutes of delay directly translate to worse outcomes.
+
+
+\section{Summary}
+\label{sec:2.8}
+
+This chapter covered convolutional neural networks, transfer learning for medical imaging, three architectures with complementary design principles (ResNet-50, EfficientNet-B4, DenseNet-121), loss functions for class-imbalanced data, training techniques for small medical datasets, evaluation metrics for clinical classification, and decision theory foundations for converting model outputs into clinical actions. Expected utility theory, Markov decision processes, cost-effectiveness analysis, and value of information provide the formal framework for the decision engines in Chapter~\ref{ch:decision-engines}. Chapter~\ref{ch:brain-imaging} describes the medical imaging modalities and preprocessing techniques that transform raw CT and MRI data into inputs for these models.

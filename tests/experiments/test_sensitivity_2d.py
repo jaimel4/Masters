@@ -114,17 +114,21 @@ def test_grid_time_aspects_recommendations(engine):
     assert matrix.max() <= 4
 
 
-def test_grid_time_aspects_low_aspects_conservative(engine):
-    """Test that low ASPECTS (0-3) leads to conservative recommendations."""
+def test_grid_time_aspects_low_aspects_no_evt(engine):
+    """Test that low ASPECTS (0-3) excludes EVT but not necessarily tPA.
+
+    ASPECTS measures early ischemic change and contraindicates EVT
+    (poor tissue viability), but does not contraindicate tPA. With the
+    EU framework, tPA-eligible patients with low ASPECTS may still
+    receive tPA_only recommendations within the treatment window.
+    """
     rows, matrix = grid_time_aspects(engine)
 
-    # Find early presentation (2h), very low ASPECTS (1)
+    # Find cases with very low ASPECTS (1)
     low_aspects_cases = [r for r in rows if r["aspects"] == 1 and r["time_hours"] <= 4.5]
-    # Most should be conservative due to poor tissue viability
-    conservative_count = sum(1 for r in low_aspects_cases if r["recommendation"] == "conservative")
-    assert (
-        conservative_count >= len(low_aspects_cases) * 0.5
-    ), "Expected mostly conservative for ASPECTS=1"
+    # EVT should not be recommended for ASPECTS=1
+    evt_count = sum(1 for r in low_aspects_cases if r["recommendation"] in ("evt_only", "bridging"))
+    assert evt_count == 0, "Expected no EVT/bridging for ASPECTS=1 (poor tissue viability)"
 
 
 def test_rec_to_num_mapping():

@@ -5,9 +5,9 @@ set -e
 
 echo "Updating RSNA ICH checkpoint dataset..."
 echo "Files to upload:"
-ls -lh best_*.pth
+ls -lh *.pth *.csv 2>/dev/null || true
 
 # Create new version
-kaggle datasets version -p . -m "Add EfficientNet-B3 checkpoint (AUROC 0.9713)" --dir-mode zip
+kaggle datasets version -p . -m "Add aleatoric + ensemble_seed42 checkpoints, patient split cache" --dir-mode zip
 
 echo "Done! Dataset updated: jaimekruger/rsna-ich-resnet50-checkpoint"

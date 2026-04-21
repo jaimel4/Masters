@@ -587,6 +587,18 @@ async def spoke_triage(request: Request):
     return templates.TemplateResponse("triage.html", _ctx(request))
 
 
+@router.get("/chw", response_class=HTMLResponse)
+async def chw_screening_redirect(request: Request):
+    """Redirect /chw to /chw/screen."""
+    return RedirectResponse(url="/chw/screen", status_code=303)
+
+
+@router.get("/chw/screen", response_class=HTMLResponse)
+async def chw_screening(request: Request):
+    """Render CHW community stroke screening PWA."""
+    return templates.TemplateResponse("chw_screening.html", _ctx(request))
+
+
 @router.get("/spoke/screening", response_class=HTMLResponse)
 async def spoke_screening_form(request: Request):
     """Render the stroke risk screening wizard."""
