@@ -17,8 +17,8 @@ from stroke_engine.db import TelestrokeSessionORM, engine
 
 @pytest.fixture(scope="module")
 def client():
-    """Create a test client."""
-    with TestClient(app) as c:
+    """Create a test client. Cleanup endpoint now requires specialist role (P1-2 fix)."""
+    with TestClient(app, headers={"X-User-Role": "specialist"}) as c:
         yield c
 
 

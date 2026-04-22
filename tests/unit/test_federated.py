@@ -335,19 +335,24 @@ class TestAggregation:
             torch.testing.assert_close(agg[name], expected)
 
     def test_fedbn_excludes_bn_params(self):
-        """FedBN should NOT average batch norm parameters."""
+        """FedBN (P1-10 fix) must OMIT batch-norm keys entirely from the aggregated dict.
+
+        Clients load the aggregated dict with strict=False and keep their local BN stats.
+        """
         dicts = self._make_state_dicts(2)
         weights = [100, 100]
 
         agg_avg = aggregate_fedavg(dicts, weights)
         agg_bn = aggregate_fedbn(dicts, weights)
 
+        bn_keys = [name for name in dicts[0] if is_batch_norm_param(name)]
+        assert bn_keys, "test fixture must contain at least one BN parameter"
+
+        for name in bn_keys:
+            assert name not in agg_bn, f"FedBN leaked BN key {name}"
+
         for name in dicts[0]:
-            if is_batch_norm_param(name):
-                # FedBN keeps first client's BN params
-                torch.testing.assert_close(agg_bn[name], dicts[0][name])
-            else:
-                # Non-BN params should be averaged same as FedAvg
+            if not is_batch_norm_param(name):
                 torch.testing.assert_close(agg_bn[name], agg_avg[name])
 
     def test_fedbn_non_bn_same_as_fedavg(self):

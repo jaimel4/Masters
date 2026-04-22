@@ -15,6 +15,8 @@ from fastapi import APIRouter, Form, Request, status
 from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
 
+from stroke_engine.core.config import get_settings
+
 templates_dir = Path(__file__).parent.parent.parent / "ui" / "templates"
 templates = Jinja2Templates(directory=str(templates_dir))
 
@@ -134,6 +136,16 @@ async def spoke_login(
     password: str = Form(...),
 ):
     """Authenticate spoke clinician and set session cookie."""
+    settings = get_settings()
+
+    if not settings.demo_mode:
+        # In production, demo accounts are disabled. Supabase auth must be used instead.
+        return templates.TemplateResponse(
+            "spoke/login.html",
+            {"request": request, "error": "Demo login is disabled. Use institutional credentials."},
+            status_code=403,
+        )
+
     account = DEMO_ACCOUNTS.get(email.lower())
 
     if not account or account["password"] != password:
@@ -150,11 +162,25 @@ async def spoke_login(
             status_code=403,
         )
 
+    _secure = not settings.debug
     response = RedirectResponse(url="/spoke/", status_code=status.HTTP_303_SEE_OTHER)
-    response.set_cookie("user_role", account["role"], httponly=True, max_age=86400)
-    response.set_cookie("user_name", account["name"], httponly=True, max_age=86400)
-    response.set_cookie("user_email", email.lower(), httponly=True, max_age=86400)
-    response.set_cookie("user_facility", account.get("facility", ""), httponly=True, max_age=86400)
+    response.set_cookie(
+        "user_role", account["role"], httponly=True, samesite="lax", secure=_secure, max_age=86400
+    )
+    response.set_cookie(
+        "user_name", account["name"], httponly=True, samesite="lax", secure=_secure, max_age=86400
+    )
+    response.set_cookie(
+        "user_email", email.lower(), httponly=True, samesite="lax", secure=_secure, max_age=86400
+    )
+    response.set_cookie(
+        "user_facility",
+        account.get("facility", ""),
+        httponly=True,
+        samesite="lax",
+        secure=_secure,
+        max_age=86400,
+    )
     return response
 
 
@@ -165,6 +191,16 @@ async def hub_login(
     password: str = Form(...),
 ):
     """Authenticate hub specialist and set session cookie."""
+    settings = get_settings()
+
+    if not settings.demo_mode:
+        # In production, demo accounts are disabled. Supabase auth must be used instead.
+        return templates.TemplateResponse(
+            "hub/login.html",
+            {"request": request, "error": "Demo login is disabled. Use institutional credentials."},
+            status_code=403,
+        )
+
     account = DEMO_ACCOUNTS.get(email.lower())
 
     if not account or account["password"] != password:
@@ -181,11 +217,25 @@ async def hub_login(
             status_code=403,
         )
 
+    _secure = not settings.debug
     response = RedirectResponse(url="/hub/", status_code=status.HTTP_303_SEE_OTHER)
-    response.set_cookie("user_role", account["role"], httponly=True, max_age=86400)
-    response.set_cookie("user_name", account["name"], httponly=True, max_age=86400)
-    response.set_cookie("user_email", email.lower(), httponly=True, max_age=86400)
-    response.set_cookie("user_facility", account.get("facility", ""), httponly=True, max_age=86400)
+    response.set_cookie(
+        "user_role", account["role"], httponly=True, samesite="lax", secure=_secure, max_age=86400
+    )
+    response.set_cookie(
+        "user_name", account["name"], httponly=True, samesite="lax", secure=_secure, max_age=86400
+    )
+    response.set_cookie(
+        "user_email", email.lower(), httponly=True, samesite="lax", secure=_secure, max_age=86400
+    )
+    response.set_cookie(
+        "user_facility",
+        account.get("facility", ""),
+        httponly=True,
+        samesite="lax",
+        secure=_secure,
+        max_age=86400,
+    )
     return response
 
 

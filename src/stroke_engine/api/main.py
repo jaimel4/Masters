@@ -55,8 +55,6 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     create_tables()
     logger.info("Database tables created/verified")
 
-    # TODO: Load ML models
-
     yield
 
     # Shutdown: Clean up resources
@@ -81,10 +79,15 @@ def create_app() -> FastAPI:
     )
 
     # CORS middleware
+    # Use explicit origin list when provided; wildcard only when empty + debug.
+    # allow_credentials=True is incompatible with wildcard origins per the CORS spec,
+    # so credentials are only allowed when a specific origin list is configured.
+    _cors_origins: list[str] = settings.cors_origins or (["*"] if settings.debug else [])
+    _allow_credentials: bool = bool(settings.cors_origins)  # False when wildcard
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"] if settings.debug else [],
-        allow_credentials=True,
+        allow_origins=_cors_origins,
+        allow_credentials=_allow_credentials,
         allow_methods=["*"],
         allow_headers=["*"],
     )
@@ -95,9 +98,12 @@ def create_app() -> FastAPI:
     app.add_middleware(AuditMiddleware)
 
     # CSRF protection for UI form routes
-    from stroke_engine.ui.middleware import CSRFMiddleware
+    from stroke_engine.ui.middleware import CSRFMiddleware, RoleAccessMiddleware
 
     app.add_middleware(CSRFMiddleware)
+
+    # Role-based access control for spoke/hub routes (runs after CSRF, after CORS)
+    app.add_middleware(RoleAccessMiddleware)
 
     # Include API routers
     from stroke_engine.api.routes import (
@@ -188,9 +194,12 @@ def create_app() -> FastAPI:
             path=request.url.path,
             method=request.method,
         )
+        # Only expose exception detail on 5xx in debug; 4xx always use generic messages
+        # to prevent information leakage from auth/validation errors.
+        detail = str(exc) if settings.debug else "An error occurred"
         body = ErrorResponse(
             error="Internal server error",
-            detail=str(exc) if settings.debug else "An error occurred",
+            detail=detail,
             code=ERROR_CODES.get(500, "INTERNAL_ERROR"),
         )
         return JSONResponse(status_code=500, content=body.model_dump())

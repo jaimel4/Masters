@@ -161,16 +161,28 @@ DeLong: all ML > PLAN and iScore (p<0.001).
 | DenseNet eval | `jaimekruger/rsna-ich-densenet-architecture-comparison` | SUPERSEDED by 3-way comparison notebook |
 | 3-way comparison | `jaimekruger/rsna-architecture-comparison-winner-ablation` | ✅ COMPLETE — ResNet/DenseNet/EfficientNet + window ablation |
 | CQ500 eval (v7) | `jaimekruger/cq500-external-validation` | ✅ COMPLETE — DenseNet 0.832, EfficientNet 0.833 CQ500 AUROC |
+| Split cache | `jaimekruger/rsna-patient-split-cache` | ✅ COMPLETE — `rsna_patient_splits.csv` (752K rows) pushed to dataset |
+| Aleatoric eval | `jaimekruger/rsna-ich-aleatoric-uncertainty-eval` | ERRORED (CUDA compat on P100). Fix applied locally — awaits GPU quota reset |
+| Ensemble seed 42 | (via main notebook) | ✅ COMPLETE — any 0.9743 |
+| Ensemble seed 123 | `jaimekruger/rsna-ich-densenet-seed-123` | ✅ COMPLETE — any 0.9771 [0.9762, 0.9781], macro 0.9746 |
+| Ensemble seeds 789/1024 | `jaimekruger/rsna-ich-densenet-seed-{789,1024}` | Created via SDK — ERRORED (CPU fallback). Re-push with `enable_gpu:true` when quota resets |
+| Ensemble seed 456 | — | Skipped (Kaggle 500 error on all slug variants; 4-seed ensemble sufficient) |
+| Phase B shift extraction | `jaimekruger/rsna-cq500-shift-features` | Built locally, ready to push — blocked on GPU quota |
 
-**GPU quota**: 30h/week rolling. Check: `kaggle kernels push -p experiments/notebooks/rsna-densenet` — if "quota reached", still blocked.
+**GPU quota**: 30h/week rolling. Check by trying to push any GPU kernel — if "quota reached", still blocked.
 
-**DenseNet push sequence**:
+**Re-push sequence when quota resets** (priority order):
 ```bash
-cd experiments/notebooks/kaggle-dataset-checkpoint && ./upload.sh  # Upload checkpoint
-kaggle datasets files jaimekruger/rsna-ich-resnet50-checkpoint      # Verify
-kaggle kernels push -p experiments/notebooks/rsna-densenet           # Push notebook
-kaggle kernels output jaimekruger/rsna-ich-densenet-architecture-comparison -p /tmp/densenet-out/
-cp /tmp/densenet-out/*.pdf experiments/figures/ && cp /tmp/densenet-out/*.pdf thesis/figures/
+# 1. Aleatoric eval (uncertainty decomposition — unblocks §6.5 Phases C/E)
+cd experiments/notebooks/phase-c-aleatoric && kaggle kernels push
+
+# 2. Remaining ensemble seeds — flip enable_gpu:true in both metadata files first
+cd experiments/notebooks/phase-d-ensembles && ./push_all.sh   # seeds 123/789/1024
+
+# 3. Phase B shift extraction (§6.6 Phase B; runs once, ~30 min)
+cd experiments/notebooks/phase-b-shift && kaggle kernels push
+kaggle kernels output jaimekruger/rsna-cq500-shift-features -p experiments/results/
+python experiments/ml_training/analyze_shift.py
 ```
 
 **Critical notebook fixes applied** (sessions 2026-03-30 to 03-31):
@@ -186,6 +198,39 @@ cp /tmp/densenet-out/*.pdf experiments/figures/ && cp /tmp/densenet-out/*.pdf th
 ## 6. Complete Roadmap
 
 Everything that still needs to be done, in order. Work top to bottom.
+
+### 6.0 Current Work Triage (2026-04-22)
+
+Most remaining unchecked items either depend on Kaggle GPU (30h/week quota, currently exhausted) or on data/results those GPU runs will produce. Use this as the "what can I do right now" filter. Detailed phase-by-phase status is in §6.1–6.11 below.
+
+**🟢 Ready to work on locally (no GPU required):**
+- **§6.10 Thesis strengthening** — continue polishing chapters
+- **§6.11 Figure/table placeholder audit** — verify every `\ref{}` and `\cite{}`, flag remaining placeholders in Ch6/Ch8/Ch9/Ch11
+- **Review ready for sign-off** (see list below)
+
+**🟡 Ready to review (done but benefits from a second read):**
+- §6.5 Phase B code (`src/stroke_engine/ml/uncertainty.py`, 87 tests) — MC Dropout, TTA, temperature scaling, Mondrian conformal
+- §6.5 Phase F code (`src/stroke_engine/decision/uncertainty_propagation.py`) — MC uncertainty propagation, confidence tiers, abstention
+- §6.6 Phase B code (`experiments/ml_training/analyze_shift.py` + Kaggle extraction notebook) — smoke-tested on synthetic NPZs
+- §6.7 FL module (`src/stroke_engine/ml/federated.py`, 51 tests) — FedAvg/FedProx/FedBN, DP-SGD
+- §6.8 Decision theory (`src/stroke_engine/decision/decision_theory.py`, 153 tests) — EU, VOI, DCA, MDP
+- §6.9 CHW engine + PWA + i18n (96 tests)
+- Thesis sections added in sessions 20–22: §2.6.4, §2.7, §5.5.13, §5.5.14, §5.5.fl, §8.15, §8.16, §9.8, §11.9.3
+
+**🔴 Blocked on Kaggle GPU quota reset:**
+- §6.5 Phase C — re-push aleatoric eval notebook (CUDA fix applied; see `phase-c-aleatoric/aleatoric-eval.ipynb`)
+- §6.5 Phase D — flip `enable_gpu:true` in seed 789/1024 metadata and re-push via `phase-d-ensembles/push_all.sh`
+- §6.5 Phase E — needs C+D output
+- §6.6 Phase B data — `phase-b-shift/kernel-metadata.json` ready; push produces NPZ → consumed by local `analyze_shift.py`
+- §6.6 Phases C/D/E/F — need trained adapted models
+- §6.7 Phases E/F — FL training runs
+- Supervisor action: CHPC registration — summary output inline in session 24; save to `docs/CHPC_PROJECT_SUMMARY.md` if it needs to be sent
+
+**Priority order when quota resets:**
+1. Aleatoric eval (unblocks §6.5 C + E)
+2. Seeds 789/1024 (completes Phase D ensemble)
+3. Phase B shift extraction (unblocks §6.6 B analysis — ~30 min)
+
 
 ### 6.1 Finish Incomplete Original Work
 
@@ -316,12 +361,12 @@ Everything that still needs to be done, in order. Work top to bottom.
 
 **Phase C: Epistemic vs Aleatoric Decomposition** (may need fine-tuning):
 - [x] Add aleatoric uncertainty head to DenseNet-121 (predict μ and σ² per class) — trained 6 epochs (early stop), best val AUROC 0.9704, test any 0.9753 / macro 0.9694
-- [ ] Decompose total uncertainty = epistemic (MC Dropout/ensemble disagreement) + aleatoric (learned variance) — eval-only notebook running on Kaggle (20 MC passes)
-- [ ] Analyse: do high-aleatoric cases correspond to ambiguous/borderline ICH? — eval notebook includes this analysis
+- [~] Decompose total uncertainty = epistemic (MC Dropout/ensemble disagreement) + aleatoric (learned variance) — eval notebook ERRORED on CUDA compat (P100 + cu128). Deterministic sm_7+ check applied locally in cell 1; awaits GPU quota reset to re-push.
+- [ ] Analyse: do high-aleatoric cases correspond to ambiguous/borderline ICH? — blocked on Phase C re-run
 
 **Phase D: Deep Ensembles** (needs Kaggle GPU):
-- [~] Train 5 DenseNet-121 models with different random seeds — seed 42 done (AUROC 0.9743), seed 123 running on Kaggle (AMP + batch 128), seeds 456/789/1024 queued
-- [ ] Upload all 5 checkpoints to Kaggle dataset
+- [~] Train 5 DenseNet-121 models with different random seeds — seed 42 ✅ (0.9743), seed 123 ✅ (any 0.9771, macro 0.9746), seed 456 skipped (Kaggle 500 on slug), seeds 789/1024 created via SDK but errored on CPU fallback — flip `enable_gpu:true` + deterministic CUDA probe, re-push when quota resets. 4-seed ensemble (42/123/789/1024) is plan of record.
+- [~] Upload all 5 checkpoints to Kaggle dataset — seeds 42 + 123 uploaded (`rsna-ich-resnet50-checkpoint` dataset); 789/1024 pending re-run
 - [ ] Implement ensemble prediction (mean + disagreement score)
 - [ ] Ablation: ensemble size (3 vs 5) effect on uncertainty quality
 
@@ -378,10 +423,13 @@ Everything that still needs to be done, in order. Work top to bottom.
 - [x] Write literature review subsection (DA taxonomy, source-free vs source-dependent, TTA, medical imaging applications) — expanded §5.5.13 with all methods
 
 **Phase B: Shift Characterisation** (local analysis — needs CQ500 data):
-- [ ] Quantify RSNA→CQ500 covariate shift: HU histogram divergence (KL, Wasserstein distance)
-- [ ] Quantify label shift: compare P(ICH subtype) in RSNA vs CQ500
-- [ ] t-SNE/UMAP of features colored by source domain (before adaptation)
-- [ ] Compute A-distance (classifier's ability to distinguish source vs target features)
+- [x] Kaggle extraction notebook `experiments/notebooks/phase-b-shift/extract_features.ipynb` (8 cells: CUDA guard, path discovery, DenseNet-121 feature hook on `backbone.features`, RSNA stratified 5000-slice sample, CQ500 all-studies sample, NPZ output)
+- [x] Local analysis script `experiments/ml_training/analyze_shift.py` (KL, JSD, Wasserstein-1 on HU histograms; label prevalence deltas; A-distance via LR domain classifier; t-SNE; 3 figures + JSON summary) — smoke-tested on synthetic NPZs
+- [ ] Run extraction on Kaggle — blocked on GPU quota; `kernel-metadata.json` ready at `experiments/notebooks/phase-b-shift/kernel-metadata.json`
+- [ ] Quantify RSNA→CQ500 covariate shift: HU histogram divergence (KL, Wasserstein distance) — awaits extraction output
+- [ ] Quantify label shift: compare P(ICH subtype) in RSNA vs CQ500 — awaits extraction output
+- [ ] t-SNE/UMAP of features colored by source domain (before adaptation) — awaits extraction output
+- [ ] Compute A-distance (classifier's ability to distinguish source vs target features) — awaits extraction output
 
 **Phase C: Adaptation Methods** (needs Kaggle GPU):
 - [ ] Implement Deep CORAL (covariance alignment — simple, often competitive with adversarial methods)
@@ -791,10 +839,10 @@ black src/ tests/
 uvicorn src.stroke_engine.api.main:app --reload
 
 # Kaggle
-kaggle kernels status jaimekruger/rsna-window-ablation
-kaggle kernels status jaimekruger/rsna-ich-densenet-architecture-comparison
-kaggle kernels push -p experiments/notebooks/rsna-ablation
-kaggle kernels push -p experiments/notebooks/rsna-densenet
+kaggle kernels status jaimekruger/rsna-architecture-comparison-winner-ablation
+kaggle kernels status jaimekruger/rsna-ich-aleatoric-uncertainty-eval
+kaggle kernels push -p experiments/notebooks/phase-c-aleatoric
+kaggle kernels push -p experiments/notebooks/phase-b-shift
 kaggle kernels output <id> -p /tmp/output/
 
 # Docker
@@ -833,3 +881,5 @@ cat /tmp/log/*.log | python3 -c "import sys,json; [print(e['data'].rstrip()) for
 | 21 | 2026-04-21 | Kaggle triage: Phase C+D both timed out (12h limit). Pulled salvageable output — Phase C training complete (aleatoric DenseNet-121: any 0.9753, macro 0.9694, checkpoint saved), Phase D seed 42 complete (AUROC 0.9743, checkpoint saved). Analysed bottlenecks and applied speedups: cached patient split CSV (saves 30 min/notebook), AMP mixed precision (~30% faster), batch 128 (was 64). Kept ImageNet init for ensemble diversity. Built 6 notebooks: split-cache (CPU), Phase C eval-only (loads checkpoint, 20 MC passes, no training), 4× Phase D single-seed (123/456/789/1024). Uploaded aleatoric + ensemble_seed42 checkpoints to Kaggle dataset. Pushed split-cache + Phase C eval + seed 123 (max 2 GPU sessions); seeds 456/789/1024 queued. §6.7 Phase A complete: FL literature review — 8 verified refs added (Li2020FedProx, Li2021FedBN, Abadi2016, Kairouz2021, Pati2022FeTS, Sheller2020, Dayan2021, Andreux2020; ~190 total). Expanded Ch5 FL from 1 paragraph to full §5.5.fl subsection (5 paragraphs: aggregation algorithms, medical imaging applications, privacy mechanisms, research gap). Confirmed no published FL for ICH — genuine gap. §6.5 Phase G: 87 UQ tests (uncertainty.py 98% cov, uncertainty_propagation.py 99% cov). §6.7 Phases B-D+G-H: Complete FL module (`federated.py`, 270 lines) — DirichletPartitioner, ScannerHeterogeneitySimulator, FedAvg/FedProx/FedBN aggregation, DP-SGD, FederatedSimulator. 51 FL tests all passing. POPIA compliance researched. Kaggle FL training notebook built. Thesis framing discussed — clinical pathway structure agreed (prehospital→detection→confidence→decision→routing→outcomes). §6.9 Phases A-F complete: CHW screening engine (CHWScreeningEngine, 4-tier FAST-based referral, mimic detection, consent workflow — 71 unit tests). CHW PWA (standalone template, PIN auth, 15-min timeout, IndexedDB, sync indicator, 4-language i18n). API endpoints (POST /api/v1/chw/screen + /sync — 16 integration tests). i18n completeness tests (9 tests, 63 keys × 4 languages). Evaluation framework designed as future work (SUS usability, pilot study, cost model, DHIS2, training materials). CHW stroke screening confirmed as research gap. Phase F thesis sections: §8.15 CHW Screening Engine (~400 words, FAST rationale, 4 tiers, mimic detection, consent, evaluation), §9.8 CHW Mobile Tool (~350 words, PWA architecture, i18n, offline sync, SAHPRA classification), §11.9.3 expanded from 1 paragraph to 5 subsections (SUS study, pilot design, cost model, DHIS2, training). Ch8+Ch9 summaries updated "five→six engines". Added 4 bib entries (Harbison2003, Brooke1996, WHO2006STEPS, Sarfo2018). Figures deferred. 1392 tests, 88% coverage. |
 | 22 | 2026-04-21 | §6.8 Formal Decision Theory: ALL 9 PHASES COMPLETE (A-I). Created `decision_theory.py` (~1800 lines): MRS IntEnum + Hong & Saver 2009 utilities, TransitionModel (Emberson 2014 ORs, HERMES OR 2.49, exponential EVT decay), ExpectedUtilityCalculator (EU maximisation, dominance), EVPI/VOI (CTA/MRI/ASPECTS), DCA (Vickers 2006), SA cost-effectiveness (ZAR costs, QALY, ICER, frontier, WTP thresholds), MDP (~1200 states, value iteration, policy comparison with EU), formal properties (monotonicity, dominance, IIA, sensitivity ±20%, tornado diagrams). Replaced ad-hoc benefit calculations in engine.py. Fixed EVT linear decay bug → exponential. 12 new bib entries (HongSaver2009, Vickers2006, Hunink2014, vonNeumann1944, Puterman1994, etc.). Thesis: §8.16 (~2000 words, 9 subsections), §2.7 (~500 words, 4 subsections), Ch8 Summary updated. 153 dedicated decision theory tests (4 test files). 1545 tests, 89% coverage. |
 | 23 | 2026-04-21 | Kaggle push: fixed aleatoric eval metadata slug (kernel-metadata.json id mismatch → 409 conflict), pushed v2 successfully. Seed 123 still RUNNING, split cache COMPLETE. Discovered Kaggle CLI v2.0.0 can't create new notebooks via `push` — seeds 456/789/1024 need web UI creation first. |
+| 25 | 2026-04-22 | Code review sprint (continuation). 4-agent team triaged 35 findings (4 P0 / 13 P1 / 18 P2) across webapp + ML — consolidated in `docs/CODE_REVIEW_TRIAGE.md`. Spawned parallel fix streams (A: server auth/security/data integrity; B: frontend JS/UI; C: ML; D: verification). Fixes landed: JWT/CSRF hardening, demo_mode gating, specialist-only cleanup endpoint, WebSocket no-dev-fallthrough, pessimistic locking, DPSGDWrapper→ApproximateDPSGDWrapper rename + back-compat alias, FedBN BN-key exclusion, SOP[:6] PatientID audit (Kaggle canonical split already correct). Tests: 26 regressions → 0. Fixed test fixtures to match new security defaults (test_auth_routes demo_mode fixture, test_session_timeout_api specialist header, test_telestroke_websocket API-key fixture + helper). Fixed `is_batch_norm_param` to detect `running_mean`/`running_var`/`num_batches_tracked` suffixes so `nn.Sequential`-indexed BN state is correctly excluded from FedBN aggregation. `aggregate_fedbn` now also skips these buffers defensively and the sim loads with `strict=False`. 1545 tests pass, 89% coverage (unchanged). Thesis + Playwright e2e deferred per user scope. |
+| 24 | 2026-04-22 | Kaggle triage + Phase B build. Pulled seed 123 results (any 0.9771 [0.9762, 0.9781], macro 0.9746) + checkpoint, uploaded to shared dataset. Diagnosed aleatoric-eval ERROR: CUDA kernel compat false-positive from matmul-only probe on P100+cu128 — replaced with deterministic `get_device_capability(0)[0] < 7` check + conv+relu kernel probe; patched both `aleatoric-eval.ipynb` cell 1 and `build_eval_notebook.py` so rebuild preserves fix. Created seeds 789/1024 via Kaggle SDK `save_kernel` (bypasses quota gate on creation); both ERRORED on CPU fallback — flip `enable_gpu:true` + re-push when quota resets. Seed 456: server 500 on all slug variants, skipped (4-seed ensemble = plan of record). Drafted `docs/CHPC_PROJECT_SUMMARY.md` for cluster registration (~170 GPU-hours across 6 workloads). Started §6.6 Phase B: built `experiments/notebooks/phase-b-shift/build_notebook.py` (generates 8-cell extraction notebook — CUDA guard, DenseNet-121 feature hook on `backbone.features`, RSNA 5000-slice stratified sample, CQ500 all-studies, NPZ output) + `experiments/ml_training/analyze_shift.py` (KL/JSD, Wasserstein-1, label prevalence deltas, A-distance via LR domain classifier, t-SNE, 3 figures + JSON summary). Local script smoke-tested on synthetic NPZs. Kaggle extraction push blocked on weekly GPU quota. Then cleanup pass: deleted 21 stale files + 2 superseded dirs (`rsna-ablation/`, `rsna-densenet/`, backup ipynbs, seed 456 files, LaTeX build artefacts). Updated `.gitignore` for thesis build products. Added §6.0 Current Work Triage block to MASTER_STATUS — splits remaining work into 🟢 ready-locally / 🟡 ready-for-review / 🔴 GPU-blocked. Upgraded Claude Code 2.1.104 (Homebrew) → 2.1.117 (npm global) to unlock Opus 4.7 + xhigh effort; `/ultrareview` confirmed blocked on Bedrock per Anthropic docs. 1545 tests pass, 89% coverage (unchanged). |

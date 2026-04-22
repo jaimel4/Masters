@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import json
 import sys
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -90,6 +91,12 @@ def compute_auroc_with_ci(
         unique_patients = np.unique(patient_ids)
         patient_to_indices = {pid: np.where(patient_ids == pid)[0] for pid in unique_patients}
     else:
+        warnings.warn(
+            "patient_ids=None — bootstrap will use slice-level resampling; "
+            "CIs may be anti-conservatively narrow",
+            UserWarning,
+            stacklevel=2,
+        )
         # Fallback: treat each slice as independent (not recommended)
         unique_patients = np.arange(len(y_true))
         patient_to_indices = {i: np.array([i]) for i in unique_patients}
@@ -294,26 +301,31 @@ def delong_test(
     n_pos = len(prob_a_pos)
     n_neg = len(prob_a_neg)
 
-    # Compute pairwise comparisons (structural components)
-    V_a = np.zeros(n_pos + n_neg)
-    V_b = np.zeros(n_pos + n_neg)
+    # Vectorised pairwise comparisons (Sun & Xu 2014 structural components).
+    # V10_a[i] = proportion of negatives that model A scores lower than positive i.
+    # V01_a[j] = proportion of positives that model A scores higher than negative j.
+    diff_a_10 = prob_a_pos[:, None] - prob_a_neg[None, :]  # (n_pos, n_neg)
+    V10_a = 0.5 * (diff_a_10 > 0).astype(float) + 0.5 * (diff_a_10 == 0).astype(float)
+    V10_a = V10_a.mean(axis=1)  # (n_pos,)
 
-    # For positive examples: average indicator that score > negative scores
-    for i in range(n_pos):
-        V_a[i] = np.mean(prob_a_pos[i] > prob_a_neg)
-        V_b[i] = np.mean(prob_b_pos[i] > prob_b_neg)
+    diff_a_01 = prob_a_pos[None, :] - prob_a_neg[:, None]  # (n_neg, n_pos)
+    V01_a = 0.5 * (diff_a_01 > 0).astype(float) + 0.5 * (diff_a_01 == 0).astype(float)
+    V01_a = V01_a.mean(axis=1)  # (n_neg,)
 
-    # For negative examples: average indicator that score < positive scores
-    for j in range(n_neg):
-        V_a[n_pos + j] = np.mean(prob_a_neg[j] < prob_a_pos)
-        V_b[n_pos + j] = np.mean(prob_b_neg[j] < prob_b_pos)
+    diff_b_10 = prob_b_pos[:, None] - prob_b_neg[None, :]  # (n_pos, n_neg)
+    V10_b = 0.5 * (diff_b_10 > 0).astype(float) + 0.5 * (diff_b_10 == 0).astype(float)
+    V10_b = V10_b.mean(axis=1)  # (n_pos,)
 
-    # Covariance matrix of structural components
-    cov_matrix = np.cov(V_a, V_b)
+    diff_b_01 = prob_b_pos[None, :] - prob_b_neg[:, None]  # (n_neg, n_pos)
+    V01_b = 0.5 * (diff_b_01 > 0).astype(float) + 0.5 * (diff_b_01 == 0).astype(float)
+    V01_b = V01_b.mean(axis=1)  # (n_neg,)
 
-    # Variance of difference
-    var_diff = cov_matrix[0, 0] + cov_matrix[1, 1] - 2 * cov_matrix[0, 1]
-    se_diff = np.sqrt(var_diff / len(y_true))
+    # Variance of (AUC_a - AUC_b) via Sun & Xu (2014) eq. 11:
+    #   Var[AUC_a - AUC_b] = Var[V10_a - V10_b] / n_pos + Var[V01_a - V01_b] / n_neg
+    s10 = V10_a - V10_b  # (n_pos,)
+    s01 = V01_a - V01_b  # (n_neg,)
+    var_diff = np.var(s10, ddof=1) / n_pos + np.var(s01, ddof=1) / n_neg
+    se_diff = np.sqrt(max(var_diff, 0.0))
 
     # Z-statistic
     z_stat = (auroc_a - auroc_b) / se_diff if se_diff > 0 else 0.0

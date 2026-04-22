@@ -22,6 +22,32 @@ from starlette.websockets import WebSocketDisconnect
 from stroke_engine.api.main import app
 from stroke_engine.db import TelestrokeSessionORM, engine
 
+# After the P1-1 fix, WebSocket endpoints have no dev-mode fallthrough: every connection
+# must present a JWT token or an API key. Tests in this file exercise the API-key path by
+# patching get_settings module-wide and appending ?api_key= to every websocket URL.
+_TEST_API_KEY = "test-ws-api-key"  # noqa: S105 — test-only constant
+
+
+@pytest.fixture(scope="module", autouse=True)
+def enable_ws_api_key_auth():
+    """Patch settings so the API-key branch of authenticate_websocket is active."""
+    from unittest.mock import patch
+
+    with patch("stroke_engine.api.routes.telestroke.get_settings") as mock_settings:
+        mock_settings.return_value.supabase_url = None
+        mock_settings.return_value.supabase_jwt_secret = None
+        mock_settings.return_value.secret_key = _TEST_API_KEY
+        mock_settings.return_value.api_key_enabled = True
+        mock_settings.return_value.api_key = _TEST_API_KEY
+        mock_settings.return_value.api_key_roles = {_TEST_API_KEY: "clinician"}
+        yield
+
+
+def _ws(path: str) -> str:
+    """Append test api_key to a websocket path."""
+    sep = "&" if "?" in path else "?"
+    return f"{path}{sep}api_key={_TEST_API_KEY}"
+
 
 @pytest.fixture(scope="module")
 def client():
@@ -62,7 +88,9 @@ class TestSessionWebSocket:
         """WebSocket connection should be accepted."""
         session_id = _create_session(client)
 
-        with client.websocket_connect(f"/api/v1/telestroke/sessions/{session_id}/ws") as websocket:
+        with client.websocket_connect(
+            _ws(f"/api/v1/telestroke/sessions/{session_id}/ws")
+        ) as websocket:
             # Connection established
             assert websocket is not None
 
@@ -70,7 +98,9 @@ class TestSessionWebSocket:
         """WebSocket should respond to ping with pong."""
         session_id = _create_session(client)
 
-        with client.websocket_connect(f"/api/v1/telestroke/sessions/{session_id}/ws") as websocket:
+        with client.websocket_connect(
+            _ws(f"/api/v1/telestroke/sessions/{session_id}/ws")
+        ) as websocket:
             websocket.send_json({"type": "ping"})
             data = websocket.receive_json()
             assert data["type"] == "pong"
@@ -79,7 +109,9 @@ class TestSessionWebSocket:
         """WebSocket should receive specialist_connected event."""
         session_id = _create_session(client)
 
-        with client.websocket_connect(f"/api/v1/telestroke/sessions/{session_id}/ws") as websocket:
+        with client.websocket_connect(
+            _ws(f"/api/v1/telestroke/sessions/{session_id}/ws")
+        ) as websocket:
             # In separate request, connect specialist
             client.patch(
                 f"/api/v1/telestroke/sessions/{session_id}/connect",
@@ -108,7 +140,9 @@ class TestSessionWebSocket:
             },
         )
 
-        with client.websocket_connect(f"/api/v1/telestroke/sessions/{session_id}/ws") as websocket:
+        with client.websocket_connect(
+            _ws(f"/api/v1/telestroke/sessions/{session_id}/ws")
+        ) as websocket:
             # Update clinical data
             client.patch(
                 f"/api/v1/telestroke/sessions/{session_id}/clinical",
@@ -142,7 +176,9 @@ class TestSessionWebSocket:
             json={"nihss_score": 12},
         )
 
-        with client.websocket_connect(f"/api/v1/telestroke/sessions/{session_id}/ws") as websocket:
+        with client.websocket_connect(
+            _ws(f"/api/v1/telestroke/sessions/{session_id}/ws")
+        ) as websocket:
             # Submit decision
             resp = client.patch(
                 f"/api/v1/telestroke/sessions/{session_id}/specialist-decision",
@@ -163,7 +199,9 @@ class TestSessionWebSocket:
         """WebSocket should receive session_completed event."""
         session_id = _create_session(client)
 
-        with client.websocket_connect(f"/api/v1/telestroke/sessions/{session_id}/ws") as websocket:
+        with client.websocket_connect(
+            _ws(f"/api/v1/telestroke/sessions/{session_id}/ws")
+        ) as websocket:
             # Complete session
             resp = client.patch(f"/api/v1/telestroke/sessions/{session_id}/complete")
             assert resp.status_code == 200, f"complete failed: {resp.text}"
@@ -181,19 +219,19 @@ class TestHubFeedWebSocket:
 
     def test_hub_feed_connection_succeeds(self, client: TestClient):
         """Hub feed WebSocket connection should be accepted."""
-        with client.websocket_connect("/api/v1/telestroke/sessions/hub-feed/ws") as websocket:
+        with client.websocket_connect(_ws("/api/v1/telestroke/sessions/hub-feed/ws")) as websocket:
             assert websocket is not None
 
     def test_hub_feed_ping_pong(self, client: TestClient):
         """Hub feed should respond to ping with pong."""
-        with client.websocket_connect("/api/v1/telestroke/sessions/hub-feed/ws") as websocket:
+        with client.websocket_connect(_ws("/api/v1/telestroke/sessions/hub-feed/ws")) as websocket:
             websocket.send_json({"type": "ping"})
             data = websocket.receive_json()
             assert data["type"] == "pong"
 
     def test_hub_feed_receives_new_session_event(self, client: TestClient):
         """Hub feed should receive new_session event when session is created."""
-        with client.websocket_connect("/api/v1/telestroke/sessions/hub-feed/ws") as websocket:
+        with client.websocket_connect(_ws("/api/v1/telestroke/sessions/hub-feed/ws")) as websocket:
             # Create a new session
             resp = client.post(
                 "/api/v1/telestroke/sessions",
@@ -223,8 +261,8 @@ class TestMultipleConnections:
         session_id = _create_session(client)
 
         with (
-            client.websocket_connect(f"/api/v1/telestroke/sessions/{session_id}/ws") as ws1,
-            client.websocket_connect(f"/api/v1/telestroke/sessions/{session_id}/ws") as ws2,
+            client.websocket_connect(_ws(f"/api/v1/telestroke/sessions/{session_id}/ws")) as ws1,
+            client.websocket_connect(_ws(f"/api/v1/telestroke/sessions/{session_id}/ws")) as ws2,
         ):
             # Trigger an event
             client.patch(
@@ -249,8 +287,8 @@ class TestMultipleConnections:
         session_id_2 = _create_session(client)
 
         with (
-            client.websocket_connect(f"/api/v1/telestroke/sessions/{session_id_1}/ws") as ws1,
-            client.websocket_connect(f"/api/v1/telestroke/sessions/{session_id_2}/ws") as _ws2,
+            client.websocket_connect(_ws(f"/api/v1/telestroke/sessions/{session_id_1}/ws")) as ws1,
+            client.websocket_connect(_ws(f"/api/v1/telestroke/sessions/{session_id_2}/ws")) as _ws2,
         ):
             # Trigger event on session 1
             client.patch(
@@ -411,18 +449,20 @@ class TestWebSocketAuthentication:
             ):
                 pass
 
-    def test_websocket_connection_in_dev_mode_allowed(self, client: TestClient):
-        """WebSocket connection without auth should succeed in dev mode."""
+    def test_websocket_connection_rejected_when_no_credentials(self, client: TestClient):
+        """Post-P1-1: no-credential connections must be rejected (no dev-mode fallthrough)."""
         session_id = _create_session(client)
 
         with patch("stroke_engine.api.routes.telestroke.get_settings") as mock_settings:
             mock_settings.return_value.supabase_url = None
+            mock_settings.return_value.supabase_jwt_secret = None
+            mock_settings.return_value.secret_key = _TEST_API_KEY
             mock_settings.return_value.api_key_enabled = False
+            mock_settings.return_value.api_key = None
+            mock_settings.return_value.api_key_roles = {}
 
-            # No token or api_key in query params
-            with client.websocket_connect(
-                f"/api/v1/telestroke/sessions/{session_id}/ws"
-            ) as websocket:
-                websocket.send_json({"type": "ping"})
-                data = websocket.receive_json()
-                assert data["type"] == "pong"
+            with (
+                pytest.raises((WebSocketDisconnect, Exception)),
+                client.websocket_connect(f"/api/v1/telestroke/sessions/{session_id}/ws"),
+            ):
+                pass

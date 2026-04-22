@@ -162,13 +162,12 @@ class Toast {
 
   /**
    * Escape HTML to prevent XSS.
-   * @param {string} text - Text to escape
+   * @param {string} str - Text to escape
    * @returns {string} Escaped text
    */
-  static escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
+  static escapeHtml(str) {
+    const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+    return String(str).replace(/[&<>"']/g, c => map[c]);
   }
 
   // Convenience methods

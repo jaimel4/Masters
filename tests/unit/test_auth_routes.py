@@ -1,10 +1,24 @@
 """Tests for spoke and hub login route separation."""
 
+import pytest
 from fastapi.testclient import TestClient
 
 from stroke_engine.api.main import app
+from stroke_engine.core.config import get_settings
 
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def _enable_demo_mode():
+    """Demo accounts are gated behind settings.demo_mode (P2-4); enable for login tests."""
+    settings = get_settings()
+    original = settings.demo_mode
+    settings.demo_mode = True
+    try:
+        yield
+    finally:
+        settings.demo_mode = original
 
 
 class TestSpokeLogin:

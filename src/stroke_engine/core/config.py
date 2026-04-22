@@ -69,6 +69,25 @@ class Settings(BaseSettings):
         default=None,
         description="Expected X-API-Key header when api_key_enabled=True; else secret_key is used",
     )
+    api_key_roles: dict[str, str] = Field(
+        default_factory=dict,
+        description="Map of API key → role for WebSocket API-key auth. Empty = no key accepted.",
+    )
+
+    # Auth / demo
+    demo_mode: bool = False
+
+    # CHW PIN
+    chw_pin: str | None = Field(
+        default=None,
+        description="Expected X-CHW-PIN header for the CHW screen endpoint. Must be set via env.",
+    )
+
+    # CORS
+    cors_origins: list[str] = Field(
+        default_factory=list,
+        description="Explicit CORS origin list. Wildcard used only when empty + debug.",
+    )
 
 
 class ClinicalConfig:

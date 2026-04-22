@@ -135,6 +135,18 @@ test_outputs/
 reports/*.pdf
 exports/
 
+# LaTeX build artefacts
+thesis/**/*.aux
+thesis/**/*.bbl
+thesis/**/*.blg
+thesis/**/*.out
+thesis/**/*.toc
+thesis/**/*.log
+thesis/**/*.fls
+thesis/**/*.fdb_latexmk
+thesis/**/*.synctex.gz
+thesis/main.pdf
+
 # SQLite database
 *.db
 stroke_engine.db

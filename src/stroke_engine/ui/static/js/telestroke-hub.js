@@ -308,13 +308,15 @@ class TelestrokeHub {
   handleClinicalUpdate(sessionId, data) {
     console.log('[Hub] Clinical update for session:', sessionId, data);
 
+    const facilityName = data.spoke_facility_name || data.facility_name || 'Unknown facility';
+
     // Check if CT images were uploaded
     if (data.ct_available && data.fields_updated.includes('ct_available')) {
       if (this.notifier) {
         this.notifier.notify({
           type: 'ct_uploaded',
           sessionId,
-          facilityName: 'Spoke Hospital', // TODO: Get from session data
+          facilityName: facilityName,
           urgency: 'medium',
         });
       }
@@ -328,7 +330,7 @@ class TelestrokeHub {
           this.notifier.notify({
             type: 'patient_deteriorating',
             sessionId,
-            facilityName: 'Spoke Hospital',
+            facilityName: facilityName,
             urgency: 'high',
             nihss: data.nihss_score,
           });
@@ -355,7 +357,7 @@ class TelestrokeHub {
       this.notifier.notify({
         type: 'engine_complete',
         sessionId,
-        facilityName: 'Spoke Hospital',
+        facilityName: data.spoke_facility_name || data.facility_name || 'Unknown facility',
         urgency: 'medium',
       });
     }

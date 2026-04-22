@@ -334,8 +334,8 @@ async def telestroke_run_engine(session_id: UUID, db: Session = Depends(get_db))
             }
         )
         repo.update(session_id, updated)
-    except Exception:
-        logger.exception("Decision engine failed for telestroke session %s", session_id)
+    except Exception as exc:
+        logger.warning("Decision engine failed for telestroke session %s", session_id, exc_info=exc)
 
     return RedirectResponse(url=f"/telestroke/session/{session_id}", status_code=303)
 
@@ -418,8 +418,10 @@ async def telestroke_eval_transfer(
         )
         updated = session.model_copy(update={"transfer_decision": decision})
         repo.update(session_id, updated)
-    except Exception:
-        logger.exception("Transfer evaluation failed for telestroke session %s", session_id)
+    except Exception as exc:
+        logger.warning(
+            "Transfer evaluation failed for telestroke session %s", session_id, exc_info=exc
+        )
 
     return RedirectResponse(url=f"/telestroke/session/{session_id}", status_code=303)
 
@@ -744,8 +746,8 @@ async def spoke_run_engine(session_id: UUID, db: Session = Depends(get_db)):
             }
         )
         repo.update(session_id, updated)
-    except Exception:
-        logger.exception("Decision engine failed for session %s", session_id)
+    except Exception as exc:
+        logger.warning("Decision engine failed for session %s", session_id, exc_info=exc)
         error = quote_plus("Decision engine failed. Please check clinical data and try again.")
         return RedirectResponse(url=f"/spoke/session/{session_id}?error={error}", status_code=303)
 
@@ -1010,8 +1012,8 @@ async def hub_run_engine(session_id: UUID, db: Session = Depends(get_db)):
             }
         )
         repo.update(session_id, updated)
-    except Exception:
-        logger.exception("Decision engine failed for hub session %s", session_id)
+    except Exception as exc:
+        logger.warning("Decision engine failed for hub session %s", session_id, exc_info=exc)
         error = quote_plus("Decision engine failed. Please check clinical data and try again.")
         return RedirectResponse(url=f"/hub/session/{session_id}?error={error}", status_code=303)
 
@@ -1070,8 +1072,8 @@ async def hub_eval_transfer(
         )
         updated = session.model_copy(update={"transfer_decision": decision})
         repo.update(session_id, updated)
-    except Exception:
-        logger.exception("Transfer evaluation failed for session %s", session_id)
+    except Exception as exc:
+        logger.warning("Transfer evaluation failed for session %s", session_id, exc_info=exc)
         error = quote_plus("Transfer evaluation failed. Please try again.")
         return RedirectResponse(url=f"/hub/session/{session_id}?error={error}", status_code=303)
 

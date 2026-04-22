@@ -175,12 +175,13 @@ def generate_csrf_token() -> str:
 
 def set_csrf_cookie(response: Response, token: str) -> None:
     """Set the CSRF token as an HttpOnly=False cookie (client must read it)."""
+    settings = get_settings()
     response.set_cookie(
         key=CSRF_COOKIE_NAME,
         value=token,
         httponly=False,  # JS/forms must read the cookie value
         samesite="strict",
-        secure=False,  # Set to True in production with HTTPS
+        secure=not settings.debug,  # True in production; False only in debug mode
         max_age=3600,  # 1 hour
     )
 

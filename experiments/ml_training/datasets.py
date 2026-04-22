@@ -20,6 +20,7 @@ Usage:
 from __future__ import annotations
 
 import hashlib
+import logging
 from pathlib import Path
 
 import numpy as np
@@ -27,6 +28,8 @@ import pandas as pd
 import torch
 from torch.utils.data import Dataset
 from torchvision import transforms
+
+logger = logging.getLogger(__name__)
 
 # CT windowing parameters (Kuo et al. 2019)
 CT_WINDOWS = {
@@ -144,11 +147,19 @@ def create_splits(
     haemorrhage prevalence to maintain representative class distribution
     across splits.
 
+    If ``labels_df`` already contains a ``split`` column (e.g. populated from
+    the canonical rsna_patient_splits.csv via RSNAICHDataset's
+    ``patient_splits_csv`` argument), the pre-existing assignments are used
+    directly and the fraction arguments are ignored.
+
     Args:
         labels_df: DataFrame with at least patient_col and stratify_col.
-        train_frac: Fraction of patients for training.
-        val_frac: Fraction of patients for validation.
-        test_frac: Fraction of patients for testing.
+        train_frac: Fraction of patients for training (ignored if ``split``
+                    column is present).
+        val_frac: Fraction of patients for validation (ignored if ``split``
+                  column is present).
+        test_frac: Fraction of patients for testing (ignored if ``split``
+                   column is present).
         random_seed: Random seed for reproducibility.
         patient_col: Column name for patient identifier.
         stratify_col: Column name for stratification label.
@@ -156,6 +167,16 @@ def create_splits(
     Returns:
         Dict with "train", "val", "test" keys mapping to lists of patient IDs.
     """
+    # If the DataFrame already carries canonical split assignments, use them.
+    if "split" in labels_df.columns and patient_col in labels_df.columns:
+        patient_split = labels_df[[patient_col, "split"]].drop_duplicates(subset=[patient_col])
+        splits: dict[str, list[str]] = {"train": [], "val": [], "test": []}
+        for _, row in patient_split.iterrows():
+            split_name = str(row["split"]).lower()
+            if split_name in splits:
+                splits[split_name].append(str(row[patient_col]))
+        return splits
+
     assert abs(train_frac + val_frac + test_frac - 1.0) < 1e-6
 
     rng = np.random.default_rng(random_seed)
@@ -216,12 +237,14 @@ class RSNAICHDataset(Dataset):
         cache_dir: str | Path | None = None,
         use_cache: bool = True,
         image_size: int = 224,
+        patient_splits_csv: str | Path | None = None,
     ) -> None:
         self.root = Path(root)
         self.transform = transform
         self.image_size = image_size
         self.use_cache = use_cache
         self.cache_dir = Path(cache_dir) if cache_dir else None
+        self._load_failures: int = 0
 
         if self.cache_dir:
             self.cache_dir.mkdir(parents=True, exist_ok=True)
@@ -235,9 +258,21 @@ class RSNAICHDataset(Dataset):
             if csv_path.exists():
                 self.labels_df = self._parse_rsna_labels(csv_path)
             else:
-                self.labels_df = pd.DataFrame(
-                    columns=["SOPInstanceUID", "PatientID"] + LABEL_COLUMNS
-                )
+                self.labels_df = pd.DataFrame(columns=["SOPInstanceUID"] + LABEL_COLUMNS)
+
+        # Merge canonical patient split CSV when provided.
+        # Columns expected: ImageId (== SOPInstanceUID), PatientID, split.
+        if patient_splits_csv is not None:
+            splits_df = pd.read_csv(patient_splits_csv)
+            splits_df = splits_df.rename(columns={"ImageId": "SOPInstanceUID"})
+            cols_to_merge = [
+                c for c in ["SOPInstanceUID", "PatientID", "split"] if c in splits_df.columns
+            ]
+            self.labels_df = self.labels_df.merge(
+                splits_df[cols_to_merge],
+                on="SOPInstanceUID",
+                how="left",
+            )
 
         # Filter by patient IDs if provided
         if patient_ids is not None and "PatientID" in self.labels_df.columns:
@@ -258,7 +293,10 @@ class RSNAICHDataset(Dataset):
             ...
 
         We pivot this into one row per slice with 6 binary label columns.
-        Also extracts PatientID from the SOPInstanceUID (first 6 hex chars = patient).
+        PatientID is NOT extracted here — SOPInstanceUIDs are per-slice unique
+        identifiers and their hex prefix does not encode patient identity.
+        PatientID must be provided via the ``patient_splits_csv`` argument to
+        RSNAICHDataset, which merges a canonical patient-to-split mapping.
         """
         raw = pd.read_csv(csv_path)
 
@@ -286,20 +324,26 @@ class RSNAICHDataset(Dataset):
         for col in LABEL_COLUMNS:
             pivoted[col] = pivoted[col].fillna(0).astype(int)
 
-        # Extract PatientID from SOPInstanceUID (RSNA uses first 6 hex chars as patient ID)
-        # Format: "abc123xyz789..." → PatientID = "abc123"
-        pivoted["PatientID"] = pivoted["SOPInstanceUID"].str[:6]
+        # PatientID is intentionally absent here. Callers must supply a
+        # patient_splits_csv to RSNAICHDataset to populate PatientID and split.
 
         return pivoted
 
     def _build_sample_index(self) -> list[dict]:
-        """Build an index mapping each sample to its file path and labels."""
+        """Build an index mapping each sample to its file path and labels.
+
+        Raises:
+            ValueError: If PatientID is absent from any row. Provide a
+                ``patient_splits_csv`` to RSNAICHDataset to populate PatientID.
+        """
         samples = []
         dicom_dir = self.root / "stage_2_train"
 
         if not dicom_dir.exists():
             # Fall back: look for DICOM files directly in root
             dicom_dir = self.root
+
+        has_patient_id = "PatientID" in self.labels_df.columns
 
         for _, row in self.labels_df.iterrows():
             sop_uid = row.get("SOPInstanceUID", "")
@@ -310,16 +354,20 @@ class RSNAICHDataset(Dataset):
 
             labels = [int(row.get(col, 0)) for col in LABEL_COLUMNS]
 
-            # Require PatientID for patient-level splitting
-            patient_id = row.get("PatientID")
-            if patient_id is None or patient_id == "":
-                # Extract from SOPInstanceUID if not already present
-                patient_id = sop_uid[:6] if len(sop_uid) >= 6 else None
-
-            if patient_id is None:
+            # Require PatientID — no silent SOP[:6] fallback
+            if not has_patient_id:
                 raise ValueError(
-                    f"Cannot determine PatientID for SOPInstanceUID {sop_uid}. "
-                    "Patient-level splitting requires valid patient identifiers."
+                    f"PatientID column is absent for SOPInstanceUID {sop_uid!r}. "
+                    "Patient-level splitting requires valid patient identifiers. "
+                    "Pass patient_splits_csv= to RSNAICHDataset to supply a "
+                    "canonical ImageId→PatientID mapping (e.g. rsna_patient_splits.csv)."
+                )
+
+            patient_id = row.get("PatientID")
+            if patient_id is None or (isinstance(patient_id, float) and np.isnan(patient_id)):
+                raise ValueError(
+                    f"PatientID is null for SOPInstanceUID {sop_uid!r}. "
+                    "Ensure the patient_splits_csv covers all slices."
                 )
 
             samples.append(
@@ -374,7 +422,9 @@ class RSNAICHDataset(Dataset):
 
             dcm = pydicom.dcmread(dcm_path)
             hu_image = dicom_to_hu(dcm)
-        except Exception:
+        except Exception as exc:
+            logger.warning("Failed to load DICOM %s: %s", dcm_path, exc)
+            self._load_failures += 1
             # Return a blank image if DICOM loading fails
             hu_image = np.zeros((512, 512), dtype=np.float32)
 
@@ -524,7 +574,8 @@ class CQ500Dataset(Dataset):
                 tensor = (tensor - mean) / std
 
                 slices.append(tensor)
-            except Exception:
+            except Exception as exc:
+                logger.warning("Failed to load DICOM %s: %s", dcm_path, exc)
                 continue
 
         return slices, label

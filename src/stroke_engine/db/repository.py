@@ -491,7 +491,23 @@ class TelestrokeSessionRepository:
             # Version mismatch: another transaction modified the session
             return None
 
-        # Update all fields
+        # Update all fields via shared helper (keeps update() and update_with_lock() in sync)
+        self._apply_session_fields(db_session, session)
+
+        # Increment version for optimistic concurrency control
+        db_session.version += 1
+
+        self.db.commit()
+        self.db.refresh(db_session)
+        return db_session
+
+    @staticmethod
+    def _apply_session_fields(db_session: TelestrokeSessionORM, session: TelestrokeSession) -> None:
+        """Write all domain-model fields onto an ORM session object.
+
+        Shared by update() and update_with_lock() so that both methods always
+        write the full field set (including outcome fields) and never diverge.
+        """
         db_session.case_id = str(session.case_id)
         db_session.status = session.status.value
         db_session.initiated_at = session.initiated_at
@@ -536,6 +552,7 @@ class TelestrokeSessionRepository:
         db_session.transfer_destination = session.transfer_destination
         db_session.session_duration_minutes = session.session_duration_minutes
         db_session.jitsi_room_password = session.jitsi_room_password
+        # Outcome fields — must be written by both update() and update_with_lock()
         db_session.outcome_90day_mrs = session.outcome_90day_mrs
         db_session.outcome_90day_assessed_at = session.outcome_90day_assessed_at
         db_session.outcome_mortality = session.outcome_mortality
@@ -543,13 +560,6 @@ class TelestrokeSessionRepository:
         db_session.outcome_sich = session.outcome_sich
         db_session.outcome_sich_detected_at = session.outcome_sich_detected_at
         db_session.outcome_notes = session.outcome_notes
-
-        # Increment version for optimistic concurrency control
-        db_session.version += 1
-
-        self.db.commit()
-        self.db.refresh(db_session)
-        return db_session
 
     def update_with_lock(
         self,
@@ -580,50 +590,8 @@ class TelestrokeSessionRepository:
         if db_session is None:
             return None
 
-        # Perform update with lock held
-        db_session.case_id = str(session.case_id)
-        db_session.status = session.status.value
-        db_session.initiated_at = session.initiated_at
-        db_session.connected_at = session.connected_at
-        db_session.decision_at = session.decision_at
-        db_session.completed_at = session.completed_at
-        db_session.spoke_facility_name = session.spoke_facility_name
-        db_session.spoke_facility_tier = (
-            session.spoke_facility_tier.value if session.spoke_facility_tier else None
-        )
-        db_session.spoke_clinician_name = session.spoke_clinician_name
-        db_session.spoke_clinician_role = session.spoke_clinician_role
-        db_session.hub_facility_name = session.hub_facility_name
-        db_session.hub_specialist_name = session.hub_specialist_name
-        db_session.ct_available = session.ct_available
-        db_session.ct_transmitted = session.ct_transmitted
-        db_session.nihss_score = session.nihss_score
-        db_session.nihss_assessed_by = session.nihss_assessed_by
-        db_session.sbp_mmhg = session.sbp_mmhg
-        db_session.dbp_mmhg = session.dbp_mmhg
-        db_session.heart_rate = session.heart_rate
-        db_session.glucose_mmol = session.glucose_mmol
-        db_session.ai_ich_detected = session.ai_ich_detected
-        db_session.ai_ich_volume_ml = session.ai_ich_volume_ml
-        db_session.ai_ich_confidence = session.ai_ich_confidence
-        db_session.engine_recommendation = (
-            session.engine_recommendation.value if session.engine_recommendation else None
-        )
-        db_session.engine_confidence = session.engine_confidence
-        db_session.transfer_decision = (
-            session.transfer_decision.model_dump(mode="json") if session.transfer_decision else None
-        )
-        db_session.specialist_recommendation = (
-            session.specialist_recommendation.value if session.specialist_recommendation else None
-        )
-        db_session.specialist_agrees_with_engine = session.specialist_agrees_with_engine
-        db_session.override_rationale = session.override_rationale
-        db_session.specialist_notes = session.specialist_notes
-        db_session.thrombolysis_administered = session.thrombolysis_administered
-        db_session.thrombolytic_agent = session.thrombolytic_agent
-        db_session.transfer_initiated = session.transfer_initiated
-        db_session.transfer_destination = session.transfer_destination
-        db_session.session_duration_minutes = session.session_duration_minutes
+        # Perform update with lock held (full field set via shared helper)
+        self._apply_session_fields(db_session, session)
 
         # Increment version
         db_session.version += 1

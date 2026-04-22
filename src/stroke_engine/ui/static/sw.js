@@ -31,7 +31,7 @@ const APP_SHELL = [
 // -----------------------------------------------------------------
 
 self.addEventListener('install', (event) => {
-  console.log('[SW] Installing service worker v1');
+  console.log('[SW] Installing service worker', CACHE_NAME);
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
       console.log('[SW] Pre-caching app shell');

@@ -211,7 +211,7 @@ def train_one_epoch(
     optimizer: torch.optim.Optimizer,
     device: torch.device,
     mixup_alpha: float = 0.0,
-    grad_clip_max_norm: float = 0.0,
+    grad_clip_max_norm: float = 1.0,
 ) -> dict:
     """Train for one epoch with optional MixUp augmentation.
 
@@ -311,7 +311,7 @@ def train(
     loss_type: str = "bce",
     mixup_alpha: float = 0.0,
     focal_gamma: float = 2.0,
-    label_smoothing: float = 0.0,
+    label_smoothing: float = 0.1,
     grad_clip_max_norm: float = 1.0,
     warmup_fraction: float = 0.05,
     save_all_checkpoints: bool = False,
@@ -333,7 +333,9 @@ def train(
         loss_type: 'bce' or 'focal'.
         mixup_alpha: MixUp alpha (0 = disabled).
         focal_gamma: Focal loss gamma (used when loss_type='focal').
-        label_smoothing: Label smoothing factor (0 = disabled). Only for focal loss.
+        label_smoothing: Label smoothing factor (default 0.1). Only has effect
+            when ``loss_type="focal"``; ignored for ``loss_type="bce"`` because
+            BCEWithLogitsLoss does not implement label smoothing.
         grad_clip_max_norm: Gradient clipping max norm (0 = disabled).
         warmup_fraction: Fraction of total steps for LR warmup (e.g., 0.05 = first 5%).
         save_all_checkpoints: Save checkpoint every epoch (not just best/final).
@@ -493,6 +495,18 @@ def train(
 def main() -> None:
     parser = argparse.ArgumentParser(description="Train deep learning model for ICH detection")
     parser.add_argument("--rsna-root", type=str, default="data/rsna-ich-2019")
+    parser.add_argument(
+        "--patient-splits-csv",
+        type=str,
+        default=None,
+        dest="patient_splits_csv",
+        help=(
+            "Path to canonical patient splits CSV (columns: ImageId, PatientID, split). "
+            "Required for real RSNA data to enable patient-level splitting without data "
+            "leakage. If absent, building the dataset will raise ValueError unless "
+            "--synthetic is used."
+        ),
+    )
     parser.add_argument("--subset", type=int, default=0, help="Subset size (0=all)")
     parser.add_argument("--epochs", type=int, default=20)
     parser.add_argument("--batch-size", type=int, default=32)
@@ -530,8 +544,11 @@ def main() -> None:
     parser.add_argument(
         "--label-smoothing",
         type=float,
-        default=0.0,
-        help="Label smoothing factor (0=disabled, 0.1 recommended for focal loss)",
+        default=0.1,
+        help=(
+            "Label smoothing factor (default 0.1, 0=disabled). "
+            "Only has effect when --loss focal; ignored for --loss bce."
+        ),
     )
     parser.add_argument(
         "--grad-clip",
@@ -590,7 +607,10 @@ def main() -> None:
         from experiments.ml_training.datasets import RSNAICHDataset, create_splits
 
         print(f"Loading RSNA dataset from {args.rsna_root}...")
-        full_dataset = RSNAICHDataset(root=args.rsna_root)
+        full_dataset = RSNAICHDataset(
+            root=args.rsna_root,
+            patient_splits_csv=args.patient_splits_csv,
+        )
 
         if len(full_dataset) == 0:
             print("Error: No samples found. Use --synthetic for testing.")
@@ -600,9 +620,14 @@ def main() -> None:
         train_ds = RSNAICHDataset(
             root=args.rsna_root,
             patient_ids=splits["train"],
+            patient_splits_csv=args.patient_splits_csv,
             transform=get_training_augmentation(),
         )
-        val_ds = RSNAICHDataset(root=args.rsna_root, patient_ids=splits["val"])
+        val_ds = RSNAICHDataset(
+            root=args.rsna_root,
+            patient_ids=splits["val"],
+            patient_splits_csv=args.patient_splits_csv,
+        )
 
         train_dataset = train_ds
         val_dataset = val_ds

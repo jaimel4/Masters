@@ -23,7 +23,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSock
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from stroke_engine.api.dependencies import get_current_user
+from stroke_engine.api.dependencies import get_current_user, require_role
 from stroke_engine.auth.supabase import CurrentUser, SupabaseAuth
 from stroke_engine.core.config import get_settings
 from stroke_engine.core.models import (
@@ -54,22 +54,22 @@ _transfer_engine = TransferEngine()
 
 
 async def authenticate_websocket(websocket: WebSocket) -> CurrentUser | None:
-    """Authenticate WebSocket connection via JWT token in query parameter.
+    """Authenticate WebSocket connection via JWT token or API key in query parameters.
 
     Authentication flow:
     1. If 'token' query parameter present → verify JWT, return CurrentUser
-    2. Else if 'api_key' query parameter present → verify API key, return synthetic CurrentUser
-    3. Else if API key auth disabled → allow connection (dev mode)
-    4. Otherwise → reject connection with 1008 policy violation
+    2. Else if 'api_key' query parameter present and api_key_enabled → verify key against
+       settings.api_key_roles map; role is derived from the map (not caller-supplied).
+    3. Otherwise → reject with 1008. There is no unauthenticated dev-mode fallthrough.
 
     Args:
         websocket: The WebSocket connection to authenticate
 
     Returns:
-        CurrentUser if authenticated, None if dev mode allowed, raises WebSocketDisconnect otherwise
+        CurrentUser if authenticated.
 
     Raises:
-        WebSocketDisconnect: If authentication fails
+        WebSocketDisconnect: If authentication fails or no credentials provided.
     """
     settings = get_settings()
     query_params = websocket.query_params
@@ -93,11 +93,13 @@ async def authenticate_websocket(websocket: WebSocket) -> CurrentUser | None:
             ) from None
 
     # 2. API key authentication (query param: ?api_key=xxx)
+    # Role is derived from settings.api_key_roles — caller-supplied ?role= is ignored.
     api_key = query_params.get("api_key")
     if api_key and settings.api_key_enabled:
         expected = settings.api_key or settings.secret_key
         if expected and api_key == expected:
-            role = query_params.get("role", "clinician")
+            # Look up role from map; fall back to "clinician" when key matches but map is empty
+            role = settings.api_key_roles.get(api_key, "clinician")
             user = CurrentUser(
                 id="api-key-user",
                 email=f"{role}@api-key.local",
@@ -105,17 +107,12 @@ async def authenticate_websocket(websocket: WebSocket) -> CurrentUser | None:
             )
             logger.info("WebSocket authenticated via API key", role=role)
             return user
-        else:
-            logger.warning("WebSocket API key authentication failed")
-            await websocket.close(code=1008, reason="Invalid API key")
-            raise WebSocketDisconnect(code=1008, reason="Invalid API key") from None
+        # Key present but wrong — always reject
+        logger.warning("WebSocket API key authentication failed")
+        await websocket.close(code=1008, reason="Invalid API key")
+        raise WebSocketDisconnect(code=1008, reason="Invalid API key") from None
 
-    # 3. Dev mode: allow connection without auth if API key auth is disabled
-    if not settings.api_key_enabled:
-        logger.debug("WebSocket connected in dev mode (no auth required)")
-        return None
-
-    # 4. Auth required but not provided
+    # No valid credentials provided — reject unconditionally.
     logger.warning("WebSocket connection rejected: authentication required but not provided")
     await websocket.close(code=1008, reason="Authentication required")
     raise WebSocketDisconnect(code=1008, reason="Authentication required") from None
@@ -1044,9 +1041,10 @@ class AbandonedSessionsResponse(BaseModel):
         "as abandoned. Should be called periodically (e.g., every 10 minutes) "
         "via cron or APScheduler. Uses pessimistic locking to prevent concurrent "
         "modifications. Timeout thresholds: INITIATED=30min, CONNECTED/ASSESSING=60min, "
-        "DECISION_MADE=120min."
+        "DECISION_MADE=120min. Restricted to specialist role."
     ),
     response_description="Count and IDs of abandoned sessions",
+    dependencies=[Depends(require_role("specialist"))],
 )
 async def cleanup_abandoned_sessions(
     db: Session = Depends(get_db),

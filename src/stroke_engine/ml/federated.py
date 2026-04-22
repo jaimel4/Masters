@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import copy
 import math
+import warnings
 from collections import OrderedDict
 from collections.abc import Callable
 from typing import Any
@@ -283,11 +284,23 @@ def is_batch_norm_param(name: str) -> bool:
     """Check if a parameter name belongs to a batch normalization layer.
 
     Handles naming conventions for DenseNet (normN.), ResNet (.bnN.),
-    and generic (batch_norm.) architectures.
+    generic (batch_norm.) architectures, and integer-indexed nn.Sequential
+    containers (where BN shows up as ``<idx>.running_mean`` etc.).
     """
     import re
 
     name_lower = name.lower()
+    # Canonical BN buffers — unambiguously identify a BN layer regardless of
+    # how the enclosing module is named (handles nn.Sequential integer indices).
+    if (
+        name_lower.endswith(".running_mean")
+        or name_lower.endswith(".running_var")
+        or name_lower.endswith(".num_batches_tracked")
+        or name_lower == "running_mean"
+        or name_lower == "running_var"
+        or name_lower == "num_batches_tracked"
+    ):
+        return True
     # Match .bnN. or .normN. or batch_norm patterns
     if re.search(r"\.bn\d*\.", name_lower):
         return True
@@ -325,10 +338,17 @@ def aggregate_fedbn(
     client_state_dicts: list[OrderedDict],
     client_weights: list[int],
 ) -> OrderedDict:
-    """FedBN: FedAvg but exclude batch norm parameters.
+    """FedBN: FedAvg for non-BN parameters only; BN keys are excluded.
 
-    Each client keeps its own BN statistics (scanner-specific distributions).
-    Only non-BN parameters are averaged across clients.
+    Each client keeps its own BN statistics to handle scanner-specific
+    intensity distributions.  The returned dict contains only non-BN keys.
+    Clients should load it with ``load_state_dict(..., strict=False)`` so
+    that their existing BN running stats are preserved — which is the correct
+    FedBN behaviour (Li et al., 2021).
+
+    Keys excluded (not present in the returned dict):
+        - ``*.running_mean``, ``*.running_var``, ``*.num_batches_tracked``
+        - Weight / bias of BN layers matched by :func:`is_batch_norm_param`
 
     References:
         Li et al. (2021): FedBN: Federated Learning on Non-IID Features
@@ -339,13 +359,20 @@ def aggregate_fedbn(
     aggregated = OrderedDict()
 
     for name in client_state_dicts[0]:
-        if is_batch_norm_param(name):
-            # Keep first client's BN as global placeholder
-            aggregated[name] = client_state_dicts[0][name].clone()
-        else:
-            aggregated[name] = sum(
-                w * client_state_dicts[i][name].float() for i, w in enumerate(weights)
-            )
+        # Exclude ALL BN-related buffers and parameters so that each client's
+        # local BN state is fully preserved when the aggregated dict is loaded
+        # with strict=False.
+        bn_buffers = (
+            name.endswith(".running_mean")
+            or name.endswith(".running_var")
+            or name.endswith(".num_batches_tracked")
+        )
+        if is_batch_norm_param(name) or bn_buffers:
+            # Skip — not included in the aggregated dict
+            continue
+        aggregated[name] = sum(
+            w * client_state_dicts[i][name].float() for i, w in enumerate(weights)
+        )
 
     return aggregated
 
@@ -393,12 +420,29 @@ class FedProxLoss(nn.Module):
 # ---------------------------------------------------------------------------
 
 
-class DPSGDWrapper:
-    """Differential privacy via gradient clipping + calibrated Gaussian noise.
+class ApproximateDPSGDWrapper:
+    """Approximate differential privacy via aggregated gradient clipping + Gaussian noise.
+
+    IMPORTANT — THESIS HONESTY WARNING
+    ====================================
+    This implementation clips the *aggregated* gradient (i.e. the sum over the
+    mini-batch) rather than per-sample gradients. True DP-SGD (Abadi et al.,
+    2016) requires clipping each sample's gradient *individually* before
+    summing, so that the sensitivity of the sum is bounded by C regardless of
+    batch size. Clipping the aggregated gradient does NOT provide that bound.
+
+    As a consequence:
+      * The ``compute_epsilon()`` estimate is *optimistic* — the actual privacy
+        expenditure may be significantly larger than reported.
+      * Results using this class should be described as "approximate DP-SGD" in
+        any thesis or publication, not as formal (epsilon, delta)-DP.
+
+    For formal DP-SGD, use the Opacus library (https://opacus.ai), which
+    implements per-sample gradient clipping via PyTorch hooks.
 
     Args:
         optimizer: Base optimizer (SGD, Adam, etc.).
-        max_grad_norm: Per-sample gradient clipping bound C.
+        max_grad_norm: Clipping bound C applied to the aggregated gradient.
         noise_multiplier: Noise scale sigma (higher = more privacy).
 
     References:
@@ -411,6 +455,13 @@ class DPSGDWrapper:
         max_grad_norm: float = 1.0,
         noise_multiplier: float = 1.0,
     ):
+        warnings.warn(
+            "ApproximateDPSGDWrapper clips aggregated (not per-sample) gradients. "
+            "The compute_epsilon() bound is therefore optimistic and does not "
+            "satisfy formal (epsilon, delta)-DP. Use Opacus for formal DP-SGD.",
+            UserWarning,
+            stacklevel=2,
+        )
         self.optimizer = optimizer
         self.max_grad_norm = max_grad_norm
         self.noise_multiplier = noise_multiplier
@@ -460,6 +511,16 @@ class DPSGDWrapper:
     @property
     def steps(self) -> int:
         return self._steps
+
+
+def DPSGDWrapper(*args, **kwargs):  # noqa: N802 — back-compat alias
+    warnings.warn(
+        "DPSGDWrapper is a deprecated alias for ApproximateDPSGDWrapper. "
+        "Update imports; the alias will be removed in a future release.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
+    return ApproximateDPSGDWrapper(*args, **kwargs)
 
 
 # ---------------------------------------------------------------------------
@@ -598,10 +659,11 @@ class FederatedSimulator:
         # Aggregate
         if self.strategy == "fedbn":
             aggregated = aggregate_fedbn(client_state_dicts, client_weights)
+            # FedBN omits BN keys on purpose — global keeps its own BN state.
+            self.global_model.load_state_dict(aggregated, strict=False)
         else:
             aggregated = aggregate_fedavg(client_state_dicts, client_weights)
-
-        self.global_model.load_state_dict(aggregated)
+            self.global_model.load_state_dict(aggregated)
 
         round_info = {
             "round": len(self.round_history) + 1,

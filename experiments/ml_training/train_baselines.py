@@ -284,6 +284,18 @@ def main() -> None:
     parser.add_argument(
         "--rsna-root", type=str, default="data/rsna-ich-2019", help="Path to RSNA 2019 dataset root"
     )
+    parser.add_argument(
+        "--patient-splits-csv",
+        type=str,
+        default=None,
+        dest="patient_splits_csv",
+        help=(
+            "Path to canonical patient splits CSV (columns: ImageId, PatientID, split). "
+            "Required for real RSNA data to enable patient-level splitting. "
+            "If absent, building the dataset will raise ValueError unless "
+            "--synthetic is used."
+        ),
+    )
     parser.add_argument("--subset", type=int, default=0, help="Number of samples to use (0 = all)")
     parser.add_argument(
         "--synthetic", action="store_true", help="Use synthetic data for testing the pipeline"
@@ -318,7 +330,10 @@ def main() -> None:
 
         print(f"Loading RSNA dataset from {args.rsna_root}...")
         # This requires the RSNA dataset to be downloaded
-        dataset = RSNAICHDataset(root=args.rsna_root)
+        dataset = RSNAICHDataset(
+            root=args.rsna_root,
+            patient_splits_csv=args.patient_splits_csv,
+        )
 
         if len(dataset) == 0:
             print("Error: No samples found. Use --synthetic for testing.")
@@ -326,8 +341,16 @@ def main() -> None:
 
         splits = create_splits(dataset.labels_df)
 
-        train_ds = RSNAICHDataset(root=args.rsna_root, patient_ids=splits["train"])
-        test_ds = RSNAICHDataset(root=args.rsna_root, patient_ids=splits["test"])
+        train_ds = RSNAICHDataset(
+            root=args.rsna_root,
+            patient_ids=splits["train"],
+            patient_splits_csv=args.patient_splits_csv,
+        )
+        test_ds = RSNAICHDataset(
+            root=args.rsna_root,
+            patient_ids=splits["test"],
+            patient_splits_csv=args.patient_splits_csv,
+        )
 
         n_train = min(args.subset, len(train_ds)) if args.subset > 0 else len(train_ds)
         n_test = min(args.subset // 4, len(test_ds)) if args.subset > 0 else len(test_ds)

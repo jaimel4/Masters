@@ -187,7 +187,7 @@ class TelestrokeNotifier {
 
     let title = '';
     let body = '';
-    const icon = '/static/icons/notification-icon.png'; // TODO: Create icon
+    const icon = '/static/icons/icon-192.png';
 
     switch (type) {
       case 'new_session':
@@ -278,19 +278,48 @@ class TelestrokeNotifier {
     banner.style.cssText = `background: ${bgColor}; color: #fff; padding: 1rem; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); margin-bottom: 1rem; cursor: pointer; transition: opacity 0.2s;`;
     banner.onmouseenter = () => { banner.style.opacity = '0.9'; };
     banner.onmouseleave = () => { banner.style.opacity = '1'; };
-    banner.innerHTML = `
-      <div style="display: flex; align-items: flex-start; justify-content: space-between;">
-        <div style="flex: 1;">
-          <h4 style="font-weight: 600; font-size: 1.125rem; margin: 0 0 0.25rem 0;">${content.title}</h4>
-          <p style="font-size: 0.875rem; margin: 0;">${content.body}</p>
-        </div>
-        <button onclick="this.parentElement.parentElement.remove()" style="margin-left: 1rem; background: none; border: none; color: #fff; cursor: pointer; padding: 0;">
-          <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
-          </svg>
-        </button>
-      </div>
-    `;
+
+    // Build DOM without innerHTML to prevent XSS
+    const outerRow = document.createElement('div');
+    outerRow.style.cssText = 'display: flex; align-items: flex-start; justify-content: space-between;';
+
+    const textCol = document.createElement('div');
+    textCol.style.cssText = 'flex: 1;';
+
+    const titleEl = document.createElement('h4');
+    titleEl.style.cssText = 'font-weight: 600; font-size: 1.125rem; margin: 0 0 0.25rem 0;';
+    titleEl.textContent = content.title;
+
+    const bodyEl = document.createElement('p');
+    bodyEl.style.cssText = 'font-size: 0.875rem; margin: 0;';
+    bodyEl.textContent = content.body;
+
+    textCol.appendChild(titleEl);
+    textCol.appendChild(bodyEl);
+
+    const closeBtn = document.createElement('button');
+    closeBtn.style.cssText = 'margin-left: 1rem; background: none; border: none; color: #fff; cursor: pointer; padding: 0;';
+    closeBtn.addEventListener('click', () => banner.remove());
+
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('width', '20');
+    svg.setAttribute('height', '20');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('viewBox', '0 0 24 24');
+
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('stroke-linecap', 'round');
+    path.setAttribute('stroke-linejoin', 'round');
+    path.setAttribute('stroke-width', '2');
+    path.setAttribute('d', 'M6 18L18 6M6 6l12 12');
+
+    svg.appendChild(path);
+    closeBtn.appendChild(svg);
+
+    outerRow.appendChild(textCol);
+    outerRow.appendChild(closeBtn);
+    banner.appendChild(outerRow);
 
     // Navigate to session on click
     banner.addEventListener('click', (e) => {

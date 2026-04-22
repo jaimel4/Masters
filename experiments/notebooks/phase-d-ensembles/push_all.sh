@@ -5,7 +5,8 @@ set -e
 
 cd "$(dirname "$0")"
 
-SEEDS=(123 456 789 1024)
+# seed 456 skipped: Kaggle returned 500 on all slug variants. 4-seed ensemble (42 baseline + 123/789/1024 here) is plan of record.
+SEEDS=(123 789 1024)
 
 echo "Pushing all Phase D ensemble notebooks to Kaggle..."
 echo "===================================================="
