@@ -1,7 +1,15 @@
 \chapter{Ischaemic Stroke Detection}
 \label{ch:ischaemic}
 
-This chapter presents ischaemic stroke detection experiments on the ISLES 2022 dataset, complementing the haemorrhagic stroke detection pipeline in Chapter~\ref{ch:haemorrhagic}. The RSNA experiments addressed the critical safety gate (excluding haemorrhage before thrombolysis); the ISLES experiments address a different clinical question: can a slice-level binary classifier detect ischaemic lesions on diffusion-weighted MRI, and what performance is achievable with a small, imbalanced, multi-centre dataset?
+\section*{Clinical motivation}
+
+Acute ischaemic stroke is a time-dependent loss of brain tissue in which an infarct core of irreversibly damaged parenchyma is surrounded by an ischaemic penumbra, hypoperfused but still viable. The cerebral blood flow thresholds that separate electrical failure from membrane failure in the penumbra define the treatment window; reperfusion before the penumbra collapses into infarct is the objective of thrombolysis and thrombectomy \citep{Astrup1981}. Diffusion-weighted MRI detects cytotoxic oedema within minutes of onset, making it the most sensitive modality for delineating the hyperacute infarct core \citep{CampbellKhatri2020}.
+
+The clinical consequence of accurate core delineation is direct. Late-window endovascular thrombectomy (6--24 hours from onset) is conditional on imaging: DAWN selects patients by clinical-imaging mismatch \citep{Nogueira2018}, DEFUSE-3 by perfusion-core mismatch \citep{Albers2018}. WAKE-UP extends imaging selection to unknown-onset stroke by the DWI-FLAIR mismatch pattern \citep{Thomalla2018}. Eligibility thresholds rest on automated estimates of DWI or CT-perfusion lesion volume, typically produced by vendor software (RAPID, e-Stroke).
+
+South African district hospitals frequently lack on-site neuroradiology expertise to interpret DWI, yet the decisions downstream (transfer for thrombectomy, thrombolysis under mismatch criteria) depend on that interpretation. An automated patient-level DWI classifier does not replace the neuroradiologist; it provides a first-pass flag that a hub specialist can verify, compressing the door-to-decision interval that trial evidence links directly to functional outcome.
+
+This chapter presents ischaemic stroke detection experiments on the ISLES 2022 dataset, complementing the haemorrhagic stroke detection pipeline in Chapter~\ref{ch:haemorrhagic}. The RSNA experiments addressed the safety gate (excluding haemorrhage before thrombolysis); the ISLES experiments address a different question: can a slice-level binary classifier detect ischaemic lesions on diffusion-weighted MRI, and what performance is achievable with a small, imbalanced, multi-centre dataset?
 
 \section{The ISLES 2022 Dataset}
 \label{sec:7.1}

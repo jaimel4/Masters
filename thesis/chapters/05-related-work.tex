@@ -406,6 +406,36 @@ Bias can arise even when race is not an explicit input variable: if training lab
 
 \paragraph{Implications for South African deployment.} The ResNet-50 ICH detection model trained in this thesis on RSNA 2019 data (predominantly North American, European, and East Asian patients) has not been validated on Black South African patients. The CQ500 external validation (AUROC 0.856) establishes performance on South Asian patients, demonstrating some degree of cross-population generalisability, but provides no direct evidence for performance equity within South Africa's racial demographics. A prospective validation study collecting CT scans from Groote Schuur Hospital (Cape Town), Chris Hani Baragwanath Academic Hospital (Johannesburg), and Inkosi Albert Luthuli Central Hospital (Durban), institutions serving predominantly Black patient populations, is the only way to empirically assess whether the model performs equitably. Until such validation is conducted, the system is designated for research and educational use only, and all AI-derived findings require mandatory human review. The system architecture includes audit trail logging of all AI predictions, enabling retrospective subgroup analysis once demographic metadata and ground truth labels become available.
 
+\subsection{Machine Learning for Stroke Outcome Prediction}
+\label{sec:5.5.16}
+
+Functional outcome at 90 days, measured on the modified Rankin Scale, is the standard primary endpoint in acute stroke trials \citep{vanSwieten1988, IST3_2012}. Bedside prediction of that outcome supports triage (whether transfer for EVT is warranted given baseline prognosis), rehabilitation planning, and patient communication. The literature divides into integer-based clinical scores and machine learning models. Table~\ref{tab:5.5.16.scores} summarises the representative scores.
+
+\begin{table}[htbp]
+\centering
+\caption{Selected outcome-prediction models for acute ischaemic stroke}
+\label{tab:5.5.16.scores}
+\small
+\begin{tabular}{lllll}
+\toprule
+Model & Features & $n$ / cohort & AUROC & Endpoint \\
+\midrule
+iScore \citep{Saposnik2011} & Age, NIHSS, glucose, pre-stroke disability, AF, CHF, renal, cancer & 12{,}686 / Ontario registry & 0.83 & 30-day mortality \\
+PLAN \citep{ODonnell2012PLAN} & Pre-stroke status, LOC, age, NIHSS & 10{,}399 / Ontario registry & 0.87 & In-hospital death or severe disability \\
+ASTRAL \citep{Ntaios2012} & Age, NIHSS, onset-to-admission, rankin, visual field, glucose & 1{,}645 / multi-centre European & 0.85 & Unfavourable 90-day mRS \\
+Heo et al.\ \citep{Heo2019} & Clinical admission variables, gradient-boosted & 2{,}604 / Korean single-centre & 0.80 & mRS 0--2 at 90 days \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The integer scores were derived in high-income administrative registries. iScore uses eight admission variables obtainable without imaging and reaches AUROC 0.83 for 30-day mortality \citep{Saposnik2011}. PLAN uses four bedside domains (pre-stroke function, level of consciousness, age, neurological deficit) and reaches AUROC 0.87 for in-hospital death or severe disability \citep{ODonnell2012PLAN}. ASTRAL extends this to 90-day unfavourable mRS in a European multi-centre cohort (AUROC 0.85) \citep{Ntaios2012}.
+
+Machine learning approaches have sought to capture nonlinear interactions among predictors. \citet{Heo2019} trained a gradient-boosted model on 2{,}604 Korean ischaemic stroke admissions and reported AUROC 0.80 for mRS 0--2 at 90 days, a margin of approximately 0.02--0.04 over logistic regression on the same variables. When the feature set is restricted to structured admission variables, logistic regression and tree-based models perform comparably; substantial gains appear only when imaging features (infarct volume, penumbra ratio) are added, and those features presuppose CT or MRI access.
+
+Two limitations apply across this literature. First, every cohort above was drawn from high-income settings with stable registry infrastructure; calibration in sub-Saharan African populations is untested. Second, the reliance on imaging-derived predictors in higher-performing ML models restricts applicability in low-resource settings where bedside variables are the only consistently available input.
+
+The International Stroke Trial (IST) dataset \citep{IST1997} provides a large multi-country source of structured admission variables and 90-day outcomes on 19{,}435 patients, including conscious level, limb deficits, atrial fibrillation, blood pressure, and antiplatelet treatment. Its heterogeneous recruitment and documented outcomes make it well-suited to developing bedside-only predictors oriented toward resource-constrained deployment. The model developed in Section~\ref{sec:8.8} targets a logistic regression predictor on IST variables alone, on the premise that the practical gap in low-resource settings is feature availability, not model complexity.
+
 \section{Clinical Decision Support Software Regulation}
 \label{sec:5.6}
 

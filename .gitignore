@@ -153,6 +153,7 @@ stroke_engine.db
 
 # Kaggle upload staging
 experiments/notebooks/kaggle-dataset-checkpoint/*.pth
+experiments/notebooks/kaggle-dataset-checkpoint/*.csv
 
 # Production environment
 .env.production

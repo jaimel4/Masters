@@ -234,6 +234,26 @@ EVPI is always non-negative. High EVPI indicates that resolving uncertainty abou
 In acute stroke, CTA resolves uncertainty about large vessel occlusion (LVO), enabling targeted patient selection for EVT. MRI DWI-FLAIR mismatch resolves onset timing for wake-up strokes, determining tPA eligibility. CT perfusion assesses tissue viability for extended-window EVT candidates. VOI provides a formal framework for deciding which tests to obtain and in what order—critical when minutes of delay directly translate to worse outcomes.
 
 
+\section{Distributed Systems Primitives}
+\label{sec:2.7b}
+
+The platform in Chapter~\ref{ch:telestroke} relies on three browser-based distributed systems primitives. This section defines them at the protocol and API level; deployment considerations for the South African context are covered in Section~\ref{sec:5.4}.
+
+\subsection{WebSocket}
+\label{sec:2.7b.1}
+
+RFC 6455 \citep{Fette2011} defines the WebSocket protocol: a persistent, full-duplex TCP channel established by an HTTP upgrade handshake, after which either endpoint transmits frames without further handshake overhead. Hub-spoke session messaging (NIHSS scores, imaging thumbnails, treatment recommendations) requires sub-second delivery in both directions; HTTP polling imposes redundant round-trips at intervals that are either too long to be responsive or too short to be efficient. WebSocket replaces a polling loop with a single connection held for the session's lifetime.
+
+\subsection{Progressive Web Applications}
+\label{sec:2.7b.2}
+
+A progressive web application (PWA) installs a service worker, a background script that intercepts network requests and serves responses from a local cache when the network is absent \citep{W3CServiceWorkers}. Persistent structured data (offline triage records, pending sync queues) are stored in IndexedDB, a client-side transactional key-value store specified by the W3C \citep{W3CIndexedDB}. Together these primitives support an offline-first architecture: the application loads from cache, accepts input, persists records locally, and defers server synchronisation until connectivity is restored.
+
+\subsection{WebRTC and Jitsi}
+\label{sec:2.7b.3}
+
+WebRTC, a W3C Recommendation \citep{W3CWebRTC2025}, defines browser APIs for peer-to-peer audio, video, and data exchange without plugins, with ICE, STUN, and TURN handling NAT traversal. A naive $n$-participant mesh requires each endpoint to transmit $n-1$ outbound streams, which exhausts uplink bandwidth at small group sizes. A Selective Forwarding Unit (SFU) addresses this by relaying a single uplink to the server, which forwards selected streams to each participant. Jitsi Videobridge \citep{JitsiVideobridge} is an open-source SFU built on WebRTC; the platform embeds Jitsi Meet via its iframe API for hub-spoke video consultation.
+
 \section{Summary}
 \label{sec:2.8}
 
