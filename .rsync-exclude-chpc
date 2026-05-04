@@ -1,0 +1,56 @@
+# Paths excluded when rsync'ing the repo to CHPC Lengau.
+# Keeps secrets, local caches, and large artefacts off the cluster.
+
+# Secrets / credentials
+.env
+.env.*
+*.pem
+*.key
+.vercel/project.json
+
+# VCS / editor / CI
+.git/
+.github/
+.vscode/
+.idea/
+.claude/
+
+# Python build / test caches
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+htmlcov/
+.coverage
+.coverage.*
+
+# Web / deployment
+node_modules/
+.vercel/
+
+# Data (large, fetched separately on lengau)
+data/
+experiments/notebooks/kaggle-dataset-checkpoint/*.pth
+experiments/notebooks/kaggle-dataset-checkpoint/*.csv
+
+# Thesis build output (only source pushes)
+thesis/output/
+thesis/main.pdf
+thesis/*.aux
+thesis/*.log
+thesis/*.toc
+thesis/*.bbl
+thesis/*.blg
+
+# Local DBs
+*.sqlite
+*.sqlite3
+*.db
+test_*.db
+
+# macOS / editor noise
+.DS_Store
+.idea/
