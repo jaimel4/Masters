@@ -1,15 +1,23 @@
 """Pytest configuration and fixtures."""
 
 import os
+import sys
+from pathlib import Path
 
 # Force SQLite for tests, regardless of .env file
 os.environ["DATABASE_URL"] = "sqlite:///./test_stroke_engine.db"
 
-from datetime import datetime, timedelta
+# Ensure project root is on sys.path so ``experiments`` package imports work
+# from entrypoint tests (e.g. tests/unit/entrypoints/da/coral/test_run_coral.py).
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if str(_PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PROJECT_ROOT))
 
-import pytest
+from datetime import datetime, timedelta  # noqa: E402
 
-from stroke_engine.core.models import CenterType, StrokeCase
+import pytest  # noqa: E402
+
+from stroke_engine.core.models import CenterType, StrokeCase  # noqa: E402
 
 
 @pytest.fixture

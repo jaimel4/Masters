@@ -43,60 +43,66 @@ def build_notebook():
             "metadata": {},
             "outputs": [],
             "source": to_lines(
-                "import subprocess\n"
-                "import sys\n"
-                "import time as _time\n"
-                "import warnings\n"
-                "\n"
-                "# --- Kaggle P100/T4 CUDA compat guard ---\n"
+                "# --- Kaggle P100/T4 CUDA compat guard (MUST be first, before any torch import) ---\n"
                 "# Kaggle ships PyTorch 2.10+cu128 which drops sm_60 (P100) kernel images.\n"
-                "# Small tensor ops may succeed via fallback paths (matmul/zeros) while later\n"
-                "# conv/relu kernels crash with cudaErrorNoKernelImageForDevice.  Check compute\n"
-                "# capability directly — deterministic, no exception handling needed.\n"
-                "import torch\n"
-                "import torch.nn.functional as _F\n"
+                "# Detect GPU via nvidia-smi (no torch import) and pin cu124 for P100.\n"
+                "# Reimporting torch in the same cell after pip-install breaks ('docstring\n"
+                "# already set') because the C-extension state persists.  Split into 2 cells.\n"
+                "import subprocess, sys\n"
                 "\n"
-                "def _cuda_needs_downgrade():\n"
-                "    if not torch.cuda.is_available():\n"
-                "        return False\n"
-                "    cap = torch.cuda.get_device_capability(0)\n"
-                "    # cu128 supports sm_70+.  P100=sm_60, K80=sm_37 => downgrade.\n"
-                "    return cap[0] < 7\n"
+                "def _gpu_name():\n"
+                "    try:\n"
+                "        out = subprocess.check_output(\n"
+                '            ["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"],\n'
+                "            stderr=subprocess.DEVNULL, timeout=10\n"
+                "        ).decode().strip()\n"
+                '        return out.splitlines()[0] if out else ""\n'
+                "    except Exception:\n"
+                '        return ""\n'
                 "\n"
-                "def _probe_cuda_kernels():\n"
-                '    """Force a real conv+relu kernel launch to confirm GPU ops work."""\n'
-                "    conv = torch.nn.Conv2d(3, 3, 3).cuda()\n"
-                "    x = torch.randn(1, 3, 8, 8, device='cuda')\n"
-                "    y = _F.relu(conv(x))\n"
-                "    y.sum().item()\n"
+                "_gpu = _gpu_name()\n"
+                'print(f"Detected GPU: {_gpu!r}")\n'
                 "\n"
-                "if _cuda_needs_downgrade():\n"
-                "    cap = torch.cuda.get_device_capability(0)\n"
-                '    print(f"GPU sm_{cap[0]}{cap[1]} unsupported by {torch.__version__}; installing cu124...")\n'
+                '_needs_downgrade = ("P100" in _gpu) or ("K80" in _gpu) or ("Tesla M" in _gpu)\n'
+                "\n"
+                "if _needs_downgrade:\n"
+                '    print("Installing torch 2.5.1+cu124 (compat with sm_60)...")\n'
+                '    subprocess.run([sys.executable, "-m", "pip", "uninstall", "-y", "-q", "torchaudio"], check=False)\n'
                 "    subprocess.check_call([\n"
-                "        sys.executable, '-m', 'pip', 'install', '-q',\n"
-                "        'torch==2.5.1', 'torchvision==0.20.1',\n"
-                "        '--index-url', 'https://download.pytorch.org/whl/cu124'\n"
+                '        sys.executable, "-m", "pip", "install", "-q", "--force-reinstall", "--no-deps",\n'
+                '        "torch==2.5.1", "torchvision==0.20.1",\n'
+                '        "--index-url", "https://download.pytorch.org/whl/cu124"\n'
                 "    ])\n"
-                "    for mod_name in list(sys.modules.keys()):\n"
-                "        if 'torch' in mod_name:\n"
-                "            del sys.modules[mod_name]\n"
-                "    import torch\n"
-                "    import torch.nn.functional as _F\n"
-                "    _probe_cuda_kernels()\n"
-                '    print(f"CUDA fixed: {torch.__version__}")\n'
+                "    subprocess.check_call([\n"
+                '        sys.executable, "-m", "pip", "install", "-q",\n'
+                '        "filelock", "typing-extensions", "sympy", "networkx", "jinja2", "fsspec"\n'
+                "    ])\n"
+                '    print("cu124 install complete.  DO NOT import torch in this cell.")\n'
                 "else:\n"
-                "    _probe_cuda_kernels()\n"
-                '    print(f"CUDA OK: {torch.__version__}")\n'
-                "\n"
+                '    print("GPU compatible with cu128; no downgrade needed.")'
+            ),
+        }
+    )
+
+    # Cell 1b: Fresh torch import (must be separate cell from install).
+    cells.append(
+        {
+            "cell_type": "code",
+            "execution_count": None,
+            "metadata": {},
+            "outputs": [],
+            "source": to_lines(
                 "import json\n"
+                "import warnings\n"
                 "from pathlib import Path\n"
                 "from concurrent.futures import ThreadPoolExecutor, as_completed\n"
                 "\n"
                 "import numpy as np\n"
                 "import pandas as pd\n"
                 "import pydicom\n"
+                "import torch\n"
                 "import torch.nn as nn\n"
+                "import torch.nn.functional as F\n"
                 "from torch.utils.data import Dataset, DataLoader\n"
                 "from sklearn.metrics import roc_auc_score, roc_curve\n"
                 "import matplotlib.pyplot as plt\n"
@@ -106,6 +112,13 @@ def build_notebook():
                 "\n"
                 "warnings.filterwarnings('ignore')\n"
                 "sns.set_style('whitegrid')\n"
+                "\n"
+                "if torch.cuda.is_available():\n"
+                "    _conv = torch.nn.Conv2d(3, 3, 3).cuda()\n"
+                "    _x = torch.randn(1, 3, 8, 8, device='cuda')\n"
+                "    _y = F.relu(_conv(_x))\n"
+                "    _y.sum().item()\n"
+                '    print("CUDA kernel probe: OK")\n'
                 "\n"
                 "device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')\n"
                 'print(f"Device: {device}")\n'
@@ -325,7 +338,7 @@ def build_notebook():
                 "\n"
                 "# Test transform\n"
                 "test_transform = transforms.Compose([\n"
-                "    transforms.Resize(224),\n"
+                "    transforms.Resize((224, 224)),\n"
                 "    transforms.ToTensor(),\n"
                 "    transforms.Normalize(\n"
                 "        mean=[0.485, 0.456, 0.406],\n"
