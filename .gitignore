@@ -163,3 +163,4 @@ experiments/notebooks/kaggle-dataset-checkpoint/*.csv
 .ruff_cache/
 .vercel
 setup_vercel.sh
+experiments/notebooks/gcs-upload/upload.ipynb

@@ -1,0 +1,17 @@
+{
+  "id": "jaimekruger/stroke-kaggle-to-gcs-upload",
+  "title": "Stroke: Kaggle to GCS Upload",
+  "code_file": "upload.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": false,
+  "enable_internet": true,
+  "competition_sources": ["rsna-intracranial-hemorrhage-detection"],
+  "dataset_sources": [
+    "jaimekruger/rsna-ich-resnet50-checkpoint",
+    "snikhilrao/cq500-ich-classification-patient-level"
+  ],
+  "kernel_sources": [],
+  "category_ids": []
+}

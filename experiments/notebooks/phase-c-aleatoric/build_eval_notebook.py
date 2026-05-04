@@ -93,6 +93,7 @@ def build_notebook():
             "outputs": [],
             "source": to_lines(
                 "import json\n"
+                "import time\n"
                 "import warnings\n"
                 "from pathlib import Path\n"
                 "from concurrent.futures import ThreadPoolExecutor, as_completed\n"
@@ -429,10 +430,10 @@ def build_notebook():
                 "mc_means = []\n"
                 "mc_logvars = []\n"
                 "\n"
-                "t0 = _time.time()\n"
+                "t0 = time.time()\n"
                 "for mc_i in range(N_MC):\n"
                 "    batch_means, batch_logvars = [], []\n"
-                "    with torch.no_grad(), torch.cuda.amp.autocast():\n"
+                "    with torch.no_grad(), torch.amp.autocast('cuda'):\n"
                 "        for imgs, _ in test_loader:\n"
                 "            imgs = imgs.to(device)\n"
                 "            mean, log_var = model(imgs)\n"
@@ -443,7 +444,7 @@ def build_notebook():
                 "    mc_logvars.append(np.concatenate(batch_logvars))\n"
                 "    \n"
                 "    if (mc_i + 1) % 5 == 0:\n"
-                "        elapsed = (_time.time() - t0) / 60\n"
+                "        elapsed = (time.time() - t0) / 60\n"
                 '        print(f"  MC pass {mc_i+1}/{N_MC} ({elapsed:.1f} min)")\n'
                 "\n"
                 "model.eval()  # Restore full eval mode\n"
@@ -471,7 +472,7 @@ def build_notebook():
                 'print(f"\\nEpistemic/Total: {epi_frac:.1%}")\n'
                 'print(f"Aleatoric/Total: {ale_frac:.1%}")\n'
                 "\n"
-                "total_elapsed = (_time.time() - t0) / 60\n"
+                "total_elapsed = (time.time() - t0) / 60\n"
                 'print(f"\\nTotal MC time: {total_elapsed:.1f} min")'
             ),
         }
@@ -517,7 +518,8 @@ def build_notebook():
                 "    ale_any[correct],\n"
                 "    ale_any[~correct]\n"
                 "]\n"
-                "bp = ax.boxplot(data_box, labels=['Correct', 'Incorrect'], patch_artist=True)\n"
+                "bp = ax.boxplot(data_box, patch_artist=True)\n"
+                "ax.set_xticklabels(['Correct', 'Incorrect'])\n"
                 "for patch in bp['boxes']:\n"
                 "    patch.set_facecolor('#8dd3c7')\n"
                 "ax.set_ylabel('Aleatoric Uncertainty')\n"
