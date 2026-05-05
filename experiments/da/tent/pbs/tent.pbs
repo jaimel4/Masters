@@ -1,0 +1,81 @@
+#!/bin/bash
+#PBS -N tent-densenet121
+#PBS -P CSCI1856
+#PBS -q gpu_1
+#PBS -l select=1:ncpus=10:ngpus=1
+#PBS -l walltime=12:00:00
+#PBS -m abe
+#PBS -M 24814415@sun.ac.za
+#PBS -o /mnt/lustre/users/jkruger2/logs/tent-densenet121.out
+#PBS -e /mnt/lustre/users/jkruger2/logs/tent-densenet121.err
+
+# TENT fully test-time adaptation: RSNA checkpoint -> CQ500 ICH detection.
+# §6.6 Phase D (TENT) of the research roadmap.
+#
+# TENT requires only:
+#   1. A pre-trained RSNA checkpoint (discovered via find_file in checkpoint_dir).
+#   2. Unlabelled CQ500 target slices (for online adaptation).
+#   3. Labelled CQ500 slices (for AUROC evaluation).
+# No source (RSNA) training data is used during adaptation.
+#
+# Expected wall time: ~1-2 h on A100 for densenet121, batch 32, single pass.
+# Artefacts written to $STROKE_ROOT/experiments/da/tent/outputs/$OUTPUT_NAME/.
+#
+# Override at submission time:
+#   qsub -v ARCH=resnet50,OUTPUT_NAME=tent_rn50_v1,LR=1e-3 tent.pbs
+
+set -euo pipefail
+
+# --- User / run config (override via qsub -v ARCH=...,OUTPUT_NAME=...) --------
+: "${ARCH:=densenet121}"
+: "${OUTPUT_NAME:=tent_${ARCH}_v1}"
+: "${BATCH_SIZE:=32}"
+: "${LR:=1e-3}"
+: "${STEPS_PER_BATCH:=1}"
+: "${SEED:=42}"
+
+# --- Paths -------------------------------------------------------------------
+STROKE_ROOT="/mnt/lustre/users/jkruger2/stroke-decision-engine"
+LOG_DIR="/mnt/lustre/users/jkruger2/logs"
+mkdir -p "$LOG_DIR"
+
+cd "$PBS_O_WORKDIR"
+cd "$STROKE_ROOT"
+
+# --- Modules -----------------------------------------------------------------
+module purge
+module load chpc/python/anaconda/3-2024.10.1
+
+# --- Diagnostics -------------------------------------------------------------
+echo "=========================================================="
+echo "Job ID:       ${PBS_JOBID:-<interactive>}"
+echo "Node:         $(hostname)"
+echo "Date:         $(date)"
+echo "Method:       TENT (fully test-time)"
+echo "Arch:         $ARCH"
+echo "Output:       $OUTPUT_NAME"
+echo "batch=$BATCH_SIZE  lr=$LR  steps_per_batch=$STEPS_PER_BATCH"
+echo "CUDA visible: ${CUDA_VISIBLE_DEVICES:-unset}"
+nvidia-smi || echo "nvidia-smi not available"
+echo "=========================================================="
+
+# --- Environment -------------------------------------------------------------
+export PYTHONUNBUFFERED=1
+export PYTHONPATH="$STROKE_ROOT:${PYTHONPATH:-}"
+
+python -c "import torch; print(f'torch={torch.__version__} cuda={torch.cuda.is_available()} dev={torch.cuda.get_device_name(0) if torch.cuda.is_available() else None}')"
+
+# --- Run ---------------------------------------------------------------------
+python -m experiments.da.tent.run_tent \
+    --platform chpc \
+    --architecture "$ARCH" \
+    --output-name "$OUTPUT_NAME" \
+    --batch-size "$BATCH_SIZE" \
+    --lr "$LR" \
+    --steps-per-batch "$STEPS_PER_BATCH" \
+    --seed "$SEED"
+
+echo "=========================================================="
+echo "Finished at $(date)"
+echo "Artefacts under $STROKE_ROOT/experiments/da/tent/outputs/$OUTPUT_NAME/"
+echo "=========================================================="
