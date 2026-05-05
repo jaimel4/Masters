@@ -8,8 +8,6 @@ Implemented:
     - dann: Domain-Adversarial Neural Network (Ganin & Lempitsky, 2015)
     - shot: Source HypOthesis Transfer (Liang et al., 2020)
     - tent: Test-Time Entropy Minimisation (Wang et al., 2021)
-
-Planned:
     - cotta: Continual Test-Time Adaptation (Wang et al., 2022)
 
 Research / education only — NOT for clinical use.
@@ -19,6 +17,14 @@ from stroke_engine.ml.da.coral import (
     CORALLoss,
     CORALTrainer,
     coral_loss,
+)
+from stroke_engine.ml.da.cotta import (
+    CoTTAAdapter,
+    CoTTAStepLog,
+    CoTTAStreamLog,
+    apply_cotta_augmentations,
+    ema_update,
+    stochastic_restoration,
 )
 from stroke_engine.ml.da.dann import (
     DANNTrainer,
@@ -43,18 +49,24 @@ from stroke_engine.ml.da.tent import (
 __all__ = [
     "CORALLoss",
     "CORALTrainer",
+    "CoTTAAdapter",
+    "CoTTAStepLog",
+    "CoTTAStreamLog",
     "DANNTrainer",
     "DomainClassifier",
     "SHOTTrainer",
     "TENTAdapter",
     "TENTStepLog",
     "TENTStreamLog",
+    "apply_cotta_augmentations",
     "collect_norm_layers",
     "compute_lambda",
     "compute_multilabel_pseudo_labels",
     "configure_model_for_tent",
     "coral_loss",
+    "ema_update",
     "entropy_loss",
     "grad_reverse",
     "information_maximisation_loss",
+    "stochastic_restoration",
 ]
