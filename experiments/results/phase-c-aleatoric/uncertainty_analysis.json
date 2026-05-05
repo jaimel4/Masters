@@ -1,0 +1,58 @@
+{
+  "test_aurocs": {
+    "epidural": 0.9469,
+    "intraparenchymal": 0.9814,
+    "intraventricular": 0.9908,
+    "subarachnoid": 0.9633,
+    "subdural": 0.9587,
+    "any": 0.9753,
+    "macro": 0.9694
+  },
+  "uncertainty_per_subtype": {
+    "epidural": {
+      "epistemic_mean": 0.0022735595703125,
+      "aleatoric_mean": 0.03485107421875,
+      "total_mean": 0.034942626953125
+    },
+    "intraparenchymal": {
+      "epistemic_mean": 0.0088348388671875,
+      "aleatoric_mean": 0.08233642578125,
+      "total_mean": 0.08306884765625
+    },
+    "intraventricular": {
+      "epistemic_mean": 0.006443023681640625,
+      "aleatoric_mean": 0.05035400390625,
+      "total_mean": 0.050994873046875
+    },
+    "subarachnoid": {
+      "epistemic_mean": 0.01226806640625,
+      "aleatoric_mean": 0.119140625,
+      "total_mean": 0.11993408203125
+    },
+    "subdural": {
+      "epistemic_mean": 0.00960540771484375,
+      "aleatoric_mean": 0.1083984375,
+      "total_mean": 0.10894775390625
+    },
+    "any": {
+      "epistemic_mean": 0.01047515869140625,
+      "aleatoric_mean": 0.11669921875,
+      "total_mean": 0.11737060546875
+    }
+  },
+  "correct_vs_incorrect": {
+    "n_correct": 108575,
+    "n_incorrect": 5928,
+    "aleatoric_correct_mean": 0.09197998046875,
+    "aleatoric_incorrect_mean": 0.56982421875,
+    "epistemic_correct_mean": 0.007686614990234375,
+    "epistemic_incorrect_mean": 0.061492919921875,
+    "total_correct_mean": 0.0924072265625,
+    "total_incorrect_mean": 0.57421875
+  },
+  "global_ratios": {
+    "epistemic_fraction": 0.09686279296875,
+    "aleatoric_fraction": 0.99365234375
+  },
+  "n_mc_passes": 20
+}
