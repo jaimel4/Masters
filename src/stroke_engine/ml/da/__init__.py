@@ -9,6 +9,7 @@ Implemented:
     - shot: Source HypOthesis Transfer (Liang et al., 2020)
     - tent: Test-Time Entropy Minimisation (Wang et al., 2021)
     - cotta: Continual Test-Time Adaptation (Wang et al., 2022)
+    - finetune: Supervised fine-tuning baseline (§6.6 comparison table)
 
 Research / education only — NOT for clinical use.
 """
@@ -32,6 +33,12 @@ from stroke_engine.ml.da.dann import (
     compute_lambda,
     grad_reverse,
 )
+from stroke_engine.ml.da.finetune import (
+    FineTuneEpochLog,
+    FineTuneStepLog,
+    FineTuneTrainer,
+    stratified_cq500_split,
+)
 from stroke_engine.ml.da.shot import (
     SHOTTrainer,
     compute_multilabel_pseudo_labels,
@@ -54,6 +61,9 @@ __all__ = [
     "CoTTAStreamLog",
     "DANNTrainer",
     "DomainClassifier",
+    "FineTuneEpochLog",
+    "FineTuneStepLog",
+    "FineTuneTrainer",
     "SHOTTrainer",
     "TENTAdapter",
     "TENTStepLog",
@@ -69,4 +79,5 @@ __all__ = [
     "grad_reverse",
     "information_maximisation_loss",
     "stochastic_restoration",
+    "stratified_cq500_split",
 ]
