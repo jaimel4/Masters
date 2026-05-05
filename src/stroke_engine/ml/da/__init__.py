@@ -6,9 +6,9 @@ paper, with matching unit tests and a platform-agnostic CLI entrypoint.
 Implemented:
     - coral: Deep CORAL (Sun & Saenko, 2016)
     - dann: Domain-Adversarial Neural Network (Ganin & Lempitsky, 2015)
+    - shot: Source HypOthesis Transfer (Liang et al., 2020)
 
 Planned:
-    - shot: Source HypOthesis Transfer (Liang et al., 2020)
     - tent: Test-time entropy minimisation (Wang et al., 2021)
     - cotta: Continual Test-Time Adaptation (Wang et al., 2022)
 
@@ -26,13 +26,21 @@ from stroke_engine.ml.da.dann import (
     compute_lambda,
     grad_reverse,
 )
+from stroke_engine.ml.da.shot import (
+    SHOTTrainer,
+    compute_multilabel_pseudo_labels,
+    information_maximisation_loss,
+)
 
 __all__ = [
     "CORALLoss",
     "CORALTrainer",
     "DANNTrainer",
     "DomainClassifier",
+    "SHOTTrainer",
     "compute_lambda",
+    "compute_multilabel_pseudo_labels",
     "coral_loss",
     "grad_reverse",
+    "information_maximisation_loss",
 ]
