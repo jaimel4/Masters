@@ -14,7 +14,7 @@ This chapter presents ischaemic stroke detection experiments on the ISLES 2022 d
 \section{The ISLES 2022 Dataset}
 \label{sec:7.1}
 
-The Ischaemic Stroke Lesion Segmentation (ISLES) 2022 challenge \citep{hernandez2022isles} assembled a multi-centre MRI collection of acute and sub-acute ischaemic stroke cases from four clinical institutions. Of the 400 total cases, 250 contained both DWI (diffusion-weighted imaging) and ADC (apparent diffusion coefficient) sequences required for the three-channel input representation. Binary classification labels were derived from expert lesion segmentation masks: cases with total lesion volume exceeding 100 voxels were classified as ischaemic-positive. This yielded 208 ischaemic-positive and 42 normal cases---a class ratio of approximately 5:1 (83\% positive prevalence).
+The Ischaemic Stroke Lesion Segmentation (ISLES) 2022 challenge \citep{hernandez2022isles} assembled a multi-centre MRI collection of acute and sub-acute ischaemic stroke cases from four clinical institutions. Of the 400 total cases, 250 contained both DWI (diffusion-weighted imaging) and ADC (apparent diffusion coefficient) sequences required for the three-channel input representation. Binary classification labels were derived from expert lesion segmentation masks: cases with total lesion volume exceeding 100 voxels were classified as ischaemic-positive. This yielded 208 ischaemic-positive and 42 normal cases, a class ratio of approximately 5:1 (83\% positive prevalence).
 
 The dataset differs from the RSNA ICH dataset in several respects that affect model training:
 
@@ -56,7 +56,7 @@ The final training configuration was reached through iterative debugging. Severa
 \subsection{Failed Approach 1: Data Augmentation}
 \label{sec:7.3.1}
 
-Standard augmentation (random horizontal flip, rotation, affine translation) caused immediate train/validation divergence. Training loss decreased normally, but validation AUROC dropped below 0.60 within three epochs---worse than the no-augmentation baseline. The likely explanation is that with only 42 normal patients (672 normal slices), augmented versions of the same few normal images introduced repetitive noise patterns that the model memorised rather than learned from. The small dataset lacks the diversity needed for augmentation to provide genuine regularisation; instead, augmented copies reinforced the limited normal-class variation. \textbf{Resolution}: All augmentation was disabled.
+Standard augmentation (random horizontal flip, rotation, affine translation) caused immediate train/validation divergence. Training loss decreased normally, but validation AUROC dropped below 0.60 within three epochs, worse than the no-augmentation baseline. The likely explanation is that with only 42 normal patients (672 normal slices), augmented versions of the same few normal images introduced repetitive noise patterns that the model memorised rather than learned from. The small dataset lacks the diversity needed for augmentation to provide genuine regularisation; instead, augmented copies reinforced the limited normal-class variation. \textbf{Resolution}: All augmentation was disabled.
 
 \subsection{Failed Approach 2: Frozen Backbone Layers}
 \label{sec:7.3.2}
@@ -131,13 +131,13 @@ The slice-level test AUROC of 0.776 [0.736, 0.819] indicates moderate discrimina
 \subsection{Comparison with ISLES 2022 Challenge Methods}
 \label{sec:7.4.2}
 
-The ISLES 2022 challenge focused on ischaemic stroke lesion \textit{segmentation}---pixel-level delineation of infarct regions measured via Dice similarity coefficient---rather than the binary classification task implemented in this thesis. The distinction is fundamental: segmentation requires localising lesion boundaries, while classification requires only determining presence or absence of pathology. The two tasks are not directly comparable, but the challenge results provide useful context for assessing the performance ceiling achievable on this dataset.
+The ISLES 2022 challenge focused on ischaemic stroke lesion \textit{segmentation}, pixel-level delineation of infarct regions measured via Dice similarity coefficient, rather than the binary classification task implemented in this thesis. The distinction is fundamental: segmentation requires localising lesion boundaries, while classification requires only determining presence or absence of pathology. The two tasks are not directly comparable, but the challenge results provide useful context for assessing the performance ceiling achievable on this dataset.
 
 Table~\ref{tab:7.1b} compares published ISLES 2022 challenge results with this work. The challenge leaderboard \citep{hernandez2022isles} reported Dice scores for the top-performing teams; conversion to classification metrics is not possible without access to the teams' raw probability outputs. The comparison highlights three key points: first, this work addresses a different clinical question (screening for stroke presence) than the challenge task (delineating lesion extent for treatment planning); second, the challenge methods employed substantially more complex architectures (U-Net, nnU-Net, attention mechanisms) optimised for dense prediction, whereas this work uses a standard classification backbone (ResNet-50); third, even the best challenge methods achieved only moderate Dice scores (0.50--0.60 range), indicating the fundamental difficulty of the ISLES 2022 dataset due to small sample size, class imbalance, and multi-centre variability.
 
 \begin{table}[htbp]
 \centering
-\caption{Comparison of ISLES 2022 challenge results (segmentation) and this work (classification). Challenge methods optimised Dice score; this work optimised AUROC. The tasks are not directly comparable. Challenge Dice scores and rankings are representative estimates based on the published challenge overview \citep{hernandez2022isles}---the formal leaderboard was hosted on a temporary platform and final rankings were not published in a peer-reviewed venue.}
+\caption{Comparison of ISLES 2022 challenge results (segmentation) and this work (classification). Challenge methods optimised Dice score; this work optimised AUROC. The tasks are not directly comparable. Challenge Dice scores and rankings are representative estimates based on the published challenge overview \citep{hernandez2022isles}, the formal leaderboard was hosted on a temporary platform and final rankings were not published in a peer-reviewed venue.}
 \label{tab:7.1b}
 \begin{tabular}{lllc}
 \toprule
@@ -157,9 +157,9 @@ ResNet-50 (patient-level) & Mean-pooling aggregation & AUROC & 0.811 [0.632, 0.9
 \end{tabular}
 \end{table}
 
-The moderate performance achieved by challenge winners (Dice $\sim$0.58--0.62) and the even lower baseline results (Dice $\sim$0.45--0.50) reflect the inherent difficulty of the ISLES 2022 dataset: only 250 cases split across four institutions with substantial inter-site variability. Segmentation is a harder task than classification---a model must learn not only \textit{where} the lesion is, but also \textit{what shape it has}---so the Dice scores provide an upper bound on the information extractable from this dataset. The classification AUROC of 0.811 at the patient level is consistent with this constraint: the model extracts useful discriminative signal (better than chance, substantially better than classical ML baselines in Chapter~\ref{ch:haemorrhagic}) but cannot approach the near-perfect discrimination achieved on larger, more homogeneous datasets like RSNA 2019.
+The moderate performance achieved by challenge winners (Dice $\sim$0.58--0.62) and the even lower baseline results (Dice $\sim$0.45--0.50) reflect the inherent difficulty of the ISLES 2022 dataset: only 250 cases split across four institutions with substantial inter-site variability. Segmentation is a harder task than classification, a model must learn not only \textit{where} the lesion is, but also \textit{what shape it has}, so the Dice scores provide an upper bound on the information extractable from this dataset. The classification AUROC of 0.811 at the patient level is consistent with this constraint: the model extracts useful discriminative signal (better than chance, substantially better than classical ML baselines in Chapter~\ref{ch:haemorrhagic}) but cannot approach the near-perfect discrimination achieved on larger, more homogeneous datasets like RSNA 2019.
 
-The choice to implement binary classification rather than full segmentation reflects the clinical use case: the decision engine requires a screening signal (``is there acute ischaemia?'') to determine imaging-to-needle time and transfer urgency, not a volumetric lesion measurement for treatment planning. Full lesion segmentation would enable additional features---infarct volume, ASPECTS score automation, mismatch quantification---but these require paired DWI/perfusion imaging and substantially more annotation effort. The binary classifier provides the minimum viable signal for triage and decision support, trainable on the available labels (derived from segmentation masks via a 100-voxel volume threshold), and achieves moderate discrimination despite the data constraints.
+The choice to implement binary classification rather than full segmentation reflects the clinical use case: the decision engine requires a screening signal (``is there acute ischaemia?'') to determine imaging-to-needle time and transfer urgency, not a volumetric lesion measurement for treatment planning. Full lesion segmentation would enable additional features, infarct volume, ASPECTS score automation, mismatch quantification, but these require paired DWI/perfusion imaging and substantially more annotation effort. The binary classifier provides the minimum viable signal for triage and decision support, trainable on the available labels (derived from segmentation masks via a 100-voxel volume threshold), and achieves moderate discrimination despite the data constraints.
 
 \subsection{Confusion Matrices}
 \label{sec:7.4.3}
@@ -249,7 +249,7 @@ The root cause is the training set size: 175 patients (2,800 slices) provide ins
 The performance gap between the ischaemic (AUROC 0.776) and haemorrhagic (AUROC 0.973) pipelines reflects differences in dataset size, task difficulty, and imaging modality:
 
 \begin{itemize}
-\item \textbf{Dataset size}: RSNA provides 18,938 patients (752,803 slices) versus 250 patients (4,000 slices) for ISLES---a 75$\times$ difference in patient count.
+\item \textbf{Dataset size}: RSNA provides 18,938 patients (752,803 slices) versus 250 patients (4,000 slices) for ISLES, a 75$\times$ difference in patient count.
 \item \textbf{Signal contrast}: Acute haemorrhage on CT produces a high-contrast hyperdense signal (+50 to +70~HU versus +20 to +40~HU for normal brain), readily discriminable even by simple intensity features. Ischaemic lesions on DWI produce a more subtle signal change, with substantial overlap between the intensity distributions of ischaemic and normal tissue.
 \item \textbf{Lesion size}: ICH typically produces large, well-defined hyperdense regions. Ischaemic lesions can be small, diffuse, or multifocal, with some slices containing only a few affected voxels at the lesion periphery.
 \item \textbf{Multi-centre variability}: The ISLES dataset spans four institutions with different MRI scanners, while the RSNA dataset benefits from standardised CT acquisition protocols across contributing institutions.
@@ -277,7 +277,7 @@ The iterative debugging process yielded several lessons applicable to medical im
 
 To assess whether the model attends to clinically relevant regions, Gradient-weighted Class Activation Mapping (Grad-CAM) \citep{selvaraju2017gradcam} was applied to the final convolutional layer (\texttt{layer4}) of the ResNet-50 backbone. The resulting heatmaps were compared against the expert-annotated segmentation masks provided in the ISLES 2022 dataset using three complementary metrics: Intersection over Union (IoU), pointing game accuracy \citep{zhang2018excitation}, and inside/outside activation ratio.
 
-Table~\ref{tab:7.3} summarises the localisation results across 209 true-positive test slices---slices correctly classified as ischaemic that also contained ground truth lesion masks.
+Table~\ref{tab:7.3} summarises the localisation results across 209 true-positive test slices, slices correctly classified as ischaemic that also contained ground truth lesion masks.
 
 \begin{table}[htbp]
 \centering
@@ -303,7 +303,7 @@ Mean IoU ($t = 0.5$) & 0.022 \\
 
 The aggregate IoU values are low across all thresholds (0.022--0.027), and the pointing game accuracy of 3.3\% indicates that the peak activation rarely falls precisely on the lesion mask. However, the inside/outside activation ratio of 2.4$\times$ reveals that the model produces 2.4 times higher activation within lesion regions than outside them, indicating that it has learned to attend to ischaemic tissue even though the attention is spatially diffuse rather than sharply localised.
 
-This mismatch between IoU and activation ratio has been observed in multiple saliency map studies. \citet{arun2021trustworthiness} demonstrated that classifiers trained without spatial supervision produce saliency maps with poor spatial overlap but statistically elevated attention within pathological regions. \citet{saporta2022benchmarking} reported similar findings on chest X-ray interpretation, where the best saliency methods achieved only 10--30\% IoU despite clinically meaningful attention patterns. The fundamental issue is that classification requires only enough spatial information to distinguish classes, not pixel-level delineation---a distinction between classification and segmentation that Grad-CAM, as a post-hoc explanation tool, inherits from the underlying model \citep{zhou2016cam}.
+This mismatch between IoU and activation ratio has been observed in multiple saliency map studies. \citet{arun2021trustworthiness} demonstrated that classifiers trained without spatial supervision produce saliency maps with poor spatial overlap but statistically elevated attention within pathological regions. \citet{saporta2022benchmarking} reported similar findings on chest X-ray interpretation, where the best saliency methods achieved only 10--30\% IoU despite clinically meaningful attention patterns. The fundamental issue is that classification requires only enough spatial information to distinguish classes, not pixel-level delineation, a distinction between classification and segmentation that Grad-CAM, as a post-hoc explanation tool, inherits from the underlying model \citep{zhou2016cam}.
 
 \subsubsection{Size-Stratified Analysis}
 \label{sec:7.5.4.1}
@@ -326,7 +326,7 @@ Spearman $\rho$ (size vs IoU) & \multicolumn{3}{c}{0.792 ($p < 0.0001$)} \\
 \end{tabular}
 \end{table}
 
-The Spearman correlation of $\rho = 0.792$ ($p < 0.0001$) confirms a strong positive association between lesion size and Grad-CAM IoU. Medium lesions (5--15\% of image area) achieve IoU of 0.100---five times higher than small lesions (0.020). Most slices in the ISLES dataset contain small lesions (193 of 209 evaluated slices, 92\%), which accounts for the low aggregate IoU: the model cannot precisely localise lesions that occupy fewer than 2,500 pixels (5\% of $224 \times 224$), but it does attend to the correct anatomical region, as evidenced by the 2.5$\times$ inside/outside ratio for small lesions.
+The Spearman correlation of $\rho = 0.792$ ($p < 0.0001$) confirms a strong positive association between lesion size and Grad-CAM IoU. Medium lesions (5--15\% of image area) achieve IoU of 0.100, five times higher than small lesions (0.020). Most slices in the ISLES dataset contain small lesions (193 of 209 evaluated slices, 92\%), which accounts for the low aggregate IoU: the model cannot precisely localise lesions that occupy fewer than 2,500 pixels (5\% of $224 \times 224$), but it does attend to the correct anatomical region, as evidenced by the 2.5$\times$ inside/outside ratio for small lesions.
 
 Figure~\ref{fig:7.6} presents representative Grad-CAM visualisations for true positive, false positive, and false negative cases.
 
@@ -337,7 +337,7 @@ Figure~\ref{fig:7.6} presents representative Grad-CAM visualisations for true po
 \label{fig:7.6}
 \end{figure}
 
-These results are consistent with the model's intended role as a \emph{screening classifier} rather than a segmentation model. The inside/outside ratio of 2.4$\times$ provides evidence that the model has learned clinically relevant features---DWI hyperintensity co-localising with ADC hypointensity---rather than relying on confounders such as scanner artefacts or slice position.
+These results are consistent with the model's intended role as a \emph{screening classifier} rather than a segmentation model. The inside/outside ratio of 2.4$\times$ provides evidence that the model has learned clinically relevant features, DWI hyperintensity co-localising with ADC hypointensity, rather than relying on confounders such as scanner artefacts or slice position.
 
 \section{Summary}
 \label{sec:7.6}

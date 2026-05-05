@@ -11,7 +11,7 @@ Convolutional neural networks (CNNs) are the dominant architecture for image cla
 \subsection{Core Operations}
 \label{sec:2.1.1}
 
-The \textbf{convolutional layer} applies a set of learnable filters (kernels) to the input, computing element-wise dot products across spatial positions to produce feature maps. Each filter detects a specific local pattern---edges, corners, textures---regardless of spatial position (translation equivariance). A layer with $K$ filters of size $k \times k$ applied to an input with $C$ channels produces $K$ feature maps, with each output element computed as:
+The \textbf{convolutional layer} applies a set of learnable filters (kernels) to the input, computing element-wise dot products across spatial positions to produce feature maps. Each filter detects a specific local pattern, edges, corners, textures, regardless of spatial position (translation equivariance). A layer with $K$ filters of size $k \times k$ applied to an input with $C$ channels produces $K$ feature maps, with each output element computed as:
 \begin{equation}
 y_{i,j,k} = \sigma\!\left(\sum_{c=1}^{C} \sum_{m=0}^{k-1} \sum_{n=0}^{k-1} w_{m,n,c,k} \cdot x_{i+m,\, j+n,\, c} + b_k\right)
 \label{eq:conv}
@@ -29,11 +29,11 @@ After the convolutional and pooling layers extract spatial features, one or more
 \section{Transfer Learning and Fine-Tuning}
 \label{sec:2.2}
 
-Medical imaging datasets are small relative to the capacity of modern CNNs. Training a deep network from scratch on a few thousand images causes severe overfitting. Transfer learning initialises the network with weights pretrained on a large source dataset---typically ImageNet (1.2 million images, 1,000 classes)---and adapts them to the target task \citep{tajbakhsh2016convolutional}.
+Medical imaging datasets are small relative to the capacity of modern CNNs. Training a deep network from scratch on a few thousand images causes severe overfitting. Transfer learning initialises the network with weights pretrained on a large source dataset, typically ImageNet (1.2 million images, 1,000 classes), and adapts them to the target task \citep{tajbakhsh2016convolutional}.
 
 Two strategies exist. \textbf{Feature extraction} freezes all pretrained layers and trains only a new classification head, using the CNN as a fixed feature extractor. This is effective when the target dataset is very small (hundreds of images) or the source and target domains are similar. \textbf{Fine-tuning} unfreezes some or all pretrained layers and trains them with a reduced learning rate, allowing the network to adapt its learned representations to the target domain. Fine-tuning generally outperforms feature extraction when sufficient target data is available \citep{raghu2019transfusion}.
 
-For CT imaging, a domain gap exists between natural images (ImageNet) and medical scans. \citet{raghu2019transfusion} showed that ImageNet pretraining yields faster convergence and modest accuracy improvements on medical tasks, particularly for datasets below 100,000 samples. The multi-window CT technique \citep{kuo2019expert}---mapping three clinically meaningful CT window settings to the RGB channels of a single image---bridges this gap by producing three-channel inputs compatible with ImageNet-pretrained architectures without modification.
+For CT imaging, a domain gap exists between natural images (ImageNet) and medical scans. \citet{raghu2019transfusion} showed that ImageNet pretraining yields faster convergence and modest accuracy improvements on medical tasks, particularly for datasets below 100,000 samples. The multi-window CT technique \citep{kuo2019expert}, mapping three clinically meaningful CT window settings to the RGB channels of a single image, bridges this gap by producing three-channel inputs compatible with ImageNet-pretrained architectures without modification.
 
 \section{Architectures for Medical Image Classification}
 \label{sec:2.3}
@@ -43,7 +43,7 @@ The experimental work in Chapters~\ref{ch:haemorrhagic} and~\ref{ch:ischaemic} e
 \subsection{ResNet-50}
 \label{sec:2.3.1}
 
-The Residual Network (ResNet) architecture \citep{He2016} introduced skip connections that add the input of a block directly to its output, enabling the network to learn residual mappings $F(x) = H(x) - x$ rather than the full transformation $H(x)$. This formulation solves the degradation problem---deeper plain networks achieve higher training error than shallower ones---by providing gradient highways that allow unimpeded information flow. ResNet-50 comprises 48 convolutional layers, one max-pool layer, and one average-pool layer, organised into four stages of bottleneck blocks. Each bottleneck block uses $1 \times 1$, $3 \times 3$, and $1 \times 1$ convolutions to reduce dimensionality, apply spatial filtering, and restore dimensionality, respectively. The architecture contains approximately 25.6 million parameters. ResNet-50 is the most widely used architecture in medical image classification due to its balance of depth, accuracy, and computational efficiency.
+The Residual Network (ResNet) architecture \citep{He2016} introduced skip connections that add the input of a block directly to its output, enabling the network to learn residual mappings $F(x) = H(x) - x$ rather than the full transformation $H(x)$. This formulation solves the degradation problem, deeper plain networks achieve higher training error than shallower ones, by providing gradient highways that allow unimpeded information flow. ResNet-50 comprises 48 convolutional layers, one max-pool layer, and one average-pool layer, organised into four stages of bottleneck blocks. Each bottleneck block uses $1 \times 1$, $3 \times 3$, and $1 \times 1$ convolutions to reduce dimensionality, apply spatial filtering, and restore dimensionality, respectively. The architecture contains approximately 25.6 million parameters. ResNet-50 is the most widely used architecture in medical image classification due to its balance of depth, accuracy, and computational efficiency.
 
 \subsection{EfficientNet-B4}
 \label{sec:2.3.2}
@@ -58,7 +58,7 @@ subject to $\alpha \cdot \beta^2 \cdot \gamma^2 \approx 2$, where $\phi$ is a co
 \subsection{DenseNet-121}
 \label{sec:2.3.3}
 
-DenseNet \citep{huang2017densely} extends the skip connection principle by connecting each layer to every subsequent layer within a dense block. For a block with $L$ layers, this produces $L(L+1)/2$ direct connections, enabling maximum feature reuse. Each layer receives the concatenated feature maps of all preceding layers as input and contributes its own feature maps to all subsequent layers. DenseNet-121 has 121 layers organised into four dense blocks separated by transition layers that reduce spatial dimensions via $1 \times 1$ convolution and average pooling. With approximately 8 million parameters---roughly one-third of ResNet-50---DenseNet-121 is parameter-efficient, which reduces overfitting risk on small medical datasets. The dense connectivity pattern also strengthens gradient flow during training, as each layer has direct access to the loss gradient.
+DenseNet \citep{huang2017densely} extends the skip connection principle by connecting each layer to every subsequent layer within a dense block. For a block with $L$ layers, this produces $L(L+1)/2$ direct connections, enabling maximum feature reuse. Each layer receives the concatenated feature maps of all preceding layers as input and contributes its own feature maps to all subsequent layers. DenseNet-121 has 121 layers organised into four dense blocks separated by transition layers that reduce spatial dimensions via $1 \times 1$ convolution and average pooling. With approximately 8 million parameters, roughly one-third of ResNet-50, DenseNet-121 is parameter-efficient, which reduces overfitting risk on small medical datasets. The dense connectivity pattern also strengthens gradient flow during training, as each layer has direct access to the loss gradient.
 
 \section{Loss Functions for Imbalanced Medical Data}
 \label{sec:2.4}
@@ -83,7 +83,7 @@ Focal loss \citep{lin2017focal} addresses class imbalance by down-weighting the 
 \mathcal{L}_{\text{FL}} = -\frac{1}{N}\sum_{i=1}^{N}\left[\alpha_t (1 - p_t)^\gamma \log(p_t)\right]
 \label{eq:focal}
 \end{equation}
-where $p_t = \hat{y}_i$ if $y_i = 1$ and $p_t = 1 - \hat{y}_i$ otherwise, $\alpha_t$ is a class-balancing weight, and $\gamma \geq 0$ is the focusing parameter. When $\gamma = 0$, focal loss reduces to weighted cross-entropy. As $\gamma$ increases, the loss for well-classified examples (high $p_t$) is suppressed exponentially. The original paper found $\gamma = 2$ and $\alpha = 0.25$ optimal for object detection; in medical imaging, $\gamma = 2$ with $\alpha$ set to the inverse class frequency is a common starting point. A practical consideration is that focal loss should not be combined with \texttt{pos\_weight} in PyTorch's \texttt{BCEWithLogitsLoss}, as both mechanisms address class imbalance and their interaction produces double-downweighting of the minority class---a lesson confirmed empirically in the ischaemic stroke experiments (Chapter~\ref{ch:ischaemic}).
+where $p_t = \hat{y}_i$ if $y_i = 1$ and $p_t = 1 - \hat{y}_i$ otherwise, $\alpha_t$ is a class-balancing weight, and $\gamma \geq 0$ is the focusing parameter. When $\gamma = 0$, focal loss reduces to weighted cross-entropy. As $\gamma$ increases, the loss for well-classified examples (high $p_t$) is suppressed exponentially. The original paper found $\gamma = 2$ and $\alpha = 0.25$ optimal for object detection; in medical imaging, $\gamma = 2$ with $\alpha$ set to the inverse class frequency is a common starting point. A practical consideration is that focal loss should not be combined with \texttt{pos\_weight} in PyTorch's \texttt{BCEWithLogitsLoss}, as both mechanisms address class imbalance and their interaction produces double-downweighting of the minority class, a lesson confirmed empirically in the ischaemic stroke experiments (Chapter~\ref{ch:ischaemic}).
 
 \section{Training Techniques}
 \label{sec:2.5}
@@ -113,7 +113,7 @@ Data augmentation artificially expands the training set by applying random trans
 \tilde{x} = \lambda x_i + (1 - \lambda) x_j, \quad \tilde{y} = \lambda y_i + (1 - \lambda) y_j
 \label{eq:mixup}
 \end{equation}
-where $\lambda \sim \text{Beta}(\alpha, \alpha)$ with $\alpha = 0.2$ as the default mixing strength. MixUp regularises the model by encouraging linear interpolation between training examples, reducing overconfident predictions and improving calibration. However, MixUp can degrade performance on small, highly imbalanced datasets where the interpolated samples obscure the minority class signal---a finding confirmed in the ischaemic stroke experiments (Chapter~\ref{ch:ischaemic}).
+where $\lambda \sim \text{Beta}(\alpha, \alpha)$ with $\alpha = 0.2$ as the default mixing strength. MixUp regularises the model by encouraging linear interpolation between training examples, reducing overconfident predictions and improving calibration. However, MixUp can degrade performance on small, highly imbalanced datasets where the interpolated samples obscure the minority class signal, a finding confirmed in the ischaemic stroke experiments (Chapter~\ref{ch:ischaemic}).
 
 \subsection{Regularisation and Early Stopping}
 \label{sec:2.5.4}
@@ -137,11 +137,11 @@ For clinical deployment, a specific operating threshold must be selected. \textb
 \subsection{Confidence Intervals and Statistical Tests}
 \label{sec:2.6.2}
 
-\textbf{Bootstrap confidence intervals.} A single AUROC value conveys no information about estimation uncertainty. Bootstrap resampling---drawing $B$ samples with replacement from the test set and recomputing the metric for each---produces a non-parametric confidence interval without distributional assumptions. Following standard practice in the medical AI literature, the experiments in this thesis use $B = 1{,}000$ iterations for 95\% confidence intervals on all metrics.
+\textbf{Bootstrap confidence intervals.} A single AUROC value conveys no information about estimation uncertainty. Bootstrap resampling, drawing $B$ samples with replacement from the test set and recomputing the metric for each, produces a non-parametric confidence interval without distributional assumptions. Following standard practice in the medical AI literature, the experiments in this thesis use $B = 1{,}000$ iterations for 95\% confidence intervals on all metrics.
 
 The \textbf{DeLong test} \citep{DeLong1988} provides a non-parametric method for comparing two correlated AUROC values (i.e., two models evaluated on the same test set). It estimates the variance of the AUROC difference using the theory of generalised U-statistics and produces a $p$-value for the null hypothesis that the two AUROCs are equal. This test is used in Chapter~\ref{ch:haemorrhagic} to determine whether differences between classical ML and deep learning models are statistically significant.
 
-\textbf{McNemar's test} \citep{McNemar1947} compares two classifiers on the same dataset by examining the discordant predictions---cases where one model is correct and the other is not. The test statistic is:
+\textbf{McNemar's test} \citep{McNemar1947} compares two classifiers on the same dataset by examining the discordant predictions, cases where one model is correct and the other is not. The test statistic is:
 \begin{equation}
 \chi^2 = \frac{(b - c)^2}{b + c}
 \label{eq:mcnemar}
@@ -158,12 +158,12 @@ The \textbf{expected calibration error} (ECE) \citep{Guo2017} partitions predict
 \text{ECE} = \sum_{m=1}^{M} \frac{|B_m|}{N} \left|\text{acc}(B_m) - \text{conf}(B_m)\right|
 \label{eq:ece}
 \end{equation}
-where $B_m$ is the set of predictions in bin $m$, $\text{acc}(B_m)$ is the fraction of positive cases in the bin, and $\text{conf}(B_m)$ is the mean predicted probability. Lower ECE indicates better calibration. \textbf{Temperature scaling}---dividing the logits by a scalar $T > 0$ optimised on a validation set---is the simplest post-hoc calibration method and is applied when ECE exceeds 0.05 in the experimental results. Miscalibrated probabilities degrade downstream decision logic.
+where $B_m$ is the set of predictions in bin $m$, $\text{acc}(B_m)$ is the fraction of positive cases in the bin, and $\text{conf}(B_m)$ is the mean predicted probability. Lower ECE indicates better calibration. \textbf{Temperature scaling}, dividing the logits by a scalar $T > 0$ optimised on a validation set, is the simplest post-hoc calibration method and is applied when ECE exceeds 0.05 in the experimental results. Miscalibrated probabilities degrade downstream decision logic.
 
 \subsection{Uncertainty Decomposition}
 \label{sec:2.6.4}
 
-Predictive uncertainty decomposes into two components \citep{Kendall2017}. \textbf{Epistemic uncertainty} (model uncertainty) arises from limited training data and can be reduced by collecting more examples. It is estimated by observing disagreement across model instances: either multiple stochastic forward passes with dropout enabled at test time (MC Dropout; \citealp{Gal2016}) or predictions from independently trained ensemble members \citep{Lakshminarayanan2017}. \textbf{Aleatoric uncertainty} (data uncertainty) captures inherent noise in the observations---label ambiguity, measurement imprecision---and cannot be reduced with more data. \citet{Kendall2017} proposed learning aleatoric uncertainty as a second output head that predicts per-input variance $\sigma^2(x)$, trained via a heteroscedastic loss. Total predictive variance is the sum of epistemic and aleatoric components. High epistemic uncertainty indicates unfamiliar inputs; high aleatoric uncertainty indicates inherent label ambiguity \citep{Kendall2017}.
+Predictive uncertainty decomposes into two components \citep{Kendall2017}. \textbf{Epistemic uncertainty} (model uncertainty) arises from limited training data and can be reduced by collecting more examples. It is estimated by observing disagreement across model instances: either multiple stochastic forward passes with dropout enabled at test time (MC Dropout; \citealp{Gal2016}) or predictions from independently trained ensemble members \citep{Lakshminarayanan2017}. \textbf{Aleatoric uncertainty} (data uncertainty) captures inherent noise in the observations, label ambiguity, measurement imprecision, and cannot be reduced with more data. \citet{Kendall2017} proposed learning aleatoric uncertainty as a second output head that predicts per-input variance $\sigma^2(x)$, trained via a heteroscedastic loss. Total predictive variance is the sum of epistemic and aleatoric components. High epistemic uncertainty indicates unfamiliar inputs; high aleatoric uncertainty indicates inherent label ambiguity \citep{Kendall2017}.
 
 \subsection{Slice-Level and Patient-Level Evaluation}
 \label{sec:2.6.5}

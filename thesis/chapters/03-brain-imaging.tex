@@ -43,7 +43,7 @@ Cortical bone & $+500$ to $+1000$ & Skull \\
 
 Acute blood ($+50$ to $+70$~HU) is denser than normal brain parenchyma ($+20$ to $+40$~HU) but less dense than bone. This density difference makes haemorrhage visible as a hyperdense (bright) region on NCCT. The HU difference between blood and grey matter is only 10--40 units, and small haemorrhages may be obscured by partial volume effects, beam hardening artefacts near the skull base, or atypical attenuation in anaemic patients (whose blood may attenuate at only $+40$--$+50$~HU).
 
-NCCT images are acquired as axial slices, typically $512 \times 512$ pixels with 5~mm slice thickness. The full Hounsfield range spans approximately $-1024$ to $+3071$ (12-bit signed integers), but the diagnostically relevant range for brain imaging is only $-10$ to $+80$~HU---less than 3\% of the full dynamic range. Displaying raw HU values without windowing wastes most of the pixel intensity resolution on clinically irrelevant tissue.
+NCCT images are acquired as axial slices, typically $512 \times 512$ pixels with 5~mm slice thickness. The full Hounsfield range spans approximately $-1024$ to $+3071$ (12-bit signed integers), but the diagnostically relevant range for brain imaging is only $-10$ to $+80$~HU, less than 3\% of the full dynamic range. Displaying raw HU values without windowing wastes most of the pixel intensity resolution on clinically irrelevant tissue.
 
 \section{CT Window Settings}
 \label{sec:3.2}
@@ -72,21 +72,21 @@ Each window reveals different pathology. A radiologist evaluating a head CT for 
 \citet{kuo2019expert} proposed mapping three CT window settings to the three input channels of an RGB image, enabling ImageNet-pretrained CNNs to process CT data without architectural modification. The technique applies three windowing operations to the same raw HU image and stacks the results:
 
 \begin{enumerate}
-\item \textbf{Red channel}: Brain window (W80/L40) --- parenchymal detail
-\item \textbf{Green channel}: Subdural window (W200/L80) --- extra-axial collections
-\item \textbf{Blue channel}: Bone window (W2800/L600) --- osseous structures and dense calcifications
+\item \textbf{Red channel}: Brain window (W80/L40), parenchymal detail
+\item \textbf{Green channel}: Subdural window (W200/L80), extra-axial collections
+\item \textbf{Blue channel}: Bone window (W2800/L600), osseous structures and dense calcifications
 \end{enumerate}
 
-Each channel is independently normalised to $[0, 1]$ after windowing. The resulting three-channel image is compatible with standard ImageNet-pretrained architectures (ResNet, EfficientNet, DenseNet), which expect three-channel input. Transfer learning from ImageNet then adapts the pretrained feature detectors---originally tuned for natural image patterns---to the CT-specific patterns encoded in each channel.
+Each channel is independently normalised to $[0, 1]$ after windowing. The resulting three-channel image is compatible with standard ImageNet-pretrained architectures (ResNet, EfficientNet, DenseNet), which expect three-channel input. Transfer learning from ImageNet then adapts the pretrained feature detectors, originally tuned for natural image patterns, to the CT-specific patterns encoded in each channel.
 
 Multiple top-performing solutions in the RSNA 2019 challenge adopted this approach, and it has become standard practice for CT classification. Different window settings provide complementary information analogous to different spectral bands in remote sensing: no single window captures all diagnostically relevant features, but the combination preserves the radiologist's multi-window viewing strategy in a format compatible with deep learning.
 
-The alternative---single-channel brain window input replicated across three channels---discards the extra-axial and osseous information visible in the subdural and bone windows. The multi-window ablation study in Chapter~\ref{ch:haemorrhagic} quantifies the performance difference between multi-window and single-window inputs.
+The alternative, single-channel brain window input replicated across three channels, discards the extra-axial and osseous information visible in the subdural and bone windows. The multi-window ablation study in Chapter~\ref{ch:haemorrhagic} quantifies the performance difference between multi-window and single-window inputs.
 
 \section{MRI for Ischaemic Stroke}
 \label{sec:3.4}
 
-Magnetic resonance imaging (MRI) provides superior soft-tissue contrast compared with CT and is the reference standard for ischaemic stroke lesion delineation. CT is the first-line imaging modality due to speed and availability, but MRI---particularly diffusion-weighted imaging---is more sensitive for detecting acute ischaemic injury. The ISLES 2022 dataset used in Chapter~\ref{ch:ischaemic} comprises DWI and ADC sequences.
+Magnetic resonance imaging (MRI) provides superior soft-tissue contrast compared with CT and is the reference standard for ischaemic stroke lesion delineation. CT is the first-line imaging modality due to speed and availability, but MRI, particularly diffusion-weighted imaging, is more sensitive for detecting acute ischaemic injury. The ISLES 2022 dataset used in Chapter~\ref{ch:ischaemic} comprises DWI and ADC sequences.
 
 \subsection{Key MRI Sequences}
 \label{sec:3.4.1}
@@ -108,7 +108,7 @@ MRI generates contrast by exploiting differences in the magnetic relaxation prop
 \subsection{DWI--FLAIR Mismatch}
 \label{sec:3.4.2}
 
-The DWI--FLAIR mismatch concept exploits the different time courses of signal change on the two sequences. A lesion visible on DWI (acute restricted diffusion) but \emph{not yet visible} on FLAIR (oedema not yet sufficient) suggests onset within approximately 4.5 hours---placing the patient within the thrombolysis window even when the actual onset time is unknown. The WAKE-UP trial \citep{Thomalla2018} demonstrated that MRI-guided thrombolysis using DWI--FLAIR mismatch as a surrogate for onset timing produced significantly better outcomes than placebo in patients with unknown onset time (adjusted OR 1.61, 95\% CI 1.09--2.36). This extends thrombolysis eligibility to wake-up stroke patients and others with unwitnessed onset---a common scenario in South African district hospitals where patients may present late or with uncertain histories. The decision engine described in Chapter~\ref{ch:decision-engines} incorporates perfusion mismatch as a criterion for extended-window eligibility.
+The DWI--FLAIR mismatch concept exploits the different time courses of signal change on the two sequences. A lesion visible on DWI (acute restricted diffusion) but \emph{not yet visible} on FLAIR (oedema not yet sufficient) suggests onset within approximately 4.5 hours, placing the patient within the thrombolysis window even when the actual onset time is unknown. The WAKE-UP trial \citep{Thomalla2018} demonstrated that MRI-guided thrombolysis using DWI--FLAIR mismatch as a surrogate for onset timing produced significantly better outcomes than placebo in patients with unknown onset time (adjusted OR 1.61, 95\% CI 1.09--2.36). This extends thrombolysis eligibility to wake-up stroke patients and others with unwitnessed onset, a common scenario in South African district hospitals where patients may present late or with uncertain histories. The decision engine described in Chapter~\ref{ch:decision-engines} incorporates perfusion mismatch as a criterion for extended-window eligibility.
 
 \subsection{Clinical Relevance for South Africa}
 \label{sec:3.4.3}
