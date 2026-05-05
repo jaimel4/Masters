@@ -1634,7 +1634,7 @@ The decision-theoretic framework satisfies several desirable formal properties. 
 \subsection{Sensitivity Analysis}
 \label{sec:8.16.8}
 
-Model parameters—mRS utilities, treatment odds ratios, SICH rates, time decay constants—derive from published meta-analyses but carry uncertainty. Sensitivity analysis varies each parameter $\pm 20\%$ and records the change in expected utility and recommended action.
+Model parameters (mRS utilities, treatment odds ratios, SICH rates, time decay constants) derive from published meta-analyses but carry uncertainty. Sensitivity analysis varies each parameter $\pm 20\%$ and records the change in expected utility and recommended action.
 
 \textbf{Tornado diagrams.} For a given patient case, the swing in EU when each parameter is perturbed $\pm 20\%$ identifies the most influential parameters. Sorted by swing magnitude, this produces a tornado diagram. Across a set of test cases, the tPA odds ratio at 0--90 minutes (Emberson 2014) and the EVT common OR (HERMES) consistently show the largest swings. mRS utility weights have moderate influence; SICH rates have small influence except for elderly patients (age $> 80$), where the increased SICH risk for tPA shifts recommendations toward EVT or conservative.
 
@@ -1652,7 +1652,7 @@ where TP is true positives (treatment given, patient benefits), FP is false posi
 
 Net benefit is compared against two reference strategies: treat all (NB = prevalence $- (1 - \text{prevalence}) \cdot p_t / (1 - p_t)$) and treat none (NB = 0). A decision model is clinically useful if its net benefit curve lies above both references over a clinically relevant threshold range. For stroke treatment, thresholds of 0.10--0.50 (10--50\% probability of benefit) are plausible; below 0.10, clinicians would treat most patients regardless of risk stratification; above 0.50, treatment withholding dominates.
 
-The formal decision-theoretic framework produces a net benefit curve by evaluating a cohort of cases, classifying each as ``treatment beneficial'' if $\text{EU}(\text{treatment}) > \text{EU}(\text{conservative})$, then computing NB at each threshold. The curve lies substantially above treat-all and treat-none for thresholds 0.15--0.40, confirming clinical utility. The model crosses the treat-all line at $p_t \approx 0.45$, indicating that at very high benefit thresholds, empirical treatment of all patients performs comparably to selective treatment—a finding consistent with the high efficacy of reperfusion therapy in appropriately selected patients.
+The formal decision-theoretic framework produces a net benefit curve by evaluating a cohort of cases, classifying each as ``treatment beneficial'' if $\text{EU}(\text{treatment}) > \text{EU}(\text{conservative})$, then computing NB at each threshold. The curve lies substantially above treat-all and treat-none for thresholds 0.15--0.40, confirming clinical utility. The model crosses the treat-all line at $p_t \approx 0.45$, indicating that at very high benefit thresholds empirical treatment of all patients performs comparably to selective treatment, consistent with the high efficacy of reperfusion therapy in appropriately selected patients.
 
 
 \section{Summary}

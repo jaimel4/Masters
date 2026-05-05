@@ -173,7 +173,7 @@ CT and MRI studies contain multiple slices per patient. Models typically classif
 \section{Decision Theory Foundations}
 \label{sec:2.7}
 
-The deep learning models in Chapters~\ref{ch:haemorrhagic} and~\ref{ch:ischaemic} produce risk estimates—probabilities of ICH, LVO, or ischaemic lesions. Converting these estimates into clinical decisions requires a formal decision-theoretic framework. This section introduces the core concepts applied in Chapter~\ref{ch:decision-engines}.
+The deep learning models in Chapters~\ref{ch:haemorrhagic} and~\ref{ch:ischaemic} produce risk estimates (probabilities of ICH, LVO, or ischaemic lesions). Converting these estimates into clinical decisions requires a formal decision-theoretic framework. This section introduces the core concepts applied in Chapter~\ref{ch:decision-engines}.
 
 \subsection{Expected Utility Theory}
 \label{sec:2.7.1}
@@ -203,7 +203,7 @@ The value of state $s$ under policy $\pi$ (a mapping from states to actions) is 
 V^\pi(s) = \mathbb{E}\!\left[\sum_{t=0}^{\infty} \gamma^t R(s_t, a_t, s_{t+1}) \mid s_0 = s, \pi\right]
 \label{eq:value-mdp}
 \end{equation}
-The Bellman equation $V^*(s) = \max_a [R(s,a) + \gamma \sum_{s'} P(s' \mid s, a) V^*(s')]$ characterises the optimal value function, solvable via value iteration or policy iteration \citep{Puterman1994}. MDPs model the tradeoff between acting immediately and gathering information first—a central concern in acute stroke management where every minute of delay costs brain tissue but premature treatment without diagnostic certainty risks catastrophic harm.
+The Bellman equation $V^*(s) = \max_a [R(s,a) + \gamma \sum_{s'} P(s' \mid s, a) V^*(s')]$ characterises the optimal value function, solvable via value iteration or policy iteration \citep{Puterman1994}. MDPs model the tradeoff between acting immediately and gathering information first, a central concern in acute stroke management where every minute of delay costs brain tissue but premature treatment without diagnostic certainty risks catastrophic harm.
 
 \subsection{Cost-Effectiveness Analysis}
 \label{sec:2.7.3}
@@ -231,7 +231,7 @@ Expected value of perfect information (EVPI) for parameter $\theta$ is the diffe
 \end{equation}
 EVPI is always non-negative. High EVPI indicates that resolving uncertainty about $\theta$ would substantially improve the decision; low EVPI suggests proceeding with the best current action. VOI analysis prioritises diagnostic tests: perform tests with high EVPI relative to their cost and time requirements.
 
-In acute stroke, CTA resolves uncertainty about large vessel occlusion (LVO), enabling targeted patient selection for EVT. MRI DWI-FLAIR mismatch resolves onset timing for wake-up strokes, determining tPA eligibility. CT perfusion assesses tissue viability for extended-window EVT candidates. VOI provides a formal framework for deciding which tests to obtain and in what order—critical when minutes of delay directly translate to worse outcomes.
+In acute stroke, CTA resolves uncertainty about large vessel occlusion (LVO), enabling targeted patient selection for EVT. MRI DWI-FLAIR mismatch resolves onset timing for wake-up strokes, determining tPA eligibility. CT perfusion assesses tissue viability for extended-window EVT candidates. VOI provides a formal framework for deciding which tests to obtain and in what order, given that minutes of delay directly translate to worse outcomes.
 
 
 \section{Distributed Systems Primitives}
