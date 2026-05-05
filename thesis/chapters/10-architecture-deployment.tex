@@ -324,7 +324,7 @@ This deployment model provides HTTPS, global CDN, and automatic scaling at zero 
 \section{Testing and Continuous Integration}
 \label{sec:10.9}
 
-The test suite comprises 629~unit and integration tests covering decision logic, API endpoints, ML pipeline components, and clinical accuracy. Tests use pytest with fixtures for common setup and parameterisation for exhaustive scenario coverage.
+The test suite comprises 2{,}011 unit and integration tests covering decision logic, API endpoints, ML pipeline components, clinical accuracy, and the domain adaptation and federated learning modules. Tests use pytest with fixtures for common setup and parameterisation for exhaustive scenario coverage.
 
 \subsection{Decision Logic Testing}
 \label{sec:10.9.1}
@@ -358,7 +358,7 @@ GitHub Actions runs the full test suite with coverage reporting, Ruff linting, B
 
 This chapter described the system architecture, infrastructure, and deployment of the stroke decision support system. The layered architecture separates clinical decision logic from presentation, persistence, and configuration concerns, allowing the same engines to serve REST API, web UI, and PWA interfaces. Clinical thresholds are externalised into evidence-cited YAML configuration, and machine learning integration follows an advisory-only pattern with graceful degradation. The progressive web application enables offline triage via a client-side JavaScript engine with IndexedDB storage and background synchronisation. Risk mitigation addresses clinical, technical, ethical, and regulatory concerns through confidence scoring, input validation, specialist override mechanisms, and audit trail logging.
 
-The production deployment uses PostgreSQL on Supabase for concurrent multi-user access, JWT authentication for role-based access control, Docker for consistent environments, and Vercel for serverless hosting. The test suite of 500+ tests with 85\% coverage verifies clinical logic, ML components, API behaviour, and integration flows, with GitHub Actions enforcing quality on every commit. Section~\ref{sec:10.11} discusses the specific considerations for deploying such a system in the South African healthcare environment. Chapter~\ref{ch:conclusion} then discusses broader implications of these design and deployment decisions and identifies directions for future work.
+The production deployment uses PostgreSQL on Supabase for concurrent multi-user access, JWT authentication for role-based access control, Docker for consistent environments, and Vercel for serverless hosting. The test suite of 2{,}011 tests with 90\% coverage verifies clinical logic, ML components, API behaviour, and integration flows, with GitHub Actions enforcing quality on every commit. Section~\ref{sec:10.11} discusses the specific considerations for deploying such a system in the South African healthcare environment. Chapter~\ref{ch:conclusion} then discusses broader implications of these design and deployment decisions and identifies directions for future work.
 
 
 \section{South African Deployment Considerations}
