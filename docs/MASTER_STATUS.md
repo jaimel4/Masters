@@ -162,7 +162,7 @@ DeLong: all ML > PLAN and iScore (p<0.001).
 | 3-way comparison | `jaimekruger/rsna-architecture-comparison-winner-ablation` | ✅ COMPLETE — ResNet/DenseNet/EfficientNet + window ablation |
 | CQ500 eval (v7) | `jaimekruger/cq500-external-validation` | ✅ COMPLETE — DenseNet 0.832, EfficientNet 0.833 CQ500 AUROC |
 | Split cache | `jaimekruger/rsna-patient-split-cache` | ✅ COMPLETE — `rsna_patient_splits.csv` (752K rows) pushed to dataset |
-| Aleatoric eval | `jaimekruger/rsna-ich-aleatoric-uncertainty-eval` | ERRORED (CUDA compat on P100). Fix applied locally — awaits GPU quota reset |
+| Aleatoric eval | `jaimekruger/rsna-ich-aleatoric-uncertainty-eval` | ✅ COMPLETE (v7) — any 0.9753, macro 0.9694; aleatoric fraction 99.4%; results + figures in repo |
 | Ensemble seed 42 | (via main notebook) | ✅ COMPLETE — any 0.9743 |
 | Ensemble seed 123 | `jaimekruger/rsna-ich-densenet-seed-123` | ✅ COMPLETE — any 0.9771 [0.9762, 0.9781], macro 0.9746 |
 | Ensemble seeds 789/1024 | `jaimekruger/rsna-ich-densenet-seed-{789,1024}` | Created via SDK — ERRORED (CPU fallback). Re-push with `enable_gpu:true` when quota resets |
@@ -218,7 +218,7 @@ Most remaining unchecked items either depend on Kaggle GPU (30h/week quota, curr
 - Thesis sections added in sessions 20–22: §2.6.4, §2.7, §5.5.13, §5.5.14, §5.5.fl, §8.15, §8.16, §9.8, §11.9.3
 
 **🔴 Blocked on Kaggle GPU quota reset:**
-- §6.5 Phase C — re-push aleatoric eval notebook (CUDA fix applied; see `phase-c-aleatoric/aleatoric-eval.ipynb`)
+- ~~§6.5 Phase C~~ — ✅ COMPLETE (v7 Kaggle run finished; results written to Ch6 §6.14)
 - §6.5 Phase D — flip `enable_gpu:true` in seed 789/1024 metadata and re-push via `phase-d-ensembles/push_all.sh`
 - §6.5 Phase E — needs C+D output
 - §6.6 Phase B data — `phase-b-shift/kernel-metadata.json` ready; push produces NPZ → consumed by local `analyze_shift.py`
@@ -361,8 +361,8 @@ Most remaining unchecked items either depend on Kaggle GPU (30h/week quota, curr
 
 **Phase C: Epistemic vs Aleatoric Decomposition** (may need fine-tuning):
 - [x] Add aleatoric uncertainty head to DenseNet-121 (predict μ and σ² per class) — trained 6 epochs (early stop), best val AUROC 0.9704, test any 0.9753 / macro 0.9694
-- [~] Decompose total uncertainty = epistemic (MC Dropout/ensemble disagreement) + aleatoric (learned variance) — eval notebook ERRORED on CUDA compat (P100 + cu128). Deterministic sm_7+ check applied locally in cell 1; awaits GPU quota reset to re-push.
-- [ ] Analyse: do high-aleatoric cases correspond to ambiguous/borderline ICH? — blocked on Phase C re-run
+- [x] Decompose total uncertainty = epistemic (MC Dropout/ensemble disagreement) + aleatoric (learned variance) — v7 COMPLETE on Kaggle. Aleatoric fraction 99.4%, epistemic 9.7%; aleatoric 6× higher on incorrect predictions (0.570 vs 0.092); epistemic 8× higher on incorrect (0.061 vs 0.008). Results in `experiments/results/phase-c-aleatoric/uncertainty_analysis.json`.
+- [x] Analyse: do high-aleatoric cases correspond to ambiguous/borderline ICH? — YES: incorrect predictions (n=5,928) show mean aleatoric 0.570 vs 0.092 for correct (n=108,575); subarachnoid and subdural subtypes show highest aleatoric uncertainty (0.119, 0.108) consistent with their imaging ambiguity. Figures in `thesis/figures/phase-c-aleatoric/`. §6.X written in Ch6.
 
 **Phase D: Deep Ensembles** (needs Kaggle GPU):
 - [~] Train 5 DenseNet-121 models with different random seeds — seed 42 ✅ (0.9743), seed 123 ✅ (any 0.9771, macro 0.9746), seed 456 skipped (Kaggle 500 on slug), seeds 789/1024 created via SDK but errored on CPU fallback — flip `enable_gpu:true` + deterministic CUDA probe, re-push when quota resets. 4-seed ensemble (42/123/789/1024) is plan of record.

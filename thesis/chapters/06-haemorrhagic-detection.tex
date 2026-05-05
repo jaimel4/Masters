@@ -470,6 +470,92 @@ Intraventricular & 0.942 [0.938, 0.947] & \textbf{0.993} [0.992, 0.994] & 0.991 
 
 DenseNet-121 and EfficientNet-B3 achieve near-identical performance despite different architectural strategies: dense connectivity versus compound-scaled attention. Both outperform ResNet-50 on RSNA, which suggests that direct feature reuse (DenseNet) and channel attention (EfficientNet) each capture small haemorrhage patterns more effectively than residual connections alone. DenseNet-121 is the smallest of the three (7.0M parameters vs 12.0M for EfficientNet-B3 and 23.5M for ResNet-50), reducing overfitting risk given the severe class imbalance in the RSNA dataset (epidural prevalence $<$1\%). External validation on CQ500 revealed an unexpected pattern: ResNet-50 achieved 0.856 AUROC, outperforming both DenseNet-121 (0.832) and EfficientNet-B3 (0.833). This inverted ordering, where the lower-capacity model generalises better to out-of-distribution data, is consistent with observations by \citet{Ovadia2019} that higher-capacity models may overfit to scanner-specific characteristics. DenseNet-121 remains the recommended deployment model given its superior in-distribution performance (0.975 vs 0.900), smaller parameter count, and the fact that the CQ500 differences fall within overlapping confidence intervals.
 
+\section{Uncertainty Quantification for ICH Detection}
+\label{sec:6.14}
+
+Deployment of an ICH classifier in clinical decision support requires interpretable confidence, not only point probabilities. The decomposition of predictive uncertainty into aleatoric (irreducible, data-inherent) and epistemic (reducible, model-inherent) components \citep{Kendall2017} determines whether errors can be mitigated by more data, larger models, or must be handled through abstention. This section quantifies both components for the dual-head DenseNet-121 on the patient-stratified RSNA test set ($n = 114{,}503$ slices over 2{,}843 studies), using 20 Monte Carlo Dropout passes \citep{Gal2016}.
+
+\subsection{Deterministic performance}
+\label{sec:6.14.1}
+
+The dual-head variant adds a log-variance output $\log\hat{\sigma}^2$ alongside the classification logit $\hat{p}$, sharing the DenseNet-121 backbone. Per-subtype AUROCs on the patient-stratified test set are shown in Table~\ref{tab:uq-auroc}. Adding the aleatoric head leaves discriminative performance unchanged relative to the single-head baseline in Section~\ref{sec:6.12}.
+
+\begin{table}[htbp]
+\centering
+\caption{Dual-head DenseNet-121 AUROC on the RSNA 2019 patient-stratified test set (2,843 studies, patient-level evaluation).}
+\label{tab:uq-auroc}
+\begin{tabular}{lr}
+\toprule
+ICH Subtype & AUROC \\
+\midrule
+Epidural & 0.9469 \\
+Intraparenchymal & 0.9814 \\
+Intraventricular & 0.9908 \\
+Subarachnoid & 0.9633 \\
+Subdural & 0.9587 \\
+\textbf{Any ICH} & \textbf{0.9753} \\
+Macro average & 0.9694 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Aleatoric versus epistemic decomposition}
+\label{sec:6.14.2}
+
+Aleatoric uncertainty is read from the learned log-variance head; epistemic uncertainty is the standard deviation of the predicted probability across 20 MC Dropout passes (dropout active, batch normalisation in evaluation mode). Across the test partition, aleatoric variance accounts for 99.4\% of total predictive variance and epistemic variance for 9.7\%; the two fractions exceed unity because the decomposition is additive in variance space and both components can be simultaneously non-zero.
+
+The aleatoric dominance reflects the task structure. Residual uncertainty in ICH prediction arises mainly from partial-volume effects at haematoma boundaries, beam-hardening artefacts mimicking subdural films, and motion blur, rather than from insufficient training data \citep{Kompa2021}.
+
+\subsection{Uncertainty as an error signal}
+\label{sec:6.14.3}
+
+Table~\ref{tab:uq-correct-incorrect} compares mean uncertainty between correct ($n=108{,}575$) and incorrect ($n=5{,}928$) slice-level predictions.
+
+\begin{table}[htbp]
+\centering
+\caption{Mean aleatoric, epistemic, and total predictive uncertainty on correct versus incorrect slice-level predictions (RSNA 2019 patient-stratified test set, 20 MC Dropout passes).}
+\label{tab:uq-correct-incorrect}
+\begin{tabular}{lrrr}
+\toprule
+ & Correct ($n=108{,}575$) & Incorrect ($n=5{,}928$) & Ratio \\
+\midrule
+Aleatoric & 0.092 & 0.570 & $6.2\times$ \\
+Epistemic & 0.008 & 0.061 & $7.6\times$ \\
+Total & 0.092 & 0.574 & $6.2\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Uncertainty is elevated on errors by factors of 6.2 (aleatoric) and 7.6 (epistemic). High uncertainty is therefore a tractable error signal at the slice level.
+
+Figure~\ref{fig:uq-decomposition} shows the distributional evidence. Aleatoric uncertainty peaks near $p=0.5$ and decays toward the two classification boundaries (panel a), as expected from the functional form of the log-variance head on Bernoulli targets. Correct-prediction and incorrect-prediction boxplots are almost disjoint (panel b; medians 0.01 and 0.66). Subtype-level means (panel c) order by clinical ambiguity: subarachnoid (0.119) and subdural (0.108) are most uncertain, epidural (0.035) is least, matching their radiological heterogeneity.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{phase-c-aleatoric/uncertainty_decomposition.pdf}
+\caption{Uncertainty decomposition for the dual-head DenseNet-121 on the RSNA 2019 test set ($n=114{,}503$ slice-level predictions across 2,843 studies; 20 MC Dropout passes). (a) Aleatoric uncertainty versus predicted P(any ICH): uncertainty peaks near $p=0.5$ for both Normal and ICH cases, following the expected inverted-U profile. (b) Aleatoric uncertainty boxplot for correct versus incorrect predictions: incorrect predictions (median $\approx0.66$) are substantially more uncertain than correct ones (median $\approx0.01$). (c) Mean epistemic and aleatoric uncertainty by ICH subtype: subarachnoid and subdural subtypes carry the highest aleatoric uncertainty, consistent with their imaging heterogeneity. (d) Total uncertainty histogram overlaid for correct and incorrect predictions: the incorrect distribution has substantial mass above 0.4.}
+\label{fig:uq-decomposition}
+\end{figure}
+
+\subsection{Selective prediction}
+\label{sec:6.14.4}
+
+Selective classification \citep{Geifman2017,ElYaniv2010} permits abstention when uncertainty exceeds a threshold, trading coverage for accuracy on the retained subset. Figure~\ref{fig:uq-selective} gives the coverage-accuracy and coverage-AUROC trade-offs obtained by ranking predictions by total uncertainty ascending. Accuracy rises from 94.8\% at full coverage to 99.1\% at 80\% coverage, and retained-subset AUROC improves monotonically as coverage decreases. The curves are monotonic in coverage, which implies that the total-uncertainty ordering is itself calibrated against misclassification risk.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.9\textwidth]{phase-c-aleatoric/selective_prediction.pdf}
+\caption{Selective prediction curves for the dual-head DenseNet-121 on the RSNA 2019 test set. Cases are sorted by total uncertainty (ascending) and progressively retained from the most confident. (a) Accuracy versus coverage: abstaining on the most uncertain 20\% of predictions raises accuracy from 94.8\% to $\approx$99.1\%. (b) AUROC versus coverage: retained-subset AUROC improves monotonically as coverage decreases, confirming that uncertainty correlates with misclassification risk.}
+\label{fig:uq-selective}
+\end{figure}
+
+The curves motivate the confidence tier thresholds used by the decision engine (Section~\ref{ch:decision-engines}). Predictions with total uncertainty below the 20th percentile of the empirical distribution are eligible for auto-triage; those above the 80th percentile are routed to specialist review. The tiers, previously heuristic, are now anchored in the accuracy-coverage trade-off above.
+
+\subsection{Implications for South African deployment}
+\label{sec:6.14.5}
+
+Two implications follow. First, because aleatoric variance dominates, additional training data or larger ensembles will not materially reduce uncertainty on the most ambiguous cases. Domain adaptation to South African scanner distributions may reduce acquisition-driven aleatoric uncertainty but cannot remove uncertainty inherent to haematoma appearance. Second, the 6.2$\times$ and 7.6$\times$ error-to-correct uncertainty ratios give a principled basis for selective routing in the hub-and-spoke architecture: a high-uncertainty flag indicates that specialist review is required and auto-triage is contraindicated, aligning with the abstention framework of \citet{ElYaniv2010}.
+
 \section{Summary}
 \label{sec:6.13}
 
