@@ -187,65 +187,7 @@ Table & Key Fields & Relationships & Purpose \\
 \subsection{Repository Implementation}
 \label{sec:10.5.4}
 
-The persistence layer uses the repository pattern to abstract database operations, decoupling decision logic from storage implementation. The \texttt{StrokeRepository} class in \texttt{db/repository.py} provides a clean interface for CRUD operations:
-
-\begin{verbatim}
-class StrokeRepository:
-    def __init__(self, db_path: str):
-        self.engine = create_engine(f"sqlite:///{db_path}")
-        Base.metadata.create_all(self.engine)
-        self.Session = sessionmaker(bind=self.engine)
-
-    async def save_decision(self, result: DecisionResult,
-                            user_id: str) -> int:
-        session = self.Session()
-        try:
-            db_decision = DecisionRecord(
-                case_id=result.case_id,
-                recommendation=result.recommendation,
-                tpa_eligible=result.tpa_eligible,
-                evt_eligible=result.evt_eligible,
-                estimated_benefit_tpa=result.estimated_benefit_tpa,
-                estimated_benefit_evt=result.estimated_benefit_evt,
-                reasoning=result.reasoning,
-                user_id=user_id,
-                timestamp=result.timestamp
-            )
-            session.add(db_decision)
-            session.commit()
-            return db_decision.id
-        finally:
-            session.close()
-
-    async def get_decision(self, decision_id: int
-                           ) -> Optional[DecisionResult]:
-        session = self.Session()
-        try:
-            record = session.query(DecisionRecord).filter_by(
-                id=decision_id
-            ).first()
-
-            if not record:
-                return None
-
-            return DecisionResult(
-                case_id=record.case_id,
-                recommendation=record.recommendation,
-                tpa_eligible=record.tpa_eligible,
-                evt_eligible=record.evt_eligible,
-                contraindications_present=[],
-                estimated_benefit_tpa=record.estimated_benefit_tpa,
-                estimated_benefit_evt=record.estimated_benefit_evt,
-                reasoning=record.reasoning,
-                timestamp=record.timestamp
-            )
-        finally:
-            session.close()
-\end{verbatim}
-
-The repository manages SQLAlchemy sessions, handling connection lifecycle (open, commit, close). Async methods support concurrent access in the FastAPI context. The \texttt{DecisionRecord} ORM model maps domain objects to database tables, with SQLite providing lightweight persistence suitable for single-server deployments typical of district hospitals.
-
-Additional repository methods support querying decisions by patient ID, date range, and recommendation type, enabling retrospective audit and performance monitoring.
+The persistence layer uses the repository pattern to decouple decision logic from storage implementation. The \texttt{StrokeRepository} class in \texttt{db/repository.py} wraps a SQLAlchemy engine and provides async CRUD methods over \texttt{DecisionRecord}, \texttt{CaseRecord}, and \texttt{TelestrokeSessionRecord} ORM objects. Each method opens a session, executes a query or insert, commits, and closes in a \texttt{try/finally} block. Additional methods support querying by patient ID, date range, and recommendation type for retrospective audit and performance monitoring. SQLite provides lightweight persistence suitable for single-server deployments typical of district hospitals; PostgreSQL is supported via the same SQLAlchemy interface for production deployments.
 
 
 \section{Risk Mitigation and Safety Controls}
@@ -321,85 +263,13 @@ The ML training pipeline resides in \texttt{experiments/ml\_training/} with sepa
 
 All input data passes through Pydantic v2 models enforcing type safety, value constraints, and domain invariants at the application boundary. This validation-first approach prevents invalid clinical data from reaching decision logic, ensuring recommendations are based on well-formed inputs.
 
-The core domain model is \texttt{StrokeCase}, which represents a patient presentation:
+The core domain model is \texttt{StrokeCase}. Field constraints enforce clinical plausibility: age 0--120 years, NIHSS 0--42, systolic BP 50--300~mmHg, glucose 1.0--50.0~mmol/L. Timing fields (\texttt{time\_since\_onset}, \texttt{time\_last\_known\_well}) accept \texttt{None} for unknown-onset presentations and wake-up strokes. The \texttt{contraindications} field is a list of strings validated against predefined categories (\texttt{recent\_surgery}, \texttt{anticoagulation}, \texttt{pregnancy}, among others) defined in the clinical parameters configuration. Pydantic's \texttt{validate\_assignment=True} extends validation to programmatic modifications, so invalid state cannot enter the system through any pathway.
 
-\begin{verbatim}
-class StrokeCase(BaseModel):
-    patient_id: str = Field(min_length=1, max_length=100)
-    age: int = Field(ge=0, le=120)
-    sex: Literal["M", "F", "U"]
+The \texttt{DecisionResult} model encapsulates decision output as a \texttt{Literal["tpa", "evt", "both", "neither"]} recommendation plus per-treatment eligibility flags, optional non-negative benefit estimates, the contraindications present on the case, a human-readable \texttt{reasoning} string, and a UTC timestamp.
 
-    # Timing (minutes since symptom onset)
-    time_since_onset: Optional[int] = Field(None, ge=0)
-    time_last_known_well: Optional[int] = Field(None, ge=0)
+The prehospital \texttt{TriageCase} model is a restricted subset containing only fields available to paramedics: patient demographics, RACE (0--9), LAMS (0--5), FAST (boolean), BP, glucose, and last-known-well time. It omits NIHSS and imaging results, preventing the triage algorithm from depending on data unavailable in the field.
 
-    # Clinical assessment
-    nihss_score: Optional[int] = Field(None, ge=0, le=42)
-    systolic_bp: Optional[int] = Field(None, ge=50, le=300)
-    glucose: Optional[float] = Field(None, ge=1.0, le=50.0)
-
-    # Imaging results
-    ich_detected: bool = False
-    lvo_detected: bool = False
-
-    # Contraindications
-    contraindications: List[str] = Field(default_factory=list)
-
-    model_config = ConfigDict(
-        str_strip_whitespace=True,
-        validate_assignment=True
-    )
-\end{verbatim}
-
-Field constraints enforce clinical plausibility: age ranges from 0 to 120 years, NIHSS scores from 0 to 42, systolic blood pressure from 50 to 300~mmHg, and glucose from 1.0 to 50.0~mmol/L. The \texttt{validate\_assignment} flag ensures programmatic modifications after instantiation also trigger validation, preventing invalid state from entering the system through any pathway.
-
-Timing fields accept \texttt{None} to accommodate cases where onset time is unknown, a common clinical scenario. The \texttt{time\_last\_known\_well} field supports wake-up strokes where exact onset is uncertain but the patient was last observed normal at a known time. The \texttt{contraindications} list accepts strings matching predefined categories (e.g., ``recent\_surgery'', ``anticoagulation'', ``pregnancy''), validated against the clinical parameters configuration.
-
-The \texttt{DecisionResult} model encapsulates the output of decision logic:
-
-\begin{verbatim}
-class DecisionResult(BaseModel):
-    case_id: str
-    recommendation: Literal["tpa", "evt", "both", "neither"]
-    tpa_eligible: bool
-    evt_eligible: bool
-    contraindications_present: List[str]
-    estimated_benefit_tpa: Optional[float] = None
-    estimated_benefit_evt: Optional[float] = None
-    reasoning: str
-    timestamp: datetime = Field(default_factory=datetime.utcnow)
-\end{verbatim}
-
-The \texttt{recommendation} field enforces an explicit decision among four mutually exclusive options. Benefit estimates are optional (not all cases have sufficient data for calculation) but when present must be non-negative floats. The \texttt{reasoning} field captures the decision path for audit purposes, documenting the rationale for each recommendation.
-
-For the prehospital triage mode, a separate \texttt{TriageCase} model captures only data available to paramedics:
-
-\begin{verbatim}
-class TriageCase(BaseModel):
-    patient_id: str
-    age: int = Field(ge=0, le=120)
-    race_score: Optional[int] = Field(None, ge=0, le=9)
-    lams_score: Optional[int] = Field(None, ge=0, le=5)
-    fast_positive: Optional[bool] = None
-    systolic_bp: Optional[int] = Field(None, ge=50, le=300)
-    glucose: Optional[float] = Field(None, ge=1.0, le=50.0)
-    last_known_well_mins: Optional[int] = Field(None, ge=0)
-\end{verbatim}
-
-Score ranges reflect the validated ranges for each prehospital scale: RACE 0--9, LAMS 0--5. The FAST result is boolean (positive/negative). This constrained model prevents paramedics from entering data they do not have (e.g., NIHSS, imaging results) and restricts the triage algorithm to prehospital-appropriate inputs.
-
-Custom validators handle cross-field logic. For example, at least one timing field must be present for tPA eligibility assessment:
-
-\begin{verbatim}
-@model_validator(mode='after')
-def check_timing_present(self) -> 'StrokeCase':
-    if self.time_since_onset is None and \
-       self.time_last_known_well is None:
-        raise ValueError("At least one timing field required")
-    return self
-\end{verbatim}
-
-This approach moves validation logic out of decision algorithms, separating ``is this data valid?'' from ``what should we recommend?'' and enabling reuse across multiple decision modes.
+Cross-field logic is enforced through \texttt{@model\_validator(mode='after')} methods. The \texttt{StrokeCase} validator requires at least one timing field to be set, preventing ambiguous cases from reaching tPA eligibility assessment. This approach separates ``is this data valid?'' from ``what should we recommend?'', keeping decision algorithms free of defensive coding.
 
 
 
@@ -459,184 +329,27 @@ The test suite comprises 629~unit and integration tests covering decision logic,
 \subsection{Decision Logic Testing}
 \label{sec:10.9.1}
 
-Decision engine tests verify correct application of clinical guidelines:
-
-\begin{verbatim}
-@pytest.mark.parametrize("time,expected", [
-    (180, True),   # Within 3-hour window
-    (270, True),   # At 4.5-hour boundary
-    (271, False),  # Just beyond window
-    (360, False),  # Well beyond window
-])
-def test_tpa_time_window(time, expected):
-    case = StrokeCase(
-        patient_id="TEST",
-        age=65,
-        time_since_onset=time,
-        ich_detected=False,
-        contraindications=[]
-    )
-    result = make_decision(case)
-    assert result.tpa_eligible == expected
-\end{verbatim}
-
-Parametrised tests cover boundary conditions (exactly at threshold, one minute before and after) to verify correct inequality operators. Tests also check contraindication logic, benefit calculation formulas, and recommendation logic for all combinations of tPA/EVT eligibility.
+Decision engine tests use pytest parameterisation to cover boundary conditions for every numeric threshold: values exactly at the threshold, one unit below, and one unit above. Representative cases include the tPA 4.5-hour time window (180, 270, 271, 360 minutes), the 185~mmHg systolic BP ceiling, and the EVT NIHSS minimum. The parametrised form keeps test code compact and ensures no inequality operator is off by one.
 
 \subsection{Clinical Scenario Testing}
 \label{sec:10.9.2}
 
-Synthetic clinical vignettes validate end-to-end decision-making:
-
-\begin{verbatim}
-def test_large_vessel_occlusion_scenario():
-    """Patient with LVO, NIHSS 18, within 6 hours."""
-    case = StrokeCase(
-        patient_id="LVO001",
-        age=68,
-        time_since_onset=240,  # 4 hours
-        nihss_score=18,
-        systolic_bp=165,
-        ich_detected=False,
-        lvo_detected=True,
-        contraindications=[]
-    )
-
-    result = make_decision(case)
-
-    # Should recommend both tPA and EVT
-    assert result.recommendation == "both"
-    assert result.tpa_eligible is True
-    assert result.evt_eligible is True
-    assert result.estimated_benefit_tpa > 0
-    assert result.estimated_benefit_evt > 0
-    # EVT benefit should exceed tPA benefit for LVO
-    assert result.estimated_benefit_evt > \
-           result.estimated_benefit_tpa
-\end{verbatim}
-
-These scenario tests capture common clinical presentations (LVO with high NIHSS, late-window wake-up stroke, mild stroke with contraindications) and verify recommendations align with standard-of-care expectations. Each scenario includes assertions on both eligibility flags and benefit estimates, checking quantitative accuracy.
+Synthetic clinical vignettes validate end-to-end decision-making against standard-of-care expectations. A representative LVO scenario (age 68, onset 4~h, NIHSS 18, BP 165, LVO detected) asserts that the engine recommends bridging, declares both therapies eligible, and reports positive benefit estimates for both with EVT benefit exceeding tPA benefit. Other scenarios cover late-window wake-up stroke, mild stroke with contraindications, haemorrhage-detected presentations (which must return conservative management regardless of other features), and the four extended-window EVT pathways from DAWN and DEFUSE-3.
 
 \subsection{ML Pipeline Testing}
 \label{sec:10.9.3}
 
-ML pipeline tests operate on synthetic data to avoid dependency on large external datasets during CI:
-
-\begin{verbatim}
-def test_resnet50_forward_pass():
-    """Verify model architecture and output shape."""
-    model = MultiWindowResNet50(num_classes=6, pretrained=False)
-    model.eval()
-
-    # Synthetic input (batch_size=2, channels=3, H=224, W=224)
-    x = torch.randn(2, 3, 224, 224)
-
-    with torch.no_grad():
-        output = model(x)
-
-    # Check output shape and range
-    assert output.shape == (2, 6)
-    assert torch.all((output >= 0) & (output <= 1))  # Sigmoid
-\end{verbatim}
-
-Tests verify model architecture (correct input/output shapes), training loop mechanics (loss decreases over epochs on synthetic data), evaluation metrics (AUROC calculation), and dataset loaders (correct windowing, normalisation, label formatting). These tests execute quickly ($< 10$~seconds), enabling rapid iteration.
+ML tests operate on synthetic tensors to avoid dependency on the RSNA dataset during CI. They verify model architecture (correct input/output shapes, sigmoid range on final outputs), training-loop mechanics (loss decreases over epochs on synthetic data), evaluation metrics (AUROC calculation against known ground truth), and dataset loaders (correct windowing, normalisation, label formatting). Tests complete in under 10 seconds each and execute on every commit.
 
 \subsection{API Integration Testing}
 \label{sec:10.9.4}
 
-Integration tests use FastAPI's \texttt{TestClient} to simulate HTTP requests:
-
-\begin{verbatim}
-def test_decision_endpoint():
-    client = TestClient(app)
-
-    # Send decision request
-    response = client.post(
-        "/api/v1/decisions",
-        json={
-            "patient_id": "INT001",
-            "age": 72,
-            "time_since_onset": 150,
-            "nihss_score": 8,
-            "systolic_bp": 160,
-            "ich_detected": False,
-            "lvo_detected": False,
-            "contraindications": []
-        },
-        headers={"Authorization": "Bearer test_token"}
-    )
-
-    assert response.status_code == 200
-    data = response.json()
-    assert data["recommendation"] in ["tpa", "evt",
-                                      "both", "neither"]
-    assert "reasoning" in data
-\end{verbatim}
-
-These tests cover authentication (valid/invalid tokens), authorisation (role-based access), request validation (malformed JSON, out-of-range values), and response format (presence of required fields, correct types).
+Integration tests use FastAPI's \texttt{TestClient} to simulate HTTP requests end-to-end. They cover authentication (valid/invalid/expired JWTs), role-based authorisation (spoke clinician cannot invoke hub-only endpoints), request validation (malformed JSON, out-of-range clinical values), and response schemas (required fields, correct types, consistent recommendation values from the enumerated set). The test fixtures seed an in-memory SQLite database so no external state persists between tests.
 
 \subsection{Continuous Integration}
 \label{sec:10.9.5}
 
-The project uses GitHub Actions for continuous integration, automatically running tests and quality checks on every commit:
-
-\begin{verbatim}
-name: CI
-
-on: [push, pull_request]
-
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v3
-      - uses: actions/setup-python@v4
-        with:
-          python-version: '3.11'
-
-      - name: Install dependencies
-        run: |
-          pip install -e ".[dev]"
-
-      - name: Run tests
-        run: |
-          pytest tests/ -v --cov=src/stroke_engine \
-                 --cov-report=xml
-
-      - name: Lint
-        run: |
-          ruff check src/ tests/
-
-      - name: Format check
-        run: |
-          black --check src/ tests/
-
-      - name: Type check
-        run: |
-          mypy src/stroke_engine
-\end{verbatim}
-
-The CI pipeline runs the full test suite with coverage reporting (current coverage: 88\%), linting with Ruff to catch common errors, Black for code formatting consistency, and Mypy for static type checking. Failures block merging, enforcing code quality standards.
-
-Coverage thresholds require $\geq 80\%$ line coverage for core modules (decision engines, ML pipeline) and $\geq 60\%$ for UI routes (which are predominantly integration-tested through browser automation not captured by unit test coverage).
-
-Pre-commit hooks enforce formatting and linting locally before pushing, reducing CI failures:
-
-\begin{verbatim}
-# .pre-commit-config.yaml
-repos:
-  - repo: https://github.com/psf/black
-    rev: 23.12.1
-    hooks:
-      - id: black
-
-  - repo: https://github.com/charliermarsh/ruff-pre-commit
-    rev: v0.1.9
-    hooks:
-      - id: ruff
-        args: [--fix]
-\end{verbatim}
-
-The pre-commit framework runs these checks on staged files, auto-fixing minor issues (e.g., trailing whitespace, import order) and flagging unfixable problems.
+GitHub Actions runs the full test suite with coverage reporting, Ruff linting, Black formatting verification, and Mypy static type checking on every push and pull request. Coverage thresholds require $\geq 80\%$ line coverage for core modules (decision engines, ML pipeline) and $\geq 60\%$ for UI routes. Pre-commit hooks (Black, Ruff, trailing-whitespace, private-key detection) execute the same checks on staged files before commit, catching issues locally and reducing CI failures.
 
 
 
