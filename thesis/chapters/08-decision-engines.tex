@@ -56,78 +56,14 @@ The standard decision engine (\texttt{decision/engine.py}) implements the treatm
 \subsection{tPA Eligibility Assessment}
 \label{sec:8.1.1}
 
-The \texttt{assess\_tpa\_eligibility()} function implements AHA/ASA guideline-based logic:
-
-\begin{verbatim}
-def assess_tpa_eligibility(case: StrokeCase,
-                           params: ClinicalParameters) -> bool:
-    # Check time window
-    if case.time_since_onset is not None:
-        if case.time_since_onset > params.tpa_max_time:
-            return False
-    elif case.time_last_known_well is not None:
-        if case.time_last_known_well > params.tpa_max_time:
-            return False
-    else:
-        return False  # No timing data
-
-    # Check for ICH
-    if case.ich_detected:
-        return False
-
-    # Check contraindications
-    for contra in case.contraindications:
-        if contra in params.tpa_absolute_contraindications:
-            return False
-
-    # Check blood pressure threshold
-    if case.systolic_bp and \
-       case.systolic_bp > params.tpa_max_systolic_bp:
-        return False
-
-    return True
-\end{verbatim}
-
-The time window check accepts either \texttt{time\_since\_onset} or \texttt{time\_last\_known\_well}, with the latter supporting wake-up stroke protocols. The \texttt{params.tpa\_max\_time} value defaults to 270~minutes (4.5~hours) per ECASS~III \cite{Hacke2008}, but can be configured to 180~minutes for facilities following more conservative protocols.
+The \texttt{assess\_tpa\_eligibility()} routine implements the AHA/ASA guideline logic as a sequence of short-circuit checks against fields on \texttt{StrokeCase}. The tests are: time from onset or last-known-well against \texttt{params.tpa\_max\_time} (default 270~min per ECASS~III \cite{Hacke2008}, configurable to 180~min); absence of ICH; absence of any absolute contraindication listed in \texttt{params.tpa\_absolute\_contraindications}; and systolic BP below \texttt{params.tpa\_max\_systolic\_bp}. Any unmet required test returns eligibility false with the reason recorded on the criterion object. The time window accepts either \texttt{time\_since\_onset} or \texttt{time\_last\_known\_well} (the latter supporting wake-up protocols).
 
 Contraindication checking uses string matching against the clinical parameters configuration, which defines absolute contraindications (e.g., ``recent\_surgery\_3mo'', ``active\_bleeding'', ``intracranial\_hemorrhage\_history'') and relative contraindications (e.g., ``mild\_stroke'', ``seizure\_at\_onset''). Blood pressure thresholding defaults to 185~mmHg systolic per guidelines, but acute BP management may lower this value transiently during treatment.
 
 \subsection{EVT Eligibility Assessment}
 \label{sec:8.1.2}
 
-Endovascular thrombectomy eligibility follows similar logic with different time windows and additional requirements:
-
-\begin{verbatim}
-def assess_evt_eligibility(case: StrokeCase,
-                           params: ClinicalParameters) -> bool:
-    # Check time window (extended for EVT)
-    if case.time_since_onset is not None:
-        if case.time_since_onset > params.evt_max_time:
-            return False
-    elif case.time_last_known_well is not None:
-        if case.time_last_known_well > params.evt_max_time:
-            return False
-    else:
-        return False
-
-    # Require LVO detection
-    if not case.lvo_detected:
-        return False
-
-    # Check ICH (not absolute contraindication for EVT,
-    # but affects decision)
-    if case.ich_detected:
-        return False
-
-    # Minimum severity threshold (NIHSS >= 6)
-    if case.nihss_score and \
-       case.nihss_score < params.evt_min_nihss:
-        return False
-
-    return True
-\end{verbatim}
-
-The EVT time window extends to 24~hours for selected patients with favourable perfusion imaging, per DAWN and DEFUSE~3 trials \cite{Nogueira2018, Albers2018}. The default \texttt{params.evt\_max\_time} is 1440~minutes, but this can be configured to 360~minutes (6~hours) for centres without advanced perfusion imaging. The \texttt{lvo\_detected} flag is mandatory, EVT is not indicated without confirmed large vessel occlusion. The NIHSS threshold of 6 reflects the typical severity cutoff for EVT trials, though some centres may lower this for posterior circulation strokes.
+Endovascular thrombectomy eligibility follows the same short-circuit pattern: time from onset or last-known-well against \texttt{params.evt\_max\_time} (default 1440~min for extended-window selection per DAWN and DEFUSE~3 \cite{Nogueira2018, Albers2018}, configurable to 360~min for centres without advanced perfusion imaging); \texttt{case.lvo\_detected} true (mandatory); absence of ICH; and NIHSS at or above \texttt{params.evt\_min\_nihss} (default 6, though posterior-circulation presentations may justify a lower threshold).
 
 \subsection{Benefit Calculation}
 \label{sec:8.1.3}
@@ -150,80 +86,12 @@ The EVT benefit calculation uses:
 
 with $B_0 = 25$ (reflecting the larger effect size of EVT versus tPA in LVO strokes) and $k_{\text{EVT}} = 0.002$ (slower decay reflecting EVT's extended time window and more stable benefit profile). These constants are configurable in \texttt{clinical\_parameters.yaml} to accommodate local data or updated meta-analyses.
 
-The implementation in \texttt{calculate\_benefit\_estimates()} applies these formulas and adds penalties for adverse prognostic factors:
-
-\begin{verbatim}
-def calculate_benefit_estimates(case: StrokeCase,
-                                 params: ClinicalParameters
-                                 ) -> Tuple[float, float]:
-    tpa_benefit = evt_benefit = 0.0
-
-    time = case.time_since_onset or case.time_last_known_well
-
-    if assess_tpa_eligibility(case, params):
-        tpa_benefit = params.tpa_b0 * \
-                      exp(-params.tpa_k * time)
-
-        # Age penalty
-        if case.age > 80:
-            tpa_benefit *= 0.7
-
-    if assess_evt_eligibility(case, params):
-        evt_benefit = params.evt_b0 * \
-                      exp(-params.evt_k * time)
-
-        # Age penalty
-        if case.age > 80:
-            evt_benefit *= 0.8
-
-    return (tpa_benefit, evt_benefit)
-\end{verbatim}
-
-Age penalties reflect reduced treatment response in octogenarians observed in clinical trials. The penalty factors (0.7 for tPA, 0.8 for EVT) are conservative estimates; local data may support different values.
+The implementation in \texttt{calculate\_benefit\_estimates()} evaluates both exponential-decay formulas on the elapsed time (using \texttt{time\_since\_onset} if known, otherwise \texttt{time\_last\_known\_well}) and applies age-dependent penalties for patients over 80 years: a factor of 0.7 on tPA benefit and 0.8 on EVT benefit. These penalties reflect reduced treatment response in octogenarians observed in clinical trials; the factors are conservative and can be overridden by local data.
 
 \subsection{Decision Logic}
 \label{sec:8.1.4}
 
-The top-level \texttt{make\_decision()} function integrates eligibility and benefit calculations to produce a recommendation:
-
-\begin{verbatim}
-def make_decision(case: StrokeCase) -> DecisionResult:
-    params = load_clinical_parameters()
-
-    tpa_eligible = assess_tpa_eligibility(case, params)
-    evt_eligible = assess_evt_eligibility(case, params)
-
-    tpa_benefit, evt_benefit = \
-        calculate_benefit_estimates(case, params)
-
-    # Determine recommendation
-    if tpa_eligible and evt_eligible:
-        recommendation = "both"
-    elif evt_eligible:
-        recommendation = "evt"
-    elif tpa_eligible:
-        recommendation = "tpa"
-    else:
-        recommendation = "neither"
-
-    reasoning = build_reasoning_string(
-        case, tpa_eligible, evt_eligible,
-        tpa_benefit, evt_benefit
-    )
-
-    return DecisionResult(
-        case_id=case.patient_id,
-        recommendation=recommendation,
-        tpa_eligible=tpa_eligible,
-        evt_eligible=evt_eligible,
-        contraindications_present=case.contraindications,
-        estimated_benefit_tpa=tpa_benefit if tpa_eligible else None,
-        estimated_benefit_evt=evt_benefit if evt_eligible else None,
-        reasoning=reasoning
-    )
-\end{verbatim}
-
-The recommendation logic prioritises combined therapy when both are eligible, reflecting the standard-of-care approach of ``bridging'' tPA before EVT. The \texttt{build\_reasoning\_string()} function constructs a human-readable explanation documenting which criteria were met or failed, time windows, contraindications encountered, and benefit estimates. This reasoning text supports clinical review and audit trail requirements.
+The top-level \texttt{make\_decision()} function composes the preceding routines. It loads clinical parameters, evaluates tPA and EVT eligibility, computes benefit estimates for each, and assembles a \texttt{DecisionResult} containing both eligibility flags, the preferred recommendation (bridging if both therapies apply, otherwise the single eligible option, otherwise conservative management), encountered contraindications, benefit estimates for eligible treatments, and a human-readable reasoning string emitted by \texttt{build\_reasoning\_string()}. The reasoning string documents criteria met or failed, time windows, contraindications, and benefit estimates; it forms part of the audit trail described in Chapter~\ref{ch:architecture}. The priority of bridging over either single therapy matches the standard-of-care approach of administering tPA before EVT in eligible patients.
 
 
 \section{Prehospital Triage Engine}
@@ -290,39 +158,7 @@ The following subsections detail the Python backend, JavaScript client, and pari
 \subsection{Python Triage Implementation}
 \label{sec:8.2.7}
 
-The Python triage engine accepts a \texttt{TriageCase} and produces a \texttt{TriageDecision}:
-
-\begin{verbatim}
-def triage_patient(case: TriageCase) -> TriageDecision:
-    params = load_clinical_parameters()
-
-    # Determine LVO probability from prehospital scales
-    lvo_probability = estimate_lvo_probability(case, params)
-
-    # Decide destination
-    if lvo_probability >= params.triage_lvo_threshold:
-        destination = "comprehensive_stroke_center"
-    elif any_stroke_signs(case):
-        destination = "primary_stroke_center"
-    else:
-        destination = "closest_emergency_dept"
-
-    # Determine urgency
-    if lvo_probability >= 0.5:
-        urgency = "emergency"
-    elif case.last_known_well_mins and \
-         case.last_known_well_mins < 270:
-        urgency = "urgent"
-    else:
-        urgency = "routine"
-
-    return TriageDecision(
-        case_id=case.patient_id,
-        destination=destination,
-        urgency=urgency,
-        lvo_probability=lvo_probability
-    )
-\end{verbatim}
+The Python triage engine maps a \texttt{TriageCase} to a \texttt{TriageDecision} in three stages. An LVO probability is derived from the prehospital scale score via \texttt{estimate\_lvo\_probability()} (Section~\ref{sec:8.2.2}). Destination routing selects the comprehensive stroke centre when the probability exceeds \texttt{params.triage\_lvo\_threshold}, the nearest primary stroke centre when any stroke sign is present below that threshold, and the closest emergency department otherwise. Urgency is emergency when the LVO probability exceeds 0.5, urgent when onset is within 270 minutes, otherwise routine.
 
 The \texttt{estimate\_lvo\_probability()} function implements a simple logistic regression model using prehospital scale scores (RACE, LAMS) as predictors. For RACE scores, the mapping is:
 
@@ -335,76 +171,12 @@ with $a = -2.5$ and $b = 0.5$ derived from PRESTO study validation data \cite{Du
 \subsection{JavaScript Triage Implementation}
 \label{sec:8.2.8}
 
-The JavaScript version mirrors the Python logic to maintain behavioural parity:
-
-\begin{verbatim}
-function triagePatient(triageCase) {
-    const lvoProbability = estimateLvoProbability(triageCase);
-
-    let destination;
-    if (lvoProbability >= TRIAGE_LVO_THRESHOLD) {
-        destination = "comprehensive_stroke_center";
-    } else if (anyStrokeSigns(triageCase)) {
-        destination = "primary_stroke_center";
-    } else {
-        destination = "closest_emergency_dept";
-    }
-
-    let urgency;
-    if (lvoProbability >= 0.5) {
-        urgency = "emergency";
-    } else if (triageCase.lastKnownWellMins &&
-               triageCase.lastKnownWellMins < 270) {
-        urgency = "urgent";
-    } else {
-        urgency = "routine";
-    }
-
-    return {
-        caseId: triageCase.patientId,
-        destination: destination,
-        urgency: urgency,
-        lvoProbability: lvoProbability
-    };
-}
-\end{verbatim}
-
-Constant values (\texttt{TRIAGE\_LVO\_THRESHOLD}, logistic regression coefficients) are embedded in the JavaScript file during build time from the same \texttt{clinical\_parameters.yaml} source, so both implementations use identical thresholds.
+The JavaScript client reproduces the same three-stage logic verbatim. The constants \texttt{TRIAGE\_LVO\_THRESHOLD} and the logistic regression coefficients are injected at build time from \texttt{clinical\_parameters.yaml}, so Python and JavaScript implementations share a single source of truth for every threshold. Behavioural parity is verified by the test suite described in the next subsection.
 
 \subsection{Parity Testing}
 \label{sec:8.2.9}
 
-A dedicated test suite (\texttt{tests/test\_triage\_parity.py}) verifies that Python and JavaScript engines produce identical outputs for a range of synthetic cases:
-
-\begin{verbatim}
-@pytest.mark.parametrize("race,expected_dest", [
-    (0, "primary_stroke_center"),
-    (3, "primary_stroke_center"),
-    (5, "comprehensive_stroke_center"),
-    (9, "comprehensive_stroke_center"),
-])
-def test_triage_destination_parity(race, expected_dest):
-    # Python version
-    py_result = triage_patient(
-        TriageCase(patient_id="TEST",
-                   age=70,
-                   race_score=race)
-    )
-
-    # JavaScript version (via Node.js subprocess)
-    js_result = run_js_triage({
-        "patientId": "TEST",
-        "age": 70,
-        "raceScore": race
-    })
-
-    assert py_result.destination == expected_dest
-    assert js_result["destination"] == expected_dest
-    assert abs(py_result.lvo_probability -
-               js_result["lvoProbability"]) < 0.001
-\end{verbatim}
-
-These tests execute the JavaScript engine via a Node.js subprocess, comparing numerical outputs to within 0.001 tolerance (accounting for floating-point rounding differences). The test suite covers boundary cases (RACE 0, 4, 5, 9), time windows (onset $< 270$~min vs. $> 270$~min), and combinations of scales (RACE + LAMS, RACE + FAST).
+A dedicated test suite (\texttt{tests/test\_triage\_parity.py}) runs the same synthetic cases through both implementations and compares outputs. The Python engine is invoked directly; the JavaScript engine is executed via a Node.js subprocess. Destination and urgency assignments are compared for equality; LVO probability is compared to within 0.001 tolerance to accommodate floating-point rounding. Parameterised cases cover RACE boundaries (0, 3, 5, 9), onset-time partitions (below and above 270~min), and scale combinations (RACE + LAMS, RACE + FAST).
 
 
 \section{Transfer Decision Engine}

@@ -185,12 +185,6 @@ No patient data from South African hospitals is included in this release, as the
 \subsection{Reproducibility}
 \label{sec:1.8.3}
 
-All figures, tables, and reported metrics in this thesis are generated from scripts in the repository. Evaluation results (ablation studies, sensitivity analyses, triage accuracy) are produced by \texttt{experiments/decision\_engine\_evaluation.py} and can be re-run by executing:
-
-\begin{verbatim}
-python experiments/decision_engine_evaluation.py --output=results/
-\end{verbatim}
-
-ML training is conducted via Kaggle notebooks (GPU P100, 12 GB VRAM, 16 GB RAM). The notebooks are version-controlled and include cell-by-cell execution logs documenting training time, loss curves, and final metrics. Researchers without Kaggle access can replicate training on equivalent hardware (NVIDIA T4, V100, or A100 GPUs) by adapting the notebook code to local PyTorch environments.
+All figures, tables, and reported metrics in this thesis are generated from scripts in the repository. Evaluation results (ablation studies, sensitivity analyses, triage accuracy) are produced by \texttt{experiments/decision\_engine\_evaluation.py}, invoked from the repository root with an output directory argument. ML training is conducted via Kaggle notebooks (GPU P100, 12 GB VRAM, 16 GB RAM). The notebooks are version-controlled and include cell-by-cell execution logs documenting training time, loss curves, and final metrics. Researchers without Kaggle access can replicate training on equivalent hardware (NVIDIA T4, V100, or A100 GPUs) by adapting the notebook code to local PyTorch environments.
 
 The goal of this open release is to support further research on stroke decision support systems, clinical AI validation, and healthcare technology for resource-constrained settings. The author welcomes collaboration, questions, and contributions via GitHub issues or direct email (\texttt{jaimelkruger@outlook.com}).
