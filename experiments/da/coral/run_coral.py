@@ -141,14 +141,21 @@ def build_source_loader(
 
     split_csv = find_file(rsna_root, "rsna_patient_splits.csv", required=False)
 
-    common_kwargs = {
-        "root": rsna_root,
-        "image_size": image_size,
-        "patient_splits_csv": str(split_csv) if split_csv else None,
-    }
+    def _build_for_split(target_split: str) -> RSNAICHDataset:
+        ds = RSNAICHDataset(
+            root=rsna_root,
+            image_size=image_size,
+            patient_splits_csv=str(split_csv) if split_csv else None,
+        )
+        if split_csv is not None and "split" in ds.labels_df.columns:
+            ds.labels_df = ds.labels_df[ds.labels_df["split"] == target_split].reset_index(
+                drop=True
+            )
+            ds.samples = ds._build_sample_index()  # noqa: SLF001
+        return ds
 
-    train_ds: Any = RSNAICHDataset(split="train", **common_kwargs)
-    val_ds: Any = RSNAICHDataset(split="val", **common_kwargs)
+    train_ds: Any = _build_for_split("train")
+    val_ds: Any = _build_for_split("val")
 
     if smoke_test:
         train_ds = Subset(train_ds, list(range(min(64, len(train_ds)))))

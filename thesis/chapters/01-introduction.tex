@@ -1,190 +1,110 @@
 \chapter{Introduction}
 \label{ch:introduction}
 
-\section{Background}
+\section{Motivation}
 \label{sec:1.1}
 
-Acute ischaemic stroke results from the sudden occlusion of a cerebral artery, producing a core of irreversibly damaged tissue surrounded by a penumbra of salvageable brain. Approximately 1.9 million neurons are destroyed per minute of untreated large-vessel occlusion \citep{Saver2006}. Two proven reperfusion therapies exist. Intravenous thrombolysis with alteplase dissolves the occluding clot within a 4.5-hour window established by NINDS \citep{NINDS1995} and ECASS~III \citep{Hacke2008}. Endovascular thrombectomy (EVT) mechanically retrieves the clot; five landmark 2015 trials pooled in the HERMES meta-analysis \citep{Goyal2016} reported an NNT of 2.6 for reduced disability.
+Stroke is a leading cause of death and acquired adult disability in South Africa. Cerebrovascular disease ranks among the ten leading natural causes of death in every province \citep{StatsSA2025}, and estimates of annual incident events range from approximately 75{,}000 in administrative sources \citep{vanNiekerk2021} to more than 150{,}000 when the rural incidence of 244 per 100{,}000 person-years observed in the Agincourt surveillance system \citep{Maredza2015} is extrapolated to the national population. Both figures are likely underestimates: 52.5\% of published South African stroke research originates from a single province, the majority of studies are urban \citep{vanNiekerk2021}, and no national stroke registry exists.
 
-The evidence continues to expand. The DAWN \citep{Nogueira2018} and DEFUSE-3 \citep{Albers2018} trials extended EVT eligibility to 24 hours using imaging-guided selection. In January 2026, the AHA/ASA published updated guidelines endorsing tenecteplase alongside alteplase, expanding EVT eligibility to ASPECTS scores of 3 or above, and recommending EVT for basilar artery occlusion \citep{AHA2026}.
+Access to acute reperfusion therapy is close to absent in the public system. A retrospective audit of 232 consecutive stroke admissions at a Johannesburg tertiary hospital reported a 0\% alteplase rate and a median onset-to-arrival time of 33 hours \citep{Khalema2018}; a Western Cape district hospital recorded 80\% late presentation with median delay of 24 hours \citep{OMeara2024}. The primary barriers are structural rather than therapeutic: district hospitals rarely have CT scanners \citep{vanZyl2021}, neurologist coverage is concentrated in urban tertiary centres \citep{Bryer2011}, inter-hospital transfers by road ambulance range from under an hour in metropolitan areas to over eight hours in remote rural districts \citep{OMeara2024}, and the most recent national stroke guideline predates the endovascular-thrombectomy evidence base \citep{Bryer2011}. A 2025 global census of telestroke networks identified 254 operational networks across 67 countries; South Africa is not among them \citep{Tunkl2025}.
 
-The clinical evidence is strong. But the barrier to improved stroke outcomes is not the treatments, it is access to them.
-
-\section{The South African Stroke Care Crisis}
-\label{sec:1.2}
-
-South Africa faces a stroke care crisis: high disease burden, near-zero acute treatment rates, and structural barriers at every level of the health system.
-
-\subsection{Disease Burden}
-\label{sec:1.2.1}
-
-About 75,000 South Africans experience a stroke each year \citep{vanNiekerk2021}. In rural Mpumalanga province, the crude stroke incidence is 244 per 100,000 person-years, with stroke mortality of 114 per 100,000 and 564,000 disability-adjusted life years (DALYs) attributed to stroke nationally \citep{Maredza2015}. Cerebrovascular disease ranks among the ten leading natural causes of death in every province \citep{StatsSA2025}. Years of life lost comprise 91\% of the rural stroke burden, reflecting premature death rather than chronic disability.
-
-\subsection{Treatment Access}
-\label{sec:1.2.2}
-
-Acute reperfusion therapy is almost absent. A retrospective review of 232 consecutive stroke patients at a Johannesburg tertiary hospital found 0\% received intravenous thrombolysis \citep{Khalema2018}. Of these, 81.3\% presented beyond the 4.5-hour treatment window (median onset-to-arrival: 33 hours). At a district hospital in the Western Cape, 80\% presented late (median: 24 hours) \citep{OMeara2024}. Pre-hospital delay, driven by low community awareness, limited emergency transport, and complex referral pathways, was identified as the primary limiting factor.
-
-\subsection{Structural Barriers}
-\label{sec:1.2.3}
-
-South Africa's public health system operates on a four-tier model. Primary health clinics have no diagnostic imaging and no capacity for thrombolysis. District hospitals, the first point of hospital contact for most communities, mostly lack CT scanners and are staffed by medical officers rather than specialists. Regional hospitals may have CT capability but limited specialist access. Only a small number of tertiary and academic hospitals, concentrated in Cape Town, Johannesburg, and Durban, offer the full range of stroke diagnostics and specialist care, including endovascular thrombectomy \citep{vanZyl2021}.
-
-Imaging access follows the urban-rural divide. Metropolitan areas have a CT utilisation rate of 21 studies per 1,000 population, compared with 6 per 1,000 in rural areas \citep{vanZyl2021}. Neurologists cluster in urban tertiary centres; the public sector specialist-to-population ratio for neurology is critically low \citep{Bryer2011}. For most district hospitals, the nearest neurologist is hours away by road.
-
-No telestroke network operates in South Africa. A global analysis identified 254 telestroke networks across 67 countries; South Africa is not among them \citep{Tunkl2025}. The most recent national stroke guideline was published in 2010 \citep{Bryer2011}, before the EVT evidence base, the extended-window trials, the tenecteplase trials, and the 2026 AHA/ASA guideline update. Clinicians at district hospitals, who may encounter stroke infrequently and lack specialist training, must navigate modern acute stroke care without a current national clinical framework.
-
-Inter-hospital transfers by road ambulance range from 30 minutes in urban settings to over 8 hours in remote rural areas \citep{OMeara2024}. Ambulance services operate under severe resource constraints, competing with trauma, obstetric, and other medical emergencies. For many patients, the transfer time to a thrombectomy-capable centre exceeds the window for meaningful EVT benefit.
-
-\subsection{The Opportunity}
-\label{sec:1.2.4}
-
-Despite these barriers, South Africa has a mobile infrastructure that can support technology-enabled interventions. Smartphone penetration has reached 82.5\% nationally, with Samsung (48\%) and Huawei (22\%) dominating, both Android-based and PWA-compatible \citep{DataReportal2025,GSMA2024}. Network coverage is 99.5\% for 3G and 78\% for 4G nationally \citep{ITU2024}, though rural coverage is less reliable. Progressive web application (PWA) technology enables offline-capable clinical tools on mid-range devices without app store distribution \citep{MDN2025}. Precedent deployments show the feasibility of offline clinical decision support on mobile devices in African healthcare settings: a PWA for pneumonia triage in The Gambia \citep{Mohammed2022} and the Community Health Toolkit for community health workers \citep{CHT2025}.
-
-No system addresses the full South African stroke care pathway. Commercial AI platforms such as Brainomix e-Stroke and Viz.ai require hospital-based CT angiography and cloud connectivity, resources unavailable at most facilities. No tool provides offline-capable prehospital triage, telestroke workflow for district hospitals, and transfer decision logic appropriate for South African distances.
+An opportunity exists on the mobile side. Smartphone penetration reaches 82.5\% nationally \citep{DataReportal2025,GSMA2024}, 3G coverage is 99.5\%, and 4G coverage is approximately 78\% \citep{ITU2024}. Progressive web applications can deliver offline-capable clinical tools on mid-range Android devices without app-store distribution \citep{MDN2025}, and previous deployments in African primary care demonstrate feasibility for triage-style workflows \citep{Mohammed2022,CHT2025}. Commercial stroke-imaging AI platforms such as Brainomix and Viz.ai assume hospital-based CT angiography and sustained cloud connectivity and do not address the prehospital, district-hospital, or transfer-decision steps that dominate the South African pathway.
 
 \section{Problem Statement}
+\label{sec:1.2}
+
+South African stroke patients die or live with avoidable disability because the health system cannot deliver time-critical reperfusion therapy, not because those therapies are unknown. A clinical decision-support system for this context must operate across the care continuum, from the ambulance to the district hospital to the tertiary centre, and must tolerate the constraints that define that environment: degraded or absent imaging, intermittent connectivity, long transfer distances, non-specialist clinical users, and an outdated national guideline. No existing system addresses that combination end to end.
+
+\section{Aim and Objectives}
 \label{sec:1.3}
 
-South African stroke patients die or suffer permanent disability not because effective treatments do not exist, but because the health system cannot deliver them. The barriers are structural: geographic distance from specialist centres, no telestroke infrastructure, outdated national guidelines, limited diagnostic imaging at district hospitals, and constrained ambulance resources. A clinical decision support system for this context must operate across the stroke care continuum, from the ambulance to the district hospital to the tertiary centre, and function under constraints that define the South African healthcare environment: degraded inputs, intermittent connectivity, long transfer distances, and non-specialist clinical users.
+The aim of this work is the design, implementation, and characterisation of a three-mode stroke decision-support platform for the South African public health system: a standard engine for tertiary-hospital decisions, a prehospital triage engine delivered as an offline-capable progressive web application, and a telestroke module for hub-and-spoke consultation between district hospitals and specialist centres.
 
-In this thesis, I present the design, implementation, and evaluation of such a system: a three-mode stroke decision support platform comprising a standard decision engine for tertiary hospitals, a prehospital triage engine delivered as an offline-capable progressive web application, and a telestroke module for hub-and-spoke remote consultation between district hospitals and specialist centres.
+The objectives are to (i) encode current international guideline logic (AHA/ASA 2026 and the supporting trial base) into rule-based decision engines with complete audit trails; (ii) integrate deep-learning detection of both intracranial haemorrhage and ischaemic stroke trained on public benchmarks and characterise their external validity; (iii) quantify the effect of realistic South African transfer times on recommended treatment pathways; (iv) deliver the triage workflow as an offline-first PWA and assess agreement with the full-input engine; (v) implement a WebSocket-based hub-and-spoke telestroke workflow with explicit specialist override; and (vi) produce regulatory-style documentation consistent with IEC 62304 principles to support future clinical validation.
 
 \section{Research Questions}
 \label{sec:1.4}
 
-Five research questions guide this work.
+This thesis is organised around five research questions.
 
-\textbf{RQ1:} How can a clinical decision support system be designed to operate across the stroke care continuum, from prehospital triage with degraded inputs to in-hospital telestroke decision-making, while maintaining evidence-based recommendations appropriate to the South African healthcare context?
+\textbf{RQ1.} Can a single clinical decision-support system span prehospital triage, district-hospital telestroke, and tertiary-centre decision-making while producing evidence-based recommendations consistent with current international guidelines and appropriate for the South African public-sector context?
 
-\textbf{RQ2:} What is the impact of incorporating transfer time into treatment benefit calculations on the recommended treatment pathway for patients presenting at district and regional hospitals in South Africa, where transfer distances to tertiary centres can exceed 200~km?
+\textbf{RQ2.} What is the effect of incorporating realistic South African inter-hospital transfer times into endovascular-thrombectomy benefit calculations on the recommended treatment pathway for patients presenting at district and regional hospitals, where transfer distances to thrombectomy-capable centres routinely exceed 200~km?
 
-\textbf{RQ3:} Can a Progressive Web Application with offline-first architecture provide reliable stroke triage on devices and connectivity profiles typical of South African healthcare workers (Android smartphones, intermittent 3G/4G, data cost constraints)?
+\textbf{RQ3.} Can a progressive web application with an offline-first architecture provide usable stroke triage on mid-range Android devices with intermittent 3G/4G connectivity, and do its triage dispositions agree with the full-input engine?
 
-\textbf{RQ4:} How do simplified prehospital stroke scales (LAMS, RACE) compare in their downstream effect on triage disposition when integrated into an automated decision system, and which is most practical for South African emergency medical services?
+\textbf{RQ4.} How do simplified prehospital stroke scales (LAMS, RACE, FAST) compare on downstream triage disposition when integrated into an automated decision system, and which is most practical for South African emergency medical services?
 
-\textbf{RQ5:} How do classical machine learning approaches compare with deep convolutional neural networks for automated intracranial haemorrhage detection on non-contrast CT, and what detection accuracy is achievable when a model trained on a public benchmark dataset is integrated into a clinical decision support system?
+\textbf{RQ5.} For automated detection of intracranial haemorrhage (non-contrast CT) and ischaemic stroke (diffusion-weighted MRI) using public benchmarks (RSNA 2019, CQ500, ISLES 2022), what accuracy and external generalisation are achievable, and to what extent do unsupervised domain-adaptation methods (CORAL, DANN, SHOT, TENT, CoTTA) and uncertainty-quantification techniques (MC-Dropout ensembles, conformal prediction) recover or characterise the domain-shift gap under deployment-realistic constraints?
 
-\section{Scope and Limitations}
+\section{Scope and Delimitations}
 \label{sec:1.5}
 
-The system is developed for \textbf{research and educational purposes only}. It is not registered with SAHPRA, the FDA, or any other regulatory authority, and must not be used to make treatment decisions for real patients. All evaluation uses synthetic cases; no real patient data was collected or used, and no ethics approval was required.
+The system is developed for research and educational purposes. All evaluation uses synthetic cases and publicly available de-identified datasets; no real patient data was collected and no ethics approval was required.
 
-The system encodes treatment guidelines and clinical thresholds from published international evidence, primarily the AHA/ASA 2019 and 2026 guidelines. It does not constitute an updated South African stroke guideline, nor is it intended to replace the clinical judgement of treating physicians. All recommendations are advisory and must be verified by a qualified clinician before any clinical action is taken.
-
-The AI models integrated into the system are optional, advisory components. The ICH detection model was trained on the RSNA 2019 Intracranial Hemorrhage Detection Challenge dataset, externally validated on the CQ500 dataset, and integrated into the decision engine with characterised performance metrics. The ethical dimensions of AI-assisted clinical decision support, including algorithmic bias, equity of access, and the transparency obligations that arise when automated recommendations influence treatment, are discussed in Chapter~\ref{ch:related-work}. Because the system processes no real patient data, the Protection of Personal Information Act (POPIA) compliance requirements are not directly triggered, but the architectural provisions for data protection that would apply in a clinical deployment are noted in the system design.
-
-The project was developed by a single researcher for an MSc thesis. No multi-site development, clinical informatics peer review, or user study with clinicians was conducted. These limitations are discussed and addressed as future work in Chapter~\ref{ch:conclusion}.
+The decision engines encode international guideline logic (primarily AHA/ASA 2019 and 2026) and do not constitute an updated South African stroke guideline. All recommendations are advisory and must be verified by a qualified clinician before any clinical action. The integrated machine-learning models are optional advisory components with characterised sensitivity, specificity, and failure modes.
 
 \section{Contributions}
 \label{sec:1.6}
 
-This thesis makes nine contributions.
+This thesis makes the following contributions.
 
 \begin{enumerate}
-\item \textbf{A multi-modal clinical decision support system} designed for the South African stroke care context, operating across the care continuum from prehospital triage through district hospital telestroke to tertiary centre decision support, with evidence-based logic and a complete audit trail.
+\item \textbf{A three-mode stroke decision-support platform for the South African context}, covering prehospital triage, district-hospital telestroke, and tertiary-centre decisions, with evidence-based rule logic, a complete audit trail, and regulatory-style documentation following IEC 62304 principles.
 
-\item \textbf{Transfer-aware decision logic} that incorporates realistic South African transport times into EVT benefit calculations, supporting the critical decision at district hospitals of whether to treat in place or transfer for thrombectomy.
+\item \textbf{Transfer-aware treatment logic} that incorporates realistic South African road-ambulance transfer times into EVT benefit calculations and surfaces the bridging/transfer/conservative-care trade-off at the district-hospital decision point.
 
-\item \textbf{An offline-capable mobile triage tool} built as a Progressive Web Application for the South African device landscape (mid-range Android, intermittent 3G), demonstrated to produce triage dispositions consistent with full-input evaluation.
+\item \textbf{An offline-first progressive web application} targeting mid-range Android devices with intermittent 3G/4G connectivity, including a community-health-worker screening tool and a prehospital triage interface, both demonstrated to produce dispositions consistent with the full-input engine.
 
-\item \textbf{A systematic comparison of classical machine learning and deep learning approaches} for automated ICH detection on the RSNA 2019 benchmark dataset, demonstrating the performance characteristics of handcrafted-feature classifiers (SVM, logistic regression, random forest) versus a transfer-learned ResNet-50 with multi-window CT input, and establishing the accuracy achievable by a single-GPU training pipeline on a standard benchmark.
+\item \textbf{A WebSocket-based hub-and-spoke telestroke workflow} with specialist override and mandatory rationale documentation, integrating a CT viewer with standard stroke windowing presets and real-time session status.
 
-\item \textbf{A telestroke session workflow} that structures the remote consultation process between district hospitals (spokes) and tertiary centres (hubs), including specialist override with mandatory rationale documentation.
+\item \textbf{A deep-learning intracranial-haemorrhage detection pipeline} trained on the RSNA 2019 benchmark, externally validated on the CQ500 dataset, and compared against classical machine-learning baselines, integrated into the decision engine as an advisory component.
 
-\item \textbf{Regulatory-style documentation} following IEC 62304 principles, including a Software Requirements Specification, risk analysis, architecture documentation, and model card, demonstrating the engineering practices necessary for eventual regulatory review.
+\item \textbf{A deep-learning ischaemic-stroke detection pipeline} trained on the ISLES 2022 benchmark at both slice and patient level, together with an outcome-prediction model trained on International Stroke Trial data, integrated into the decision engine as advisory components.
 
-\item \textbf{A systematic evaluation methodology} comprising 208 synthetic cases, ablation studies, sensitivity analyses, and triage-to-engine agreement analysis that characterises the system's behaviour and identifies its principal strengths and limitations.
+\item \textbf{A systematic domain-adaptation and uncertainty-quantification study} for RSNA$\rightarrow$CQ500 domain shift, comparing supervised fine-tuning with five unsupervised methods (CORAL, DANN, SHOT, TENT, CoTTA) and characterising epistemic and aleatoric uncertainty via MC-Dropout ensembles and Mondrian conformal prediction.
 
-\item \textbf{External validation of the trained ICH detection model} on the CQ500 dataset (491 CT scans from a different institution and scanner population), quantifying the generalisability gap and providing evidence for the domain shift discussion relevant to South African deployment.
+\item \textbf{A federated-learning implementation} (FedAvg, FedProx, FedBN) with Opacus-backed differentially private SGD, Top-$k$ gradient compression with error feedback, and pairwise-masking secure aggregation, supporting analysis of multi-site training under realistic privacy and bandwidth constraints.
 
-\item \textbf{Integration of the best-performing trained model} into the existing decision engine, replacing the inference-only stub with a model whose sensitivity, specificity, and failure modes are characterised, and measurement of the downstream impact on decision engine recommendations through re-running the ablation study with real ICH detection versus the previous stub.
+\item \textbf{A systematic evaluation suite} comprising synthetic decision cases, ablation studies, sensitivity analyses, triage-to-engine agreement analysis, and external validation, supported by an automated test suite.
 \end{enumerate}
 
 \section{Thesis Structure}
 \label{sec:1.7}
 
-The remainder of this thesis is organised as follows. Figure~\ref{fig:research-strategy} illustrates the research methodology flow.
+The foundational chapters (Chapters~2--5) establish the technical, clinical, and contextual background. Three contribution streams are developed in parallel: the machine-learning stack (Chapters~6--7), the clinical decision engines (Chapter~8), and the telestroke platform (Chapter~9). These are integrated and deployed (Chapter~10) and evaluated end to end (Chapter~11).
 
-\input{figures/research-strategy.tex}
-
-\textbf{Chapter~\ref{ch:deep-learning}: Foundations of Deep Learning} introduces the theoretical foundations required for the machine learning components of the system. It covers convolutional neural networks, transfer learning, model training techniques (optimisation, regularisation, augmentation), evaluation metrics for imbalanced classification tasks, and the architectures used in this work (ResNet-50, EfficientNet, DenseNet). This chapter provides the technical background necessary to understand the ICH and ischaemic stroke detection models developed in subsequent chapters.
-
-\textbf{Chapter~\ref{ch:brain-imaging}: Brain Imaging and Preprocessing} describes the medical imaging context for stroke. It covers CT and MRI modalities, brain anatomy relevant to stroke imaging, the appearance of haemorrhagic and ischaemic stroke on imaging, DICOM format and windowing techniques, image preprocessing pipelines, and the public datasets used for model training (RSNA 2019 ICH Detection, CQ500, ISLES 2022).
-
-\textbf{Chapter~\ref{ch:stroke-sa}: Stroke Pathophysiology and the South African Context} provides the clinical and contextual foundations. It covers stroke pathophysiology (ischaemic and haemorrhagic), acute treatment options (tPA, EVT), the time-dependent nature of treatment benefit, the South African health system structure, stroke epidemiology and treatment access in South Africa, and the rationale for telestroke and mobile decision support in resource-constrained settings.
-
-\textbf{Chapter~\ref{ch:related-work}: Related Work} reviews the literature on clinical decision support systems for stroke, telestroke network architectures, prehospital stroke scales (LAMS, RACE, FAST), transfer decision-making models, progressive web application technology for healthcare, commercial AI platforms for stroke imaging (Brainomix, Viz.ai), regulatory frameworks for medical device software (IEC 62304, FDA, SAHPRA), and ethical considerations for AI-assisted clinical decision support. The chapter identifies three categories of gaps motivating the system design: infrastructure and guideline deficits, validation deficits, and system integration deficits.
-
-\textbf{Chapter~\ref{ch:haemorrhagic}: Haemorrhagic Stroke Detection} presents the development of the intracranial haemorrhage detection model. It describes the training dataset (RSNA 2019), preprocessing pipeline (multi-window CT input), model architecture (ResNet-50 with focal loss), training procedure, hyperparameter tuning, evaluation on the RSNA test set (AUROC 0.973), external validation on CQ500 (AUROC 0.856), comparison with classical machine learning baselines (SVM, logistic regression, random forest), and analysis of failure modes.
-
-\textbf{Chapter~\ref{ch:ischaemic}: Ischaemic Stroke Detection} presents the development of the ischaemic stroke lesion detection model. It describes the ISLES 2022 dataset, the slice-level and patient-level classification tasks, preprocessing and data imbalance handling strategies, model training (ResNet-50), evaluation results (slice-level AUROC 0.776, patient-level AUROC 0.811), and lessons learned regarding augmentation and class imbalance in small medical imaging datasets.
-
-\textbf{Chapter~\ref{ch:decision-engines}: Clinical Decision Support Engines} describes the rule-based decision logic of the system. It covers the standard decision engine for tertiary hospitals (tPA and EVT eligibility with contraindication checking, benefit calculation, DOAC reversal logic), the prehospital triage engine (LAMS, RACE, FAST scales with disposition recommendations), the transfer decision engine (incorporating transfer time into benefit calculations), and the integration of the trained ICH detection model into the decision workflow.
-
-\textbf{Chapter~\ref{ch:telestroke}: The Telestroke Platform} presents the hub-and-spoke telestroke implementation. It describes the spoke frontend for district hospitals (session initiation, real-time status updates, video consultation), the hub frontend for specialist centres (urgency queue, dashboard, session management), the WebSocket architecture for real-time communication, the CT image viewer with windowing presets, and the session workflow including specialist override with mandatory documentation.
-
-\textbf{Chapter~\ref{ch:architecture}: System Architecture and Deployment} details the technical implementation. It covers the API layer (FastAPI with REST and WebSocket endpoints), the database design (PostgreSQL on Supabase with SQLAlchemy ORM and Alembic migrations), the progressive web application architecture (offline capability via service worker and IndexedDB), authentication (JWT with Supabase Auth), deployment (Vercel serverless functions, Docker containerisation), the testing strategy (2{,}011 tests across unit, integration, clinical, and end-to-end categories), and continuous integration practices.
-
-\textbf{Chapter~\ref{ch:conclusion}: Conclusion} interprets the evaluation results presented in the preceding chapters, discusses clinical implications for South Africa (decision support without CTA, transfer thresholds, triage trade-offs, bridging the guideline gap), addresses limitations, summarises the contributions, revisits each research question with the findings from the evaluation, and identifies directions for future work.
+\begin{itemize}
+\item Chapter~2 (\emph{Foundations of Deep Learning}) covers the CNN architectures, transfer-learning, and evaluation methodology used in the imaging models.
+\item Chapter~3 (\emph{Brain Imaging and Preprocessing}) covers CT/MRI modalities, windowing, DICOM handling, and the RSNA 2019, CQ500, and ISLES 2022 datasets.
+\item Chapter~4 (\emph{Stroke Pathophysiology and the South African Context}) covers stroke pathophysiology, acute treatment evidence, guideline updates, and the South African disease burden, access, and infrastructure constraints.
+\item Chapter~5 (\emph{Related Work}) surveys stroke decision-support systems, telestroke architectures, prehospital stroke scales, PWA health deployments, commercial stroke-imaging AI, and medical-device regulatory frameworks.
+\item Chapter~6 (\emph{Haemorrhagic Stroke Detection}) develops the intracranial-haemorrhage detection pipeline, benchmarks classical and deep-learning baselines, reports external validation on CQ500, and presents the domain-adaptation and uncertainty-quantification studies.
+\item Chapter~7 (\emph{Ischaemic Stroke Detection}) develops the ischaemic-lesion classifier on ISLES 2022 and the IST-based outcome-prediction model.
+\item Chapter~8 (\emph{Clinical Decision Support Engines}) describes the tPA/EVT, triage, transfer, community-health-worker-screening, and follow-up engines and the integration of the imaging models.
+\item Chapter~9 (\emph{The Telestroke Platform}) describes the hub-and-spoke workflow, the PWA spoke interface, the hub dashboard, and the real-time WebSocket protocol.
+\item Chapter~10 (\emph{System Architecture and Deployment}) covers the FastAPI layer, the Supabase/PostgreSQL data layer, the offline-first PWA architecture, authentication, deployment, and the test strategy.
+\item Chapter~11 (\emph{Conclusion}) reports the evaluation results, revisits each research question against the findings, discusses limitations, and identifies future work.
+\end{itemize}
 
 \section{Code and Data Availability}
 \label{sec:1.8}
 
-In the interests of transparency, reproducibility, and broader research impact, all code, documentation, and experimental results from this thesis are publicly available.
+In the interests of reproducibility, all source code, trained model weights, and experimental artefacts are publicly available.
 
 \subsection{Source Code}
 \label{sec:1.8.1}
 
-The complete system implementation, comprising the decision engines, API server, database schema, web interfaces (hub and spoke), machine learning training pipelines, evaluation scripts, and test suite, is available under the MIT License at:
+The complete implementation, comprising the decision engines, API server, database schema, hub and spoke web interfaces, machine-learning training pipelines, evaluation scripts, and test suite, is publicly available at \url{https://github.com/jaimel4/Masters}. The repository contains \texttt{src/stroke\_engine/} (core engines, API, data layer, clinical-parameter configuration), \texttt{ui/} (PWA frontend), \texttt{experiments/} (training and evaluation notebooks), \texttt{tests/} (the automated test suite), \texttt{thesis/} (LaTeX sources and figures), and \texttt{docs/} (requirements, architecture, and API reference). Installation, dependency pinning, and environment setup are documented in the README; a Python 3.11+ environment is required.
 
-\begin{center}
-\url{https://github.com/jaimel4/Masters}
-\end{center}
-
-The repository includes:
-\begin{itemize}
-\item \texttt{src/stroke\_engine/}: Core decision engine logic, API endpoints, database models, clinical parameter configuration
-\item \texttt{ui/}: Progressive web application frontend (HTML, CSS, JavaScript)
-\item \texttt{experiments/}: Jupyter notebooks for ML model training, evaluation, and figure generation
-\item \texttt{tests/}: Full test suite (2{,}011 tests, 90\% coverage)
-\item \texttt{thesis/}: LaTeX source for this document, including all figures and references
-\item \texttt{docs/}: System requirements specification, architecture documentation, API reference
-\end{itemize}
-
-The repository is structured to enable independent replication: installation instructions, dependency specifications (Python 3.11+, requirements.txt), environment setup scripts, and usage examples are provided in the README. Researchers wishing to adapt the decision logic for other contexts, validate the ML models on different datasets, or extend the system's capabilities are encouraged to fork the repository and cite this thesis.
-
-\subsection{Machine Learning Models and Training Data}
+\subsection{Machine-Learning Models and Training Data}
 \label{sec:1.8.2}
 
-The trained model weights are available for download and reuse:
+Trained model weights are released via Kaggle. The intracranial-haemorrhage detection checkpoints (DenseNet-121, ResNet-50, EfficientNet-B3, and ensemble variants) and the ischaemic-stroke ResNet-50 checkpoint are published in the \texttt{jaimekruger/rsna-ich-resnet50-checkpoint} dataset. Each checkpoint is accompanied by a model card documenting architecture, training procedure, hyperparameters, evaluation metrics, and known limitations. The outcome-prediction logistic-regression model trained on the International Stroke Trial is in the repository at \texttt{experiments/ist\_outcome\_prediction.py}.
 
-\textbf{ICH detection (ResNet-50):} Trained on RSNA 2019 Intracranial Hemorrhage Detection dataset. Model checkpoint (94 MB) available at:
-\begin{center}
-\url{https://www.kaggle.com/datasets/jaimekruger/rsna-ich-resnet50-checkpoint}
-\end{center}
-AUROC 0.973 on RSNA test set; AUROC 0.856 on CQ500 external validation. Model card documenting architecture, training procedure, hyperparameters, evaluation metrics, and known limitations included in repository.
-
-\textbf{Ischaemic stroke detection (ResNet-50):} Trained on ISLES 2022 dataset. Patient-level AUROC 0.811 [0.756, 0.864]. Checkpoint available in the same Kaggle dataset. Training notebook and evaluation results at:
-\begin{center}
-\url{https://www.kaggle.com/code/jaimekruger/isles-resnet50-stroke-detection}
-\end{center}
-
-\textbf{IST outcome prediction (Logistic Regression):} Trained on International Stroke Trial data (19,435 patients). Predicts good outcome (mRS 0--2 at 6 months) from baseline clinical features. AUROC 0.786 [0.769, 0.803]. Model weights and training script in repository at \texttt{experiments/ist\_outcome\_prediction.py}.
-
-The underlying training datasets are publicly available through their respective sources:
-\begin{itemize}
-\item \textbf{RSNA 2019 ICH Detection:} \url{https://www.kaggle.com/c/rsna-intracranial-hemorrhage-detection}
-\item \textbf{CQ500 external validation:} \url{http://headctstudy.qure.ai/dataset}
-\item \textbf{ISLES 2022 ischaemic stroke:} \url{https://isles22.grand-challenge.org/}
-\item \textbf{IST trial data:} Available via Edinburgh DataShare, \url{https://doi.org/10.7488/ds/1768}
-\end{itemize}
-
-No patient data from South African hospitals is included in this release, as the system was developed and evaluated entirely on synthetic cases and publicly available international datasets. Future work incorporating South African clinical data (Section~\ref{sec:11.9}) would require separate ethics approval and data-sharing agreements; any resulting datasets would be released in de-identified form subject to POPIA compliance and institutional review.
+The underlying datasets are publicly available: RSNA 2019 Intracranial Hemorrhage Detection (Kaggle competition \texttt{rsna-intracranial-hemorrhage-detection}), CQ500 (\url{http://headctstudy.qure.ai/dataset}), ISLES 2022 (\url{https://isles22.grand-challenge.org/}), and the International Stroke Trial (Edinburgh DataShare, \url{https://doi.org/10.7488/ds/1768}). No South African clinical data is included, as the system was developed and evaluated on synthetic cases and public international datasets.
 
 \subsection{Reproducibility}
 \label{sec:1.8.3}
 
-All figures, tables, and reported metrics in this thesis are generated from scripts in the repository. Evaluation results (ablation studies, sensitivity analyses, triage accuracy) are produced by \texttt{experiments/decision\_engine\_evaluation.py}, invoked from the repository root with an output directory argument. ML training is conducted via Kaggle notebooks (GPU P100, 12 GB VRAM, 16 GB RAM). The notebooks are version-controlled and include cell-by-cell execution logs documenting training time, loss curves, and final metrics. Researchers without Kaggle access can replicate training on equivalent hardware (NVIDIA T4, V100, or A100 GPUs) by adapting the notebook code to local PyTorch environments.
-
-The goal of this open release is to support further research on stroke decision support systems, clinical AI validation, and healthcare technology for resource-constrained settings. The author welcomes collaboration, questions, and contributions via GitHub issues or direct email (\texttt{jaimelkruger@outlook.com}).
+All figures, tables, and reported metrics are regenerated by scripts in the repository. Decision-engine evaluation artefacts are produced by \texttt{experiments/decision\_engine\_evaluation.py}. Model training is performed on Kaggle P100 notebooks and, for the domain-adaptation and federated-learning experiments, on CHPC Lengau GPU nodes via the PBS scripts in \texttt{experiments/da/*/pbs/}. Training logs, per-seed metrics, and run metadata (including the git commit SHA of each run) are persisted in \texttt{experiments/results/}.

@@ -154,6 +154,11 @@ stroke_engine.db
 # Kaggle upload staging
 experiments/notebooks/kaggle-dataset-checkpoint/*.pth
 experiments/notebooks/kaggle-dataset-checkpoint/*.csv
+experiments/notebooks/kaggle-dataset-checkpoint/src.zip
+experiments/notebooks/kaggle-dataset-checkpoint/src/
+
+# Public stroke screening dataset (not ours to redistribute)
+data/screening/
 
 # Production environment
 .env.production
