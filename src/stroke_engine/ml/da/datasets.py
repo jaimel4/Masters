@@ -172,7 +172,11 @@ class CQ500SliceDataset(Dataset):
         entry = self.slices[idx]
         tensor = self._load_slice(entry["dcm_path"])
         if self.return_label:
-            return tensor, torch.tensor(entry["ich_label"], dtype=torch.float32)
+            # Broadcast binary ICH label across the 6 RSNA subtype channels so
+            # loss/AUROC functions expecting (N, 6) can shape-match. Consumers
+            # can collapse to a scalar via `label.max()` when needed.
+            label = torch.full((6,), float(entry["ich_label"]), dtype=torch.float32)
+            return tensor, label
         return (tensor,)
 
     def _load_slice(self, dcm_path: str) -> torch.Tensor:

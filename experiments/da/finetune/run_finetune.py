@@ -127,6 +127,7 @@ def build_source_val_loader(
     batch_size: int,
     image_size: int,
     smoke_test: bool,
+    num_workers: int = 0,
 ) -> DataLoader | None:
     """Return a RSNA validation DataLoader for the catastrophic-forgetting metric.
 
@@ -153,7 +154,12 @@ def build_source_val_loader(
         if smoke_test:
             val_ds = Subset(val_ds, list(range(min(32, len(val_ds)))))
         return DataLoader(
-            val_ds, batch_size=batch_size, shuffle=False, num_workers=0, pin_memory=False
+            val_ds,
+            batch_size=batch_size,
+            shuffle=False,
+            num_workers=num_workers,
+            pin_memory=num_workers > 0,
+            persistent_workers=num_workers > 0,
         )
     except Exception as exc:
         logger.warning("Could not build RSNA val loader: %s", exc)
@@ -169,6 +175,7 @@ def build_cq500_loaders(
     seed: int,
     smoke_test: bool,
     limit_slices_per_study: int | None,
+    num_workers: int = 0,
 ) -> tuple[DataLoader, DataLoader]:
     """Return (train, eval) DataLoaders for CQ500 labelled fine-tuning.
 
@@ -209,10 +216,20 @@ def build_cq500_loaders(
     eval_ds = Subset(full_ds, eval_idx)
 
     train_loader = DataLoader(
-        train_ds, batch_size=batch_size, shuffle=True, num_workers=0, pin_memory=False
+        train_ds,
+        batch_size=batch_size,
+        shuffle=True,
+        num_workers=num_workers,
+        pin_memory=num_workers > 0,
+        persistent_workers=num_workers > 0,
     )
     eval_loader = DataLoader(
-        eval_ds, batch_size=batch_size, shuffle=False, num_workers=0, pin_memory=False
+        eval_ds,
+        batch_size=batch_size,
+        shuffle=False,
+        num_workers=num_workers,
+        pin_memory=num_workers > 0,
+        persistent_workers=num_workers > 0,
     )
     return train_loader, eval_loader
 
@@ -280,6 +297,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "find_file() in the platform checkpoint_dir.",
     )
     p.add_argument("--seed", type=int, default=42)
+    p.add_argument(
+        "--num-workers",
+        type=int,
+        default=0,
+        help="DataLoader worker processes (default 0). Use 4-8 on CHPC.",
+    )
     p.add_argument(
         "--smoke-test",
         action="store_true",
@@ -397,12 +420,14 @@ def main(argv: list[str] | None = None) -> int:
         seed=args.seed,
         smoke_test=args.smoke_test,
         limit_slices_per_study=args.limit_slices_per_study,
+        num_workers=args.num_workers,
     )
     rsna_val = build_source_val_loader(
         rsna_root=paths.rsna_root,
         batch_size=args.batch_size,
         image_size=args.image_size,
         smoke_test=args.smoke_test,
+        num_workers=args.num_workers,
     )
 
     # --- Configure trainer --------------------------------------------------

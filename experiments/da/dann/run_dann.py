@@ -179,6 +179,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--seed", type=int, default=42)
     p.add_argument(
+        "--num-workers",
+        type=int,
+        default=0,
+        help="DataLoader worker processes (default 0). Use 4-8 on CHPC.",
+    )
+    p.add_argument(
         "--smoke-test",
         action="store_true",
         help="Tiny subsets, 1-2 epochs — for validating the pipeline.",
@@ -277,6 +283,7 @@ def main(argv: list[str] | None = None) -> int:
         batch_size=args.batch_size,
         image_size=args.image_size,
         smoke_test=args.smoke_test,
+        num_workers=args.num_workers,
     )
     logger.info("Building target (CQ500) loaders from %s", paths.cq500_root)
     tgt_train, tgt_eval = build_target_loader(
@@ -285,6 +292,7 @@ def main(argv: list[str] | None = None) -> int:
         image_size=args.image_size,
         smoke_test=args.smoke_test,
         limit_slices_per_study=args.limit_slices_per_study,
+        num_workers=args.num_workers,
     )
 
     # --- Configure trainer --------------------------------------------------

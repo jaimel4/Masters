@@ -157,6 +157,13 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "before enabling the pseudo-label branch.",
     )
     p.add_argument(
+        "--num-workers",
+        type=int,
+        default=0,
+        help="DataLoader worker processes (default 0). Use 4-8 on CHPC to "
+        "avoid DICOM I/O being the throughput bottleneck.",
+    )
+    p.add_argument(
         "--limit-slices-per-study",
         type=int,
         default=None,
@@ -281,6 +288,7 @@ def main(argv: list[str] | None = None) -> int:
         image_size=args.image_size,
         smoke_test=args.smoke_test,
         limit_slices_per_study=args.limit_slices_per_study,
+        num_workers=args.num_workers,
     )
     logger.info("Building RSNA val loader for forgetting check from %s", paths.rsna_root)
     _, src_val = build_source_loader(
@@ -288,6 +296,7 @@ def main(argv: list[str] | None = None) -> int:
         batch_size=args.batch_size,
         image_size=args.image_size,
         smoke_test=args.smoke_test,
+        num_workers=args.num_workers,
     )
 
     # --- Configure trainer --------------------------------------------------

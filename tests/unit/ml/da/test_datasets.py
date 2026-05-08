@@ -148,14 +148,19 @@ class TestCQ500SliceDataset:
         ds = CQ500SliceDataset(cq500_root, image_size=64, return_label=True)
         tensor, label = ds[0]
         assert tensor.shape == (3, 64, 64)
-        assert label.item() in (0.0, 1.0)
+        # Label is broadcast across 6 RSNA subtype channels so BCE against a
+        # 6-logit head shape-matches. All 6 channels carry the same binary value.
+        assert label.shape == (6,)
+        assert float(label[0].item()) in (0.0, 1.0)
+        assert float(label.unique().numel()) == 1.0  # homogeneous across channels
 
     def test_label_matches_study(self, cq500_root: Path):
         ds = CQ500SliceDataset(cq500_root, image_size=64, return_label=True)
         by_study: dict[str, set[float]] = {}
         for i in range(len(ds)):
             _, label = ds[i]
-            by_study.setdefault(ds.slices[i]["study"], set()).add(label.item())
+            # Broadcast vector (6,) — collapse to scalar for study-level check.
+            by_study.setdefault(ds.slices[i]["study"], set()).add(float(label[0].item()))
         # Each study should yield a single consistent label across all its slices.
         for labels in by_study.values():
             assert len(labels) == 1
@@ -206,7 +211,8 @@ class TestCQ500SliceDataset:
         loader = DataLoader(ds, batch_size=3, shuffle=False)
         images, labels = next(iter(loader))
         assert images.shape == (3, 3, 64, 64)
-        assert labels.shape == (3,)
+        # Broadcast across 6 RSNA subtype channels → (batch, 6).
+        assert labels.shape == (3, 6)
 
     def test_no_normalisation_keeps_unit_interval(self, cq500_root: Path):
         """Without ImageNet norm, tensors stay in [0, 1]."""

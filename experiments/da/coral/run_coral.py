@@ -131,6 +131,7 @@ def build_source_loader(
     batch_size: int,
     image_size: int,
     smoke_test: bool,
+    num_workers: int = 0,
 ) -> tuple[DataLoader, DataLoader | None]:
     """Return (train, val) DataLoaders for RSNA source domain.
 
@@ -162,10 +163,20 @@ def build_source_loader(
         val_ds = Subset(val_ds, list(range(min(32, len(val_ds)))))
 
     train_loader = DataLoader(
-        train_ds, batch_size=batch_size, shuffle=True, num_workers=0, pin_memory=False
+        train_ds,
+        batch_size=batch_size,
+        shuffle=True,
+        num_workers=num_workers,
+        pin_memory=num_workers > 0,
+        persistent_workers=num_workers > 0,
     )
     val_loader = DataLoader(
-        val_ds, batch_size=batch_size, shuffle=False, num_workers=0, pin_memory=False
+        val_ds,
+        batch_size=batch_size,
+        shuffle=False,
+        num_workers=num_workers,
+        pin_memory=num_workers > 0,
+        persistent_workers=num_workers > 0,
     )
     return train_loader, val_loader
 
@@ -176,6 +187,7 @@ def build_target_loader(
     image_size: int,
     smoke_test: bool,
     limit_slices_per_study: int | None,
+    num_workers: int = 0,
 ) -> tuple[DataLoader, DataLoader]:
     """Return (unlabeled_train, labeled_eval) loaders for CQ500 target domain.
 
@@ -200,10 +212,20 @@ def build_target_loader(
         eval_ds = Subset(eval_ds, list(range(min(32, len(eval_ds)))))
 
     train_loader = DataLoader(
-        train_ds, batch_size=batch_size, shuffle=True, num_workers=0, pin_memory=False
+        train_ds,
+        batch_size=batch_size,
+        shuffle=True,
+        num_workers=num_workers,
+        pin_memory=num_workers > 0,
+        persistent_workers=num_workers > 0,
     )
     eval_loader = DataLoader(
-        eval_ds, batch_size=batch_size, shuffle=False, num_workers=0, pin_memory=False
+        eval_ds,
+        batch_size=batch_size,
+        shuffle=False,
+        num_workers=num_workers,
+        pin_memory=num_workers > 0,
+        persistent_workers=num_workers > 0,
     )
     return train_loader, eval_loader
 
@@ -246,6 +268,13 @@ def build_arg_parser() -> argparse.ArgumentParser:
         type=int,
         default=None,
         help="Cap CQ500 slices per study (useful when RAM- or time-constrained).",
+    )
+    p.add_argument(
+        "--num-workers",
+        type=int,
+        default=0,
+        help="DataLoader worker processes (default 0 = main process). "
+        "Use 4-8 on CHPC to avoid DICOM I/O being the throughput bottleneck.",
     )
     p.add_argument(
         "--checkpoint",
@@ -352,6 +381,7 @@ def main(argv: list[str] | None = None) -> int:
         batch_size=args.batch_size,
         image_size=args.image_size,
         smoke_test=args.smoke_test,
+        num_workers=args.num_workers,
     )
     logger.info("Building target (CQ500) loaders from %s", paths.cq500_root)
     tgt_train, tgt_eval = build_target_loader(
@@ -360,6 +390,7 @@ def main(argv: list[str] | None = None) -> int:
         image_size=args.image_size,
         smoke_test=args.smoke_test,
         limit_slices_per_study=args.limit_slices_per_study,
+        num_workers=args.num_workers,
     )
 
     # --- Configure trainer --------------------------------------------------
