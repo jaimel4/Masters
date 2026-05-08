@@ -45,7 +45,9 @@ Target: ~6-7h runtime (fits in 12h limit)."""
         }
     )
 
-    # Cell 1: CUDA compatibility fix
+    # Cell 1: CUDA compat — detect GPU via nvidia-smi (no torch import), pip-install cu124 if P100.
+    # Splitting into two cells is REQUIRED; reimporting torch in the same cell after
+    # pip-install triggers "_has_torch_function already has a docstring".
     cells.append(
         {
             "cell_type": "code",
@@ -53,26 +55,39 @@ Target: ~6-7h runtime (fits in 12h limit)."""
             "metadata": {},
             "outputs": [],
             "source": to_lines(
-                """import subprocess, sys
+                """# --- Kaggle P100/T4 CUDA compat guard (MUST be first, before any torch import) ---
+import subprocess, sys
 
-# Check CUDA compatibility
-try:
-    import torch
-    torch.zeros(1).cuda()
-    print(f"CUDA OK: {torch.__version__}")
-except Exception:
-    print("CUDA incompatible, installing cu124...")
-    subprocess.check_call([sys.executable, '-m', 'pip', 'install', '-q',
-        'torch==2.5.1', 'torchvision==0.20.1',
-        '--index-url', 'https://download.pytorch.org/whl/cu124'])
-    # Clear cached torch modules so fresh import picks up new version
-    import importlib
-    for mod_name in list(sys.modules.keys()):
-        if 'torch' in mod_name:
-            del sys.modules[mod_name]
-    import torch
-    torch.zeros(1).cuda()
-    print(f"CUDA fixed: {torch.__version__}")"""
+def _gpu_name():
+    try:
+        out = subprocess.check_output(
+            ["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"],
+            stderr=subprocess.DEVNULL, timeout=10
+        ).decode().strip()
+        return out.splitlines()[0] if out else ""
+    except Exception:
+        return ""
+
+_gpu = _gpu_name()
+print(f"Detected GPU: {_gpu!r}")
+
+_needs_downgrade = ("P100" in _gpu) or ("K80" in _gpu) or ("Tesla M" in _gpu)
+
+if _needs_downgrade:
+    print("Installing torch 2.5.1+cu124 (compat with sm_60)...")
+    subprocess.run([sys.executable, "-m", "pip", "uninstall", "-y", "-q", "torchaudio"], check=False)
+    subprocess.check_call([
+        sys.executable, "-m", "pip", "install", "-q", "--force-reinstall", "--no-deps",
+        "torch==2.5.1", "torchvision==0.20.1",
+        "--index-url", "https://download.pytorch.org/whl/cu124"
+    ])
+    subprocess.check_call([
+        sys.executable, "-m", "pip", "install", "-q",
+        "filelock", "typing-extensions", "sympy", "networkx", "jinja2", "fsspec"
+    ])
+    print("cu124 install complete.  DO NOT import torch in this cell.")
+else:
+    print("GPU compatible with cu128; no downgrade needed.")"""
             ),
         }
     )
@@ -105,6 +120,13 @@ warnings.filterwarnings('ignore')
 matplotlib.use('Agg')
 
 SEED = {seed}
+# Real kernel probe — matmul-only / `torch.zeros(1).cuda()` gives false-positive on P100+cu128
+if torch.cuda.is_available():
+    _conv = torch.nn.Conv2d(3, 3, 3).cuda()
+    _x = torch.randn(1, 3, 8, 8, device='cuda')
+    _y = F.relu(_conv(_x))
+    _y.sum().item()
+    print("CUDA kernel probe: OK")
 DEVICE = 'cuda' if torch.cuda.is_available() else 'cpu'
 device = torch.device(DEVICE)
 print(f"PyTorch: {{torch.__version__}}, Device: {{DEVICE}}")
