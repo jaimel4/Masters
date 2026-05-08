@@ -1,0 +1,19 @@
+{
+  "id": "jaimekruger/tent-adaptation-ct-v1",
+  "title": "TENT Adaptation CT v1",
+  "code_file": "tent.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": true,
+  "competition_sources": [
+    "rsna-intracranial-hemorrhage-detection"
+  ],
+  "dataset_sources": [
+    "jaimekruger/rsna-ich-resnet50-checkpoint",
+    "snikhilrao/cq500-ich-classification-patient-level"
+  ],
+  "kernel_sources": [],
+  "category_ids": []
+}

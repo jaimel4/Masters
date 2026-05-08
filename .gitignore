@@ -169,3 +169,12 @@ data/screening/
 .vercel
 setup_vercel.sh
 experiments/notebooks/gcs-upload/upload.ipynb
+
+# Transient cluster/cloud artefacts (session 34)
+# Landing dir for pull_da_results.sh — regenerated on demand.
+experiments/da/_lengau_outputs/
+experiments/da/_kaggle_outputs/
+experiments/da/_gce_outputs/
+# Workaround staging dirs for Kaggle seed 789/1024 re-pushes. Superseded once
+# checkpoints landed directly in rsna-ich-resnet50-checkpoint dataset.
+experiments/notebooks/phase-d-ensembles/_push_seed_*/
