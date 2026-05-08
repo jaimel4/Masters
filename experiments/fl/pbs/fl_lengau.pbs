@@ -1,0 +1,91 @@
+#!/bin/bash
+#PBS -N fl-dn121
+#PBS -P CSCI1856
+#PBS -q gpu_1
+#PBS -l select=1:ncpus=10:ngpus=1
+#PBS -l walltime=12:00:00
+#PBS -m abe
+#PBS -M 24814415@sun.ac.za
+#PBS -k oed
+#PBS -o /mnt/lustre/users/jkruger2/logs/fl.out
+#PBS -e /mnt/lustre/users/jkruger2/logs/fl.err
+
+# Federated learning run on lengau. One PBS script drives any config;
+# override hyperparams via qsub -v STRATEGY=... ,ALPHA=... ,DP_NOISE=... etc.
+#
+# Examples:
+#   qsub -v STRATEGY=fedavg,ALPHA=0.5,OUTPUT_NAME=fl_fedavg_a05 fl_lengau.pbs
+#   qsub -v STRATEGY=fedbn,ALPHA=0.5,OUTPUT_NAME=fl_fedbn_a05  fl_lengau.pbs
+#   qsub -v STRATEGY=fedavg,DP_NOISE=1.0,OUTPUT_NAME=fl_fedavg_dp_nm10 fl_lengau.pbs
+
+set -euo pipefail
+
+# Hyperparameter defaults (overridable)
+: "${STRATEGY:=fedavg}"
+: "${ALPHA:=0.5}"
+: "${MU:=0.01}"
+: "${N_CLIENTS:=5}"
+: "${CLIENT_FRACTION:=1.0}"
+: "${ROUNDS:=10}"
+: "${LOCAL_EPOCHS:=1}"
+: "${BATCH_SIZE:=32}"
+: "${LR:=1e-4}"
+: "${NUM_WORKERS:=4}"
+: "${LIMIT_PER_CLIENT:=}"
+: "${DP_NOISE:=0.0}"
+: "${DP_MAX_GRAD_NORM:=1.0}"
+: "${DP_MODE:=opacus}"
+: "${SEED:=42}"
+: "${OUTPUT_NAME:=fl_default}"
+: "${SKIP_CQ500:=}"
+
+cd /mnt/lustre/users/jkruger2/code/stroke-decision-engine
+module purge
+module load chpc/python/anaconda/3-2024.10.1
+
+export PYTHONUNBUFFERED=1
+export PYTHONPATH=/mnt/lustre/users/jkruger2/code/stroke-decision-engine:/mnt/lustre/users/jkruger2/code/stroke-decision-engine/src:${PYTHONPATH:-}
+export CUBLAS_WORKSPACE_CONFIG=:4096:8
+
+echo "=========================================================="
+echo "Job:          ${PBS_JOBID:-<interactive>}   Method: FL ($STRATEGY)"
+echo "Node:         $(hostname)   Date: $(date)"
+echo "Output:       $OUTPUT_NAME"
+echo "strategy=$STRATEGY alpha=$ALPHA mu=$MU clients=$N_CLIENTS rounds=$ROUNDS"
+echo "local_epochs=$LOCAL_EPOCHS batch=$BATCH_SIZE lr=$LR num_workers=$NUM_WORKERS"
+echo "dp_noise=$DP_NOISE dp_max_grad_norm=$DP_MAX_GRAD_NORM dp_mode=$DP_MODE"
+nvidia-smi | head -30 || true
+echo "=========================================================="
+
+"/mnt/lustre/users/jkruger2/venvs/stroke/bin/python" -c "import torch; print(f'torch={torch.__version__} cuda={torch.cuda.is_available()} dev={torch.cuda.get_device_name(0) if torch.cuda.is_available() else None}')"
+
+EXTRA_ARGS=""
+if [ -n "$LIMIT_PER_CLIENT" ]; then
+    EXTRA_ARGS="$EXTRA_ARGS --limit-per-client $LIMIT_PER_CLIENT"
+fi
+if [ -n "$SKIP_CQ500" ]; then
+    EXTRA_ARGS="$EXTRA_ARGS --skip-cq500"
+fi
+
+"/mnt/lustre/users/jkruger2/venvs/stroke/bin/python" -m experiments.fl.run_fl \
+    --platform chpc \
+    --output-name "$OUTPUT_NAME" \
+    --strategy "$STRATEGY" \
+    --alpha "$ALPHA" \
+    --mu "$MU" \
+    --n-clients "$N_CLIENTS" \
+    --client-fraction "$CLIENT_FRACTION" \
+    --rounds "$ROUNDS" \
+    --local-epochs "$LOCAL_EPOCHS" \
+    --batch-size "$BATCH_SIZE" \
+    --lr "$LR" \
+    --num-workers "$NUM_WORKERS" \
+    --dp-noise-multiplier "$DP_NOISE" \
+    --dp-max-grad-norm "$DP_MAX_GRAD_NORM" \
+    --dp-mode "$DP_MODE" \
+    --seed "$SEED" \
+    $EXTRA_ARGS
+
+echo "=========================================================="
+echo "Finished at $(date)"
+echo "=========================================================="
