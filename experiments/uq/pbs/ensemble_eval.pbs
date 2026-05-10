@@ -1,0 +1,67 @@
+#!/bin/bash
+#PBS -N ensemble-eval
+#PBS -P CSCI1856
+#PBS -q serial
+#PBS -l select=1:ncpus=8
+#PBS -l walltime=10:00:00
+#PBS -m abe
+#PBS -M 24814415@sun.ac.za
+#PBS -k oed
+#PBS -o /mnt/lustre/users/jkruger2/logs/ensemble_eval.out
+#PBS -e /mnt/lustre/users/jkruger2/logs/ensemble_eval.err
+
+# CPU ensemble evaluation of the 4-seed DN121 deep ensemble on
+#   * CQ500 (all 322 studies, study-level max-aggregation, matches Ch6)
+#   * RSNA test (subsampled 5000 slices to keep walltime manageable on CPU)
+#
+# Runs on the `serial` queue because this is pure inference, no training
+# data movement, no GPU. Expect ~4-8 hours on 8 CPUs.
+#
+# Override at submission:
+#   qsub -v SUBSAMPLE_RSNA=20000 ensemble_eval.pbs
+#   qsub -v SKIP_RSNA=1 ensemble_eval.pbs   # CQ500 only (~30 min)
+
+set -euo pipefail
+
+: "${SUBSAMPLE_RSNA:=5000}"
+: "${SKIP_RSNA:=}"
+: "${SKIP_CQ500:=}"
+
+cd /mnt/lustre/users/jkruger2/code/stroke-decision-engine
+module purge
+module load chpc/python/anaconda/3-2024.10.1
+
+export PYTHONUNBUFFERED=1
+export PYTHONPATH=/mnt/lustre/users/jkruger2/code/stroke-decision-engine:/mnt/lustre/users/jkruger2/code/stroke-decision-engine/src:${PYTHONPATH:-}
+
+echo "=========================================================="
+echo "Job:   ${PBS_JOBID:-<interactive>}    4-seed DN121 ensemble eval"
+echo "Node:  $(hostname)    Date: $(date)"
+echo "Config: SUBSAMPLE_RSNA=$SUBSAMPLE_RSNA  SKIP_RSNA=$SKIP_RSNA  SKIP_CQ500=$SKIP_CQ500"
+echo "=========================================================="
+
+PY="/mnt/lustre/users/jkruger2/venvs/stroke/bin/python"
+
+EXTRA_ARGS=""
+if [ -n "$SKIP_RSNA" ]; then
+    EXTRA_ARGS="$EXTRA_ARGS --skip-rsna"
+else
+    EXTRA_ARGS="$EXTRA_ARGS --subsample-rsna-test $SUBSAMPLE_RSNA"
+fi
+if [ -n "$SKIP_CQ500" ]; then
+    EXTRA_ARGS="$EXTRA_ARGS --skip-cq500"
+fi
+
+"$PY" -m experiments.uq.ensemble_eval \
+    --platform chpc \
+    --device cpu \
+    --seeds 42 123 789 1024 \
+    --batch-size 32 \
+    --num-workers 4 \
+    --output-name ensemble_eval \
+    $EXTRA_ARGS
+
+echo "=========================================================="
+echo "Finished at $(date)"
+echo "Metrics at \$paths.output_dir/ensemble_metrics.json"
+echo "=========================================================="
