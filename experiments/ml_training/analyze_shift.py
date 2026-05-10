@@ -218,9 +218,18 @@ def main() -> None:
     # Label shift
     rsna_cols = list(rsna["label_cols"]) if "label_cols" in rsna.files else LABEL_COLUMNS
     cq500_cols = list(cq500["label_cols"]) if "label_cols" in cq500.files else LABEL_COLUMNS
+
+    # CQ500 is single-channel (any-ICH binary); RSNA is multi-label (6 subtypes).
+    # Compare only the "any" channel which is present in both.
+    if cq500_lab.ndim == 1:
+        cq500_cols = ["any"]
+        cq500_lab_2d = cq500_lab.reshape(-1, 1)
+    else:
+        cq500_lab_2d = cq500_lab
+
     shared = [c for c in rsna_cols if c in cq500_cols]
     rsna_prev = {c: float(rsna_lab[:, rsna_cols.index(c)].mean()) for c in shared}
-    cq500_prev = {c: float(cq500_lab[:, cq500_cols.index(c)].mean()) for c in shared}
+    cq500_prev = {c: float(cq500_lab_2d[:, cq500_cols.index(c)].mean()) for c in shared}
     label_shift = {
         c: {"rsna": rsna_prev[c], "cq500": cq500_prev[c], "delta": cq500_prev[c] - rsna_prev[c]}
         for c in shared

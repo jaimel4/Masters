@@ -178,3 +178,6 @@ experiments/da/_gce_outputs/
 # Workaround staging dirs for Kaggle seed 789/1024 re-pushes. Superseded once
 # checkpoints landed directly in rsna-ich-resnet50-checkpoint dataset.
 experiments/notebooks/phase-d-ensembles/_push_seed_*/
+# Phase B extraction NPZs (55+17 MB, regenerable from Kaggle notebook)
+experiments/notebooks/phase-b-shift/outputs/*.npz
+experiments/notebooks/phase-b-shift/outputs/*.log

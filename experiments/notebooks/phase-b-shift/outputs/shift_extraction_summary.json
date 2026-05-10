@@ -1,0 +1,20 @@
+{
+  "rsna": {
+    "n_slices": 5000,
+    "feat_dim": 1024,
+    "any_prevalence": 0.5,
+    "hu_n_samples": 2479667,
+    "hu_mean": 25.403230667114258,
+    "hu_std": 48.2451057434082,
+    "mean_prob_any": 0.4798581004142761
+  },
+  "cq500": {
+    "n_slices": 15616,
+    "feat_dim": 1024,
+    "any_prevalence": 0.42033812403678894,
+    "hu_n_samples": 7808000,
+    "hu_mean": 26.49016761779785,
+    "hu_std": 37.384063720703125,
+    "mean_prob_any": 0.4131903052330017
+  }
+}
