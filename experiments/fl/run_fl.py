@@ -380,14 +380,13 @@ def main(argv: list[str] | None = None) -> int:
     config["rsna_root"] = str(paths.rsna_root)
     config["cq500_root"] = str(paths.cq500_root)
     meta = run_metadata(
-        experiment_name=args.output_name,
+        experiment=args.output_name,
         platform=resolved_platform,
         config=config,
         paths=paths,
+        seed=args.seed,
     )
-    (paths.output_dir / args.output_name / "meta.json").write_text(
-        json.dumps(meta.to_dict(), indent=2)
-    )
+    meta.to_json(paths.output_dir / "meta.json")
 
     # --- Pretrained checkpoint
     ckpt_path: Path | None = args.pretrained_checkpoint
@@ -406,7 +405,7 @@ def main(argv: list[str] | None = None) -> int:
         alpha=args.alpha,
         seed=args.seed,
     )
-    (paths.output_dir / args.output_name / "partition.json").write_text(
+    (paths.output_dir / "partition.json").write_text(
         json.dumps(
             {
                 "n_clients": args.n_clients,
@@ -482,9 +481,7 @@ def main(argv: list[str] | None = None) -> int:
             val_metrics.get("loss", float("nan")),
             val_metrics.get("auroc_any", float("nan")),
         )
-        (paths.output_dir / args.output_name / "history.json").write_text(
-            json.dumps(history, indent=2, default=str)
-        )
+        (paths.output_dir / "history.json").write_text(json.dumps(history, indent=2, default=str))
 
     # --- Final CQ500 eval
     metrics: dict[str, Any] = {
@@ -505,17 +502,12 @@ def main(argv: list[str] | None = None) -> int:
         logger.info("Skipping CQ500 eval.")
         metrics["cq500_final"] = {"skipped": True}
 
-    (paths.output_dir / args.output_name / "metrics.json").write_text(
-        json.dumps(metrics, indent=2, default=str)
-    )
+    (paths.output_dir / "metrics.json").write_text(json.dumps(metrics, indent=2, default=str))
     torch.save(
         simulator.global_model.state_dict(),
-        paths.output_dir / args.output_name / "final.pth",
+        paths.output_dir / "final.pth",
     )
-    logger.info(
-        "Artefacts written to %s",
-        paths.output_dir / args.output_name,
-    )
+    logger.info("Artefacts written to %s", paths.output_dir)
     return 0
 
 
