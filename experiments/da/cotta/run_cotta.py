@@ -80,6 +80,7 @@ if str(_PROJECT_ROOT) not in sys.path:
 from experiments.da.coral.run_coral import (  # noqa: E402
     ARCHITECTURES,
     CHECKPOINT_PATTERNS,
+    build_cq500_study_level_eval_loader,
     build_model,
     build_source_loader,
     build_target_loader,
@@ -87,6 +88,7 @@ from experiments.da.coral.run_coral import (  # noqa: E402
     resolve_device,
 )
 from stroke_engine.ml.da.cotta import CoTTAAdapter  # noqa: E402
+from stroke_engine.ml.da.eval_utils import evaluate_study_level  # noqa: E402
 from stroke_engine.ml.platform import (  # noqa: E402
     detect_platform,
     find_file,
@@ -346,9 +348,26 @@ def main(argv: list[str] | None = None) -> int:
         return result
 
     rsna_before = _quick_eval(model, src_val)
-    cq500_before = _quick_eval(model, tgt_eval)
+    logger.info("Building CQ500 study-level eval loader (all slices)")
+    cq500_eval_loader, cq500_study_names = build_cq500_study_level_eval_loader(
+        paths.cq500_root,
+        batch_size=args.batch_size,
+        image_size=args.image_size,
+        num_workers=args.num_workers,
+    )
+    logger.info(
+        "CQ500: %d slices across %d studies",
+        len(cq500_study_names),
+        len(set(cq500_study_names)),
+    )
+    cq500_before = evaluate_study_level(
+        model=model,
+        loader=cq500_eval_loader,
+        study_names=cq500_study_names,
+        device=device,
+    )
     logger.info("Baseline RSNA val: %s", rsna_before)
-    logger.info("Baseline CQ500:    %s", cq500_before)
+    logger.info("Baseline CQ500 (study-level): %s", cq500_before)
 
     # --- Build CoTTAAdapter ---------------------------------------------
     optimizer = torch.optim.Adam(model.parameters(), lr=args.lr, betas=(0.9, 0.999))
@@ -400,9 +419,14 @@ def main(argv: list[str] | None = None) -> int:
 
     # --- Post-adaptation evaluation -------------------------------------
     logger.info("Evaluating after CoTTA adaptation...")
-    cq500_after = adapter.evaluate(tgt_eval, compute_auroc=True)
+    cq500_after = evaluate_study_level(
+        model=model,
+        loader=cq500_eval_loader,
+        study_names=cq500_study_names,
+        device=device,
+    )
     rsna_after = adapter.evaluate(src_val, compute_auroc=True)
-    logger.info("Post-CoTTA CQ500:                    %s", cq500_after)
+    logger.info("Post-CoTTA CQ500 (study-level):          %s", cq500_after)
     logger.info("Post-CoTTA RSNA val (forgetting check): %s", rsna_after)
 
     # --- Write artefacts ------------------------------------------------

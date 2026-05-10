@@ -57,6 +57,7 @@ from experiments.da.coral.run_coral import (  # noqa: E402
     ARCHITECTURES,
     CHECKPOINT_PATTERNS,
     FEATURE_LAYERS,
+    build_cq500_study_level_eval_loader,
     build_model,
     build_source_loader,
     build_target_loader,
@@ -64,6 +65,7 @@ from experiments.da.coral.run_coral import (  # noqa: E402
     resolve_device,
 )
 from stroke_engine.ml.da.dann import DANNTrainer, DomainClassifier  # noqa: E402
+from stroke_engine.ml.da.eval_utils import evaluate_study_level  # noqa: E402
 from stroke_engine.ml.platform import (  # noqa: E402
     detect_platform,
     find_file,
@@ -333,11 +335,30 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     # --- Evaluate -----------------------------------------------------------
-    logger.info("Evaluating on RSNA val + CQ500")
+    # RSNA eval slice-level (per-slice labels); CQ500 eval study-level (matches Ch6).
+    logger.info("Evaluating RSNA val (slice-level)")
     rsna_metrics = trainer.evaluate(src_val, compute_auroc=True)
-    cq500_metrics = trainer.evaluate(tgt_eval, compute_auroc=True)
     logger.info("RSNA val: %s", rsna_metrics)
-    logger.info("CQ500 eval: %s", cq500_metrics)
+
+    logger.info("Building CQ500 study-level eval loader (all slices)")
+    cq500_eval_loader, cq500_study_names = build_cq500_study_level_eval_loader(
+        paths.cq500_root,
+        batch_size=args.batch_size,
+        image_size=args.image_size,
+        num_workers=args.num_workers,
+    )
+    logger.info(
+        "CQ500: %d slices across %d studies",
+        len(cq500_study_names),
+        len(set(cq500_study_names)),
+    )
+    cq500_metrics = evaluate_study_level(
+        model=model,
+        loader=cq500_eval_loader,
+        study_names=cq500_study_names,
+        device=device,
+    )
+    logger.info("CQ500 study-level eval: %s", cq500_metrics)
 
     # --- Write artefacts ----------------------------------------------------
     (paths.output_dir / "dann_history.json").write_text(

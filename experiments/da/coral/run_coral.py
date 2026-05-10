@@ -47,6 +47,7 @@ from torch.utils.data import DataLoader, Subset
 
 from stroke_engine.ml.da.coral import CORALTrainer
 from stroke_engine.ml.da.datasets import CQ500SliceDataset
+from stroke_engine.ml.da.eval_utils import evaluate_study_level
 from stroke_engine.ml.platform import (
     detect_platform,
     find_file,
@@ -179,6 +180,41 @@ def build_source_loader(
         persistent_workers=num_workers > 0,
     )
     return train_loader, val_loader
+
+
+def build_cq500_study_level_eval_loader(
+    cq500_root: Path,
+    batch_size: int,
+    image_size: int,
+    num_workers: int = 0,
+) -> tuple[DataLoader, list[str]]:
+    """Return (eval_loader, study_names) for study-level CQ500 evaluation.
+
+    Uses ALL slices per study (``limit_slices_per_study=None``) and
+    ``shuffle=False`` so the returned ``study_names`` list aligns one-to-one
+    with the slice iteration order required by
+    :func:`stroke_engine.ml.da.eval_utils.evaluate_study_level`.
+
+    Separate from :func:`build_target_loader` so unsupervised DA training
+    can keep using a slice-limited target while evaluation is protocol-
+    matched to Ch6 (~10k-30k slices across 322 studies, max-aggregated
+    to study-level AUROC).
+    """
+    eval_ds = CQ500SliceDataset(
+        cq500_root,
+        image_size=image_size,
+        return_label=True,
+        limit_slices_per_study=None,
+    )
+    loader = DataLoader(
+        eval_ds,
+        batch_size=batch_size,
+        shuffle=False,
+        num_workers=num_workers,
+        pin_memory=num_workers > 0,
+        persistent_workers=num_workers > 0,
+    )
+    return loader, list(eval_ds.study_names)
 
 
 def build_target_loader(
@@ -425,11 +461,31 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     # --- Evaluate -----------------------------------------------------------
-    logger.info("Evaluating on RSNA val + CQ500")
+    # RSNA source eval stays per-slice (labels are per-slice in RSNA).
+    # CQ500 target eval uses study-level max-aggregation (matches Ch6 protocol).
+    logger.info("Evaluating on RSNA val (slice-level)")
     rsna_metrics = trainer.evaluate(src_val, compute_auroc=True)
-    cq500_metrics = trainer.evaluate(tgt_eval, compute_auroc=True)
     logger.info("RSNA val: %s", rsna_metrics)
-    logger.info("CQ500 eval: %s", cq500_metrics)
+
+    logger.info("Building CQ500 study-level eval loader (all slices)")
+    cq500_eval_loader, cq500_study_names = build_cq500_study_level_eval_loader(
+        paths.cq500_root,
+        batch_size=args.batch_size,
+        image_size=args.image_size,
+        num_workers=args.num_workers,
+    )
+    logger.info(
+        "CQ500: %d slices across %d studies",
+        len(cq500_study_names),
+        len(set(cq500_study_names)),
+    )
+    cq500_metrics = evaluate_study_level(
+        model=model,
+        loader=cq500_eval_loader,
+        study_names=cq500_study_names,
+        device=device,
+    )
+    logger.info("CQ500 study-level eval: %s", cq500_metrics)
 
     # --- Write artefacts ----------------------------------------------------
     (paths.output_dir / "coral_history.json").write_text(

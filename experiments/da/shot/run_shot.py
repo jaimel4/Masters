@@ -67,12 +67,14 @@ from experiments.da.coral.run_coral import (  # noqa: E402
     ARCHITECTURES,
     CHECKPOINT_PATTERNS,
     FEATURE_LAYERS,
+    build_cq500_study_level_eval_loader,
     build_model,
     build_source_loader,
     build_target_loader,
     load_rsna_checkpoint,
     resolve_device,
 )
+from stroke_engine.ml.da.eval_utils import evaluate_study_level  # noqa: E402
 from stroke_engine.ml.da.shot import SHOTTrainer  # noqa: E402
 from stroke_engine.ml.platform import (  # noqa: E402
     detect_platform,
@@ -338,11 +340,31 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     # --- Evaluate -----------------------------------------------------------
-    logger.info("Evaluating on RSNA val (forgetting check) + CQ500")
+    # RSNA source eval stays slice-level (labels are per-slice). CQ500 eval
+    # uses study-level max-aggregation (matches Ch6 external-validation).
+    logger.info("Evaluating RSNA val (forgetting check, slice-level)")
     rsna_metrics = trainer.evaluate(src_val, compute_auroc=True)
-    cq500_metrics = trainer.evaluate(tgt_eval, compute_auroc=True)
     logger.info("RSNA val (forgetting check): %s", rsna_metrics)
-    logger.info("CQ500 eval: %s", cq500_metrics)
+
+    logger.info("Building CQ500 study-level eval loader (all slices)")
+    cq500_eval_loader, cq500_study_names = build_cq500_study_level_eval_loader(
+        paths.cq500_root,
+        batch_size=args.batch_size,
+        image_size=args.image_size,
+        num_workers=args.num_workers,
+    )
+    logger.info(
+        "CQ500: %d slices across %d studies",
+        len(cq500_study_names),
+        len(set(cq500_study_names)),
+    )
+    cq500_metrics = evaluate_study_level(
+        model=model,
+        loader=cq500_eval_loader,
+        study_names=cq500_study_names,
+        device=device,
+    )
+    logger.info("CQ500 study-level eval: %s", cq500_metrics)
 
     # --- Write artefacts ----------------------------------------------------
     (paths.output_dir / "shot_history.json").write_text(

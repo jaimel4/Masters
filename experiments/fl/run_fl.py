@@ -50,6 +50,7 @@ if str(SRC_ROOT) not in sys.path:
 
 from experiments.ml_training.datasets import RSNAICHDataset  # noqa: E402
 from stroke_engine.ml.da.datasets import CQ500SliceDataset  # noqa: E402
+from stroke_engine.ml.da.eval_utils import evaluate_study_level  # noqa: E402
 from stroke_engine.ml.federated import (  # noqa: E402
     DirichletPartitioner,
     FederatedSimulator,
@@ -489,15 +490,32 @@ def main(argv: list[str] | None = None) -> int:
         "strategy": args.strategy,
     }
     if not args.skip_cq500 and paths.cq500_root.exists():
-        logger.info("Running CQ500 external eval...")
-        cq500_loader = build_cq500_eval_loader(
-            cq500_root=paths.cq500_root,
-            batch_size=args.batch_size,
+        logger.info("Running CQ500 study-level external eval (matches Ch6)...")
+        cq500_ds: Any = CQ500SliceDataset(
+            root=paths.cq500_root,
             image_size=args.image_size,
-            num_workers=args.num_workers,
-            limit_slices_per_study=args.limit_cq500_per_study,
+            return_label=True,
+            limit_slices_per_study=None,  # all slices for protocol-match
         )
-        metrics["cq500_final"] = evaluate(simulator.global_model, cq500_loader, device)
+        study_names = list(cq500_ds.study_names)
+        logger.info(
+            "CQ500: %d slices across %d studies",
+            len(study_names),
+            len(set(study_names)),
+        )
+        cq500_loader = DataLoader(
+            cq500_ds,
+            batch_size=args.batch_size,
+            shuffle=False,
+            num_workers=args.num_workers,
+            pin_memory=args.num_workers > 0,
+        )
+        metrics["cq500_final"] = evaluate_study_level(
+            model=simulator.global_model,
+            loader=cq500_loader,
+            study_names=study_names,
+            device=device,
+        )
     else:
         logger.info("Skipping CQ500 eval.")
         metrics["cq500_final"] = {"skipped": True}

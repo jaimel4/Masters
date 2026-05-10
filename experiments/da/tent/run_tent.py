@@ -73,12 +73,14 @@ if str(_PROJECT_ROOT) not in sys.path:
 from experiments.da.coral.run_coral import (  # noqa: E402
     ARCHITECTURES,
     CHECKPOINT_PATTERNS,
+    build_cq500_study_level_eval_loader,
     build_model,
     build_source_loader,
     build_target_loader,
     load_rsna_checkpoint,
     resolve_device,
 )
+from stroke_engine.ml.da.eval_utils import evaluate_study_level  # noqa: E402
 from stroke_engine.ml.da.tent import (  # noqa: E402
     TENTAdapter,
     configure_model_for_tent,
@@ -318,9 +320,27 @@ def main(argv: list[str] | None = None) -> int:
         return result
 
     rsna_before = _quick_eval(model, src_val)
-    cq500_before = _quick_eval(model, tgt_eval)
+    # CQ500 pre-adapt eval: study-level max-agg (matches Ch6)
+    logger.info("Building CQ500 study-level eval loader (all slices)")
+    cq500_eval_loader, cq500_study_names = build_cq500_study_level_eval_loader(
+        paths.cq500_root,
+        batch_size=args.batch_size,
+        image_size=args.image_size,
+        num_workers=args.num_workers,
+    )
+    logger.info(
+        "CQ500: %d slices across %d studies",
+        len(cq500_study_names),
+        len(set(cq500_study_names)),
+    )
+    cq500_before = evaluate_study_level(
+        model=model,
+        loader=cq500_eval_loader,
+        study_names=cq500_study_names,
+        device=device,
+    )
     logger.info("Baseline RSNA val: %s", rsna_before)
-    logger.info("Baseline CQ500:    %s", cq500_before)
+    logger.info("Baseline CQ500 (study-level): %s", cq500_before)
 
     # --- Configure TENT adapter ------------------------------------------
     bn_params = configure_model_for_tent(model)
@@ -357,10 +377,15 @@ def main(argv: list[str] | None = None) -> int:
 
     # --- Post-adaptation evaluation --------------------------------------
     logger.info("Evaluating after TENT adaptation...")
-    cq500_after = adapter.evaluate(tgt_eval, compute_auroc=True)
+    cq500_after = evaluate_study_level(
+        model=model,
+        loader=cq500_eval_loader,
+        study_names=cq500_study_names,
+        device=device,
+    )
     rsna_after = adapter.evaluate(src_val, compute_auroc=True)
-    logger.info("Post-TENT CQ500:              %s", cq500_after)
-    logger.info("Post-TENT RSNA val (forgetting check): %s", rsna_after)
+    logger.info("Post-TENT CQ500 (study-level): %s", cq500_after)
+    logger.info("Post-TENT RSNA val (forgetting check, slice-level): %s", rsna_after)
 
     # --- Write artefacts --------------------------------------------------
     stream_json = [asdict(s) for s in adapter.stream_log.step_logs]
