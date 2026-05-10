@@ -51,47 +51,64 @@ def build():
         )
     )
 
-    # --- Cell 1: CUDA compat guard (deterministic P100 check + conv/relu probe) ---
+    # --- Cell 1: GPU detection via nvidia-smi + pip install cu124 torch.
+    # CRITICAL: Do NOT import torch anywhere in this cell. The
+    # del-sys.modules-then-re-import-torch pattern breaks torch C extensions
+    # ('_has_torch_function already has a docstring'). Reference: MEMORY.md
+    # gotcha #10, fix pattern from phase-c-aleatoric/aleatoric-eval.ipynb.
     cells.append(
         code_cell(
             "import subprocess\n"
             "import sys\n"
+            "import re\n"
             "\n"
             "# CQ500 DICOMs use JPEG Lossless codec\n"
             "subprocess.check_call([sys.executable, '-m', 'pip', 'install', '-q',\n"
             "                       'pylibjpeg', 'pylibjpeg-libjpeg'])\n"
             "\n"
-            "# Deterministic CUDA compat guard (P100 sm_60 incompatible with cu128)\n"
-            "import torch\n"
-            "import torch.nn.functional as _F\n"
+            "# Detect GPU compute capability via nvidia-smi, NOT torch (torch\n"
+            "# must not be imported in this cell).\n"
+            "def _nvidia_smi_compute_cap():\n"
+            "    try:\n"
+            "        out = subprocess.check_output(\n"
+            "            ['nvidia-smi', '--query-gpu=compute_cap', '--format=csv,noheader'],\n"
+            "            text=True).strip()\n"
+            "        m = re.match(r'(\\d+)\\.(\\d+)', out)\n"
+            "        if m:\n"
+            "            return int(m.group(1)), int(m.group(2))\n"
+            "    except Exception as e:\n"
+            "        print(f'nvidia-smi probe failed: {e}')\n"
+            "    return None\n"
             "\n"
-            "def _cuda_needs_downgrade():\n"
-            "    if not torch.cuda.is_available():\n"
-            "        return False\n"
-            "    return torch.cuda.get_device_capability(0)[0] < 7\n"
+            "cap = _nvidia_smi_compute_cap()\n"
+            "print(f'Detected GPU compute capability: {cap}')\n"
             "\n"
-            "def _probe_cuda_kernels():\n"
-            "    conv = torch.nn.Conv2d(3, 3, 3).cuda()\n"
-            "    x = torch.randn(1, 3, 8, 8, device='cuda')\n"
-            "    _F.relu(conv(x)).sum().item()\n"
-            "\n"
-            "if _cuda_needs_downgrade():\n"
-            "    cap = torch.cuda.get_device_capability(0)\n"
-            '    print(f"GPU sm_{cap[0]}{cap[1]} needs cu124; installing...")\n'
+            "if cap is not None and cap[0] < 7:\n"
+            "    print(f'sm_{cap[0]}{cap[1]} needs cu124 downgrade; uninstalling torchaudio then installing torch 2.5.1+cu124...')\n"
+            "    # torchaudio pins torch >= 2.10 on default Kaggle images; must uninstall first\n"
+            "    subprocess.call([sys.executable, '-m', 'pip', 'uninstall', '-y', '-q', 'torchaudio'])\n"
             "    subprocess.check_call([sys.executable, '-m', 'pip', 'install', '-q',\n"
             "        'torch==2.5.1', 'torchvision==0.20.1',\n"
             "        '--index-url', 'https://download.pytorch.org/whl/cu124'])\n"
-            "    for m in list(sys.modules.keys()):\n"
-            "        if 'torch' in m:\n"
-            "            del sys.modules[m]\n"
-            "    import torch\n"
-            "    import torch.nn.functional as _F\n"
-            "    _probe_cuda_kernels()\n"
-            '    print(f"CUDA fixed: {torch.__version__}")\n'
+            "    print('cu124 install done; continuing to fresh torch import in next cell.')\n"
             "else:\n"
-            "    if torch.cuda.is_available():\n"
-            "        _probe_cuda_kernels()\n"
-            '    print(f"CUDA OK: {torch.__version__}")\n'
+            "    print('GPU compatible with default cu128; skipping downgrade.')\n"
+        )
+    )
+
+    # --- Cell 2: Fresh torch import + CUDA probe (separate cell on purpose) ---
+    cells.append(
+        code_cell(
+            "import torch\n"
+            "import torch.nn.functional as _F\n"
+            "\n"
+            "print(f'torch={torch.__version__}  cuda={torch.cuda.is_available()}')\n"
+            "if torch.cuda.is_available():\n"
+            "    # Real kernel probe: small conv + relu actually exercises cuDNN.\n"
+            "    conv = torch.nn.Conv2d(3, 3, 3).cuda()\n"
+            "    x = torch.randn(1, 3, 8, 8, device='cuda')\n"
+            "    _F.relu(conv(x)).sum().item()\n"
+            "    print(f'CUDA probe OK  gpu={torch.cuda.get_device_name(0)}')\n"
         )
     )
 

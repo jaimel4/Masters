@@ -1,6 +1,6 @@
 {
-  "id": "jaimekruger/rsna-cq500-shift-features-v1",
-  "title": "RSNA CQ500 Shift Features v1",
+  "id": "jaimekruger/rsna-cq500-shift-features-v2",
+  "title": "RSNA CQ500 Shift Features v2",
   "code_file": "extract_features.ipynb",
   "language": "python",
   "kernel_type": "notebook",
