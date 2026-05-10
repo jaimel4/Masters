@@ -1,0 +1,87 @@
+#!/bin/bash
+#PBS -N re-eval-da
+#PBS -P CSCI1856
+#PBS -q serial
+#PBS -l select=1:ncpus=8
+#PBS -l walltime=08:00:00
+#PBS -m abe
+#PBS -M 24814415@sun.ac.za
+#PBS -k oed
+#PBS -o /mnt/lustre/users/jkruger2/logs/reevaluate_cq500.out
+#PBS -e /mnt/lustre/users/jkruger2/logs/reevaluate_cq500.err
+
+# CPU re-evaluation of saved DA checkpoints on CQ500 using the study-level
+# protocol (matches Ch6 external-validation notebook). Runs on the `serial`
+# queue because CQ500 forward-pass inference is fast enough on CPU and we
+# don't want to contend with gpu_1 jobs.
+#
+# Produces <checkpoint-dir>/cq500_study_level.json for:
+#   1. Baseline DN121 (best_densenet121_ich.pth)
+#   2. CoTTA DN121  (cotta_densenet121_lengau_v1/cotta_final.pth)
+#   3. SHOT v1 DN121 (shot_densenet121_lengau_v1/shot_final.pth)
+#   4. TENT v1 DN121 (tent_densenet121_lengau_v1/tent_final.pth)
+
+set -euo pipefail
+
+cd /mnt/lustre/users/jkruger2/code/stroke-decision-engine
+module purge
+module load chpc/python/anaconda/3-2024.10.1
+
+export PYTHONUNBUFFERED=1
+export PYTHONPATH=/mnt/lustre/users/jkruger2/code/stroke-decision-engine:/mnt/lustre/users/jkruger2/code/stroke-decision-engine/src:${PYTHONPATH:-}
+
+echo "=========================================================="
+echo "Job:   ${PBS_JOBID:-<interactive>}    Re-eval DA CQ500 study-level"
+echo "Node:  $(hostname)    Date: $(date)"
+echo "=========================================================="
+
+PY="/mnt/lustre/users/jkruger2/venvs/stroke/bin/python"
+
+# 1. Baseline
+echo "=== 1/4  Baseline DN121 ==="
+"$PY" -m experiments.da.reevaluate_cq500 \
+    --platform chpc --architecture densenet121 \
+    --checkpoint /mnt/lustre/users/jkruger2/checkpoints/best_densenet121_ich.pth \
+    --output /mnt/lustre/users/jkruger2/checkpoints/best_densenet121_ich.cq500_study_level.json \
+    --num-workers 4 \
+    --device cpu
+
+# 2. CoTTA
+echo "=== 2/4  CoTTA DN121 ==="
+"$PY" -m experiments.da.reevaluate_cq500 \
+    --platform chpc --architecture densenet121 \
+    --checkpoint /mnt/lustre/users/jkruger2/code/stroke-decision-engine/cotta_densenet121_lengau_v1/cotta_final.pth \
+    --output /mnt/lustre/users/jkruger2/code/stroke-decision-engine/cotta_densenet121_lengau_v1/cq500_study_level.json \
+    --num-workers 4 \
+    --device cpu
+
+# 3. SHOT v1
+echo "=== 3/4  SHOT v1 DN121 ==="
+"$PY" -m experiments.da.reevaluate_cq500 \
+    --platform chpc --architecture densenet121 \
+    --checkpoint /mnt/lustre/users/jkruger2/code/stroke-decision-engine/shot_densenet121_lengau_v1/shot_final.pth \
+    --output /mnt/lustre/users/jkruger2/code/stroke-decision-engine/shot_densenet121_lengau_v1/cq500_study_level.json \
+    --num-workers 4 \
+    --device cpu
+
+# 4. TENT v1
+echo "=== 4/4  TENT v1 DN121 ==="
+"$PY" -m experiments.da.reevaluate_cq500 \
+    --platform chpc --architecture densenet121 \
+    --checkpoint /mnt/lustre/users/jkruger2/code/stroke-decision-engine/tent_densenet121_lengau_v1/tent_final.pth \
+    --output /mnt/lustre/users/jkruger2/code/stroke-decision-engine/tent_densenet121_lengau_v1/cq500_study_level.json \
+    --num-workers 4 \
+    --device cpu
+
+echo "=========================================================="
+echo "All 4 re-evals complete at $(date)"
+echo "Results:"
+for f in \
+    /mnt/lustre/users/jkruger2/checkpoints/best_densenet121_ich.cq500_study_level.json \
+    /mnt/lustre/users/jkruger2/code/stroke-decision-engine/cotta_densenet121_lengau_v1/cq500_study_level.json \
+    /mnt/lustre/users/jkruger2/code/stroke-decision-engine/shot_densenet121_lengau_v1/cq500_study_level.json \
+    /mnt/lustre/users/jkruger2/code/stroke-decision-engine/tent_densenet121_lengau_v1/cq500_study_level.json ; do
+    echo "--- $f"
+    cat "$f" 2>/dev/null || echo "(missing)"
+done
+echo "=========================================================="

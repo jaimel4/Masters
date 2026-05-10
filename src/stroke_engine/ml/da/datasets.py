@@ -179,6 +179,15 @@ class CQ500SliceDataset(Dataset):
             return tensor, label
         return (tensor,)
 
+    @property
+    def study_names(self) -> list[str]:
+        """Per-slice study identifiers, aligned with ``__getitem__`` order.
+
+        Study-level AUROC aggregation uses this to group slice predictions
+        back to their parent study before computing the metric.
+        """
+        return [s["study"] for s in self.slices]
+
     def _load_slice(self, dcm_path: str) -> torch.Tensor:
         try:
             import pydicom
