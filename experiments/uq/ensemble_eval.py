@@ -107,16 +107,47 @@ def build_densenet121() -> torch.nn.Module:
 
 
 def load_checkpoint_into(model: torch.nn.Module, ckpt_path: Path, device: torch.device) -> None:
+    """Load a DN121 checkpoint into a MultiWindowDenseNet121 instance.
+
+    Handles two prefix conventions observed in historical checkpoints:
+      * ``backbone.features.*``  (our MultiWindowDenseNet121 wrapper)
+      * ``densenet.features.*``  (legacy Kaggle ensemble notebook wrapper)
+
+    Seed 42 was saved under ``backbone.*``; seeds 123, 789, 1024 were
+    saved under ``densenet.*`` by the phase-d-ensembles Kaggle notebook.
+    Remap the latter so the load is structural-identity.
+    """
     state = torch.load(ckpt_path, map_location=device, weights_only=True)
     if isinstance(state, dict) and "model_state_dict" in state:
         state = state["model_state_dict"]
     if isinstance(state, dict) and "state_dict" in state:
         state = state["state_dict"]
+
+    # Detect legacy Kaggle ensemble prefix and remap to backbone.* so the
+    # keys align with MultiWindowDenseNet121. Two differences vs our wrapper:
+    #   (1) ``densenet.features.*``   -> ``backbone.features.*``
+    #   (2) ``fc.{weight,bias}``      -> ``classifier.1.{weight,bias}``
+    # Both wrap the same torchvision densenet121 backbone; tensor shapes match.
+    if isinstance(state, dict):
+        sample_key = next(iter(state), "")
+        if sample_key.startswith("densenet."):
+            remapped: dict[str, torch.Tensor] = {}
+            for k, v in state.items():
+                new_k = "backbone." + k.removeprefix("densenet.")
+                # Kaggle legacy named the final head 'fc'; our wrapper puts it
+                # at classifier.1 (Sequential with a Dropout at classifier.0).
+                if new_k in ("backbone.fc.weight", "backbone.fc.bias"):
+                    new_k = new_k.replace("backbone.fc.", "backbone.classifier.1.")
+                remapped[new_k] = v
+            state = remapped
+
     missing, unexpected = model.load_state_dict(state, strict=False)
     if missing or unexpected:
         logger.info(
             "  load_state_dict: %d missing / %d unexpected keys", len(missing), len(unexpected)
         )
+    else:
+        logger.info("  load_state_dict: clean (all keys matched)")
 
 
 # ---------------------------------------------------------------------------
