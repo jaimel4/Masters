@@ -1,0 +1,50 @@
+#!/bin/bash
+#PBS -N ft-dn121-n50
+#PBS -P CSCI1856
+#PBS -q gpu_1
+#PBS -l select=1:ncpus=10:ngpus=1
+#PBS -l walltime=06:00:00
+#PBS -m abe
+#PBS -M 24814415@sun.ac.za
+#PBS -k oed
+#PBS -o /mnt/lustre/users/jkruger2/logs/finetune_n50.out
+#PBS -e /mnt/lustre/users/jkruger2/logs/finetune_n50.err
+
+# Fine-tune baseline with N=50 labelled CQ500 slices (supervised low-N
+# data-efficiency point for the §6.6 DA comparison table). Paired with
+# N=50 and N=500 jobs so the table has a data-efficiency curve alongside
+# unsupervised DA methods.
+#
+# Eval on n-eval=2000 held-out slices (not 100) so AUROC is not saturated
+# by a tiny test set -- the session-34 finetune-all run at n-eval=100
+# reported AUROC 1.0 which was statistically meaningless.
+
+set -euo pipefail
+
+cd /mnt/lustre/users/jkruger2/code/stroke-decision-engine
+module purge
+module load chpc/python/anaconda/3-2024.10.1
+
+export PYTHONUNBUFFERED=1
+export PYTHONPATH=/mnt/lustre/users/jkruger2/code/stroke-decision-engine:/mnt/lustre/users/jkruger2/code/stroke-decision-engine/src:${PYTHONPATH:-}
+export CUBLAS_WORKSPACE_CONFIG=:4096:8
+
+echo "=========================================================="
+echo "Job: ${PBS_JOBID:-<interactive>}   Method: Finetune DN121 (N=50)"
+echo "Node: $(hostname)   Date: $(date)"
+nvidia-smi | head -30 || true
+echo "=========================================================="
+
+"/mnt/lustre/users/jkruger2/venvs/stroke/bin/python" -m experiments.da.finetune.run_finetune \
+    --platform chpc \
+    --architecture densenet121 \
+    --output-name finetune_densenet121_lengau_n50 \
+    --limit-slices-per-study 8 \
+    --num-workers 4 \
+    --epochs 10 --batch-size 32 --lr 1e-4 \
+    --n-labelled 50 --n-eval 2000 \
+    --seed 42
+
+echo "=========================================================="
+echo "Finished at $(date)"
+echo "=========================================================="

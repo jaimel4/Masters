@@ -1,0 +1,48 @@
+#!/bin/bash
+#PBS -N cotta-dn121-rt
+#PBS -P CSCI1856
+#PBS -q gpu_1
+#PBS -l select=1:ncpus=10:ngpus=1
+#PBS -l walltime=08:00:00
+#PBS -m abe
+#PBS -M 24814415@sun.ac.za
+#PBS -k oed
+#PBS -o /mnt/lustre/users/jkruger2/logs/cotta_retuned.out
+#PBS -e /mnt/lustre/users/jkruger2/logs/cotta_retuned.err
+
+# Retuned CoTTA: lr=1e-5 (100x lower than 1e-3 default), 1 epoch.
+# CoTTA v1 at lr=1e-3 posted CQ500 study-level AUROC 0.473 (worse than
+# random) after the evaluator protocol fix. Following the pattern that
+# rescued SHOT (v1 0.478 -> retuned 0.795), drop lr 100x and keep the
+# single-epoch online-adaptation characteristic of CoTTA.
+# Reference: shot_lengau_retuned.pbs.
+
+set -euo pipefail
+
+cd /mnt/lustre/users/jkruger2/code/stroke-decision-engine
+module purge
+module load chpc/python/anaconda/3-2024.10.1
+
+export PYTHONUNBUFFERED=1
+export PYTHONPATH=/mnt/lustre/users/jkruger2/code/stroke-decision-engine:/mnt/lustre/users/jkruger2/code/stroke-decision-engine/src:${PYTHONPATH:-}
+export CUBLAS_WORKSPACE_CONFIG=:4096:8
+
+echo "=========================================================="
+echo "Job: ${PBS_JOBID:-<interactive>}   Method: CoTTA retuned (lr=1e-5)"
+echo "Node: $(hostname)   Date: $(date)"
+nvidia-smi | head -30 || true
+echo "=========================================================="
+
+"/mnt/lustre/users/jkruger2/venvs/stroke/bin/python" -m experiments.da.cotta.run_cotta \
+    --platform chpc \
+    --architecture densenet121 \
+    --output-name cotta_densenet121_lengau_v2_retuned \
+    --limit-slices-per-study 8 \
+    --num-workers 4 \
+    --epochs 1 --batch-size 32 --lr 1e-5 \
+    --restore-prob 0.01 --ema-alpha 0.999 --n-augmentations 8 \
+    --seed 42
+
+echo "=========================================================="
+echo "Finished at $(date)"
+echo "=========================================================="
