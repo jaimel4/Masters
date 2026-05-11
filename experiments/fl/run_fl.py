@@ -483,6 +483,10 @@ def main(argv: list[str] | None = None) -> int:
             val_metrics.get("auroc_any", float("nan")),
         )
         (paths.output_dir / "history.json").write_text(json.dumps(history, indent=2, default=str))
+        # Walltime-safe: save global model every round.
+        ckpt_path = paths.output_dir / f"round{round_idx + 1:02d}.pth"
+        torch.save(simulator.global_model.state_dict(), ckpt_path)
+        logger.info("Saved round checkpoint: %s", ckpt_path)
 
     # --- Final CQ500 eval
     metrics: dict[str, Any] = {
