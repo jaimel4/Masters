@@ -1,6 +1,6 @@
 {
-  "id": "jaimekruger/rsna-cq500-dann-v4",
-  "title": "RSNA CQ500 DANN v4",
+  "id": "jaimekruger/rsna-cq500-dann-v5",
+  "title": "RSNA CQ500 DANN v5",
   "code_file": "dann-v3.ipynb",
   "language": "python",
   "kernel_type": "notebook",
