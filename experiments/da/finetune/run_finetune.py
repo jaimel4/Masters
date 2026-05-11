@@ -449,6 +449,9 @@ def main(argv: list[str] | None = None) -> int:
             auroc = log.val_metrics.get("auroc_any", log.val_metrics.get("auroc_macro", "?"))
             val_str = f"  val_auroc={auroc:.4f}" if isinstance(auroc, float) else f"  val={auroc}"
         logger.info("Epoch %d — cls=%.4f%s", log.epoch, log.cls_loss, val_str)
+        ckpt_path = paths.output_dir / f"finetune_epoch{log.epoch:02d}.pth"
+        torch.save(trainer.state_dict(), ckpt_path)
+        logger.info("Saved epoch checkpoint: %s", ckpt_path)
 
     history = trainer.train(
         train_loader=cq500_train,

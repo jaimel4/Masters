@@ -452,6 +452,11 @@ def main(argv: list[str] | None = None) -> int:
             log.coral_loss,
             log.total_loss,
         )
+        # Walltime-safe: write a checkpoint every epoch so a PBS kill
+        # still leaves us with the latest completed epoch on disk.
+        ckpt_path = paths.output_dir / f"coral_epoch{log.epoch:02d}.pth"
+        torch.save(trainer.state_dict(), ckpt_path)
+        logger.info("Saved epoch checkpoint: %s", ckpt_path)
 
     history = trainer.train(
         source_loader=src_train,

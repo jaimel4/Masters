@@ -332,6 +332,9 @@ def main(argv: list[str] | None = None) -> int:
             log.pseudo_loss,
             log.total_loss,
         )
+        ckpt_path = paths.output_dir / f"shot_epoch{log.epoch:02d}.pth"
+        torch.save(trainer.state_dict(), ckpt_path)
+        logger.info("Saved epoch checkpoint: %s", ckpt_path)
 
     history = trainer.train(
         target_loader=tgt_train,

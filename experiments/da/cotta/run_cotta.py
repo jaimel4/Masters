@@ -408,6 +408,9 @@ def main(argv: list[str] | None = None) -> int:
                     log.fraction_restored,
                     log.ema_drift,
                 )
+        ckpt_path = paths.output_dir / f"cotta_epoch{epoch:02d}.pth"
+        torch.save(adapter.state_dict(), ckpt_path)
+        logger.info("Saved epoch checkpoint: %s", ckpt_path)
 
     logger.info(
         "Adaptation complete.  Stream stats: "
