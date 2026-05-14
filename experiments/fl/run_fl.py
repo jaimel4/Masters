@@ -115,13 +115,66 @@ def partition_rsna_by_patient(
     split_csv = find_file(rsna_root, "rsna_patient_splits.csv", required=True)
     logger.info("Using RSNA split cache: %s", split_csv)
 
-    # Load just the split CSV (no DICOM scan).
     import pandas as pd  # noqa: PLC0415
 
     splits_df = pd.read_csv(split_csv)
-    train_df = splits_df[splits_df["split"] == "train"]
+    train_df = splits_df[splits_df["split"] == "train"].copy()
+
+    # The splits CSV may only have (ImageId, PatientID, split) without labels.
+    # If labels are absent, load them from stage_2_train.csv and join.
+    if "any" not in train_df.columns:
+        subtypes = [
+            c
+            for c in [
+                "epidural",
+                "intraparenchymal",
+                "intraventricular",
+                "subarachnoid",
+                "subdural",
+            ]
+            if c in train_df.columns
+        ]
+        if not subtypes:
+            labels_csv = Path(rsna_root) / "stage_2_train.csv"
+            if not labels_csv.exists():
+                labels_csv_found = find_file(rsna_root, "stage_2_train.csv", required=False)
+                labels_csv = Path(labels_csv_found) if labels_csv_found else None
+            if labels_csv is None or not labels_csv.exists():
+                raise ValueError(
+                    f"Split CSV {split_csv} has no ICH label columns and "
+                    f"stage_2_train.csv not found under {rsna_root}. "
+                    f"Cannot determine per-patient labels for Dirichlet partitioning."
+                )
+            logger.info("Loading RSNA labels from %s for partitioning...", labels_csv)
+            raw_labels = pd.read_csv(labels_csv)
+            split_ids = raw_labels["ID"].str.rsplit("_", n=1, expand=True)
+            raw_labels["ImageId"] = split_ids[0].str.replace("ID_", "", regex=False)
+            raw_labels["subtype"] = split_ids[1]
+            pivoted = raw_labels.pivot_table(
+                index="ImageId", columns="subtype", values="Label", aggfunc="max"
+            ).reset_index()
+            pivoted["any"] = pivoted.get("any", 0)
+            for col in [
+                "epidural",
+                "intraparenchymal",
+                "intraventricular",
+                "subarachnoid",
+                "subdural",
+                "any",
+            ]:
+                if col not in pivoted.columns:
+                    pivoted[col] = 0
+                pivoted[col] = pivoted[col].fillna(0).astype(int)
+            id_col = "ImageId" if "ImageId" in train_df.columns else "SOPInstanceUID"
+            train_df = train_df.merge(
+                pivoted[["ImageId", "any"]],
+                left_on=id_col,
+                right_on="ImageId",
+                how="left",
+            )
+            train_df["any"] = train_df["any"].fillna(0).astype(int)
+
     # Patient-level binary label: any positive image -> positive patient.
-    # Use "any" column if present (canonical), else collapse subtypes.
     if "any" in train_df.columns:
         patient_labels_series = train_df.groupby("PatientID")["any"].max()
     else:
@@ -136,11 +189,6 @@ def partition_rsna_by_patient(
             ]
             if c in train_df.columns
         ]
-        if not subtypes:
-            raise ValueError(
-                f"Split CSV {split_csv} has no ICH label columns; "
-                f"expected 'any' or subtype columns."
-            )
         patient_labels_series = train_df.groupby("PatientID")[subtypes].max().max(axis=1)
 
     patient_ids = patient_labels_series.index.to_numpy()
