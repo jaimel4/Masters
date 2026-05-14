@@ -1,0 +1,13 @@
+{
+  "rsna_val_forgetting_check": {
+    "loss": 0.3295879806905737,
+    "auroc_macro": 0.9640965256744382,
+    "auroc_any": 0.9628032171873335
+  },
+  "cq500_eval": {
+    "loss": 0.6405556872773336,
+    "n_studies": 322,
+    "n_positive": 134,
+    "auroc_any": 0.7945776436964114
+  }
+}

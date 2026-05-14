@@ -1,0 +1,10 @@
+{
+  "loss": 3.416848940438409,
+  "n_studies": 322,
+  "n_positive": 134,
+  "auroc_any": 0.8418942521435376,
+  "checkpoint": "/home/jkruger2/lustre/jobs/coral_densenet121_lengau_v2/coral_epoch06.pth",
+  "architecture": "densenet121",
+  "protocol": "study_level_max_aggregation",
+  "limit_slices_per_study": null
+}

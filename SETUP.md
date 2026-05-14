@@ -1,0 +1,124 @@
+# New Laptop Setup Guide
+
+## 1. Clone the repo
+
+```bash
+git clone git@github.com:jaimel4/Masters.git stroke-decision-engine
+cd stroke-decision-engine
+```
+
+## 2. Python environment
+
+```bash
+python3.11 -m venv .venv   # or python3.12+
+source .venv/bin/activate
+pip install -e ".[ml,dev]"
+```
+
+## 3. Verify tests pass
+
+```bash
+pytest tests/ -v  # Should be 2019+ tests
+```
+
+## 4. Download model checkpoints from Kaggle
+
+```bash
+pip install kaggle
+# Put your kaggle.json in ~/.kaggle/kaggle.json
+kaggle datasets download jaimekruger/rsna-ich-resnet50-checkpoint -p experiments/notebooks/kaggle-dataset-checkpoint/ --unzip
+```
+
+This contains all trained models:
+- `best_resnet50_ich.pth` (RSNA AUROC 0.973)
+- `best_densenet121_ich.pth` (RSNA AUROC 0.975)
+- `best_efficientnet_b3_ich.pth` (RSNA AUROC 0.974)
+- `aleatoric_densenet121.pth` (dual-head, any 0.9753)
+- `ensemble_seed42.pth`, `ensemble_seed123.pth`, `ensemble_seed789.pth`, `ensemble_seed1024.pth`
+- `coral_epoch06.pth` (DA CORAL, CQ500 0.842)
+- `dann_epoch06.pth` (DA DANN, CQ500 0.822)
+- `shot_final.pth` (DA SHOT retuned, CQ500 0.795)
+- `tent_final.pth` (DA TENT retuned, CQ500 0.832)
+- `finetune_n10_final.pth`, `finetune_n50_final.pth`, `finetune_n100_final.pth`, `finetune_all_final.pth`
+- `rsna_patient_splits.csv` (752K patient-stratified splits)
+
+## 5. Data (gitignored, re-downloadable)
+
+| Data | Source | Size | Where to put it |
+|------|--------|------|-----------------|
+| IST trial data | [IST website](https://www.trialscoordinatingcentre.lshtm.ac.uk/ist/) | 4.6 MB | `data/ist/IST_corrected.csv` |
+| Screening dataset | [Kaggle](https://www.kaggle.com/datasets/fedesoriano/stroke-prediction-dataset) | 312 KB | `data/screening/healthcare-dataset-stroke-data.csv` |
+| RSNA ICH 2019 | [Kaggle competition](https://www.kaggle.com/c/rsna-intracranial-hemorrhage-detection) | 195 GB | Only needed on CHPC |
+| CQ500 | [qure.ai](http://headctstudy.qure.ai/) | 3.8 GB | Only needed on CHPC |
+
+## 6. Environment variables (`.env`)
+
+```bash
+# Get these from your Supabase dashboard (project: stroke-decision-engine)
+DATABASE_URL=postgresql://...
+SUPABASE_URL=https://...
+SUPABASE_KEY=...
+SUPABASE_JWT_SECRET=...
+SECRET_KEY=<any random string for CSRF>
+```
+
+## 7. CHPC Lengau access
+
+SSH config (in `~/.ssh/config`):
+```
+Host lengau
+    HostName lengau.chpc.ac.za
+    User jkruger2
+    IdentityFile ~/.ssh/id_ed25519
+```
+
+Data locations on lengau:
+- RSNA: `~/lustre/data/rsna/`
+- CQ500: `~/lustre/data/cq500/`
+- Checkpoints: `~/lustre/checkpoints/`
+- Job outputs: `~/lustre/jobs/`
+- Venv: `~/lustre/venvs/stroke/`
+- Code: `~/lustre/code/stroke-decision-engine/`
+
+## 8. GCS bucket (backup)
+
+Bucket: `stroke-thesis-data-1777893839` (us-central1)
+Account: `jaimekrugermasters@gmail.com`
+Contains: RSNA (547 GB) + CQ500 (3.8 GB) + checkpoints (272 MB)
+
+```bash
+gcloud auth login
+gcloud config set project project-6eccfbbc-d761-4e4c-867
+gcloud storage ls gs://stroke-thesis-data-1777893839/
+```
+
+## 9. Thesis
+
+LaTeX compilation (needs MacTeX or TeX Live):
+```bash
+cd thesis
+latexmk -pdf main.tex
+```
+
+Or use Overleaf (linked to this repo's `thesis/` directory).
+
+## 10. Key commands
+
+```bash
+source .venv/bin/activate
+pytest tests/ -v                                        # All tests
+pytest tests/ -v --cov=src/stroke_engine                # With coverage
+ruff check src/ tests/                                  # Lint
+black src/ tests/                                       # Format
+uvicorn src.stroke_engine.api.main:app --reload          # Start server
+```
+
+## 11. AI assistant setup
+
+This repo has:
+- `CLAUDE.md` — instructions for Claude Code
+- `.claude/agents/` — 13 specialist agents
+- `.cursorrules` — instructions for Cursor
+- `AGENTS.md` — instructions for Codex/other agents
+
+All three point to `docs/MASTER_STATUS.md` as the single source of truth.

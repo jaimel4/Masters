@@ -1,0 +1,10 @@
+{
+  "loss": 3.6200811693038477,
+  "n_studies": 322,
+  "n_positive": 134,
+  "auroc_any": 0.8215703397904096,
+  "checkpoint": "/home/jkruger2/lustre/jobs/dann_densenet121_lengau_v1/dann_epoch06.pth",
+  "architecture": "densenet121",
+  "protocol": "study_level_max_aggregation",
+  "limit_slices_per_study": null
+}

@@ -1,0 +1,9 @@
+{
+  "cq500_eval": {
+    "loss": 0.001541828052722849,
+    "auroc_macro": 1.0,
+    "auroc_any": 1.0
+  },
+  "rsna_val": {},
+  "n_labelled": -1
+}

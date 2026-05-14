@@ -1,0 +1,569 @@
+[
+  {
+    "batch_entropy": 0.5147557258605957,
+    "initial_entropy": 0.5148607492446899,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.1817028820514679
+  },
+  {
+    "batch_entropy": 0.5554338693618774,
+    "initial_entropy": 0.5555638074874878,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.18873432278633118
+  },
+  {
+    "batch_entropy": 0.5614782571792603,
+    "initial_entropy": 0.5616241693496704,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.19683808088302612
+  },
+  {
+    "batch_entropy": 0.5298807621002197,
+    "initial_entropy": 0.530112624168396,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.21043455600738525
+  },
+  {
+    "batch_entropy": 0.5413402318954468,
+    "initial_entropy": 0.5415697693824768,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.16843169927597046
+  },
+  {
+    "batch_entropy": 0.5176722407341003,
+    "initial_entropy": 0.5179139375686646,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.17748749256134033
+  },
+  {
+    "batch_entropy": 0.536061704158783,
+    "initial_entropy": 0.5362681150436401,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.18371108174324036
+  },
+  {
+    "batch_entropy": 0.5310691595077515,
+    "initial_entropy": 0.5312647223472595,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.18339452147483826
+  },
+  {
+    "batch_entropy": 0.5525515079498291,
+    "initial_entropy": 0.5527433156967163,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.18705794215202332
+  },
+  {
+    "batch_entropy": 0.5548334121704102,
+    "initial_entropy": 0.5550528764724731,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.1862543225288391
+  },
+  {
+    "batch_entropy": 0.5427411794662476,
+    "initial_entropy": 0.5429264903068542,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.19386708736419678
+  },
+  {
+    "batch_entropy": 0.5413276553153992,
+    "initial_entropy": 0.5415554046630859,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.17598867416381836
+  },
+  {
+    "batch_entropy": 0.5522406101226807,
+    "initial_entropy": 0.5524280071258545,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.1690610647201538
+  },
+  {
+    "batch_entropy": 0.5232284069061279,
+    "initial_entropy": 0.5234196186065674,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.1810954511165619
+  },
+  {
+    "batch_entropy": 0.5428576469421387,
+    "initial_entropy": 0.5430156588554382,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.18884941935539246
+  },
+  {
+    "batch_entropy": 0.5533046722412109,
+    "initial_entropy": 0.5535002946853638,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.1434631049633026
+  },
+  {
+    "batch_entropy": 0.5290203094482422,
+    "initial_entropy": 0.5292103290557861,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.18072813749313354
+  },
+  {
+    "batch_entropy": 0.5419420599937439,
+    "initial_entropy": 0.5421341061592102,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.16146236658096313
+  },
+  {
+    "batch_entropy": 0.5503716468811035,
+    "initial_entropy": 0.5505479574203491,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.19216051697731018
+  },
+  {
+    "batch_entropy": 0.5338272452354431,
+    "initial_entropy": 0.5340235233306885,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.18772172927856445
+  },
+  {
+    "batch_entropy": 0.5311803817749023,
+    "initial_entropy": 0.5313712358474731,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.17482975125312805
+  },
+  {
+    "batch_entropy": 0.5057065486907959,
+    "initial_entropy": 0.5059071779251099,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.169265478849411
+  },
+  {
+    "batch_entropy": 0.5179169178009033,
+    "initial_entropy": 0.5180962681770325,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.15550637245178223
+  },
+  {
+    "batch_entropy": 0.5235364437103271,
+    "initial_entropy": 0.5237139463424683,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.18892350792884827
+  },
+  {
+    "batch_entropy": 0.5176286101341248,
+    "initial_entropy": 0.5178110599517822,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.18444174528121948
+  },
+  {
+    "batch_entropy": 0.5272773504257202,
+    "initial_entropy": 0.5274559259414673,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.17837870121002197
+  },
+  {
+    "batch_entropy": 0.5375103950500488,
+    "initial_entropy": 0.5376803874969482,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.18958905339241028
+  },
+  {
+    "batch_entropy": 0.5181652903556824,
+    "initial_entropy": 0.5183508396148682,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.1402589976787567
+  },
+  {
+    "batch_entropy": 0.5284541845321655,
+    "initial_entropy": 0.5286546945571899,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.19340524077415466
+  },
+  {
+    "batch_entropy": 0.5292641520500183,
+    "initial_entropy": 0.5294647216796875,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.185268372297287
+  },
+  {
+    "batch_entropy": 0.5331448316574097,
+    "initial_entropy": 0.5333258509635925,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.15486446022987366
+  },
+  {
+    "batch_entropy": 0.5299092531204224,
+    "initial_entropy": 0.530086100101471,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.1761716902256012
+  },
+  {
+    "batch_entropy": 0.5243764519691467,
+    "initial_entropy": 0.5245429873466492,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.168247252702713
+  },
+  {
+    "batch_entropy": 0.5602914094924927,
+    "initial_entropy": 0.5604619383811951,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.17482805252075195
+  },
+  {
+    "batch_entropy": 0.5397827625274658,
+    "initial_entropy": 0.5399580597877502,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.168069988489151
+  },
+  {
+    "batch_entropy": 0.533611536026001,
+    "initial_entropy": 0.533781886100769,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.1837342381477356
+  },
+  {
+    "batch_entropy": 0.5133986473083496,
+    "initial_entropy": 0.5135752558708191,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.18478676676750183
+  },
+  {
+    "batch_entropy": 0.5141375064849854,
+    "initial_entropy": 0.5143267512321472,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.17955023050308228
+  },
+  {
+    "batch_entropy": 0.5435420274734497,
+    "initial_entropy": 0.543695867061615,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.16630244255065918
+  },
+  {
+    "batch_entropy": 0.5396838188171387,
+    "initial_entropy": 0.5398476123809814,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.1846279799938202
+  },
+  {
+    "batch_entropy": 0.5222623348236084,
+    "initial_entropy": 0.522447407245636,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.19119063019752502
+  },
+  {
+    "batch_entropy": 0.5508732199668884,
+    "initial_entropy": 0.5510177612304688,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.19106194376945496
+  },
+  {
+    "batch_entropy": 0.5398340821266174,
+    "initial_entropy": 0.5400188565254211,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.18336406350135803
+  },
+  {
+    "batch_entropy": 0.5284230709075928,
+    "initial_entropy": 0.5285913348197937,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.17096102237701416
+  },
+  {
+    "batch_entropy": 0.535643994808197,
+    "initial_entropy": 0.5358303189277649,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.1875491440296173
+  },
+  {
+    "batch_entropy": 0.5242615938186646,
+    "initial_entropy": 0.524442732334137,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.1943223774433136
+  },
+  {
+    "batch_entropy": 0.5360673666000366,
+    "initial_entropy": 0.5362018942832947,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.17629066109657288
+  },
+  {
+    "batch_entropy": 0.5191851854324341,
+    "initial_entropy": 0.519370973110199,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.17439928650856018
+  },
+  {
+    "batch_entropy": 0.5233763456344604,
+    "initial_entropy": 0.5235217213630676,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.1627088487148285
+  },
+  {
+    "batch_entropy": 0.5368000864982605,
+    "initial_entropy": 0.5369443297386169,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.19841158390045166
+  },
+  {
+    "batch_entropy": 0.5119728446006775,
+    "initial_entropy": 0.5121245980262756,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.15891847014427185
+  },
+  {
+    "batch_entropy": 0.533463716506958,
+    "initial_entropy": 0.5336211919784546,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.16182217001914978
+  },
+  {
+    "batch_entropy": 0.5119653344154358,
+    "initial_entropy": 0.5120925903320312,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.12533950805664062
+  },
+  {
+    "batch_entropy": 0.5305675864219666,
+    "initial_entropy": 0.5307251811027527,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.1837034821510315
+  },
+  {
+    "batch_entropy": 0.5373311638832092,
+    "initial_entropy": 0.537496030330658,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.1829996407032013
+  },
+  {
+    "batch_entropy": 0.5089290142059326,
+    "initial_entropy": 0.5091259479522705,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.1659189760684967
+  },
+  {
+    "batch_entropy": 0.5026190280914307,
+    "initial_entropy": 0.502744734287262,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.16542690992355347
+  },
+  {
+    "batch_entropy": 0.519206166267395,
+    "initial_entropy": 0.5193375945091248,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.16853192448616028
+  },
+  {
+    "batch_entropy": 0.521284818649292,
+    "initial_entropy": 0.5214380025863647,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.16630327701568604
+  },
+  {
+    "batch_entropy": 0.5452315807342529,
+    "initial_entropy": 0.5453734397888184,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.16650372743606567
+  },
+  {
+    "batch_entropy": 0.5232713222503662,
+    "initial_entropy": 0.5233994722366333,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.16588053107261658
+  },
+  {
+    "batch_entropy": 0.5468136072158813,
+    "initial_entropy": 0.5469323992729187,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.18385982513427734
+  },
+  {
+    "batch_entropy": 0.5130559206008911,
+    "initial_entropy": 0.5131749510765076,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.1607874631881714
+  },
+  {
+    "batch_entropy": 0.5228210687637329,
+    "initial_entropy": 0.5229927897453308,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.17312613129615784
+  },
+  {
+    "batch_entropy": 0.5322315096855164,
+    "initial_entropy": 0.5324065685272217,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.17062702775001526
+  },
+  {
+    "batch_entropy": 0.5360941886901855,
+    "initial_entropy": 0.5362722873687744,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.16866257786750793
+  },
+  {
+    "batch_entropy": 0.5360755920410156,
+    "initial_entropy": 0.536231517791748,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.17909348011016846
+  },
+  {
+    "batch_entropy": 0.5022960901260376,
+    "initial_entropy": 0.5025067925453186,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.1863015592098236
+  },
+  {
+    "batch_entropy": 0.5302737951278687,
+    "initial_entropy": 0.5304528474807739,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.1835525929927826
+  },
+  {
+    "batch_entropy": 0.5143557786941528,
+    "initial_entropy": 0.5145033597946167,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.1564093828201294
+  },
+  {
+    "batch_entropy": 0.5386971235275269,
+    "initial_entropy": 0.5388568639755249,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.1864328682422638
+  },
+  {
+    "batch_entropy": 0.5244488716125488,
+    "initial_entropy": 0.5245984792709351,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.1764419972896576
+  },
+  {
+    "batch_entropy": 0.5316669940948486,
+    "initial_entropy": 0.5318394303321838,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.17318204045295715
+  },
+  {
+    "batch_entropy": 0.5181751251220703,
+    "initial_entropy": 0.5183279514312744,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.1794637143611908
+  },
+  {
+    "batch_entropy": 0.5279674530029297,
+    "initial_entropy": 0.5281176567077637,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.1808871328830719
+  },
+  {
+    "batch_entropy": 0.5403569936752319,
+    "initial_entropy": 0.5405601859092712,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.17244723439216614
+  },
+  {
+    "batch_entropy": 0.5436102151870728,
+    "initial_entropy": 0.5437893271446228,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.19161099195480347
+  },
+  {
+    "batch_entropy": 0.5068811178207397,
+    "initial_entropy": 0.5070860385894775,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.18967312574386597
+  },
+  {
+    "batch_entropy": 0.5061804056167603,
+    "initial_entropy": 0.5063374042510986,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.15886721014976501
+  },
+  {
+    "batch_entropy": 0.5207736492156982,
+    "initial_entropy": 0.5209298133850098,
+    "batch_size": 32,
+    "num_steps": 1,
+    "loss": 0.16591593623161316
+  },
+  {
+    "batch_entropy": 0.49730345606803894,
+    "initial_entropy": 0.4975137710571289,
+    "batch_size": 15,
+    "num_steps": 1,
+    "loss": 0.16587495803833008
+  }
+]

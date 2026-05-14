@@ -1,0 +1,36 @@
+{
+  "experiment": "cotta_densenet121",
+  "platform": "chpc",
+  "started_utc": "2026-05-14T06:11:11.294397+00:00",
+  "git_sha": "unknown",
+  "git_dirty": false,
+  "hostname": "gpu2003",
+  "python_version": "3.12.7",
+  "torch_version": "2.6.0+cu124",
+  "cuda_available": true,
+  "cuda_version": "12.4",
+  "gpu_name": "Tesla V100-PCIE-16GB",
+  "seed": 42,
+  "config": {
+    "architecture": "densenet121",
+    "epochs": 1,
+    "batch_size": 32,
+    "image_size": 224,
+    "lr": 1e-05,
+    "restore_prob": 0.01,
+    "ema_alpha": 0.999,
+    "n_augmentations": 8,
+    "limit_slices_per_study": 8,
+    "seed": 42,
+    "smoke_test": false,
+    "skip_pretrained": false
+  },
+  "paths": {
+    "platform": "chpc",
+    "rsna_root": "/mnt/lustre/users/jkruger2/data/rsna",
+    "cq500_root": "/mnt/lustre/users/jkruger2/data/cq500",
+    "checkpoint_dir": "/mnt/lustre/users/jkruger2/checkpoints",
+    "output_dir": "/home/jkruger2/lustre/jobs/cotta_densenet121_lengau_v2_retuned",
+    "cache_dir": "/mnt/lustre/users/jkruger2/cache/cotta_densenet121_lengau_v2_retuned"
+  }
+}
