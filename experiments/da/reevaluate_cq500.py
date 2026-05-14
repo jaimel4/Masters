@@ -78,7 +78,9 @@ def load_checkpoint(model: torch.nn.Module, ckpt_path: Path, device: torch.devic
     state = torch.load(ckpt_path, map_location=device, weights_only=True)
     if isinstance(state, dict) and "model_state_dict" in state:
         state = state["model_state_dict"]
-    if isinstance(state, dict) and "state_dict" in state:
+    elif isinstance(state, dict) and "model" in state:
+        state = state["model"]
+    elif isinstance(state, dict) and "state_dict" in state:
         state = state["state_dict"]
     missing, unexpected = model.load_state_dict(state, strict=False)
     if missing or unexpected:

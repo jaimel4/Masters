@@ -1,6 +1,6 @@
 # Master Status — Stroke Decision Support System
 
-**Last updated**: 2026-05-11 (session 35)
+**Last updated**: 2026-05-13 (session 36)
 
 ---
 
@@ -192,22 +192,22 @@ Everything that still needs to be done, in order. Work top to bottom.
 
 Thesis polish in progress. Data is in place (RSNA 547 GB + CQ500 3.8 GB + checkpoints 272 MB on GCS; full RSNA mirrored to CHPC Lengau `~/lustre/data/`). All DA + FL training scripts now save per-epoch checkpoints after a walltime-kill bug wiped two training runs (session 34→35 CORAL + DANN at epochs 5/7 and 4/7 with zero saved state).
 
-**🟠 CHPC Lengau queue — 10 jobs submitted, 0 running (cluster-wide contention):**
+**🟠 CHPC Lengau queue — 2 completed, 8 still queued:**
 
-| Job ID | Jobname | Methodology | Walltime |
-|---|---|---|---|
-| 7262287 | coral-dn121 | CORAL DN121 v2, `num_workers=4`, per-epoch save | 12 h |
-| 7262288 | dann-dn121 | DANN DN121, per-epoch save | 12 h |
-| 7262289 | shot-dn121-rt | SHOT retuned (lr=1e-5, 3 epochs) | 8 h |
-| 7262290 | tent-dn121-rt | TENT retuned (lr=1e-5, test-time only) | 6 h |
-| 7262291 | cotta-dn121-rt | CoTTA retuned (lr=1e-5, 1 epoch) | 8 h |
-| 7262292 | ft-dn121-v2 | Finetune DN121 N=all — supervised upper bound | 10 h |
-| 7262293 | ft-dn121-n10 | Finetune N=10, n-eval=2000 | 6 h |
-| 7262294 | ft-dn121-n50 | Finetune N=50, n-eval=2000 | 6 h |
-| 7262295 | ft-dn121-n100 | Finetune N=100, n-eval=2000 | 6 h |
-| 7262296 | fl-fedavg-a05 | FL FedAvg, α=0.5, 10 rounds, 5 clients | 12 h |
+| Job ID | Jobname | Methodology | Walltime | Status |
+|---|---|---|---|---|
+| 7262287 | coral-dn121 | CORAL DN121 v2, `num_workers=4`, per-epoch save | 12 h | ✅ DONE — epoch 6/7 saved, CQ500 **0.842** |
+| 7262288 | dann-dn121 | DANN DN121, per-epoch save | 12 h | ✅ DONE — epoch 6/7 saved, CQ500 **0.822** |
+| 7262289 | shot-dn121-rt | SHOT retuned (lr=1e-5, 3 epochs) | 8 h | Q |
+| 7262290 | tent-dn121-rt | TENT retuned (lr=1e-5, test-time only) | 6 h | Q |
+| 7262291 | cotta-dn121-rt | CoTTA retuned (lr=1e-5, 1 epoch) | 8 h | Q |
+| 7262292 | ft-dn121-v2 | Finetune DN121 N=all — supervised upper bound | 10 h | Q |
+| 7262293 | ft-dn121-n10 | Finetune N=10, n-eval=2000 | 6 h | Q |
+| 7262294 | ft-dn121-n50 | Finetune N=50, n-eval=2000 | 6 h | Q |
+| 7262295 | ft-dn121-n100 | Finetune N=100, n-eval=2000 | 6 h | Q |
+| 7262296 | fl-fedavg-a05 | FL FedAvg, α=0.5, 10 rounds, 5 clients | 12 h | Q |
 
-Queue at 10/10 (per-user cap). Remaining 10 FL configs (FedProx + FedBN at α=0.5, 4 DP noise levels, 4 Dirichlet α values) queue as slots drain.
+Queue at 8/10 (2 slots freed). Remaining 10 FL configs (FedProx + FedBN at α=0.5, 4 DP noise levels, 4 Dirichlet α values) queue as slots drain.
 
 **Per-epoch checkpoint guarantee (new 2026-05-11, commits `388424d` + `77a097c`):** every DA + FL script writes `<method>_epoch<NN>.pth` (DA) or `round<NN>.pth` (FL) after each epoch/round via the `progress_cb` hook. Walltime-kills no longer lose training state; `experiments/da/reevaluate_cq500.py` can score any saved epoch against the Ch6 study-level protocol.
 
@@ -455,26 +455,30 @@ Queue at 10/10 (per-user cap). Remaining 10 FL configs (FedProx + FedBN at α=0.
 - [x] CoTTA (Wang 2022) — augmentation-averaged teacher EMA + stochastic restoration + full-parameter adaptation — `ml/da/cotta.py` + `experiments/da/cotta/` + 59 tests (commit `749dead`); empirical test asserts no catastrophic forgetting and bounded student drift
 - [ ] Supervised fine-tuning baseline with varying labelled target samples (10/50/100/all) — in progress (session 29)
 
-**DA results so far (DenseNet-121, CQ500 target, updated session 35):**
+**DA results so far (DenseNet-121, CQ500 target, updated session 36):**
 
 Numbers for session 34 entries below are **slice-level AUROC** from the pre-fix evaluator; once the study-level evaluator landed (`evaluate_study_level`, commits `6feb1ec` / `1ebab12`, matches Ch6 external-validation protocol) the baseline DN121 is **0.832** on CQ500, not 0.734. New runs report study-level numbers only.
 
 | Method | Config | CQ500 study-level AUROC | RSNA forgetting | Verdict |
 |---|---|---|---|---|
 | Baseline (no adaptation) | DN121 RSNA ckpt | 0.832 | 0.973 | reference |
+| **CORAL** (epoch 6/7, 7262287) | λ=1.0, 7 ep, `num_workers=4` | **0.842** | (pending) | ✅ **+1.0 pp over baseline** — first method to improve |
+| DANN (epoch 6/7, 7262288) | GRL λ-ramp, 7 ep | 0.822 | (pending) | ⚠️ -1.0 pp — slight negative transfer despite domain acc→0.50 |
 | SHOT retuned (lr=1e-5, 3 ep) | source-free | 0.795 | (pending) | ~0.04 below baseline — retuning rescued v1's collapse |
 | SHOT v1 (lr=1e-3) | slice-level from session 34 | 0.478 | 0.682 | ❌ catastrophic forgetting; retuned version fixes it |
 | TENT v1 (lr=1e-3) | slice-level from session 34 | 0.591 | 0.738 | ❌ entropy↓ but AUROC↓; see retuned (queued 7262290) |
 | Finetune (Kaggle P100 v3) | N=10, slice-level | 0.764 | — | pre-study-level eval; redo on CHPC (queued 7262293 with `--n-eval 2000`) |
 | Finetune (Kaggle P100 v3) | N=50, slice-level | 0.787 | — | queued 7262294 |
 | Finetune (Kaggle P100 v3) | N=100, slice-level | 0.805 | — | queued 7262295 |
-| CORAL | — | — | — | queued 7262287 (session 34 run walltime-killed before save) |
-| DANN | — | — | — | queued 7262288 (session 34 run walltime-killed before save) |
 | TENT retuned | lr=1e-5, single pass | — | — | queued 7262290 |
 | CoTTA retuned | lr=1e-5, 1 ep | — | — | queued 7262291 |
 | Finetune N=all | lr=1e-4, 10 ep | — | — | queued 7262292 |
 
-Key finding: source-free + TTA methods with default `lr=1e-3` drift the model into a region with lower entropy but wrong class boundaries (confidently-wrong). Matches Ovadia 2019 observation that UQ and adaptation are brittle under distribution shift. Retuning lr by 100× and shortening adaptation is the thesis-strongest counter-measure.
+Key findings:
+1. **CORAL is the only unsupervised method to beat baseline** — moment-matching aligns feature distributions without adversarial instability.
+2. **DANN's domain invariance hurts classification** — forcing domain accuracy to chance (0.50) via GRL discards some class-discriminative information. Known negative-transfer risk.
+3. **Source-free/TTA methods with default lr=1e-3 catastrophically fail** — drift into confidently-wrong region. Matches Ovadia 2019. Retuning lr×100 rescues SHOT but still below baseline.
+4. Both CORAL and DANN walltime-killed mid-eval after epoch 6 — per-epoch checkpoint fix (session 35) saved the weights. Eval recovered via CPU-only PBS serial job (7270344).
 
 **Phase D: Evaluation & Analysis** (needs trained models + data):
 - [ ] Method comparison table: baseline vs CORAL vs DANN vs SHOT vs TENT vs CoTTA vs fine-tuning (AUROC, gap-closed %, ECE, inference time)
