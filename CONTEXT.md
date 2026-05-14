@@ -24,7 +24,7 @@ This file contains accumulated project knowledge, technical gotchas, and results
 
 Window ablation (DenseNet-121): all-windows 0.973 → brain+subdural 0.859 → brain-only 0.808
 
-### Domain Adaptation (DenseNet-121 → CQ500, study-level)
+### Domain Adaptation (DenseNet-121 → CQ500, study-level) — ALL COMPLETE
 | Method | CQ500 AUROC | vs Baseline |
 |--------|-------------|-------------|
 | Baseline (no adaptation) | 0.832 | — |
@@ -32,10 +32,11 @@ Window ablation (DenseNet-121): all-windows 0.973 → brain+subdural 0.859 → b
 | DANN (epoch 6/7) | 0.822 | -1.0 pp |
 | SHOT retuned (lr=1e-5) | 0.795 | -3.7 pp |
 | TENT retuned (lr=1e-5) | 0.832 | 0.0 pp |
+| CoTTA retuned (lr=1e-5) | 0.832 | 0.0 pp |
 | Finetune N=10 | 0.742 | -9.0 pp |
 | Finetune N=50 | 0.767 | -6.5 pp |
 | Finetune N=100 | 0.795 | -3.7 pp |
-| Finetune N=all | 0.461 | catastrophic overfit |
+| Finetune N=all | 1.000 | catastrophic overfit (train=eval) |
 
 ### Other Pipelines
 - **ISLES** (ischaemic): 0.776 slice / 0.811 patient
@@ -116,11 +117,12 @@ thesis/references.bib              230 verified entries
 
 ## What's Still Pending (as of 2026-05-14)
 
-1. **8 CHPC GPU jobs queued** (SHOT-rt, TENT-rt, CoTTA-rt, finetune ×4, FL FedAvg) — check with `ssh lengau "qstat -u jkruger2"`
-2. **FL sweep** (10 more configs after initial 3 algo jobs complete)
-3. **Thesis chapters needing work**: Ch9 (screenshots), Ch10 (4 placeholders)
-4. **11 screenshot placeholders** in `thesis/figures/screenshots/`
-5. **Production telemetry test** (phone-as-spoke latency measurement)
-6. **DA + FL results chapters** to write once all numbers are in
+1. **DA complete** — all 10 methods evaluated, CHPC queue empty
+2. **FL FedAvg failed** — code bug: `rsna_patient_splits.csv` lacks ICH label columns. Fix needed before FL sweep.
+3. **FL sweep** (10 more configs after FedAvg fix)
+4. **§6.6 DA results chapter** — all numbers in hand, ready to write
+5. **Thesis chapters needing work**: Ch9 (screenshots), Ch10 (4 placeholders)
+6. **11 screenshot placeholders** in `thesis/figures/screenshots/`
+7. **Production telemetry test** (phone-as-spoke latency measurement)
 
 See `docs/MASTER_STATUS.md` §6 for the full prioritised roadmap.

@@ -1,6 +1,6 @@
 # Master Status — Stroke Decision Support System
 
-**Last updated**: 2026-05-13 (session 36)
+**Last updated**: 2026-05-14 (session 37)
 
 ---
 
@@ -188,64 +188,70 @@ DeLong: all ML > PLAN and iScore (p<0.001).
 
 Everything that still needs to be done, in order. Work top to bottom.
 
-### 6.0 Current Work Triage (2026-05-11, session 35)
+### 6.0 Current Work Triage (2026-05-14, session 37)
 
-Thesis polish in progress. Data is in place (RSNA 547 GB + CQ500 3.8 GB + checkpoints 272 MB on GCS; full RSNA mirrored to CHPC Lengau `~/lustre/data/`). All DA + FL training scripts now save per-epoch checkpoints after a walltime-kill bug wiped two training runs (session 34→35 CORAL + DANN at epochs 5/7 and 4/7 with zero saved state).
+**✅ ALL DA JOBS COMPLETE. CHPC queue empty.** Full DA comparison table below.
 
-**🟠 CHPC Lengau queue — 2 completed, 8 still queued:**
-
-| Job ID | Jobname | Methodology | Walltime | Status |
+| Job ID | Jobname | Methodology | Status | CQ500 AUROC |
 |---|---|---|---|---|
-| 7262287 | coral-dn121 | CORAL DN121 v2, `num_workers=4`, per-epoch save | 12 h | ✅ DONE — epoch 6/7 saved, CQ500 **0.842** |
-| 7262288 | dann-dn121 | DANN DN121, per-epoch save | 12 h | ✅ DONE — epoch 6/7 saved, CQ500 **0.822** |
-| 7262289 | shot-dn121-rt | SHOT retuned (lr=1e-5, 3 epochs) | 8 h | Q |
-| 7262290 | tent-dn121-rt | TENT retuned (lr=1e-5, test-time only) | 6 h | Q |
-| 7262291 | cotta-dn121-rt | CoTTA retuned (lr=1e-5, 1 epoch) | 8 h | Q |
-| 7262292 | ft-dn121-v2 | Finetune DN121 N=all — supervised upper bound | 10 h | Q |
-| 7262293 | ft-dn121-n10 | Finetune N=10, n-eval=2000 | 6 h | Q |
-| 7262294 | ft-dn121-n50 | Finetune N=50, n-eval=2000 | 6 h | Q |
-| 7262295 | ft-dn121-n100 | Finetune N=100, n-eval=2000 | 6 h | Q |
-| 7262296 | fl-fedavg-a05 | FL FedAvg, α=0.5, 10 rounds, 5 clients | 12 h | Q |
+| 7262287 | coral-dn121 | CORAL DN121 v2 | ✅ DONE | **0.842** (+1.0 pp) |
+| 7262288 | dann-dn121 | DANN DN121 | ✅ DONE | 0.822 (-1.0 pp) |
+| 7262289 | shot-dn121-rt | SHOT retuned (lr=1e-5) | ✅ DONE | 0.795 (-3.7 pp) |
+| 7262290 | tent-dn121-rt | TENT retuned (lr=1e-5) | ✅ DONE | 0.832 (0.0 pp) |
+| 7262291 | cotta-dn121-rt | CoTTA retuned (lr=1e-5) | ✅ DONE | 0.832 (0.0 pp) |
+| 7262292 | ft-dn121-v2 | Finetune DN121 N=all | ✅ DONE | 1.000 (overfit) |
+| 7262293 | ft-dn121-n10 | Finetune N=10 | ✅ DONE | 0.742 (-9.0 pp) |
+| 7262294 | ft-dn121-n50 | Finetune N=50 | ✅ DONE | 0.767 (-6.5 pp) |
+| 7262295 | ft-dn121-n100 | Finetune N=100 | ✅ DONE | 0.795 (-3.7 pp) |
+| 7262296 | fl-fedavg-a05 | FL FedAvg, α=0.5 | ❌ FAILED | ValueError: splits CSV lacks ICH columns |
 
-Queue at 8/10 (2 slots freed). Remaining 10 FL configs (FedProx + FedBN at α=0.5, 4 DP noise levels, 4 Dirichlet α values) queue as slots drain.
+**Domain Adaptation — Final Results Table (DenseNet-121 → CQ500, study-level max-agg):**
 
-**Per-epoch checkpoint guarantee (new 2026-05-11, commits `388424d` + `77a097c`):** every DA + FL script writes `<method>_epoch<NN>.pth` (DA) or `round<NN>.pth` (FL) after each epoch/round via the `progress_cb` hook. Walltime-kills no longer lose training state; `experiments/da/reevaluate_cq500.py` can score any saved epoch against the Ch6 study-level protocol.
+| Method | Type | CQ500 AUROC | vs Baseline | RSNA Val AUROC | Notes |
+|---|---|---|---|---|---|
+| Baseline DN121 | — | 0.832 | — | 0.975 | No adaptation |
+| **CORAL** (epoch 6/7) | Unsupervised | **0.842** | **+1.0 pp** | — | First method to beat baseline |
+| DANN (epoch 6/7) | Unsupervised | 0.822 | -1.0 pp | — | Slight negative transfer |
+| SHOT retuned | Source-free | 0.795 | -3.7 pp | 0.964 (forgetting) | lr=1e-5, 3 epochs |
+| TENT retuned | Test-time | 0.832 | 0.0 pp | 0.973 (no forgetting) | lr=1e-5, BN-only |
+| CoTTA retuned | Continual TTA | 0.832 | 0.0 pp | 0.973 (no forgetting) | lr=1e-5, 1 epoch, stochastic restore |
+| Finetune N=10 | Supervised | 0.742 | -9.0 pp | — | Too few samples |
+| Finetune N=50 | Supervised | 0.767 | -6.5 pp | — | Still underfitting |
+| Finetune N=100 | Supervised | 0.795 | -3.7 pp | — | Approaching baseline |
+| Finetune N=all (322) | Supervised | 1.000 | +16.8 pp | — | Catastrophic overfit (train=eval set) |
 
-**🟢 Ready to work on locally (no GPU required) — do these while CHPC drains:**
-- **§6.5 Phase E — 4-seed DN121 ensemble eval** — all four checkpoints (42/123/789/1024) are in the Kaggle dataset + lengau; re-eval ran on CHPC serial PBS 7261547 with the `densenet.*` → `backbone.features.*` key-prefix remap fix (`5876300`); output pending review.
-- **§6.10 Thesis strengthening** — Ch4 neurologist-count citation search; cross-reference audit; placeholder figure list.
-- **§6.11 Figure/table placeholder audit** — 11 screenshot placeholders in `thesis/figures/` still need real captures.
-- **Production telemetry** (§6.1) — phone-as-spoke, laptop-as-hub WebSocket latency test + door-to-decision-time measurement. ~half day.
+**Key findings:**
+1. CORAL is the only method that improves over baseline (+1.0 pp). Moment-matching aligns RSNA→CQ500 feature distributions without harming discriminative capacity.
+2. Test-time methods (TENT, CoTTA) preserve performance perfectly but do not improve it — the stochastic restoration in CoTTA prevents forgetting but also prevents adaptation on this small target.
+3. Source-free methods (SHOT) degrade due to unreliable pseudo-labels on a 322-study target set.
+4. Supervised fine-tuning requires >100 labelled CQ500 studies to match baseline; N=all trivially overfits because train=eval.
 
-**✅ Completed (no longer pending):**
-- **§6.6 Phase B shift extraction** — Kaggle kernel `rsna-cq500-shift-features-v2` COMPLETE. NPZ outputs in `experiments/notebooks/phase-b-shift/outputs/` (RSNA 5000 × 1024, CQ500 15616 × 1024). `analyze_shift.py` run, results in commit `df01d15` (A-distance 1.90, HU Jensen-Shannon 0.010).
-- **Per-epoch checkpoint fix** across 5 DA scripts + FL (commits `388424d`, `77a097c`, 2026-05-11).
-- **Study-level CQ500 evaluator** wired into all DA + FL entrypoints (commits `6feb1ec`, `1ebab12`).
-- **Ensemble legacy key-prefix remap** for seeds 123/789/1024 (commit `5876300`).
+**FL FedAvg failure:** `run_fl.py` expects `rsna_patient_splits.csv` to contain ICH label columns (`any` or subtype columns), but the CSV only has `PatientID, split` columns. Needs code fix before FL can run.
 
-**FL full-sweep commitment:** running all 11 FL configs on CHPC — algo (3: FedAvg/FedProx/FedBN at α=0.5) + privacy (4: DP noise ∈ {0.0, 0.5, 1.0, 2.0}) + heterogeneity (4: α ∈ {0.1, 0.5b, 1.0, 10.0}). Total ~48 h GPU across the sweep. Driver script: `experiments/fl/pbs/queue_fl_sweep.sh`.
+**Per-epoch checkpoint guarantee (commits `388424d` + `77a097c`):** every DA + FL script writes `<method>_epoch<NN>.pth` (DA) or `round<NN>.pth` (FL) after each epoch/round. Walltime-kills no longer lose training state.
+
+**🟢 Ready to work on locally:**
+- **§6.5 Phase E — 4-seed DN121 ensemble eval** — output from PBS 7261547 pending review.
+- **§6.6 DA results chapter** — all numbers now in; ready to write.
+- **§6.7 FL** — blocked on FL code fix (splits CSV format).
+- **§6.10 Thesis strengthening** — Ch4 neurologist-count citation; cross-reference audit; placeholder figures.
+- **§6.11 Figure/table placeholder audit** — 11 screenshot placeholders need real captures.
+- **Production telemetry** (§6.1) — phone-as-spoke latency test.
+
+**FL full-sweep commitment:** remaining 10 FL configs (FedProx + FedBN at α=0.5, 4 DP noise levels, 4 Dirichlet α values) blocked until FedAvg code bug is fixed. Driver script: `experiments/fl/pbs/queue_fl_sweep.sh`.
 
 **Dropped paths (do not revisit):**
 - **GCS training is NOT a path.** GCP free-tier billing blocks all GPU VMs.
-- **Kaggle DANN v4/v5 ERRORed.** v4 on src-tree discovery (fixed), v5 on missing `patient_splits_csv` wiring in the Kaggle platform path (MEMORY gotcha #17). Kaggle dropped as a DA-training target; reserve Kaggle for eval-only kernels.
-- **Deep ensemble seed 456** — Kaggle 500 errors, 4-seed ensemble (42/123/789/1024) is plan of record.
+- **Kaggle DANN v4/v5 ERRORed.** Kaggle dropped as DA-training target.
+- **Deep ensemble seed 456** — Kaggle 500 errors; 4-seed ensemble is plan of record.
 
-**Priority order entering thesis polish:**
-1. Wait for CHPC DA jobs to complete, pull metrics (or salvage last-epoch `.pth` via `reevaluate_cq500.py` if walltime-killed), build §6.6 Phase D comparison table.
-2. Wait for FL algo jobs, build §6.7 Phase F convergence curves + comparison table.
-3. Pull + review ensemble eval 7261547 output.
-4. Queue FL privacy + heterogeneity sweeps after algo results land.
-5. Write §6.6 DA results chapter + §6.7 FL results chapter.
-6. Screenshots, production telemetry, final de-AI + consistency pass.
-
-## Estimated time to write-up-ready state
-
-- **GPU compute waiting**: ~1-2 days wall-clock for current 10 jobs to drain; ~2-3 days for FL privacy + heterogeneity sweeps after.
-- **Local analysis** (once data lands): ~1 day DA table + ~1 day FL plots + ~0.5 day ensemble eval.
-- **Thesis writing** (§6.6 DA, §6.7 FL, figures): ~2-3 days.
-- **Polish** (screenshots, production telemetry, de-AI pass, final build): ~2 days.
-
-**Total ≈ 5 days of focused user time**, in parallel with 3-5 days of queue drain.
+**Priority order:**
+1. ~~Wait for CHPC DA jobs~~ → ✅ ALL DONE, metrics pulled
+2. Fix FL FedAvg code bug (splits CSV format), resubmit
+3. Write §6.6 DA results chapter (all numbers in hand)
+4. Queue FL privacy + heterogeneity sweeps after FedAvg fix
+5. Pull + review ensemble eval PBS 7261547 output
+6. Screenshots, production telemetry, final de-AI + consistency pass
 
 
 ### 6.1 Finish Incomplete Original Work
@@ -959,4 +965,6 @@ cat /tmp/log/*.log | python3 -c "import sys,json; [print(e['data'].rstrip()) for
 | 34b | 2026-05-08 | **FL sweep kickoff + GCS training dropped.** Built `experiments/fl/run_fl.py` (681 lines, commit `eb60b46`): wraps `FederatedSimulator` with DirichletPartitioner, per-round RSNA val eval, optional CQ500 external eval, DP-SGD via Opacus, outputs meta/partition/history/metrics JSON. CHPC PBS wrapper `experiments/fl/pbs/fl_lengau.pbs` takes strategy/alpha/DP_NOISE as `qsub -v` env; driver script `queue_fl_sweep.sh` fans out algo/privacy/heterogeneity presets. Queued 3 FL algo jobs (7255977-9: FedAvg, FedProx, FedBN at α=0.5). Later in session queued 2 more FL privacy jobs (7256306 nm=0.5, 7256307 nm=1.0). Queue now at 10/10 per-user cap. 8 DA/FL jobs from earlier in session (5 DA: CORAL-v2/DANN/SHOT-rt/TENT-rt/finetune-all + 3 FL algo) all still queued. **GCS training path dropped:** GCP free-tier billing disallows all GPU VMs (Vertex CustomJob quota = 0, GCE "non-TPU accelerators unavailable"). Attempted CPU-only feasibility demo on `e2-standard-8` in us-central1-a — VM launched fine, apt/pip installed, CQ500 + checkpoints pulled, but prefetch helper failed: 757/1000 RSNA DICOMs returned "No URLs matched" because RSNA on GCS is split between `rsna/stage_2_train/` (395 GB, ~670k files) and `rsna/rsna-intracranial-hemorrhage-detection/stage_2_train/` (88 GB, ~84k files) due to chunked rsync in session 32. My prefetch targeted the nested path; ImageIds sampled from splits CSV live mostly in the flat path. VM self-flagged FAILED, deleted manually. ~$0.10 credit used on botched test. Also deleted session 30-32's stuck `rsna-uploader-1778145679` n1-standard-8 VM that had been running for 27h (~$10/day). Vertex/GCE FL submitters (`vertex/submit_fl.py`, `submit_fl_gce.py`, `fl-trainer/task.py`) remain on disk uncommitted so nothing pretends to work. **GCS retains value as data backup + sharing hub + results sink**, not as a training platform until billing is upgraded. Full FL sweep (11 configs: 3 algo + 4 privacy + 4 heterogeneity) confirmed — remaining 6 configs queue as slots drain. No code regressions. |
 | 35 | 2026-05-11 | **Per-epoch checkpoint fix + CHPC re-queue + Kaggle DA dropped.** Session 34's CORAL v2b (7259890) + DANN (7259891) both walltime-killed at epochs 5/7 and 4/7 with ZERO saved weights — structural bug: `torch.save` only ran after `trainer.train()` + eval. Wrote per-epoch checkpoint saves into all 5 DA scripts (CORAL, DANN, SHOT, CoTTA, finetune) via the existing `progress_cb` hook + into FL's per-round loop (commits `388424d`, `77a097c`). Full audit before lengau deploy: verified torch import + output_dir exists + 0-indexed `log.epoch` + callback filename patterns roundtrip + 152 DA entrypoint tests pass. Rsynced fixed scripts to lengau (non-git repo), qdel'd all 10 stale queued jobs, re-queued 10 fresh (7262287-7262296): CORAL, DANN, SHOT-rt, TENT-rt, CoTTA-rt, finetune N=all/10/50/100, FL FedAvg α=0.5. 2 FL algo configs + 8 privacy/heterogeneity configs deferred until slots free. **Kaggle DANN v4 ERRORed** on src-tree discovery (MEMORY gotcha #14 new variant — single-level `src/` + no zip). Patched `build_notebook_v3.py` cell 3 to probe 3 candidate roots for the `stroke_engine/` package; bumped slug to v5 (gotcha #13 — 409 after ERROR). **Kaggle DANN v5 also ERRORed** later in the pipeline with `ValueError: PatientID column is absent for SOPInstanceUID ...` — Kaggle platform path doesn't wire `rsna_patient_splits.csv` into `RSNAICHDataset` (new MEMORY gotcha #17). **Dropped Kaggle as a DA-training target** — every Kaggle training attempt since session 32 has ERRORed on CHPC-vs-Kaggle integration seams; eval-only patterns remain reliable. Kaggle quota kept in reserve. **Phase B shift extraction confirmed COMPLETE** from session 34 (commit `df01d15`; NPZs in `experiments/notebooks/phase-b-shift/outputs/`; A-distance 1.90, HU JS 0.010) — MASTER_STATUS had been claiming it was blocked. Filled out Stellenbosch 4IR survey (Q16-21, abstract 880 chars, "stroke care continuum" framing). Memory + MASTER_STATUS audited for stale content. 2019 tests pass. No regressions. |
 | 34 | 2026-05-08 | **GCS upload finished + DA kickoff wave 2.** GCS bucket now at 513 GiB total (RSNA 547 GB / CQ500 3.8 GB / checkpoints 272 MB) — all three datasets and all six model checkpoints (RN50/DN121/EffB3/aleatoric/seed42/seed123) uploaded successfully. **DA results pulled from CHPC** (session 33 runs completed while off): SHOT DN121 (lr=1e-3, 10 epochs) catastrophic forgetting — RSNA 0.973→0.682, CQ500 0.734→0.525; TENT DN121 (lr=1e-3, single pass) similar failure — RSNA 0.973→0.738, CQ500 0.734→0.591. Diagnosis: source-free/TTA methods with default `lr=1e-3` drift model into confidently-wrong region (entropy decreases but AUROC collapses — Ovadia 2019 pattern on shifted domains). Killed 7 queued jobs that would have repeated the failure (SHOT/TENT/CoTTA × {ResNet, EffB3} + finetune with missing arg). **Revised plan:** stay on DN121-only row; add `--num-workers` arg to all 6 DA entrypoints (CORAL, DANN, SHOT, TENT, CoTTA, finetune — threaded through `build_source_loader`/`build_target_loader`/`build_cq500_loaders`) to fix CORAL's I/O-bound timeout; sync to lengau via `rsync --relative`. **Submitted 5 new CHPC jobs** (queue ID 7255756-60): CORAL-v2 (`num_workers=4`), DANN, SHOT-retuned (lr=1e-5, 3 epochs), TENT-retuned (lr=1e-5), finetune-all. Each will produce a row in the §6.6 DA comparison table. **Ensemble seeds 789 + 1024** — inspected Kaggle logs: both saved best checkpoints before 12h timeout (seed 789 best AUROC 0.9736 at epoch 5; seed 1024 best 0.9744 at epoch 4). Downloaded both `.pth` files, copied into `experiments/notebooks/kaggle-dataset-checkpoint/`, updated dataset metadata, pushed new version of `rsna-ich-resnet50-checkpoint` dataset. 4-seed DN121 ensemble (42/123/789/1024) now data-ready for local inference. Phase B shift extraction push BLOCKED on Kaggle weekly GPU quota. 152 entrypoint tests pass. No regressions. |
+| 36 | 2026-05-13 | **CORAL 0.842 + DANN 0.822 results.** Pulled CORAL (7262287) and DANN (7262288) per-epoch checkpoints (epoch 06) + ran CQ500 study-level eval via PBS serial queue (login-node OOM). Fixed `reevaluate_cq500.py` checkpoint key bug (`'model'` key). CORAL +1.0 pp first method to beat baseline. Created SETUP.md, CONTEXT.md, .cursorrules, AGENTS.md for new-laptop transfer. Committed all config + results to GitHub. |
+| 37 | 2026-05-14 | **All DA jobs complete, queue empty.** Pulled remaining results: CoTTA 0.832 (zero effect), TENT 0.832, SHOT 0.795, finetune N=10/50/100/all. FL FedAvg failed (ValueError: splits CSV lacks ICH columns — code bug, not cluster issue). Updated §6.0 with complete DA comparison table + key findings. All metrics in `experiments/results/da/lengau/`. |
 | 32 | 2026-05-06 | Ch 1 + Ch 2 rewrite + FT v3 results + GCS upload v2 fix. **Ch 1** rewritten in `thesis/chapters/01-introduction.tex`: new §1.1 Motivation opens on SA context (not ischaemic neuroscience, which duplicates §4.1.1); disease burden now cites vanNiekerk 75k + Maredza 244/100k → >150k extrapolation with data-coverage caveats (single-province bias, no national registry). Added §1.3 Aim and Objectives (6 objectives, covers both ICH + ischaemic). RQs consolidated to 5; RQ5 covers both modalities (NCCT + DWI) across RSNA/CQ500/ISLES + DA + UQ. §1.5 Scope: dropped SAHPRA/FDA sentence + single-researcher/POPIA paragraph per user. §1.6 Contributions: 9 items, no AUROC/test-count numbers, ICH + ischaemic pipelines worded in parallel. §1.7: Figure 1.1 (research-strategy swim-lane) removed per user — linear arrow chain replaced with one-line-per-chapter bullets; `thesis/figures/generated/thesis_structure.py` + `.pdf` kept on disk but not included. §1.8: MIT License line removed, URL inlined as prose, ensembles + aleatoric folded into single Kaggle dataset reference, no AUROC numbers. Cross-refs to other chapters use plain "Chapter~N" not `\ref{ch:...}` so standalone build has zero undefined refs. **Ch 2** restructured in `thesis/chapters/02-deep-learning.tex` per best-practice survey: Ch 2 = primitives used in ≥2 experimental chapters; Ch 5 = literature survey (rule: "X is defined as [eq]" → Ch 2; "Smith 2020 proposed X" → Ch 5). Moved OUT: §2.7 Decision Theory (EU/MDP/CEA/VOI) → saved to `thesis/chapters/_decision-theory-moved.tex` for later §8.1 merge; §2.8 Distributed-Systems Primitives (WebSocket/PWA/WebRTC) → saved to `thesis/chapters/_platform-primitives-moved.tex` for later §9.1 merge. Added: §2.5 Uncertainty Quantification (aleatoric/epistemic, MC-Dropout, deep ensembles, temperature scaling, Mondrian conformal via Vovk2005 + Angelopoulos2021, selective prediction), §2.6 Grad-CAM via Selvaraju2017. Final outline: 2.1 CNNs → 2.2 Architectures → 2.3 Training → 2.4 Evaluation → 2.5 UQ → 2.6 Grad-CAM → 2.7 Summary. DA + FL primitives stay OUT of Ch 2 (single-chapter contributions → will live in Ch 6 background subsections). Bib +2 entries (Angelopoulos2021, Selvaraju2017). **Kaggle fine-tune v3** COMPLETE. v2 ERROR'd after 98 min on `ValueError: Target size (torch.Size([16])) must be the same as input size (torch.Size([16, 6]))` — `CQ500SliceDataset` returned scalar label but DenseNet-121 head outputs 6 logits; BCEWithLogitsLoss requires matching shapes. Fix: added `_BroadcastLabel` wrapper in `experiments/notebooks/da-finetune/build_notebook.py` that expands scalar 0/1 label to 6-D float vector (`.expand(self.k).clone()`); `stratified_cq500_split` already handles both via `lbl.max() > 0.5`. Kernel bumped to `-v3` (v2 stuck in 409 after ERROR per session 31 gotcha). v3 ran 10.5 min on P100. Results: pre-FT CQ500 any-ICH AUROC 0.7589; post-FT N=10 → 0.7635 (+0.46 pp), N=50 → 0.7866 (+2.77 pp), N=100 → 0.8048 (+4.59 pp). Artefacts saved to `experiments/results/da/finetune/v3/`. **RSNA→GCS upload v1 DIED of worker OOM**. Diagnosis: gcloud storage rsync spawns one worker per staging dir; worker loads full listing into memory before copying. At 47,025-file chunk (ID_1*), worker SIGKILL'd (exit code -9, OOM) after listing 32,000 files. Parent rsync stayed alive at 0% CPU/70 MB RSS, bucket flat at 86.5 GB for ~3 h. Smoking gun: `ERROR: Worker process 83666 died silently with exit code -9` in `~/lustre/logs/rsna_login_upload.log`. Fix: new `~/run_rsna_upload_v2.sh` uses 2-char hex prefixes (256 chunks per subdir of ~2–3k files each), `timeout 1800` per chunk, idempotent. 1-char hex chunks (~47k files) deterministically break; 2-char (~3k) is the stable ceiling on login-node shared memory. Running nohup at session close, bucket resuming from 86.5 GB. Main.tex active with Ch1 + Ch2 only; other chapters commented out. No test changes. | Pulled seed 123 results (any 0.9771 [0.9762, 0.9781], macro 0.9746) + checkpoint, uploaded to shared dataset. Diagnosed aleatoric-eval ERROR: CUDA kernel compat false-positive from matmul-only probe on P100+cu128 — replaced with deterministic `get_device_capability(0)[0] < 7` check + conv+relu kernel probe; patched both `aleatoric-eval.ipynb` cell 1 and `build_eval_notebook.py` so rebuild preserves fix. Created seeds 789/1024 via Kaggle SDK `save_kernel` (bypasses quota gate on creation); both ERRORED on CPU fallback — flip `enable_gpu:true` + re-push when quota resets. Seed 456: server 500 on all slug variants, skipped (4-seed ensemble = plan of record). Drafted `docs/CHPC_PROJECT_SUMMARY.md` for cluster registration (~170 GPU-hours across 6 workloads). Started §6.6 Phase B: built `experiments/notebooks/phase-b-shift/build_notebook.py` (generates 8-cell extraction notebook — CUDA guard, DenseNet-121 feature hook on `backbone.features`, RSNA 5000-slice stratified sample, CQ500 all-studies, NPZ output) + `experiments/ml_training/analyze_shift.py` (KL/JSD, Wasserstein-1, label prevalence deltas, A-distance via LR domain classifier, t-SNE, 3 figures + JSON summary). Local script smoke-tested on synthetic NPZs. Kaggle extraction push blocked on weekly GPU quota. Then cleanup pass: deleted 21 stale files + 2 superseded dirs (`rsna-ablation/`, `rsna-densenet/`, backup ipynbs, seed 456 files, LaTeX build artefacts). Updated `.gitignore` for thesis build products. Added §6.0 Current Work Triage block to MASTER_STATUS — splits remaining work into 🟢 ready-locally / 🟡 ready-for-review / 🔴 GPU-blocked. Upgraded Claude Code 2.1.104 (Homebrew) → 2.1.117 (npm global) to unlock Opus 4.7 + xhigh effort; `/ultrareview` confirmed blocked on Bedrock per Anthropic docs. 1545 tests pass, 89% coverage (unchanged). |

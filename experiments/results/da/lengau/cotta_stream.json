@@ -1,0 +1,650 @@
+[
+  {
+    "teacher_entropy": 0.5288475751876831,
+    "student_entropy": 0.5217390060424805,
+    "pseudo_label_loss": 0.5504733324050903,
+    "fraction_restored": 0.009985192541500683,
+    "ema_drift": 2.546974755652521e-05,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5653766393661499,
+    "student_entropy": 0.5671497583389282,
+    "pseudo_label_loss": 0.5920232534408569,
+    "fraction_restored": 0.010032462615693148,
+    "ema_drift": 6.63033336893672e-05,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5717175602912903,
+    "student_entropy": 0.576377272605896,
+    "pseudo_label_loss": 0.6093890070915222,
+    "fraction_restored": 0.010024704001691953,
+    "ema_drift": 0.0001206332038717259,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.544920027256012,
+    "student_entropy": 0.5455233454704285,
+    "pseudo_label_loss": 0.5664167404174805,
+    "fraction_restored": 0.009966370718645931,
+    "ema_drift": 0.0001883354222736334,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5520981550216675,
+    "student_entropy": 0.5543039441108704,
+    "pseudo_label_loss": 0.5721480846405029,
+    "fraction_restored": 0.010061054545067921,
+    "ema_drift": 0.0002683183482953944,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5256567001342773,
+    "student_entropy": 0.5330580472946167,
+    "pseudo_label_loss": 0.536625325679779,
+    "fraction_restored": 0.010026140782062544,
+    "ema_drift": 0.00036029473419636857,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5453448295593262,
+    "student_entropy": 0.5563657879829407,
+    "pseudo_label_loss": 0.560675859451294,
+    "fraction_restored": 0.010025566069914308,
+    "ema_drift": 0.00046403935433444234,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5459107756614685,
+    "student_entropy": 0.5441522002220154,
+    "pseudo_label_loss": 0.5566791892051697,
+    "fraction_restored": 0.01000961780780074,
+    "ema_drift": 0.0005790710028307616,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.562630295753479,
+    "student_entropy": 0.5714646577835083,
+    "pseudo_label_loss": 0.5867506265640259,
+    "fraction_restored": 0.010038209737175514,
+    "ema_drift": 0.0007042543153134063,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5661532878875732,
+    "student_entropy": 0.5712167620658875,
+    "pseudo_label_loss": 0.5905871391296387,
+    "fraction_restored": 0.010025997104025484,
+    "ema_drift": 0.0008389323372489141,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5521780252456665,
+    "student_entropy": 0.5537101030349731,
+    "pseudo_label_loss": 0.5645902752876282,
+    "fraction_restored": 0.01003375571802668,
+    "ema_drift": 0.0009826227285386333,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5588484406471252,
+    "student_entropy": 0.561089277267456,
+    "pseudo_label_loss": 0.5852746963500977,
+    "fraction_restored": 0.0099823189807595,
+    "ema_drift": 0.0011351437082784323,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5658039450645447,
+    "student_entropy": 0.5706909894943237,
+    "pseudo_label_loss": 0.5826597213745117,
+    "fraction_restored": 0.010019531592357822,
+    "ema_drift": 0.0012960560668859296,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5359727144241333,
+    "student_entropy": 0.5320286750793457,
+    "pseudo_label_loss": 0.5491005778312683,
+    "fraction_restored": 0.009969818991535352,
+    "ema_drift": 0.001465040946172758,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5496763586997986,
+    "student_entropy": 0.5599731206893921,
+    "pseudo_label_loss": 0.5650771260261536,
+    "fraction_restored": 0.009969244279387116,
+    "ema_drift": 0.001641765478958084,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5616613626480103,
+    "student_entropy": 0.5722854137420654,
+    "pseudo_label_loss": 0.589343786239624,
+    "fraction_restored": 0.01000114080361425,
+    "ema_drift": 0.0018254646240945867,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5328047275543213,
+    "student_entropy": 0.5360863208770752,
+    "pseudo_label_loss": 0.5426665544509888,
+    "fraction_restored": 0.009996830462502476,
+    "ema_drift": 0.0020156383966005945,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5516979694366455,
+    "student_entropy": 0.5574678182601929,
+    "pseudo_label_loss": 0.5702022314071655,
+    "fraction_restored": 0.0100544453553632,
+    "ema_drift": 0.0022118575728066843,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5620755553245544,
+    "student_entropy": 0.5673408508300781,
+    "pseudo_label_loss": 0.5760984420776367,
+    "fraction_restored": 0.009985336219537741,
+    "ema_drift": 0.0024141433411038206,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5492171049118042,
+    "student_entropy": 0.5259112119674683,
+    "pseudo_label_loss": 0.5627604722976685,
+    "fraction_restored": 0.009987635068130689,
+    "ema_drift": 0.0026224064053737674,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5363541841506958,
+    "student_entropy": 0.5402118563652039,
+    "pseudo_label_loss": 0.5555681586265564,
+    "fraction_restored": 0.009968956923312997,
+    "ema_drift": 0.002836662042005277,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5081057548522949,
+    "student_entropy": 0.5058245062828064,
+    "pseudo_label_loss": 0.5180217027664185,
+    "fraction_restored": 0.009975997147128896,
+    "ema_drift": 0.0030567842401676014,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5230646133422852,
+    "student_entropy": 0.5249918103218079,
+    "pseudo_label_loss": 0.5346604585647583,
+    "fraction_restored": 0.009989790238686576,
+    "ema_drift": 0.0032820638668438658,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5373255610466003,
+    "student_entropy": 0.5224598050117493,
+    "pseudo_label_loss": 0.5487627983093262,
+    "fraction_restored": 0.010018094811987231,
+    "ema_drift": 0.0035118955844823667,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5269861221313477,
+    "student_entropy": 0.5323141813278198,
+    "pseudo_label_loss": 0.5380902290344238,
+    "fraction_restored": 0.010008324705467208,
+    "ema_drift": 0.00374569041733478,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5460312366485596,
+    "student_entropy": 0.5460296273231506,
+    "pseudo_label_loss": 0.5562950372695923,
+    "fraction_restored": 0.00995114084671766,
+    "ema_drift": 0.003982899554842934,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5520901679992676,
+    "student_entropy": 0.5483276844024658,
+    "pseudo_label_loss": 0.5633518695831299,
+    "fraction_restored": 0.010015939641431344,
+    "ema_drift": 0.004223493141236753,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5363101363182068,
+    "student_entropy": 0.5371950268745422,
+    "pseudo_label_loss": 0.5479282140731812,
+    "fraction_restored": 0.009999560345206599,
+    "ema_drift": 0.004466704068050994,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5393589735031128,
+    "student_entropy": 0.5327168107032776,
+    "pseudo_label_loss": 0.5492887496948242,
+    "fraction_restored": 0.009990221272797754,
+    "ema_drift": 0.004712591710312843,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5457577109336853,
+    "student_entropy": 0.5367436408996582,
+    "pseudo_label_loss": 0.5549960136413574,
+    "fraction_restored": 0.01005070972639966,
+    "ema_drift": 0.004960884078490541,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5440620183944702,
+    "student_entropy": 0.5548280477523804,
+    "pseudo_label_loss": 0.565072774887085,
+    "fraction_restored": 0.010003583330244255,
+    "ema_drift": 0.005211415268991592,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5460628271102905,
+    "student_entropy": 0.5374037623405457,
+    "pseudo_label_loss": 0.557440459728241,
+    "fraction_restored": 0.009999704023243659,
+    "ema_drift": 0.005464026098116224,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5336359143257141,
+    "student_entropy": 0.5347226858139038,
+    "pseudo_label_loss": 0.5475666522979736,
+    "fraction_restored": 0.010042232722213171,
+    "ema_drift": 0.0057186427324124635,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5736260414123535,
+    "student_entropy": 0.5821242928504944,
+    "pseudo_label_loss": 0.5856372714042664,
+    "fraction_restored": 0.010033037327841384,
+    "ema_drift": 0.005974706572220309,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5531270503997803,
+    "student_entropy": 0.549802303314209,
+    "pseudo_label_loss": 0.5654463171958923,
+    "fraction_restored": 0.009995393682131884,
+    "ema_drift": 0.006231511919064849,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.547619104385376,
+    "student_entropy": 0.5473986864089966,
+    "pseudo_label_loss": 0.5597797632217407,
+    "fraction_restored": 0.010026571816173722,
+    "ema_drift": 0.006489378481086847,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5396641492843628,
+    "student_entropy": 0.5286111235618591,
+    "pseudo_label_loss": 0.5466145277023315,
+    "fraction_restored": 0.00997183048405418,
+    "ema_drift": 0.006748419351611754,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5274059772491455,
+    "student_entropy": 0.5301749110221863,
+    "pseudo_label_loss": 0.5361473560333252,
+    "fraction_restored": 0.010035910888582567,
+    "ema_drift": 0.007008596868670918,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5521349310874939,
+    "student_entropy": 0.5501391291618347,
+    "pseudo_label_loss": 0.5627173185348511,
+    "fraction_restored": 0.010070824651587944,
+    "ema_drift": 0.007269353904045368,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.553794264793396,
+    "student_entropy": 0.5511593222618103,
+    "pseudo_label_loss": 0.5663641691207886,
+    "fraction_restored": 0.01000099712557719,
+    "ema_drift": 0.00753073767705226,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.539069414138794,
+    "student_entropy": 0.5442125797271729,
+    "pseudo_label_loss": 0.5500578284263611,
+    "fraction_restored": 0.010000709769503072,
+    "ema_drift": 0.007793089772743981,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5678368210792542,
+    "student_entropy": 0.5641196966171265,
+    "pseudo_label_loss": 0.5805412530899048,
+    "fraction_restored": 0.010005307466688965,
+    "ema_drift": 0.008056328144599072,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5537922978401184,
+    "student_entropy": 0.5585466027259827,
+    "pseudo_label_loss": 0.5642535090446472,
+    "fraction_restored": 0.009982606336833618,
+    "ema_drift": 0.008320903763069641,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5461932420730591,
+    "student_entropy": 0.5443955659866333,
+    "pseudo_label_loss": 0.5546894669532776,
+    "fraction_restored": 0.009937778789271158,
+    "ema_drift": 0.008586890199580918,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5503596067428589,
+    "student_entropy": 0.5591946244239807,
+    "pseudo_label_loss": 0.5625998973846436,
+    "fraction_restored": 0.009972979908350653,
+    "ema_drift": 0.008854654940954975,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5481188297271729,
+    "student_entropy": 0.5378071069717407,
+    "pseudo_label_loss": 0.5595415830612183,
+    "fraction_restored": 0.009944100622901762,
+    "ema_drift": 0.009123794659537169,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5559440851211548,
+    "student_entropy": 0.548888623714447,
+    "pseudo_label_loss": 0.5668948888778687,
+    "fraction_restored": 0.010015652285357226,
+    "ema_drift": 0.009393727159923742,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5419153571128845,
+    "student_entropy": 0.5491904616355896,
+    "pseudo_label_loss": 0.5550248026847839,
+    "fraction_restored": 0.010048554555843773,
+    "ema_drift": 0.009664639657767421,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5402206778526306,
+    "student_entropy": 0.5330055356025696,
+    "pseudo_label_loss": 0.5500222444534302,
+    "fraction_restored": 0.009952433949051194,
+    "ema_drift": 0.009936961149085894,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.555288553237915,
+    "student_entropy": 0.5566651821136475,
+    "pseudo_label_loss": 0.5654802322387695,
+    "fraction_restored": 0.00999596839428012,
+    "ema_drift": 0.010210440514532187,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5287941694259644,
+    "student_entropy": 0.5319026708602905,
+    "pseudo_label_loss": 0.5360198616981506,
+    "fraction_restored": 0.010008899417615444,
+    "ema_drift": 0.010484787429589226,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5555689334869385,
+    "student_entropy": 0.5591749548912048,
+    "pseudo_label_loss": 0.571528434753418,
+    "fraction_restored": 0.009933899482270562,
+    "ema_drift": 0.01075977009001408,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5302695035934448,
+    "student_entropy": 0.532145082950592,
+    "pseudo_label_loss": 0.5474310517311096,
+    "fraction_restored": 0.010067663734772643,
+    "ema_drift": 0.011035091951282695,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5576797723770142,
+    "student_entropy": 0.5538047552108765,
+    "pseudo_label_loss": 0.5663584470748901,
+    "fraction_restored": 0.009952721305125312,
+    "ema_drift": 0.011310387503577284,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.554238498210907,
+    "student_entropy": 0.5543854236602783,
+    "pseudo_label_loss": 0.5658538341522217,
+    "fraction_restored": 0.010004158042392491,
+    "ema_drift": 0.011585397044031179,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5297771692276001,
+    "student_entropy": 0.5264970660209656,
+    "pseudo_label_loss": 0.5393778085708618,
+    "fraction_restored": 0.009998985633058363,
+    "ema_drift": 0.011860489202348954,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5206172466278076,
+    "student_entropy": 0.509264349937439,
+    "pseudo_label_loss": 0.5313340425491333,
+    "fraction_restored": 0.009979732776092435,
+    "ema_drift": 0.012135724532196438,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5379015207290649,
+    "student_entropy": 0.539654016494751,
+    "pseudo_label_loss": 0.54648756980896,
+    "fraction_restored": 0.010010767232097213,
+    "ema_drift": 0.012411266648153969,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5408853888511658,
+    "student_entropy": 0.5391185879707336,
+    "pseudo_label_loss": 0.5506764054298401,
+    "fraction_restored": 0.010017520099838995,
+    "ema_drift": 0.012687092801541504,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5676201581954956,
+    "student_entropy": 0.5685170888900757,
+    "pseudo_label_loss": 0.5901898145675659,
+    "fraction_restored": 0.009969100601350056,
+    "ema_drift": 0.012963345870516327,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5500085353851318,
+    "student_entropy": 0.5488261580467224,
+    "pseudo_label_loss": 0.5586965084075928,
+    "fraction_restored": 0.009999560345206599,
+    "ema_drift": 0.013240151074774288,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5659472942352295,
+    "student_entropy": 0.5747882723808289,
+    "pseudo_label_loss": 0.5797107815742493,
+    "fraction_restored": 0.010003439652207196,
+    "ema_drift": 0.013517749519894,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5287227034568787,
+    "student_entropy": 0.5340249538421631,
+    "pseudo_label_loss": 0.5381683707237244,
+    "fraction_restored": 0.009999847701280717,
+    "ema_drift": 0.013796487429475437,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5458716750144958,
+    "student_entropy": 0.5416979193687439,
+    "pseudo_label_loss": 0.5550602674484253,
+    "fraction_restored": 0.009967376464905347,
+    "ema_drift": 0.014076590523039572,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5554500818252563,
+    "student_entropy": 0.5557205677032471,
+    "pseudo_label_loss": 0.5654270052909851,
+    "fraction_restored": 0.010014215504986634,
+    "ema_drift": 0.014358362097745112,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5565824508666992,
+    "student_entropy": 0.5607737898826599,
+    "pseudo_label_loss": 0.5663663148880005,
+    "fraction_restored": 0.009937204077122922,
+    "ema_drift": 0.014641868447156932,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5582934617996216,
+    "student_entropy": 0.5527820587158203,
+    "pseudo_label_loss": 0.5666763186454773,
+    "fraction_restored": 0.01002010630450606,
+    "ema_drift": 0.014926925310203747,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5330185890197754,
+    "student_entropy": 0.530617892742157,
+    "pseudo_label_loss": 0.5412757396697998,
+    "fraction_restored": 0.010016370675542521,
+    "ema_drift": 0.01521382848971041,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5494698882102966,
+    "student_entropy": 0.5600254535675049,
+    "pseudo_label_loss": 0.5604002475738525,
+    "fraction_restored": 0.010012347690504865,
+    "ema_drift": 0.015502910979377844,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5367074012756348,
+    "student_entropy": 0.5359249114990234,
+    "pseudo_label_loss": 0.5504160523414612,
+    "fraction_restored": 0.009995537360168942,
+    "ema_drift": 0.015793987517433633,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5653346180915833,
+    "student_entropy": 0.5630549788475037,
+    "pseudo_label_loss": 0.5742392539978027,
+    "fraction_restored": 0.009967663820979465,
+    "ema_drift": 0.016086844701430212,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5497022867202759,
+    "student_entropy": 0.5398032665252686,
+    "pseudo_label_loss": 0.560612142086029,
+    "fraction_restored": 0.01002499135776607,
+    "ema_drift": 0.016380993336757667,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5532357096672058,
+    "student_entropy": 0.5557680130004883,
+    "pseudo_label_loss": 0.5629085898399353,
+    "fraction_restored": 0.009944819013087058,
+    "ema_drift": 0.016676810838737396,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5367469787597656,
+    "student_entropy": 0.5372253060340881,
+    "pseudo_label_loss": 0.5453758239746094,
+    "fraction_restored": 0.010005738500800143,
+    "ema_drift": 0.016974230549883892,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5587628483772278,
+    "student_entropy": 0.5511089563369751,
+    "pseudo_label_loss": 0.5683836936950684,
+    "fraction_restored": 0.009993813223724233,
+    "ema_drift": 0.017273086998439862,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5625021457672119,
+    "student_entropy": 0.571070671081543,
+    "pseudo_label_loss": 0.5719283819198608,
+    "fraction_restored": 0.010031313191396675,
+    "ema_drift": 0.017573006205720675,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5700360536575317,
+    "student_entropy": 0.5594558715820312,
+    "pseudo_label_loss": 0.5794112086296082,
+    "fraction_restored": 0.009969244279387116,
+    "ema_drift": 0.017873379495954182,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5388170480728149,
+    "student_entropy": 0.5336329340934753,
+    "pseudo_label_loss": 0.5493146181106567,
+    "fraction_restored": 0.009975566113017718,
+    "ema_drift": 0.018173791176914277,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5279656648635864,
+    "student_entropy": 0.5266455411911011,
+    "pseudo_label_loss": 0.5358222723007202,
+    "fraction_restored": 0.009967089108831227,
+    "ema_drift": 0.018474182725058075,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5505658984184265,
+    "student_entropy": 0.5497277975082397,
+    "pseudo_label_loss": 0.5601669549942017,
+    "fraction_restored": 0.009998554598947185,
+    "ema_drift": 0.018774659165839043,
+    "batch_size": 32
+  },
+  {
+    "teacher_entropy": 0.5298287272453308,
+    "student_entropy": 0.5280852317810059,
+    "pseudo_label_loss": 0.5407573580741882,
+    "fraction_restored": 0.009972836230313595,
+    "ema_drift": 0.01907533100197647,
+    "batch_size": 15
+  }
+]

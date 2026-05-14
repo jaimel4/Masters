@@ -1,0 +1,27 @@
+{
+  "rsna_val_before": {
+    "loss": 0.25747852214054445,
+    "auroc_macro": 0.9714235912543532,
+    "auroc_any": 0.9732208943072154
+  },
+  "cq500_before": {
+    "loss": 0.631089144096267,
+    "n_studies": 322,
+    "n_positive": 134,
+    "auroc_any": 0.831692600825659
+  },
+  "cq500_after": {
+    "loss": 0.631089144096267,
+    "n_studies": 322,
+    "n_positive": 134,
+    "auroc_any": 0.831692600825659
+  },
+  "rsna_val_after_forgetting_check": {
+    "loss": 0.2536264928749141,
+    "auroc_macro": 0.9712368739373933,
+    "auroc_any": 0.9728863814254247
+  },
+  "stream_mean_teacher_entropy": 0.5468737048867307,
+  "stream_mean_student_entropy": 0.5468193123370039,
+  "total_batches_adapted": 81
+}
