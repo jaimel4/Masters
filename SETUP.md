@@ -116,9 +116,56 @@ uvicorn src.stroke_engine.api.main:app --reload          # Start server
 ## 11. AI assistant setup
 
 This repo has:
-- `CLAUDE.md` — instructions for Claude Code
+- `CLAUDE.md` — instructions for Claude Code (project-level)
+- `CONTEXT.md` — accumulated knowledge base (gotchas, results, preferences)
 - `.claude/agents/` — 13 specialist agents
 - `.cursorrules` — instructions for Cursor
 - `AGENTS.md` — instructions for Codex/other agents
 
-All three point to `docs/MASTER_STATUS.md` as the single source of truth.
+All point to `docs/MASTER_STATUS.md` as the single source of truth.
+
+### Claude Code global setup
+
+Install Claude Code:
+```bash
+npm install -g @anthropic-ai/claude-code
+```
+
+Install Superpowers plugin (provides TDD, planning, debugging skills):
+```bash
+claude plugins install superpowers
+```
+
+Create your global CLAUDE.md at `~/.claude/CLAUDE.md`:
+```markdown
+# Global Instructions
+
+## Role
+MSc Computer Science student at Stellenbosch University.
+Working on a telestroke decision support system thesis.
+Supervisor: Dr Mkhuseli Ngxande.
+
+## Superpowers plugin
+The Superpowers plugin is installed at user scope. Its skills self-trigger
+via the `using-superpowers` meta-skill on session start.
+
+- For non-trivial implementation work: let brainstorming/planning skills run
+- For TDD-eligible work: let the test-first workflow drive
+- For trivial work (one-line fixes, doc edits): just do it
+
+## Working defaults
+- Cite file paths with line numbers: `path/to/file.py:42`
+- Prefer `rg` over `grep`, `fd` over `find` when available
+- Use `Glob` and `Grep` aggressively before reading whole files
+- Direct, concise communication. Skip preamble.
+- Ask before destructive actions (git push, db changes)
+```
+
+### Cursor setup
+
+The `.cursorrules` file is already in the repo root — Cursor reads it automatically.
+
+### Codex / Copilot / other
+
+The `AGENTS.md` file in the repo root is the standard for non-Claude tools.
+`CONTEXT.md` provides the accumulated project knowledge any AI needs.
