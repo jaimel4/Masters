@@ -18,7 +18,7 @@ Research/education only. NOT for clinical use.
 3. Commit changes if the user asks
 
 ## Before Making Changes
-1. **Run tests first**: `pytest tests/ -v` — all 932 tests must pass
+1. **Run tests first**: `pytest tests/ -v` — all 2019+ tests must pass
 2. **Read before editing**: Always read a file before modifying it
 3. **Check clinical accuracy**: Changes to decision logic must align with AHA/ASA guidelines
 4. **Run tests after**: Verify nothing broke
@@ -36,7 +36,7 @@ Research/education only. NOT for clinical use.
 ## Key Commands
 ```bash
 source .venv/bin/activate
-pytest tests/ -v                                        # All 932 tests
+pytest tests/ -v                                        # All 2019+ tests
 pytest tests/ -v --cov=src/stroke_engine                # With coverage
 pytest tests/experiments/test_ml_training.py -v          # ML tests only
 ruff check src/ tests/                                  # Lint
@@ -67,3 +67,9 @@ See `docs/MASTER_STATUS.md` for:
 - PhD research design (§8)
 - Kaggle notebook reference (§5)
 - Repository structure (§10)
+
+See `CONTEXT.md` for:
+- Accumulated technical gotchas (CHPC, Kaggle, codebase)
+- Complete ML results tables
+- User preferences and style constraints
+- External resource locations and credentials
