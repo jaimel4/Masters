@@ -226,7 +226,7 @@ Everything that still needs to be done, in order. Work top to bottom.
 3. Source-free methods (SHOT) degrade due to unreliable pseudo-labels on a 322-study target set.
 4. Supervised fine-tuning requires >100 labelled CQ500 studies to match baseline; N=all trivially overfits because train=eval.
 
-**FL FedAvg failure:** `run_fl.py` expects `rsna_patient_splits.csv` to contain ICH label columns (`any` or subtype columns), but the CSV only has `PatientID, split` columns. Needs code fix before FL can run.
+**FL FedAvg (7272465) RUNNING** — fix committed (`03f706e`), now loads labels from `stage_2_train.csv`. Round 1-3 complete: RSNA val AUROC 0.9767 → 0.9774 → 0.9776. ~100 min/round; will hit 12h walltime around round 5-6 but per-round checkpoints save. 9 more configs queued (7272496-7272504).
 
 **Per-epoch checkpoint guarantee (commits `388424d` + `77a097c`):** every DA + FL script writes `<method>_epoch<NN>.pth` (DA) or `round<NN>.pth` (FL) after each epoch/round. Walltime-kills no longer lose training state.
 
@@ -247,7 +247,7 @@ Everything that still needs to be done, in order. Work top to bottom.
 
 **Priority order:**
 1. ~~Wait for CHPC DA jobs~~ → ✅ ALL DONE, metrics pulled
-2. Fix FL FedAvg code bug (splits CSV format), resubmit
+2. ~~Fix FL FedAvg code bug~~ → ✅ FIXED + running (round 3/10, AUROC 0.9776)
 3. Write §6.6 DA results chapter (all numbers in hand)
 4. Queue FL privacy + heterogeneity sweeps after FedAvg fix
 5. Pull + review ensemble eval PBS 7261547 output
