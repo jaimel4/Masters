@@ -52,7 +52,7 @@ uvicorn src.stroke_engine.api.main:app --reload          # Start server
 - **Auth**: Supabase JWT written but not yet wired in; demo cookie auth active
 - **API**: FastAPI REST + WebSocket
 - **UI**: Spoke (mobile, blue) + Hub (desktop, navy), Jinja2, PWA offline triage
-- **ML**: ResNet-50 (ICH AUROC 0.973), ISLES (0.811 patient), IST outcome (0.786)
+- **ML**: DenseNet-121 (ICH AUROC 0.975), ISLES (0.811 patient), IST outcome (0.786)
 - **Analytics**: KPIs, benchmarking, SPC, Plotly.js dashboard
 
 ## Git

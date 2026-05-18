@@ -11,56 +11,39 @@ This chapter presents the machine learning pipeline for automated intracranial h
 \section{ML Training Pipeline}
 \label{sec:6.1}
 
-The machine learning training pipeline implements the supervised learning workflow for intracranial hemorrhage (ICH) detection models, comparing classical machine learning baselines against deep learning approaches as described in the ML research plan. The pipeline handles DICOM data loading, patient-level train/test splitting, feature extraction, model training, evaluation with bootstrap confidence intervals, and visualisation.
+This section describes the training methodology for intracranial haemorrhage (ICH) detection, comparing classical machine learning baselines against deep learning architectures on the RSNA 2019 dataset.
 
 \subsection{Dataset Loading and Preprocessing}
 \label{sec:6.1.1}
 
-The dataset loading implementation handles the RSNA 2019 Intracranial Hemorrhage Detection Challenge dataset \cite{flanders2020construction}. The dataset applies brain windowing (center 40~HU, width 80~HU) to enhance gray-white matter contrast, following radiology convention. Images are normalised to $[0,1]$ and replicated across three channels to match ResNet's expected input format. Labels are multi-label binary vectors indicating presence of any hemorrhage plus five specific subtypes.
-
-Splitting at the patient level prevents data leakage from within-patient slice similarity.
+DICOM slices from the RSNA 2019 Intracranial Hemorrhage Detection Challenge \citep{flanders2020construction} were preprocessed with brain windowing (centre 40~HU, width 80~HU) to enhance grey-white matter contrast, normalised to $[0,1]$, and replicated across three channels for compatibility with ImageNet-pretrained architectures. Labels are multi-label binary vectors indicating presence of any haemorrhage plus five subtypes. Splitting at the patient level prevents data leakage from within-patient slice similarity.
 
 \subsection{Feature Extraction for Classical ML}
 \label{sec:6.1.2}
 
-Handcrafted radiomics features are computed for classical ML models. The feature set includes first-order statistics (mean, standard deviation, percentiles, skewness, kurtosis), second-order texture features from the gray-level co-occurrence matrix (GLCM) \cite{haralick1973textural}, and spatial features capturing regional intensity distributions. This ~20-dimensional feature vector provides classical ML models with domain-relevant representations, though less expressive than deep learned features.
+Classical ML baselines operate on a 56-dimensional handcrafted feature vector comprising first-order statistics (mean, standard deviation, percentiles, skewness, kurtosis), second-order texture features from the grey-level co-occurrence matrix (GLCM) \citep{haralick1973textural}, and spatial features capturing regional intensity distributions.
 
 \subsection{Model Architectures}
 \label{sec:6.1.3}
 
-Classical baselines use scikit-learn implementations with hyperparameter tuning. Grid search with 5-fold cross-validation selects optimal hyperparameters on the training set, with performance measured by AUROC to handle class imbalance (RSNA dataset has ~38\% positive rate for ``any'' hemorrhage).
+Three classical baselines (SVM, Logistic Regression, Random Forest) were trained using scikit-learn with grid-search hyperparameter tuning over 5-fold cross-validation, optimising AUROC to account for class imbalance (approximately 15\% positive rate at slice level).
 
-The deep learning model uses ResNet-50 with multi-window input \cite{He2016}. The model initialises from ImageNet pretraining \cite{raghu2019transfusion}, which despite domain shift provides useful low-level feature detectors (edges, textures) that transfer to medical imaging \cite{tajbakhsh2016convolutional}. The final fully connected layer is replaced with a 6-unit output (one per hemorrhage class) followed by sigmoid activation for multi-label binary classification.
+Three deep learning architectures were evaluated: ResNet-50 \citep{He2016}, DenseNet-121 \citep{Huang2017}, and EfficientNet-B3 \citep{Tan2019}. Each initialises from ImageNet pretraining \citep{raghu2019transfusion}, which provides transferable low-level feature detectors despite the domain shift to medical imaging \citep{tajbakhsh2016convolutional}. The final classification layer is replaced with a 6-unit sigmoid output for multi-label binary classification.
 
 \subsection{Training Procedure}
 \label{sec:6.1.4}
 
-The deep learning training loop implements standard supervised learning with AdamW optimisation and cosine annealing. The learning rate of $10^{-4}$ is conservative for finetuning pretrained models. Weight decay of 0.01 provides regularisation. Cosine annealing gradually reduces the learning rate, improving convergence in later epochs. Model checkpointing saves the best-performing model by validation AUROC, preventing overfitting.
-
-Data augmentation applies random flips and rotations during training. These transformations increase effective training set size and improve robustness to patient positioning variations. Normalisation to zero mean and unit variance stabilises training.
+Deep learning models were trained with AdamW optimisation ($\text{lr} = 10^{-4}$, weight decay 0.01) and cosine annealing. Model checkpointing retained the epoch with highest validation AUROC. Data augmentation (random horizontal flips, rotations up to 10\textdegree) increased effective training diversity and robustness to patient positioning variation. Inputs were normalised to zero mean and unit variance.
 
 \subsection{Evaluation Metrics}
 \label{sec:6.1.5}
 
-Performance metrics with bootstrap confidence intervals are computed during evaluation. AUROC (area under the receiver operating characteristic curve) measures discriminative ability independent of classification threshold. Bootstrap confidence intervals (1000 resamples with replacement) quantify uncertainty. Youden's index \cite{Fluss2005} selects the operating point maximising $\text{sensitivity} + \text{specificity} - 1$, balancing true positive and true negative rates. Reporting sensitivity and specificity at this threshold enables clinical interpretation of model performance.
+Discriminative performance is reported as AUROC with bootstrap 95\% confidence intervals (1,000 stratified resamples). Operating points were selected by Youden's J statistic ($\text{argmax}\; \text{sensitivity} + \text{specificity} - 1$) \citep{Fluss2005}. Additional evaluation includes reliability diagrams and expected calibration error (ECE), DeLong's test for pairwise AUROC comparison, and McNemar's test for binary classification agreement at optimal thresholds.
 
-Additional metrics computed for comprehensive evaluation include:
-
-\begin{itemize}
-\item Calibration curves via reliability diagrams (comparing predicted probabilities to observed frequencies in binned predictions)
-\item Expected calibration error (ECE) quantifying miscalibration
-\item DeLong's test for statistical comparison of AUROC between models
-\item McNemar's test for comparing binary predictions (at optimal thresholds)
-\end{itemize}
-
-These metrics follow established conventions \cite{Fluss2005}.
-
-\subsection{Visualisation}
+\subsection{Interpretability}
 \label{sec:6.1.6}
 
-Figures are generated for visualisation. ROC curves plot true positive rate against false positive rate across all classification thresholds, with AUROC and confidence intervals annotated. Additional plotting functions generate confusion matrices (normalised and unnormalised), precision-recall curves (for imbalanced datasets), calibration plots (reliability diagrams), and training curves (loss and AUROC vs. epoch).
-
-For model interpretability, Grad-CAM visualisation \cite{selvaraju2017gradcam} highlights image regions contributing to predictions. Grad-CAM produces heatmaps showing which pixels strongly influenced the model's decision, aiding clinical validation by revealing whether the model attends to anatomically plausible regions (e.g., basal ganglia for intraparenchymal hemorrhage, subarachnoid spaces for subarachnoid hemorrhage).
+Grad-CAM \citep{selvaraju2017gradcam} produces spatial heatmaps indicating which image regions contribute most to the predicted class probability. These heatmaps support clinical face-validity assessment by revealing whether models attend to anatomically plausible regions (e.g., basal ganglia for intraparenchymal haemorrhage, subarachnoid spaces for subarachnoid haemorrhage).
 
 
 \section{Haemorrhage Detection Model Evaluation}
@@ -79,9 +62,9 @@ The class distribution reflects clinical prevalence: approximately 85\% of slice
 
 Classical ML classifiers were trained and evaluated on the full dataset (training partition: 638,069 slices from 16,095 patients; test partition: 113,734 slices from 2,843 patients), using 56-dimensional handcrafted features (Hounsfield unit histogram statistics, GLCM texture descriptors, spatial moments). The ResNet-50 model was also trained and evaluated on the full dataset.
 
-External validation used the CQ500 dataset \citep{chilamkurthy2018deep}: 322 CT studies (134 ICH-positive, 188 normal) from five radiology centres in India. No fine-tuning was performed on CQ500; the RSNA-trained model was applied directly.
+External validation used the CQ500 dataset \citep{chilamkurthy2018deep}: 322 non-contrast head CT studies (134 ICH-positive, 188 normal) from five radiology centres in India, selected from the full 491-study corpus by excluding contrast-enhanced and non-head scans. No fine-tuning was performed on CQ500; the RSNA-trained model was applied directly.
 
-\textbf{Statistical methods.} Classifier performance is reported as the area under the receiver operating characteristic curve (AUROC), computed using trapezoidal integration over all decision-threshold values. Classification thresholds were selected post-hoc using Youden's J statistic (argmax sensitivity + specificity $-$ 1) on each model's in-distribution test set. Bootstrap 95\% confidence intervals for ResNet-50 AUROC were derived from 1,000 stratified resamples of the slice-level test partition (stratification on the any-ICH label) and 1,000 study-level resamples for CQ500 evaluation; confidence limits are the 2.5th and 97.5th percentiles of the bootstrap distribution. Bootstrap CIs were not computed for classical ML baselines, which were evaluated on the full 113,734-slice test partition; applying the DeLong formula to a two-class ROC at this sample size yields standard errors of approximately 0.002--0.004 AUROC, corresponding to 95\% CIs of approximately $\pm$0.004--0.008. Patient-level predictions for ResNet-50 were derived by max-pooling (maximum predicted probability across all slices within each study) and evaluated against patient-level ground-truth labels at a separately optimised threshold.
+\textbf{Statistical methods.} All metrics and threshold selection follow the conventions defined in Section~\ref{sec:2.4}. Bootstrap 95\% confidence intervals were derived from 1,000 stratified resamples of the slice-level test partition (stratification on the any-ICH label) and 1,000 study-level resamples for CQ500 evaluation; confidence limits are the 2.5th and 97.5th percentiles of the bootstrap distribution. Bootstrap CIs were not computed for classical ML baselines, which were evaluated on the full 113,734-slice test partition; applying the DeLong formula at this sample size yields 95\% CIs of approximately $\pm$0.005--0.008 AUROC. Patient-level predictions were derived by max-pooling across all slices within each study (Section~\ref{sec:2.4}) and evaluated against patient-level ground-truth labels at a separately optimised threshold.
 
 \subsection{Classical Baseline Results}
 \label{sec:6.5.2}
@@ -164,7 +147,7 @@ The higher patient-level threshold (0.874 vs 0.477) reflects max-pooling inflati
 \subsection{External Validation on CQ500}
 \label{sec:6.5.5}
 
-The CQ500 dataset \citep{chilamkurthy2018deep} provided an independent external validation corpus comprising 322 CT studies (134 ICH-positive, 188 normal) from five radiology centres across India, acquired with scanner hardware and protocols differing from the North American RSNA training data. No retraining or fine-tuning was performed; all four RSNA-trained models were applied directly. Table~\ref{tab:5.9} presents the results.
+The CQ500 dataset \citep{chilamkurthy2018deep} provided an independent external validation corpus comprising 322 CT studies (134 ICH-positive, 188 normal) from five radiology centres across India, acquired with scanner hardware and protocols differing from the North American RSNA training data. No retraining or fine-tuning was performed; all six RSNA-trained models were applied directly. Table~\ref{tab:5.9} presents the results.
 
 \begin{table}[htbp]
 \centering
@@ -198,7 +181,7 @@ Figure~\ref{fig:cq500-roc} presents ROC curves for all six models on CQ500. The 
 \subsection{Domain Shift Analysis}
 \label{sec:6.5.6}
 
-The AUROC drop from the RSNA test set to CQ500 quantifies the penalty associated with cross-dataset deployment. Table~\ref{tab:5.10} presents the comparison for all four models.
+The AUROC drop from the RSNA test set to CQ500 quantifies the penalty associated with cross-dataset deployment. Table~\ref{tab:5.10} presents the comparison for all six models.
 
 \begin{table}[htbp]
 \centering
@@ -241,12 +224,12 @@ Three mechanisms account for this failure. First, Hounsfield unit distributions 
 
 The random forest showed partial robustness (AUROC 0.553), plausibly because decision tree ensembles learn threshold-invariant rank orderings that partially transfer across distributions. However, a confidence interval of [0.477, 0.631] overlaps chance, and a sensitivity of 0.354, missing 64.6\% of ICH-positive cases, is clinically unacceptable for a triage role.
 
-CT hardware across South African facilities varies considerably, spanning older domestic equipment, refurbished imported scanners, and newer digital systems with different acquisition protocols. Handcrafted feature classifiers trained on any single dataset will not generalise across this heterogeneous scanner landscape. Only models that learn scanner-agnostic representations, as demonstrated by ResNet-50's 0.856 CQ500 AUROC, are viable candidates for cross-facility deployment.
+CT hardware across South African facilities varies considerably, spanning older domestic equipment, refurbished imported scanners, and newer digital systems with different acquisition protocols. Handcrafted feature classifiers trained on any single dataset will not generalise across this heterogeneous scanner landscape. Only models that learn scanner-agnostic representations, as demonstrated by the deep learning models' CQ500 AUROCs of 0.832--0.856, are viable candidates for cross-facility deployment.
 
 \subsection{Unified Model Comparison}
 \label{sec:6.5.8}
 
-Table~\ref{tab:5.11} presents a consolidated comparison of all four models on both datasets, enabling direct quantification of the performance gap and the generalisation cost.
+Table~\ref{tab:5.11} presents a consolidated comparison of all six models on both datasets, enabling direct quantification of the performance gap and the generalisation cost.
 
 \begin{table}[htbp]
 \centering
@@ -318,7 +301,7 @@ Figure~\ref{fig:6.gcam} presents representative Grad-CAM visualisations across t
 \label{fig:6.gcam}
 \end{figure}
 
-Figure~\ref{fig:5.8} shows the RSNA 2019 full dataset label distribution across six subtypes and three splits. Figure~\ref{fig:5.9} presents ROC curves for all four models on the RSNA test set (any-ICH, slice-level). Figure~\ref{fig:5.10} shows ROC curves for all four models on CQ500.
+Figure~\ref{fig:5.8} shows the RSNA 2019 full dataset label distribution across six subtypes and three splits. Figure~\ref{fig:5.9} presents ROC curves for all six models on the RSNA test set (any-ICH, slice-level). Figure~\ref{fig:5.10} shows ROC curves for all six models on CQ500.
 
 \begin{figure}[htbp]
 \centering
@@ -330,14 +313,14 @@ Figure~\ref{fig:5.8} shows the RSNA 2019 full dataset label distribution across 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.9\textwidth]{figures/roc_any_ich.pdf}
-\caption{ROC curves for all four models on the RSNA 2019 test set (any-ICH, slice-level). ResNet-50 +TTA achieves AUROC 0.9729, substantially outperforming classical baselines (SVM 0.772, LR 0.763, RF 0.805).}
+\caption{ROC curves for all six models on the RSNA 2019 test set (any-ICH, slice-level). DenseNet-121 achieves AUROC 0.975, followed by EfficientNet-B3 (0.974) and ResNet-50 (0.900), all substantially outperforming classical baselines (SVM 0.772, LR 0.763, RF 0.805).}
 \label{fig:5.9}
 \end{figure}
 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.9\textwidth]{figures/roc_cq500.pdf}
-\caption{ROC curves for all four models on CQ500 external validation (322 studies, study-level). ResNet-50 +TTA achieves AUROC 0.856; classical ML models fail categorically (SVM/LR AUROC 0.500, RF AUROC 0.553).}
+\caption{ROC curves for all six models on CQ500 external validation (322 studies, study-level). ResNet-50 achieves the highest CQ500 AUROC (0.856), followed by EfficientNet-B3 (0.833) and DenseNet-121 (0.832); classical ML models fail categorically (SVM/LR AUROC 0.500, RF AUROC 0.553).}
 \label{fig:5.10}
 \end{figure}
 
@@ -347,7 +330,7 @@ The integration impact analysis quantifies the clinical value added by the train
 \section{Feature Importance Analysis}
 \label{sec:6.8}
 
-The Random Forest model provides feature importances via Gini impurity reduction, enabling direct interpretation of which handcrafted features contribute most to ICH detection. Feature extraction for the classical ML baselines computed approximately 60 features spanning three categories: intensity statistics (Hounsfield unit histogram bins, mean, median, standard deviation), spatial features (centroid coordinates, slice position), and GLCM texture descriptors (contrast, homogeneity, energy, correlation at multiple offsets).
+The Random Forest model provides feature importances via Gini impurity reduction, enabling direct interpretation of which handcrafted features contribute most to ICH detection. Feature extraction for the classical ML baselines computed 56 features spanning three categories: intensity statistics (Hounsfield unit histogram bins, mean, median, standard deviation), spatial features (centroid coordinates, slice position), and GLCM texture descriptors (contrast, homogeneity, energy, correlation at multiple offsets).
 
 The top-ranked features by Gini importance are predominantly intensity-based. Histogram bin features representing the high-density tail (>60~HU) contribute disproportionately, consistent with the characteristic hyperdensity of acute haemorrhage on non-contrast CT. GLCM contrast and homogeneity features ranked second, capturing local texture heterogeneity at the haematoma border. Spatial features (slice position, centroid coordinates) contributed minimally, confirming that the model learned signal based on appearance rather than anatomical position.
 
@@ -380,16 +363,12 @@ ResNet-50 demonstrated moderate calibration on the RSNA test set (Figure~\ref{fi
 \label{fig:6.cal}
 \end{figure}
 
-The system's triage disposition logic (Section~4.4.3) uses a binary ICH flag rather than a continuous probability, mitigating the impact of miscalibration; however, future refinements that incorporate probability-weighted risk scores would benefit from post-hoc recalibration.
+The system's triage disposition logic (Section~\ref{sec:8.2}) uses a binary ICH flag rather than a continuous probability, mitigating the impact of miscalibration; however, future refinements that incorporate probability-weighted risk scores would benefit from post-hoc recalibration.
 
 \section{Statistical Significance}
 \label{sec:6.10}
 
-Pairwise model comparisons require statistical tests to determine whether observed AUROC differences exceed what would be expected from sampling variation alone. Two complementary tests were applied: DeLong's test for comparing correlated AUROCs and McNemar's test for comparing classifier agreement on binary predictions.
-
-DeLong's test assesses whether the AUROC difference between two models evaluated on the same test set is statistically significant. The test computes a z-statistic based on the structural components of the AUROC estimator, the pairwise comparison of predicted probabilities across positive and negative examples, and accounts for the correlation between the two models' predictions (since they are evaluated on the same data). A two-tailed p-value is derived from the standard normal distribution. This test is preferred over naive bootstrap confidence interval overlap because it directly models the correlation structure.
-
-McNemar's test evaluates whether two binary classifiers have significantly different error rates by constructing a $2\times2$ contingency table of their agreements and disagreements. The test statistic is computed from the number of discordant cases (where one classifier is correct and the other is wrong) and follows a chi-squared distribution with one degree of freedom. McNemar's test is complementary to DeLong's test: DeLong compares discrimination ability (rank ordering of predictions), while McNemar compares classification accuracy at a fixed threshold.
+Pairwise model comparisons used DeLong's test for correlated AUROCs and McNemar's test for binary classification agreement (Section~\ref{sec:2.4}).
 
 On the RSNA test set, pairwise DeLong tests confirmed that ResNet-50's AUROC (0.9729) was statistically superior to all three classical baselines ($p < 0.001$ for all comparisons). Among classical models, Random Forest (0.805) significantly outperformed both SVM (0.772, $p < 0.001$) and Logistic Regression (0.763, $p < 0.001$), though both classical baselines were statistically indistinguishable from each other ($p = 0.21$). McNemar's test on binary predictions at the Youden's J threshold showed concordant results: ResNet-50 had significantly fewer errors than any classical baseline ($p < 0.001$), confirming that the AUROC differences translated into meaningful classification accuracy improvements.
 
@@ -402,7 +381,7 @@ The multi-window CT preprocessing technique, constructing a three-channel pseudo
 
 To quantify the contribution of each window, an ablation study was conducted using DenseNet-121 (the best-performing architecture; see Section~\ref{sec:6.12}) under three channel configurations: brain-only (single channel replicated to three), brain + subdural (two channels with zero-filled third), and the full three-channel model. All variants used identical training procedures and the same RSNA training/test partition.
 
-Table~\ref{tab:window-ablation} presents the results. The full three-channel model achieved macro-averaged AUROC 0.973, compared to 0.859 for brain + subdural and 0.808 for brain-only, a cumulative improvement of +0.165 AUROC from incorporating all three windows. The degradation was most severe for epidural haemorrhage, which dropped from 0.957 with all windows to 0.649 with brain-only ($-0.308$ AUROC), confirming that bone window information is essential for detecting epidural haematomas adjacent to the skull. Subdural haemorrhage detection showed a similar pattern (0.962~$\rightarrow$~0.687, $-0.275$). Intraventricular haemorrhage retained high performance even with brain-only input (0.974), consistent with the high contrast of intraventricular blood in brain-windowed images.
+Table~\ref{tab:window-ablation} and Figure~\ref{fig:ablation-window-roc} present the results. The full three-channel model achieved macro-averaged AUROC 0.973, compared to 0.859 for brain + subdural and 0.808 for brain-only, a cumulative improvement of +0.165 AUROC from incorporating all three windows. The degradation was most severe for epidural haemorrhage, which dropped from 0.957 with all windows to 0.649 with brain-only ($-0.308$ AUROC), confirming that bone window information is essential for detecting epidural haematomas adjacent to the skull. Subdural haemorrhage detection showed a similar pattern (0.962~$\rightarrow$~0.687, $-0.275$). Intraventricular haemorrhage retained high performance even with brain-only input (0.974), consistent with the high contrast of intraventricular blood in brain-windowed images.
 
 \begin{table}[htbp]
 \centering
@@ -439,7 +418,7 @@ The multi-window approach has practical implications beyond performance metrics.
 
 To evaluate the sensitivity of ICH detection performance to backbone architecture, two additional models, DenseNet-121 and EfficientNet-B3, were trained on the same RSNA 2019 dataset using identical preprocessing (multi-window CT mapping), training procedure (focal loss, AdamW, cosine annealing), and evaluation protocol. DenseNet-121 uses dense connectivity, where each layer receives feature maps from all preceding layers, promoting feature reuse with fewer parameters (7.0M vs 23.5M for ResNet-50) \citep{Huang2017}. EfficientNet-B3 uses compound scaling of depth, width, and resolution derived from neural architecture search, achieving 12.0M parameters with mobile inverted bottleneck blocks and squeeze-and-excitation attention \citep{tan2019efficientnet}.
 
-Table~\ref{tab:architecture-comparison} compares per-subtype and aggregate AUROC on the RSNA test set. Both DenseNet-121 and EfficientNet-B3 outperformed ResNet-50 across all six ICH subtypes, with macro-averaged AUROCs of 0.973 and 0.970 respectively versus 0.880 for ResNet-50. The improvement over ResNet-50 was largest for epidural haemorrhage, the rarest and most challenging subtype: DenseNet-121 achieved +0.186 AUROC and EfficientNet-B3 +0.177. DenseNet-121 and EfficientNet-B3 performed within 0.003 of each other on five of six subtypes, with DenseNet-121 holding a narrow edge on epidural (+0.009) and intraventricular (+0.002) detection. For binary ``any ICH'' detection, DenseNet-121 achieved 0.975 [0.974, 0.976] and EfficientNet-B3 0.974 [0.973, 0.975], both exceeding ResNet-50's 0.900 [0.897, 0.902].
+Table~\ref{tab:architecture-comparison} and Figure~\ref{fig:architecture-roc} compare per-subtype and aggregate AUROC on the RSNA test set. Both DenseNet-121 and EfficientNet-B3 outperformed ResNet-50 across all six ICH subtypes, with macro-averaged AUROCs of 0.973 and 0.970 respectively versus 0.880 for ResNet-50. The improvement over ResNet-50 was largest for epidural haemorrhage, the rarest and most challenging subtype: DenseNet-121 achieved +0.186 AUROC and EfficientNet-B3 +0.177. DenseNet-121 and EfficientNet-B3 performed within 0.003 of each other on five of six subtypes, with DenseNet-121 holding a narrow edge on epidural (+0.009) and intraventricular (+0.002) detection. For binary ``any ICH'' detection, DenseNet-121 achieved 0.975 [0.974, 0.976] and EfficientNet-B3 0.974 [0.973, 0.975], both exceeding ResNet-50's 0.900 [0.897, 0.902].
 
 \begin{table}[htbp]
 \centering

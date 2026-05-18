@@ -25,7 +25,7 @@ The spoke interface serves district hospital clinicians (medical officers, regis
 \subsection{Authentication and Dashboard}
 \label{sec:9.2.1}
 
-Spoke users authenticate via a dedicated login page. Upon authentication, the spoke dashboard displays the clinician's active and recent telestroke sessions with status indicators (initiated, connected, assessing, decision made, completed). A prominent ``New Consultation'' button initiates a new telestroke session, capturing the patient's clinical data, the spoke facility information, and whether CT imaging is available.
+Spoke users authenticate via a dedicated login page (Figure~\ref{fig:9.1}). Upon authentication, the spoke dashboard (Figure~\ref{fig:9.2}) displays the clinician's active and recent telestroke sessions with status indicators (initiated, connected, assessing, decision made, completed). A prominent ``New Consultation'' button initiates a new telestroke session, capturing the patient's clinical data, the spoke facility information, and whether CT imaging is available.
 
 \begin{figure}[htbp]
 \centering
@@ -44,7 +44,7 @@ Spoke users authenticate via a dedicated login page. Upon authentication, the sp
 \subsection{Session Workflow}
 \label{sec:9.2.2}
 
-The spoke session page provides a structured workflow for the consultation. The clinician enters or updates clinical data (NIHSS, blood pressure, glucose, imaging findings, anticoagulation status) in a form layout optimised for mobile devices. As data is entered, it is transmitted to the hub in real time via WebSocket. The session page includes panels for video consultation, CT image viewing (when imaging is available), and the decision engine output. The spoke clinician can invoke the decision engine at any point during the session to generate an automated recommendation, which is then visible to both spoke and hub users.
+The spoke session page (Figure~\ref{fig:9.3}) provides a structured workflow for the consultation. The clinician enters or updates clinical data (NIHSS, blood pressure, glucose, imaging findings, anticoagulation status) in a form layout optimised for mobile devices. As data is entered, it is transmitted to the hub in real time via WebSocket. The session page includes panels for video consultation, CT image viewing (when imaging is available), and the decision engine output. The spoke clinician can invoke the decision engine at any point during the session to generate an automated recommendation, which is then visible to both spoke and hub users.
 
 \begin{figure}[htbp]
 \centering
@@ -63,7 +63,7 @@ The hub interface serves specialist neurologists at tertiary academic centres wh
 \subsection{Urgency Queue Dashboard}
 \label{sec:9.3.1}
 
-The hub dashboard presents an urgency-sorted queue of pending telestroke consultations. Sessions are colour-coded by urgency: \textbf{red} for emergent cases (suspected LVO within the treatment window), \textbf{amber} for urgent cases (stroke suspected, within the treatment window), and \textbf{green} for routine cases (outside the treatment window or observation). This display enables the specialist to prioritise cases by clinical urgency rather than chronological order, particularly when multiple spoke sites request consultation simultaneously.
+The hub dashboard (Figure~\ref{fig:9.4}) presents an urgency-sorted queue of pending telestroke consultations. Sessions are colour-coded by urgency: \textbf{red} for emergent cases (suspected LVO within the treatment window), \textbf{amber} for urgent cases (stroke suspected, within the treatment window), and \textbf{green} for routine cases (outside the treatment window or observation). This display enables the specialist to prioritise cases by clinical urgency rather than chronological order, particularly when multiple spoke sites request consultation simultaneously.
 
 Each queue entry displays the patient's age, NIHSS (if available), time since onset, spoke facility name, and session status. The specialist joins a session by selecting it from the queue, transitioning the session status from INITIATED to CONNECTED.
 
@@ -77,7 +77,7 @@ Each queue entry displays the patient's age, NIHSS (if available), time since on
 \subsection{Session Review Layout}
 \label{sec:9.3.2}
 
-The hub session page uses a two-column layout: clinical data and decision engine output on the left, video and CT viewer on the right. This layout allows the specialist to review imaging while simultaneously examining clinical data, matching the dual-monitor workflow common in stroke centres. The specialist can update clinical data (e.g., after performing a remote NIHSS via video), invoke the decision engine, and submit their treatment recommendation.
+The hub session page (Figure~\ref{fig:9.5}) uses a two-column layout: clinical data and decision engine output on the left, video and CT viewer on the right. This layout allows the specialist to review imaging while simultaneously examining clinical data, matching the dual-monitor workflow common in stroke centres. The specialist can update clinical data (e.g., after performing a remote NIHSS via video), invoke the decision engine, and submit their treatment recommendation.
 
 \begin{figure}[htbp]
 \centering
@@ -116,7 +116,7 @@ Video consultation enables the hub specialist to perform a remote neurological e
 \subsection{Integration Approach}
 \label{sec:9.5.1}
 
-Each telestroke session generates a unique Jitsi room name derived from the session identifier. Both spoke and hub session pages include a video panel that loads the Jitsi iframe when the user activates the video consultation. The integration uses the Jitsi Meet external API (\texttt{JitsiMeetExternalAPI}), providing programmatic control over muting, camera toggling, and participant management.
+Each telestroke session generates a unique Jitsi room name derived from the session identifier. Both spoke and hub session pages include a video panel (Figure~\ref{fig:9.6}) that loads the Jitsi iframe when the user activates the video consultation. The integration uses the Jitsi Meet external API (\texttt{JitsiMeetExternalAPI}), providing programmatic control over muting, camera toggling, and participant management.
 
 \begin{figure}[htbp]
 \centering
@@ -152,7 +152,7 @@ The viewer provides three standard neuroradiology window presets (Section~\ref{s
 
 The progressive web application (PWA) in Section~\ref{sec:10.4} provides offline triage capability for prehospital and primary care settings where network connectivity is unavailable. The PWA operates independently of the spoke/hub session model but complements it by enabling triage assessment before the patient reaches a facility with connectivity.
 
-A paramedic or clinic nurse opens the PWA on their smartphone (after initial installation via a URL visit). They perform a RACE, LAMS, or FAST assessment and enter the results along with basic clinical data (age, onset time, blood pressure). The client-side JavaScript triage engine evaluates the case immediately, producing an urgency level, destination recommendation, and pre-notification message. The case and result are stored in IndexedDB. When the device regains connectivity, background synchronisation uploads the case to the server for re-evaluation and persistence.
+A paramedic or clinic nurse opens the PWA on their smartphone (Figure~\ref{fig:9.7}, after initial installation via a URL visit). They perform a RACE, LAMS, or FAST assessment and enter the results along with basic clinical data (age, onset time, blood pressure). The client-side JavaScript triage engine evaluates the case immediately, producing an urgency level, destination recommendation, and pre-notification message. The case and result are stored in IndexedDB. When the device regains connectivity, background synchronisation uploads the case to the server for re-evaluation and persistence.
 
 \begin{figure}[htbp]
 \centering
@@ -200,11 +200,11 @@ This section evaluates the telestroke platform from multiple perspectives: softw
 \subsection{Software Quality Metrics}
 \label{sec:9.9.1}
 
-The telestroke platform is supported by a test suite of 1024 tests covering unit, integration, clinical validation, and end-to-end workflows. The test suite exercises all platform components: decision engines, API endpoints, database operations, authentication, audit logging, WebSocket communication, and analytics. Code coverage is 86\% across the \texttt{src/stroke\_engine/} module, measured by pytest-cov.
+The telestroke platform is supported by a test suite of 2{,}019 tests covering unit, integration, clinical validation, and end-to-end workflows. The test suite exercises all platform components: decision engines, API endpoints, database operations, authentication, audit logging, WebSocket communication, and analytics. Code coverage is 90\% across the \texttt{src/stroke\_engine/} module, measured by pytest-cov.
 
 The test suite is organised into five categories: \textbf{Unit tests} (47 test modules) validate individual components in isolation, domain models, decision engines, database repositories, authentication logic, and audit middleware. \textbf{Integration tests} (7 test modules) exercise API flows across multiple components, including triage submission, telestroke session creation, CT image upload, and analytics queries. \textbf{Clinical tests} (3 test modules) verify guideline compliance for tPA/EVT eligibility, DOAC anticoagulation pathways, and wake-up stroke handling. \textbf{End-to-end tests} (2 test modules) simulate complete user workflows, including prehospital triage with offline sync and full telestroke consultation from spoke to hub. \textbf{Property-based tests} (3 test modules) verify invariants across engines, including cross-engine consistency (triage urgency must align with decision engine recommendation), cross-module integration (screening $\rightarrow$ acute $\rightarrow$ follow-up pipeline), and monotonicity (increasing stroke severity must not decrease treatment recommendations).
 
-All 1024 tests pass without failures. The test suite runs in 42 seconds on a 2021 MacBook Pro (M1 Pro, 16 GB RAM), enabling rapid iteration during development. The high test coverage and passing rate provide confidence in the correctness of the platform implementation, particularly for the decision engines, which implement complex clinical logic from AHA/ASA guidelines.
+All 2{,}019 tests pass without failures. The test suite runs in approximately 110 seconds on a 2021 MacBook Pro (M1 Pro, 16 GB RAM), enabling rapid iteration during development. The high test coverage and passing rate provide confidence in the correctness of the platform implementation, particularly for the decision engines, which implement complex clinical logic from AHA/ASA guidelines.
 
 \subsection{Architectural Properties}
 \label{sec:9.9.2}
@@ -227,7 +227,7 @@ The offline triage capability is implemented as a progressive web application (P
 
 Offline capability is verified by 23 unit tests in \texttt{tests/integration/test\_pwa.py} covering service worker installation, cache population, offline case storage, background sync triggering, and conflict resolution. The triage engine is embedded in JavaScript with zero network dependency, all clinical logic, LVO probability curves, and urgency thresholds are compiled from the same \texttt{clinical\_parameters.yaml} source used by the server-side Python engine. A dedicated test suite (\texttt{tests/test\_triage\_parity.py}) verifies that Python and JavaScript engines produce identical outputs for a range of synthetic cases, ensuring behavioural parity between online and offline evaluations.
 
-The offline capability enables prehospital triage in areas with intermittent connectivity, a critical requirement for rural South Africa where mobile networks are unreliable. However, the current implementation does not support offline CT image upload or full decision engine execution, only the lightweight triage engine (RACE/LAMS/FAST scoring) operates offline. Extending offline capability to the full decision engine would require embedding the 94 MB ResNet-50 ICH detection model in the browser, which is feasible using TensorFlow.js but was not implemented in this work.
+The offline capability enables prehospital triage in areas with intermittent connectivity, a critical requirement for rural South Africa where mobile networks are unreliable. However, the current implementation does not support offline CT image upload or full decision engine execution, only the lightweight triage engine (RACE/LAMS/FAST scoring) operates offline. Extending offline capability to the full decision engine would require embedding the 28~MB DenseNet-121 ICH detection model in the browser, which is feasible using TensorFlow.js but was not implemented in this work.
 
 \subsection{Production Performance Metrics}
 \label{sec:9.9.5}
@@ -247,4 +247,4 @@ These metrics require deployment to a test environment with spoke and hub sites 
 \section{Summary}
 \label{sec:9.10}
 
-The telestroke platform provides role-specific interfaces for spoke clinicians and hub specialists, real-time WebSocket communication with automatic reconnection, Jitsi-based video consultation with bandwidth adaptation, and a canvas-based CT image viewer with standard neuroradiology windowing presets. The offline triage PWA enables prehospital assessment without connectivity. A dedicated CHW mobile tool extends the platform to community health workers with a standalone PWA supporting four-language internationalisation, offline IndexedDB storage with batch synchronisation, and PIN-based authentication suited to community screening workflows. Platform evaluation demonstrates high software quality (1024 passing tests, 86\% coverage), modular architecture (67 modules, 38 API endpoints), implemented security features (JWT authentication, CSRF protection, audit logging), and verified offline capability (23 tests). Production performance metrics remain unmeasured and require future clinical deployment. Chapter~\ref{ch:architecture} describes the system architecture and deployment infrastructure.
+The telestroke platform provides role-specific interfaces for spoke clinicians and hub specialists, real-time WebSocket communication with automatic reconnection, Jitsi-based video consultation with bandwidth adaptation, and a canvas-based CT image viewer with standard neuroradiology windowing presets. The offline triage PWA enables prehospital assessment without connectivity. A dedicated CHW mobile tool extends the platform to community health workers with a standalone PWA supporting four-language internationalisation, offline IndexedDB storage with batch synchronisation, and PIN-based authentication suited to community screening workflows. Platform evaluation demonstrates high software quality (2{,}019 passing tests, 90\% coverage), modular architecture (67 modules, 38 API endpoints), implemented security features (JWT authentication, CSRF protection, audit logging), and verified offline capability (23 tests). Production performance metrics remain unmeasured and require future clinical deployment. Chapter~\ref{ch:architecture} describes the system architecture and deployment infrastructure.
