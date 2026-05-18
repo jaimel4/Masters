@@ -1,0 +1,64 @@
+{
+  "n_clients": 5,
+  "alpha": 0.5,
+  "n_patients_per_client": {
+    "0": 2567,
+    "1": 2863,
+    "2": 3081,
+    "3": 2182,
+    "4": 2563
+  },
+  "summary": {
+    "n_clients": 5,
+    "alpha": 0.5,
+    "total_patients": 13256,
+    "no_overlap": true,
+    "clients": {
+      "0": {
+        "n_patients": 2567,
+        "n_positive_per_class": [
+          620
+        ],
+        "prevalence_per_class": [
+          0.2415270744059213
+        ]
+      },
+      "1": {
+        "n_patients": 2863,
+        "n_positive_per_class": [
+          2766
+        ],
+        "prevalence_per_class": [
+          0.9661194551170101
+        ]
+      },
+      "2": {
+        "n_patients": 3081,
+        "n_positive_per_class": [
+          300
+        ],
+        "prevalence_per_class": [
+          0.09737098344693282
+        ]
+      },
+      "3": {
+        "n_patients": 2182,
+        "n_positive_per_class": [
+          922
+        ],
+        "prevalence_per_class": [
+          0.4225481209899175
+        ]
+      },
+      "4": {
+        "n_patients": 2563,
+        "n_positive_per_class": [
+          757
+        ],
+        "prevalence_per_class": [
+          0.29535700351150995
+        ]
+      }
+    }
+  }
+}
