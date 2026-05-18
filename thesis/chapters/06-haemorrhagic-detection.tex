@@ -6,7 +6,7 @@
 
 The differentiation of haemorrhagic from ischaemic stroke is the first binary decision in acute management. ICH carries a 30-day case fatality of approximately 40\% with no disease-modifying reperfusion therapy, and tPA is absolutely contraindicated \citep{vanAsch2010, Greenberg2022}. The pathophysiology, aetiologies, and management priorities are reviewed in Section~\ref{sec:4.1.7}. In the sub-Saharan African context, haemorrhagic stroke represents a higher proportion of presentations than in high-income settings and strikes at a younger age, driven by uncontrolled hypertension \citep{Connor2007}. The classifier developed in this chapter operates against the five-subtype RSNA 2019 taxonomy (intraparenchymal, intraventricular, subarachnoid, subdural, epidural) with a composite any-haemorrhage label \citep{flanders2020construction}: its purpose is to gate the decision engine away from thrombolysis and thrombectomy pathways before any reperfusion recommendation is issued, and to supply a calibrated probability that can be propagated through the uncertainty framework in Chapter~\ref{ch:decision-engines}.
 
-This chapter presents the machine learning pipeline for automated intracranial haemorrhage (ICH) detection from non-contrast CT, from dataset preparation through model training to evaluation. Section~\ref{sec:6.1} describes the ML training pipeline, including dataset loading, preprocessing, feature extraction, model architectures, and training procedures. Section~\ref{sec:6.5} presents the evaluation results on the RSNA 2019 test set and the CQ500 external validation set, including classical baseline comparison, patient-level aggregation, domain shift analysis, and interpretability. Sections~\ref{sec:6.8}--\ref{sec:6.11} cover feature importance, calibration, statistical significance, and multi-window ablation analyses. The chapter concludes with a summary.
+This chapter presents the machine learning pipeline for automated intracranial haemorrhage (ICH) detection from non-contrast CT, from dataset preparation through model training to evaluation. Section~\ref{sec:6.1} describes the ML training pipeline, including dataset loading, preprocessing, feature extraction, model architectures, and training procedures. Section~\ref{sec:6.5} presents the evaluation results on the RSNA 2019 test set and the CQ500 external validation set, including classical baseline comparison, patient-level aggregation, domain shift analysis, and interpretability. Sections~\ref{sec:6.8}--\ref{sec:6.11} cover feature importance, calibration, statistical significance, and multi-window ablation analyses. Section~\ref{sec:6.15} evaluates domain adaptation methods for closing the cross-scanner performance gap without labelled target data. The chapter concludes with a summary.
 
 \section{ML Training Pipeline}
 \label{sec:6.1}
@@ -556,7 +556,80 @@ The curves motivate the confidence tier thresholds used by the decision engine (
 
 Two implications follow. First, because aleatoric variance dominates, additional training data or larger ensembles will not materially reduce uncertainty on the most ambiguous cases. Domain adaptation to South African scanner distributions may reduce acquisition-driven aleatoric uncertainty but cannot remove uncertainty inherent to haematoma appearance. Second, the 6.2$\times$ and 7.6$\times$ error-to-correct uncertainty ratios give a principled basis for selective routing in the hub-and-spoke architecture: a high-uncertainty flag indicates that specialist review is required and auto-triage is contraindicated, aligning with the abstention framework of \citet{ElYaniv2010}.
 
+\section{Domain Adaptation}
+\label{sec:6.15}
+
+Section~\ref{sec:6.5.6} established a 14.7\% relative AUROC drop when deploying DenseNet-121 from RSNA (US) to CQ500 (India) without adaptation. This section evaluates whether unsupervised domain adaptation can recover that lost performance without requiring labelled target-domain data, a prerequisite for deployment across heterogeneous South African scanner populations.
+
+\subsection{Methods}
+\label{sec:6.15.1}
+
+Five adaptation methods spanning four categories were evaluated, all starting from the RSNA-trained DenseNet-121 checkpoint (0.975 AUROC):
+
+\begin{enumerate}
+\item \textbf{Deep CORAL} \citep{Sun2016}: aligns second-order feature statistics (covariance matrices) between source and target domains during continued training. Requires concurrent access to both RSNA source data and unlabelled CQ500 target data.
+\item \textbf{DANN} \citep{Ganin2016}: trains a domain classifier with gradient reversal to learn domain-invariant features. Requires concurrent source and target access.
+\item \textbf{SHOT} \citep{Liang2020}: source-free adaptation via information maximisation loss and cluster-based pseudo-labelling. Operates on the target domain alone with the classifier head frozen.
+\item \textbf{TENT} \citep{Wang2021TENT}: test-time adaptation that updates only batch normalisation affine parameters by minimising prediction entropy on target batches.
+\item \textbf{CoTTA} \citep{Wang2022CoTTA}: continual test-time adaptation with an exponential moving average teacher, augmentation-averaged predictions, and stochastic weight restoration to prevent catastrophic forgetting.
+\end{enumerate}
+
+A supervised fine-tuning baseline was included at four labelled sample sizes ($N = 10, 50, 100$, and all 322 studies) to contextualise the unsupervised results against the upper bound of target supervision.
+
+\subsection{Experimental Setup}
+\label{sec:6.15.2}
+
+All experiments used the DenseNet-121 multi-window architecture with the RSNA-trained checkpoint as initialisation. Training ran on CHPC Lengau V100 GPUs with batch size 32 and image size $224 \times 224$. Source-dependent methods (CORAL, DANN) trained for 7 epochs on RSNA with CQ500 as the unlabelled target. Source-free and test-time methods (SHOT, TENT, CoTTA) used learning rate $1 \times 10^{-5}$; higher learning rates ($1 \times 10^{-3}$) caused catastrophic forgetting in preliminary experiments (SHOT dropped to 0.478 AUROC, TENT to 0.591). CQ500 evaluation followed the study-level protocol from Section~\ref{sec:6.5.5}: per-slice predictions were aggregated via max-pooling within each study before computing AUROC across 322 studies (134 positive, 188 negative).
+
+\subsection{Results}
+\label{sec:6.15.3}
+
+Table~\ref{tab:da-results} presents the complete domain adaptation comparison.
+
+\begin{table}[htbp]
+\centering
+\caption{Domain adaptation results for DenseNet-121 on CQ500 (study-level AUROC, 322 studies). All methods initialised from the RSNA-trained checkpoint. $\Delta$ denotes absolute change from baseline.}
+\label{tab:da-results}
+\small
+\begin{tabular}{llrrr}
+\toprule
+Method & Category & CQ500 AUROC & $\Delta$ (pp) & RSNA Val \\
+\midrule
+Baseline (no adaptation) & -- & 0.832 & -- & 0.975 \\
+\midrule
+Deep CORAL (epoch 6) & Unsupervised & \textbf{0.842} & +1.0 & -- \\
+DANN (epoch 6) & Unsupervised & 0.822 & $-$1.0 & -- \\
+SHOT (lr=$10^{-5}$, 3 ep.) & Source-free & 0.795 & $-$3.7 & 0.964 \\
+TENT (lr=$10^{-5}$) & Test-time & 0.832 & 0.0 & 0.973 \\
+CoTTA (lr=$10^{-5}$, 1 ep.) & Continual TTA & 0.832 & 0.0 & 0.973 \\
+\midrule
+Fine-tune $N=10$ & Supervised & 0.742 & $-$9.0 & -- \\
+Fine-tune $N=50$ & Supervised & 0.767 & $-$6.5 & -- \\
+Fine-tune $N=100$ & Supervised & 0.795 & $-$3.7 & -- \\
+Fine-tune $N=322$ (all) & Supervised & 1.000 & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Analysis}
+\label{sec:6.15.4}
+
+\paragraph{CORAL succeeds where other methods fail.} Deep CORAL is the only method that improves over the unadapted baseline (+1.0 percentage points). By aligning the second-order feature statistics of RSNA and CQ500 distributions in the penultimate layer, CORAL reduces scanner-induced covariate shift without discarding discriminative information from the classification head. The improvement is modest but consistent across evaluation epochs (epochs 4 through 6 all exceeded baseline).
+
+\paragraph{Adversarial alignment introduces negative transfer.} DANN achieved 0.822 AUROC, 1.0 pp below baseline. The gradient reversal objective forces domain-invariant representations, but for ICH detection across these two datasets the domain-discriminative features partially overlap with class-discriminative features. Enforcing invariance therefore removes signal relevant to haemorrhage classification. This is consistent with findings by \citet{Kamnitsas2017DA} that adversarial adaptation can harm performance when the domain shift is moderate and class-relevant structure differs between domains.
+
+\paragraph{Source-free methods degrade or stall.} SHOT degraded to 0.795 ($-$3.7 pp) despite using a conservative learning rate. With only 322 target studies and a frozen classifier head, the information maximisation objective produces unreliable pseudo-labels: the cluster assignments do not converge to meaningful class structure given the small and imbalanced target set. TENT and CoTTA preserved baseline performance exactly (0.832) but produced no improvement. TENT updates only batch normalisation affine parameters, which is too conservative to shift decision boundaries. CoTTA's stochastic restoration (probability 0.01) prevents forgetting but equally prevents adaptation on this target size.
+
+\paragraph{Supervised fine-tuning requires substantial labels.} Fine-tuning with 10 labelled studies produced 0.742 AUROC, worse than the unadapted baseline by 9.0 pp. Performance increased monotonically with labelled data: 50 studies yielded 0.767, 100 studies matched SHOT at 0.795, and the full CQ500 set produced 1.000 (trivial overfitting since training and evaluation used the same studies). More than 100 labelled target studies are needed to match even the unadapted baseline, confirming the value of unsupervised approaches in label-scarce deployment settings.
+
+\paragraph{Source forgetting.} SHOT showed measurable source forgetting: RSNA validation AUROC dropped from 0.975 to 0.964 ($-$1.1 pp). TENT and CoTTA preserved source performance at 0.973, confirming that conservative parameter updates and stochastic restoration protect against catastrophic forgetting. CORAL and DANN maintain source access during training and do not exhibit forgetting by construction.
+
+\subsection{Implications for South African Deployment}
+\label{sec:6.15.5}
+
+The 14.7\% relative domain shift from RSNA to CQ500 (Section~\ref{sec:6.5.6}) represents a scanner and population shift analogous to deploying a North American model in South African district hospitals. CORAL's +1.0 pp improvement demonstrates that unsupervised feature alignment can partially close this gap without requiring any labelled local data. In a resource-constrained deployment where specialist annotation is unavailable, CORAL provides a principled first step: collect unlabelled CT scans from the target site, run continued training with the CORAL objective, and deploy the adapted model. The remaining 13.7\% relative gap (0.832 to 0.975 RSNA baseline) represents irreducible dataset differences (patient demographics, pathology prevalence, scan protocols) that require either large-scale labelled target data or architectural changes beyond distribution alignment.
+
 \section{Summary}
 \label{sec:6.13}
 
-The haemorrhagic stroke detection pipeline established a clear performance hierarchy across three CNN architectures on RSNA 2019. DenseNet-121 with multi-window CT preprocessing achieved macro-averaged AUROC 0.973 across all six ICH subtypes and 0.975 for binary ``any ICH'' detection. EfficientNet-B3 performed within 0.003 macro AUROC (0.970 macro, 0.974 any ICH), confirming that modern architectures converge on similar representational capacity for this task. ResNet-50 achieved 0.900 for binary detection, outperforming the best classical baseline (Random Forest, 0.805) by +0.095 AUROC, while both DenseNet-121 and EfficientNet-B3 extended this lead by a further +0.075. The window ablation study showed that all three CT windows contribute: removing bone and subdural windows reduced macro AUROC from 0.973 to 0.808, with epidural detection most affected (0.957~$\rightarrow$~0.649 AUROC). External validation on CQ500 confirmed the generalisation advantage of deep learning while exposing complete failure of classical approaches (SVM and LR at 0.500 AUROC). All three deep learning models achieved CQ500 AUROCs in the 0.832--0.856 range, but with an unexpected ordering: ResNet-50 (0.856) outperformed both DenseNet-121 (0.832) and EfficientNet-B3 (0.833). This inverted performance ranking, where models with higher RSNA AUROC show lower CQ500 AUROC, is consistent with observations that higher-capacity models may overfit to scanner-specific characteristics \citep{Ovadia2019}. The relative domain shift ranged from 4.9\% for ResNet-50 to 14.7\% for DenseNet-121, quantifying the cross-population generalisation gap relevant to South African deployment. These results show that end-to-end learned representations are necessary for reliable ICH detection across clinical sites, that architecture choice affects both in-distribution performance and out-of-distribution generalisation, and that better in-distribution performance does not guarantee better cross-domain transfer. This domain shift pattern motivates the domain adaptation work in a later chapter. The DenseNet-121 checkpoint is integrated into the decision support system as an optional, advisory ICH probability input. The following chapter presents the ischaemic stroke detection pipeline evaluated on the ISLES 2022 dataset.
+The haemorrhagic stroke detection pipeline established a clear performance hierarchy across three CNN architectures on RSNA 2019. DenseNet-121 with multi-window CT preprocessing achieved macro-averaged AUROC 0.973 across all six ICH subtypes and 0.975 for binary ``any ICH'' detection. EfficientNet-B3 performed within 0.003 macro AUROC (0.970 macro, 0.974 any ICH), confirming that modern architectures converge on similar representational capacity for this task. ResNet-50 achieved 0.900 for binary detection, outperforming the best classical baseline (Random Forest, 0.805) by +0.095 AUROC, while both DenseNet-121 and EfficientNet-B3 extended this lead by a further +0.075. The window ablation study showed that all three CT windows contribute: removing bone and subdural windows reduced macro AUROC from 0.973 to 0.808, with epidural detection most affected (0.957~$\rightarrow$~0.649 AUROC). External validation on CQ500 confirmed the generalisation advantage of deep learning while exposing complete failure of classical approaches (SVM and LR at 0.500 AUROC). All three deep learning models achieved CQ500 AUROCs in the 0.832--0.856 range, but with an unexpected ordering: ResNet-50 (0.856) outperformed both DenseNet-121 (0.832) and EfficientNet-B3 (0.833). This inverted performance ranking, where models with higher RSNA AUROC show lower CQ500 AUROC, is consistent with observations that higher-capacity models may overfit to scanner-specific characteristics \citep{Ovadia2019}. The relative domain shift ranged from 4.9\% for ResNet-50 to 14.7\% for DenseNet-121, quantifying the cross-population generalisation gap relevant to South African deployment. These results show that end-to-end learned representations are necessary for reliable ICH detection across clinical sites, that architecture choice affects both in-distribution performance and out-of-distribution generalisation, and that better in-distribution performance does not guarantee better cross-domain transfer. Domain adaptation experiments (Section~\ref{sec:6.15}) showed that CORAL alignment partially closes this gap (+1.0 pp to 0.842 AUROC) without labelled target data, while adversarial (DANN), source-free (SHOT), and test-time (TENT, CoTTA) methods either degrade or produce no change. Supervised fine-tuning required over 100 labelled CQ500 studies to match the unadapted baseline, confirming that unsupervised adaptation is the practical path for resource-constrained South African deployment. The DenseNet-121 checkpoint is integrated into the decision support system as an optional, advisory ICH probability input. The following chapter presents the ischaemic stroke detection pipeline evaluated on the ISLES 2022 dataset.
