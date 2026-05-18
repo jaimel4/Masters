@@ -16,7 +16,7 @@ This section describes the training methodology for intracranial haemorrhage (IC
 \subsection{Dataset Loading and Preprocessing}
 \label{sec:6.1.1}
 
-DICOM slices from the RSNA 2019 Intracranial Hemorrhage Detection Challenge \citep{flanders2020construction} were preprocessed with brain windowing (centre 40~HU, width 80~HU) to enhance grey-white matter contrast, normalised to $[0,1]$, and replicated across three channels for compatibility with ImageNet-pretrained architectures. Labels are multi-label binary vectors indicating presence of any haemorrhage plus five subtypes. Splitting at the patient level prevents data leakage from within-patient slice similarity.
+DICOM slices from the RSNA 2019 Intracranial Hemorrhage Detection Challenge \citep{flanders2020construction} were loaded and preprocessed differently for classical and deep learning pipelines. For classical ML, brain windowing (centre 40~HU, width 80~HU) was applied, normalised to $[0,1]$, and replicated across three channels. For deep learning models, multi-window preprocessing mapped brain (40/80~HU), subdural (80/200~HU), and bone (600/2800~HU) windows to three input channels following \citet{kuo2019expert}, providing the network with three complementary tissue-contrast views simultaneously. Labels are multi-label binary vectors indicating presence of any haemorrhage plus five subtypes. Splitting at the patient level prevents data leakage from within-patient slice similarity.
 
 \subsection{Feature Extraction for Classical ML}
 \label{sec:6.1.2}
@@ -338,7 +338,7 @@ Figure~\ref{fig:6.feat} presents the top 20 features ranked by Gini importance. 
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.85\textwidth]{feature_importance.pdf}
+\includegraphics[width=0.85\textwidth]{figures/feature_importance.pdf}
 \caption{Random Forest feature importance (Gini impurity) for ICH detection. The top features are intensity-based (dense region fraction, brain window statistics, maximum density), consistent with haemorrhage presenting as hyperdense regions on non-contrast CT.}
 \label{fig:6.feat}
 \end{figure}
@@ -358,7 +358,7 @@ ResNet-50 demonstrated moderate calibration on the RSNA test set (Figure~\ref{fi
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.75\textwidth]{calibration.pdf}
+\includegraphics[width=0.75\textwidth]{figures/calibration.pdf}
 \caption{Calibration reliability diagram for ICH detection models on the RSNA test set. The diagonal represents perfect calibration. ResNet-50 shows systematic overconfidence at high predicted probabilities, a common characteristic of deep networks trained with cross-entropy loss.}
 \label{fig:6.cal}
 \end{figure}
@@ -511,7 +511,7 @@ Figure~\ref{fig:uq-decomposition} shows the distributional evidence. Aleatoric u
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=\textwidth]{phase-c-aleatoric/uncertainty_decomposition.pdf}
+\includegraphics[width=\textwidth]{figures/phase-c-aleatoric/uncertainty_decomposition.pdf}
 \caption{Uncertainty decomposition for the dual-head DenseNet-121 on the RSNA 2019 test set ($n=114{,}503$ slice-level predictions across 2,843 studies; 20 MC Dropout passes). (a) Aleatoric uncertainty versus predicted P(any ICH): uncertainty peaks near $p=0.5$ for both Normal and ICH cases, following the expected inverted-U profile. (b) Aleatoric uncertainty boxplot for correct versus incorrect predictions: incorrect predictions (median $\approx0.66$) are substantially more uncertain than correct ones (median $\approx0.01$). (c) Mean epistemic and aleatoric uncertainty by ICH subtype: subarachnoid and subdural subtypes carry the highest aleatoric uncertainty, consistent with their imaging heterogeneity. (d) Total uncertainty histogram overlaid for correct and incorrect predictions: the incorrect distribution has substantial mass above 0.4.}
 \label{fig:uq-decomposition}
 \end{figure}
@@ -523,7 +523,7 @@ Selective classification \citep{Geifman2017,ElYaniv2010} permits abstention when
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.9\textwidth]{phase-c-aleatoric/selective_prediction.pdf}
+\includegraphics[width=0.9\textwidth]{figures/phase-c-aleatoric/selective_prediction.pdf}
 \caption{Selective prediction curves for the dual-head DenseNet-121 on the RSNA 2019 test set. Cases are sorted by total uncertainty (ascending) and progressively retained from the most confident. (a) Accuracy versus coverage: abstaining on the most uncertain 20\% of predictions raises accuracy from 94.8\% to $\approx$99.1\%. (b) AUROC versus coverage: retained-subset AUROC improves monotonically as coverage decreases, confirming that uncertainty correlates with misclassification risk.}
 \label{fig:uq-selective}
 \end{figure}

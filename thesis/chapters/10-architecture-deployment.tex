@@ -78,7 +78,7 @@ Table~\ref{tab:clinical-config} shows representative entries from the clinical c
 Parameter & Value & Source & Evidence Level \\
 \midrule
 tPA time window & 4.5 hours & ECASS III \cite{Hacke2008}; AHA/ASA 2019 & Class I, Level B-R \\
-SICH base rate & 6.2\% & NINDS 1995; SITS-MOST &, \\
+SICH base rate & 6.2\% & \cite{NINDS1995}; \cite{Wahlgren2007} & Class I, Level A \\
 EVT benefit decay & 0.005/min & \cite{Saver2016} (HERMES) & Class I, Level A \\
 RACE LVO cutoff & $\geq$ 5 & \cite{PerezdelaOssa2014, Duvekot2021} & Class IIa, Level B-R \\
 DIDO overhead & 60 min & \cite{Holodinsky2018} &, \\
@@ -184,7 +184,7 @@ Table & Key Fields & Relationships & Purpose \\
 \subsection{Repository Implementation}
 \label{sec:10.5.4}
 
-The persistence layer uses the repository pattern to decouple decision logic from storage implementation. The \texttt{StrokeRepository} class in \texttt{db/repository.py} wraps a SQLAlchemy engine and provides async CRUD methods over \texttt{DecisionRecord}, \texttt{CaseRecord}, and \texttt{TelestrokeSessionRecord} ORM objects. Each method opens a session, executes a query or insert, commits, and closes in a \texttt{try/finally} block. Additional methods support querying by patient ID, date range, and recommendation type for retrospective audit and performance monitoring. SQLite provides lightweight persistence suitable for single-server deployments typical of district hospitals; PostgreSQL is supported via the same SQLAlchemy interface for production deployments.
+The persistence layer uses the repository pattern to decouple decision logic from storage implementation. The \texttt{StrokeRepository} class in \texttt{db/repository.py} wraps a SQLAlchemy engine and provides CRUD methods over \texttt{DecisionRecord}, \texttt{CaseRecord}, and \texttt{TelestrokeSessionRecord} ORM objects. Each method opens a session, executes a query or insert, commits, and closes in a \texttt{try/finally} block. Additional methods support querying by patient ID, date range, and recommendation type for retrospective audit and performance monitoring. SQLite provides lightweight persistence suitable for single-server deployments typical of district hospitals; PostgreSQL is supported via the same SQLAlchemy interface for production deployments.
 
 
 \section{Risk Mitigation and Safety Controls}
@@ -381,7 +381,7 @@ South Africa's infrastructure presents specific deployment challenges that shape
 
 Load shedding, scheduled rolling blackouts implemented to manage electricity demand, remains a recurring reality in South Africa's power grid. The progressive web application architecture (Section~\ref{sec:10.4}) addresses this constraint directly. The PWA's service worker enables offline functionality: spoke-site clinicians can perform triage, calculate NIHSS scores, and receive preliminary recommendations even when connectivity or power is unavailable. The IndexedDB storage layer retains patient data locally, and background synchronisation uploads cases to the server once connectivity is restored.
 
-Mobile network coverage is extensive but variable. The 2024 GSMA Mobile Connectivity Index reports 99.5\% 3G population coverage in South Africa, but rural connectivity remains intermittent and latency can be high \citep{GSMA2024}. The system was designed to function over 3G networks: the PWA bundle is under 500~KB after gzip compression, API responses are paginated to limit payload size, and the machine learning inference pipeline (Section~\ref{sec:10.3}) uses server-side processing to avoid transferring large DICOM imaging datasets to client devices.
+Mobile network coverage is extensive but variable. The GSMA Mobile Economy report \citep{GSMA2024} indicates 99.5\% 3G population coverage in South Africa, but rural connectivity remains intermittent and latency can be high. The system was designed to function over 3G networks: the PWA bundle is under 500~KB after gzip compression, API responses are paginated to limit payload size, and the machine learning inference pipeline (Section~\ref{sec:10.3}) uses server-side processing to avoid transferring large DICOM imaging datasets to client devices.
 
 Future deployment could incorporate edge computing: deploying inference models on local servers at regional hospitals would reduce reliance on internet connectivity for ML-based ICH and ischaemic lesion detection. This approach was not implemented in the thesis prototype but would align with the graceful degradation design (Section~\ref{sec:10.3}).
 
@@ -410,7 +410,7 @@ Data sovereignty considerations may constrain deployment options. While the thes
 
 \subsection{Workforce and Training}
 
-South Africa has approximately 200 neurologists for a population of 62 million, and the majority practise in the private sector \citep{Bryer2011}. For the 84\% of the population dependent on the public sector, the effective specialist-to-population ratio is approximately one neurologist per 400,000 people in some provinces, and entire provinces have no public-sector neurology presence. This workforce scarcity is the central motivation for the telestroke platform: a decision support system extends specialist knowledge to non-specialist clinicians at district and regional hospitals where neurologists are unavailable.
+South Africa has approximately 200 neurologists for a population of 62 million, and the majority practise in the private sector \citep{Bryer2011}. For the 84\% of the population dependent on the public sector, the effective public-sector ratio exceeds one neurologist per 400{,}000 people in the most underserved provinces (compared to the national average of approximately one per 310{,}000 \citep{WHO2024}), and entire provinces have no public-sector neurology presence. This workforce scarcity is the central motivation for the telestroke platform: a decision support system extends specialist knowledge to non-specialist clinicians at district and regional hospitals where neurologists are unavailable.
 
 The spoke interface was designed for general medical officers, emergency department doctors, and paramedics, users with medical training but often limited stroke-specific expertise. The hub interface serves as the consultation platform for neurologists and stroke physicians at tertiary centres. Community health workers (CHWs), who provide the first point of contact for many South Africans, are not the target users of this system; their role would instead be in prehospital stroke recognition and activation of emergency transport to reach the spoke sites where the system operates.
 
