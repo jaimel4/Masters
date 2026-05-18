@@ -49,7 +49,7 @@ Grad-CAM \citep{selvaraju2017gradcam} produces spatial heatmaps indicating which
 \section{Haemorrhage Detection Model Evaluation}
 \label{sec:6.5}
 
-The ML component of this system includes an optional, advisory ICH detection model integrated as a preprocessing input to the decision engine. This section presents a structured evaluation of four haemorrhage detection approaches, three classical ML baselines and one deep learning model, evaluated on the full RSNA 2019 Intracranial Haemorrhage Detection dataset \citep{flanders2020construction} and an independent external validation set, CQ500 \citep{chilamkurthy2018deep}. The goal is to quantify the performance characteristics of a single-model architecture under both in-distribution and cross-dataset conditions, and to measure the generalisation gap associated with cross-scanner deployment, a critical consideration for a South African healthcare context.
+The ML component of this system includes an optional, advisory ICH detection model integrated as a preprocessing input to the decision engine. This section presents a structured evaluation of four haemorrhage detection approaches, three classical ML baselines and one deep learning model, evaluated on the full RSNA 2019 Intracranial Haemorrhage Detection dataset \citep{flanders2020construction} and an independent external validation set, CQ500 \citep{Chilamkurthy2018}. The goal is to quantify the performance characteristics of a single-model architecture under both in-distribution and cross-dataset conditions, and to measure the generalisation gap associated with cross-scanner deployment, a critical consideration for a South African healthcare context.
 
 \subsection{Dataset and Experimental Setup}
 \label{sec:6.5.1}
@@ -62,7 +62,7 @@ The class distribution reflects clinical prevalence: approximately 85\% of slice
 
 Classical ML classifiers were trained and evaluated on the full dataset (training partition: 638{,}069 slices from 16{,}095 patients; test partition: 113{,}734 slices from 2,843 patients), using 56-dimensional handcrafted features (Hounsfield unit histogram statistics, GLCM texture descriptors, spatial moments). The ResNet-50 model was also trained and evaluated on the full dataset.
 
-External validation used the CQ500 dataset \citep{chilamkurthy2018deep}: 322 non-contrast head CT studies (134 ICH-positive, 188 normal) from five radiology centres in India, selected from the full 491-study corpus by excluding contrast-enhanced and non-head scans. No fine-tuning was performed on CQ500; the RSNA-trained model was applied directly.
+External validation used the CQ500 dataset \citep{Chilamkurthy2018}: 322 non-contrast head CT studies (134 ICH-positive, 188 normal) from five radiology centres in India, selected from the full 491-study corpus by excluding contrast-enhanced and non-head scans. No fine-tuning was performed on CQ500; the RSNA-trained model was applied directly.
 
 \textbf{Statistical methods.} All metrics and threshold selection follow the conventions defined in Section~\ref{sec:2.4}. Bootstrap 95\% confidence intervals were derived from 1,000 stratified resamples of the slice-level test partition (stratification on the any-ICH label) and 1,000 study-level resamples for CQ500 evaluation; confidence limits are the 2.5th and 97.5th percentiles of the bootstrap distribution. Bootstrap CIs were not computed for classical ML baselines, which were evaluated on the full 113{,}734-slice test partition; applying the DeLong formula at this sample size yields 95\% CIs of approximately $\pm$0.005--0.008 AUROC. Patient-level predictions were derived by max-pooling across all slices within each study (Section~\ref{sec:2.4}) and evaluated against patient-level ground-truth labels at a separately optimised threshold.
 
@@ -122,7 +122,7 @@ At the Youden's J optimal threshold, the model achieved sensitivity 0.687 and sp
 \subsection{Patient-Level versus Slice-Level Evaluation}
 \label{sec:6.5.4}
 
-Clinical decisions are made at the study level: a radiologist classifies a CT scan as ICH-positive or negative rather than classifying individual slices. Following standard practice in haemorrhage detection \citep{chilamkurthy2018deep, kuo2019expert}, patient-level predictions were derived by taking the maximum predicted probability across all slices in each study (max-pooling aggregation), then evaluating against the patient-level ground-truth label.
+Clinical decisions are made at the study level: a radiologist classifies a CT scan as ICH-positive or negative rather than classifying individual slices. Following standard practice in haemorrhage detection \citep{Chilamkurthy2018, kuo2019expert}, patient-level predictions were derived by taking the maximum predicted probability across all slices in each study (max-pooling aggregation), then evaluating against the patient-level ground-truth label.
 
 Table~\ref{tab:5.8} compares slice-level and patient-level performance for ResNet-50 +TTA on the RSNA test set.
 
@@ -147,7 +147,7 @@ The higher patient-level threshold (0.874 vs 0.477) reflects max-pooling inflati
 \subsection{External Validation on CQ500}
 \label{sec:6.5.5}
 
-The CQ500 dataset \citep{chilamkurthy2018deep} provided an independent external validation corpus comprising 322 CT studies (134 ICH-positive, 188 normal) from five radiology centres across India, acquired with scanner hardware and protocols differing from the North American RSNA training data. No retraining or fine-tuning was performed; all six RSNA-trained models were applied directly. Table~\ref{tab:5.9} presents the results.
+The CQ500 dataset \citep{Chilamkurthy2018} provided an independent external validation corpus comprising 322 CT studies (134 ICH-positive, 188 normal) from five radiology centres across India, acquired with scanner hardware and protocols differing from the North American RSNA training data. No retraining or fine-tuning was performed; all six RSNA-trained models were applied directly. Table~\ref{tab:5.9} presents the results.
 
 \begin{table}[htbp]
 \centering
@@ -204,7 +204,7 @@ EfficientNet-B3 & 0.974 & 0.833 & 0.141 & 14.5\% \\
 
 All models degraded on CQ500, but the degree of degradation differs substantially by model family and architecture. Classical ML models lost 31--35\% of their RSNA AUROC. Among deep learning models, ResNet-50 showed the smallest relative drop (4.9\%), while DenseNet-121 and EfficientNet-B3 exhibited larger drops (14.7\% and 14.5\% respectively). This pattern, where models with higher in-distribution performance show larger domain shift gaps, is consistent with \citet{Ovadia2019}, who found that higher-capacity models are more likely to overfit to dataset-specific scanner characteristics. DenseNet-121 and EfficientNet-B3 achieved 0.975 and 0.974 AUROC on RSNA but dropped to 0.832 and 0.833 on CQ500, while ResNet-50 maintained 0.856 CQ500 AUROC from a lower 0.900 RSNA baseline. The overlapping confidence intervals for all three deep learning models on CQ500 suggest the differences may not be statistically significant, but the inverted performance ordering is a known phenomenon in out-of-distribution generalisation.
 
-The ResNet-50 CQ500 AUROC of 0.856 is lower than the 0.94 reported by Chilamkurthy et al.\ \citep{chilamkurthy2018deep} for their ensemble model on the same dataset, but that ensemble was trained on Indian data, constituting an in-distribution evaluation for CQ500. Our model was trained exclusively on North American data and tested on Indian data without adaptation, making the cross-domain gap expected and the 0.856 result a measure of transferability rather than absolute performance.
+The ResNet-50 CQ500 AUROC of 0.856 is lower than the 0.94 reported by Chilamkurthy et al.\ \citep{Chilamkurthy2018} for their ensemble model on the same dataset, but that ensemble was trained on Indian data, constituting an in-distribution evaluation for CQ500. Our model was trained exclusively on North American data and tested on Indian data without adaptation, making the cross-domain gap expected and the 0.856 result a measure of transferability rather than absolute performance.
 
 Figure~\ref{fig:domain-shift} visualises the domain shift across all models. The relative performance drop (measured as percentage of RSNA AUROC lost on CQ500) ranges from 4.9\% for ResNet-50 to 14.7\% for DenseNet-121, with classical models losing 31--35\%.
 
@@ -268,7 +268,7 @@ Table~\ref{tab:5.12} contextualises the experimental results against key publish
 \toprule
 Source & Model & AUROC (any ICH) & Dataset & CQ500 AUROC \\
 \midrule
-Chilamkurthy et al.\ \citep{chilamkurthy2018deep} & Multi-model ensemble & 0.94 & Qure.ai (India) & 0.940 \\
+Chilamkurthy et al.\ \citep{Chilamkurthy2018} & Multi-model ensemble & 0.94 & Qure.ai (India) & 0.940 \\
 Arbabshirani et al.\ (2018) & 3D CNN & 0.846 & Private (US) & N/A \\
 Kuo et al.\ \citep{kuo2019expert} & ResNet-50$^\dagger$ & 0.958 & UCSF CT & N/A \\
 RSNA 2019 top-5 & Ensembles & >0.970 & RSNA 2019 (full) & N/A \\
@@ -281,7 +281,7 @@ RSNA 2019 top-5 & Ensembles & >0.970 & RSNA 2019 (full) & N/A \\
 
 DenseNet-121 and EfficientNet-B3 achieved RSNA any-ICH AUROCs of 0.975 and 0.974 (slice-level), approaching the top-5 RSNA competition ensemble range (>0.970) despite using single models, a notable outcome given the computational constraints of a thesis project. ResNet-50 achieved 0.900 (slice-level), also competitive with classical baselines but lower than the higher-capacity architectures. Kuo et al.\ \citep{kuo2019expert} reported an AUROC of 0.958 using the same multi-window ResNet-50 architecture, but on an independent institutional dataset from UCSF rather than the RSNA corpus; this figure is cited as an architectural reference point rather than a dataset-level comparison. The close correspondence in performance across two independent datasets lends further support to the transferability of the multi-window preprocessing scheme.
 
-The CQ500 AUROCs (ResNet-50: 0.856; DenseNet-121: 0.832; EfficientNet-B3: 0.833) fall below the 0.94 reported by Chilamkurthy et al.\ \citep{chilamkurthy2018deep}, but their ensemble was trained on Indian data and evaluated on Indian data, making it an in-distribution comparison for CQ500. These values are better framed as cross-domain transfer results: US-trained single models achieve 0.832--0.856 AUROC on Indian CT data without any adaptation, demonstrating meaningful out-of-distribution generalisation. The inverted ordering, where ResNet-50 outperforms DenseNet-121 and EfficientNet-B3 on CQ500 despite lower RSNA performance, confirms that better in-distribution performance does not guarantee better cross-domain transfer.
+The CQ500 AUROCs (ResNet-50: 0.856; DenseNet-121: 0.832; EfficientNet-B3: 0.833) fall below the 0.94 reported by Chilamkurthy et al.\ \citep{Chilamkurthy2018}, but their ensemble was trained on Indian data and evaluated on Indian data, making it an in-distribution comparison for CQ500. These values are better framed as cross-domain transfer results: US-trained single models achieve 0.832--0.856 AUROC on Indian CT data without any adaptation, demonstrating meaningful out-of-distribution generalisation. The inverted ordering, where ResNet-50 outperforms DenseNet-121 and EfficientNet-B3 on CQ500 despite lower RSNA performance, confirms that better in-distribution performance does not guarantee better cross-domain transfer.
 
 \subsection{Interpretability Analysis}
 \label{sec:6.5.10}

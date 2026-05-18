@@ -50,9 +50,6 @@ NIHSS minimum & $\geq$ 6 & EVT & HERMES & Class IIa, Level B-R \\
 
 The standard decision engine is implemented in \texttt{decision/engine.py}. It accepts a validated \texttt{StrokeCase} and returns a \texttt{DecisionResult}. The algorithm follows a hierarchical structure: check absolute contraindications, assess tPA eligibility, assess EVT eligibility, calculate benefit estimates, and produce a recommendation. The following subsections detail each component.
 
-
-The standard decision engine (\texttt{decision/engine.py}) implements the treatment eligibility logic described in the preceding sections. It accepts a validated \texttt{StrokeCase} and returns a \texttt{DecisionResult}. The algorithm follows a hierarchical structure: check absolute contraindications, assess tPA eligibility, assess EVT eligibility, calculate benefit estimates, and produce a recommendation.
-
 \subsection{tPA Eligibility Assessment}
 \label{sec:8.1.1}
 
@@ -191,7 +188,7 @@ The core of the transfer engine is an exponential decay function that models the
 benefit(t) = 0.38 \times exp(-0.005 \times t)
 \end{equation}
 
-where *t* is the time from symptom onset in minutes. This produces a benefit curve that diminishes from 0.38 at onset to approximately 0.10 at 270 minutes and approaches zero beyond 440 minutes , consistent with the HERMES finding that EVT benefit persists up to approximately 7.3 hours.
+where $t$ is the time from symptom onset in minutes. This produces a benefit curve that diminishes from 0.38 at onset to approximately 0.10 at 270 minutes and approaches zero beyond 440 minutes, consistent with the HERMES finding that EVT benefit persists up to approximately 7.3 hours.
 \subsection{Transfer Recommendation Logic}
 \label{sec:8.3.2}
 
@@ -1004,7 +1001,7 @@ The fifth decision support component addresses the post-acute phase of stroke ca
 
 Post-stroke follow-up relies on serial assessment at standardised timepoints, 30, 90, and 365 days post-stroke, using validated instruments. The modified Rankin Scale (mRS, 0--6) provides the primary outcome measure, consistent with its use as the primary endpoint in major stroke trials including NINDS, ECASS~III, and HERMES. The NIHSS (0--42) quantifies neurological deficit severity, while the Barthel Index (0--100) measures independence in activities of daily living.
 
-Complication screening addresses the three most common post-stroke sequelae. Post-stroke depression affects approximately 33\% of patients within the first year~\cite{Kroenke2001}; the PHQ-9 (0--27) screens efficiently with a treatment threshold of $\geq$10. The Montreal Cognitive Assessment~\cite{Nasreddine2005} (MoCA, 0--30) detects vascular cognitive impairment, which MMSE frequently misses, at a threshold of $<$26. The Berg Balance Scale (0--56) quantifies falls risk, with scores below 45 indicating increased risk requiring physiotherapy referral.
+Complication screening addresses the three most common post-stroke sequelae. Post-stroke depression affects approximately 33\% of patients within the first year~\cite{Hackett2005}; the PHQ-9~\cite{Kroenke2001} (0--27) screens efficiently with a treatment threshold of $\geq$10. The Montreal Cognitive Assessment~\cite{Nasreddine2005} (MoCA, 0--30) detects vascular cognitive impairment, which MMSE frequently misses, at a threshold of $<$26. The Berg Balance Scale (0--56) quantifies falls risk, with scores below 45 indicating increased risk requiring physiotherapy referral.
 
 Secondary prevention follows established evidence: dual antiplatelet therapy (aspirin plus clopidogrel for 21 days, then monotherapy) for non-AF ischaemic stroke based on the CHANCE trial~\cite{Wang2013}; direct oral anticoagulants for AF-related stroke following the 1-3-6-12 day rule; high-dose atorvastatin targeting LDL $<$1.8~mmol/L based on SPARCL~\cite{SPARCL2006}; and blood pressure control below 130/80~mmHg.
 
@@ -1086,7 +1083,7 @@ SVM & 0.778 [0.759, 0.795] & 0.852 [0.835, 0.868] & 0.656 & 0.778 \\
 
 \begin{table}[htbp]
 \centering
-\caption{Comparison of ML models and clinical scores for outcome prediction on IST test set ($N = 3{,}887$). DeLong test p-values indicate statistically significant differences in AUROC. 95\% CIs for ML models are reported in Table~\ref{tab:outcome-ml-results}; clinical score CIs are approximately $\pm$0.012 at this sample size (DeLong estimate).}
+\caption{Comparison of ML models and clinical scores for outcome prediction on IST test set ($N = 2{,}893$). DeLong test p-values indicate statistically significant differences in AUROC. 95\% CIs for ML models are reported in Table~\ref{tab:outcome-ml-results}; clinical score CIs are approximately $\pm$0.014 at this sample size (DeLong estimate).}
 \label{tab:outcome-comparison}
 \begin{tabular}{lcc}
 \toprule

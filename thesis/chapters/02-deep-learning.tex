@@ -53,7 +53,7 @@ subject to $\alpha \cdot \beta^2 \cdot \gamma^2 \approx 2$, with $\phi$ a compou
 \subsection{Transfer Learning and Fine-Tuning}
 \label{sec:2.3.1}
 
-Medical-imaging datasets are small relative to the capacity of modern CNNs. Training from scratch on a few thousand images causes severe overfitting. Transfer learning initialises the network with weights pretrained on a large source dataset, typically ImageNet (1.2 million images, 1{,}000 classes), and adapts them to the target task \citep{tajbakhsh2016convolutional}.
+Medical-imaging datasets are small relative to the capacity of modern CNNs. Training from scratch on a few thousand images causes severe overfitting. Transfer learning initialises the network with weights pretrained on a large source dataset, typically ImageNet \citep{Russakovsky2015} (1.2 million images, 1{,}000 classes), and adapts them to the target task \citep{tajbakhsh2016convolutional}.
 
 \textbf{Feature extraction} freezes all pretrained layers and trains only a new classification head; it is effective when the target dataset is very small or when source and target domains are similar. \textbf{Fine-tuning} unfreezes some or all pretrained layers and trains them with a reduced learning rate, allowing adaptation of learned representations to the target domain. Fine-tuning generally outperforms feature extraction when sufficient target data is available \citep{raghu2019transfusion}. For CT imaging, \citet{raghu2019transfusion} showed that ImageNet pretraining yields faster convergence and modest accuracy improvements for datasets below 100{,}000 samples. The multi-window CT technique \citep{kuo2019expert}, mapping three clinically meaningful CT window settings to the RGB channels of a single image, produces three-channel inputs directly compatible with ImageNet-pretrained architectures.
 
@@ -116,7 +116,7 @@ Evaluation of medical image classifiers requires metrics that handle class imbal
 \subsection{Discrimination}
 \label{sec:2.4.1}
 
-The \textbf{area under the receiver operating characteristic curve} (AUROC) is the primary metric for binary classification. The ROC curve plots true-positive rate against false-positive rate across all thresholds; AUROC equals the probability that a randomly chosen positive example receives a higher predicted probability than a randomly chosen negative example. AUROC is threshold-independent: $0.5$ is random and $1.0$ is perfect discrimination.
+The \textbf{area under the receiver operating characteristic curve} (AUROC) is the primary metric for binary classification. The ROC curve plots true-positive rate against false-positive rate across all thresholds; AUROC equals the probability that a randomly chosen positive example receives a higher predicted probability than a randomly chosen negative example \citep{Hanley1982}. AUROC is threshold-independent: $0.5$ is random and $1.0$ is perfect discrimination.
 
 For deployment, a specific operating threshold must be chosen. \textbf{Youden's $J$} ($J = \text{sensitivity} + \text{specificity} - 1$) selects the threshold maximising the sum of sensitivity and specificity \citep{Fluss2005}. At the selected threshold, \textbf{sensitivity}, \textbf{specificity}, \textbf{positive predictive value}, and \textbf{negative predictive value} are reported. Where class imbalance is severe and the positive class is the primary interest, the \textbf{area under the precision-recall curve} (AUPRC) is reported alongside AUROC.
 
@@ -149,7 +149,7 @@ The \textbf{Brier score} (mean squared error between predicted probability and l
 \subsection{Slice-Level and Patient-Level Evaluation}
 \label{sec:2.4.4}
 
-CT and MRI studies contain multiple slices per patient. Models classify individual slices, but the clinical decision is at the patient level. Patient-level aggregation assigns the study-level probability as the maximum slice-level probability across all slices \citep{chilamkurthy2018deep}. A single high-probability slice therefore flags the study. Both slice-level and patient-level metrics are reported in the experimental chapters.
+CT and MRI studies contain multiple slices per patient. Models classify individual slices, but the clinical decision is at the patient level. Patient-level aggregation assigns the study-level probability as the maximum slice-level probability across all slices \citep{Chilamkurthy2018}. A single high-probability slice therefore flags the study. Both slice-level and patient-level metrics are reported in the experimental chapters.
 
 \section{Uncertainty Quantification}
 \label{sec:2.5}

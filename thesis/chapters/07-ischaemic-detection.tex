@@ -46,7 +46,7 @@ Intensity normalisation followed a per-slice z-score approach (zero mean, unit v
 \subsection{Data Splitting}
 \label{sec:7.2.2}
 
-Patient-level stratified splitting allocated 70\% to training (175 patients, 2,800 slices), 15\% to validation (37 patients, 592 slices), and 15\% to testing (38 patients, 608 slices). Stratification ensured proportional representation of ischaemic and normal cases in each split. The 16-slice-per-patient sampling density was determined empirically: an earlier configuration using 8 slices per patient achieved a slice-level AUROC of only 0.677, and increasing to 16 slices provided a +9.9\% improvement by capturing more of the lesion extent within each volume.
+Patient-level stratified splitting allocated 70\% to training (175 patients, 2,800 slices), 15\% to validation (37 patients, 592 slices), and 15\% to testing (38 patients, 608 slices). Stratification ensured proportional representation of ischaemic and normal cases in each split. The 16-slice-per-patient sampling density was determined empirically: an earlier configuration using 8 slices per patient achieved a slice-level AUROC of only 0.677, and increasing to 16 slices improved this by +0.099 AUROC (absolute) by capturing more of the lesion extent within each volume.
 
 \section{Training Configuration and Challenges}
 \label{sec:7.3}
