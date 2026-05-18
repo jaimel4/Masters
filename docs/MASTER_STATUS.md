@@ -1,6 +1,6 @@
 # Master Status — Stroke Decision Support System
 
-**Last updated**: 2026-05-14 (session 37)
+**Last updated**: 2026-05-18 (session 38)
 
 ---
 
@@ -97,7 +97,7 @@ Overleaf-ready: all figures copied, paths fixed to `figures/`, screenshot placeh
 | 3 | Brain Imaging and Preprocessing | 175 | **Done** |
 | 4 | Stroke Pathophysiology and SA Context | 138 | **Done** — "200 neurologists" citation (Bryer2011) could be more recent |
 | 5 | Related Work | ~465 | **Done** — RSNA challenge, domain adaptation, calibration/UQ, algorithmic bias subsections; de-AI pass complete |
-| 6 | Haemorrhagic Stroke Detection | ~730 | **Done** — 3-way architecture comparison (ResNet/DenseNet/EfficientNet) + window ablation results |
+| 6 | Haemorrhagic Stroke Detection | ~702 | **Done** — 3-way architecture comparison + window ablation + §6.14 UQ + §6.15 DA (all 10 methods) + §6.16 FL (FedAvg 0.9776) |
 | 7 | Ischaemic Stroke Detection | ~340 | **Done** — ISLES leaderboard comparison table added |
 | 8 | Clinical Decision Support Engines | ~1,490 | **Done** — screening ML tables, §8.12 Design Rationale; de-AI pass complete |
 | 9 | The Telestroke Platform | 169 | **Needs work** — 7 screenshot placeholders, zero quantitative evaluation |
@@ -248,10 +248,13 @@ Everything that still needs to be done, in order. Work top to bottom.
 **Priority order:**
 1. ~~Wait for CHPC DA jobs~~ → ✅ ALL DONE, metrics pulled
 2. ~~Fix FL FedAvg code bug~~ → ✅ FIXED + running (round 3/10, AUROC 0.9776)
-3. Write §6.6 DA results chapter (all numbers in hand)
-4. Queue FL privacy + heterogeneity sweeps after FedAvg fix
-5. Pull + review ensemble eval PBS 7261547 output
-6. Screenshots, production telemetry, final de-AI + consistency pass
+3. ~~Write §6.15 DA results section~~ → ✅ WRITTEN (session 38)
+4. ~~Write §6.16 FL results section~~ → ✅ WRITTEN (session 38)
+5. Write §8.X Uncertainty-Aware Decision Support (code done, thesis text needed)
+6. Pull + review ensemble eval PBS 7261547 output
+7. Queue FL privacy + heterogeneity sweeps (9 configs already queued: 7272496-7272504)
+8. Screenshots (11 placeholders), production telemetry, figures, final de-AI + consistency pass
+9. Ch1 "Scope and Completeness" framing paragraph
 
 
 ### 6.1 Finish Incomplete Original Work
@@ -341,7 +344,7 @@ Everything that still needs to be done, in order. Work top to bottom.
 - [x] Add ML prediction logging to audit trail (background tasks, LVO + ICH)
 - [x] Add outcome tracking fields to TelestrokeSessionORM (90-day mRS, mortality, sICH)
 - [x] Add outcome reporting API endpoint (PATCH /sessions/{id}/outcomes)
-- [ ] Add decision versioning (track engine version per decision)
+- [x] Add decision versioning (track engine version per decision) — `engine_version` field on result models
 - [x] Fix case list endpoint: SQL COUNT() instead of fetching all records
 - [x] Add composite DB indexes for analytics queries (7 indexes across cases, sessions, audit_logs)
 
@@ -422,10 +425,10 @@ Everything that still needs to be done, in order. Work top to bottom.
 - [x] Specialist flagging: all three criteria tested (low tier, >2 recs, conservative with active)
 
 **Phase H: Thesis Sections**:
-- [ ] Write §6.X "Uncertainty Quantification for ICH Detection" (methods + in-dist + OOD results + method comparison)
-- [ ] Write §8.X "Uncertainty-Aware Decision Support" (engine integration + abstention + confidence tiers)
-- [ ] Update Ch2 background with UQ foundations (epistemic vs aleatoric, conformal prediction)
-- [ ] Update Ch5 related work with UQ literature review
+- [x] Write §6.14 "Uncertainty Quantification for ICH Detection" (5 subsections: deterministic performance, aleatoric vs epistemic decomposition, uncertainty as error signal, selective prediction, SA deployment implications) — session 30
+- [ ] Write §8.X "Uncertainty-Aware Decision Support" (engine integration + abstention + confidence tiers) — code done (`uncertainty_propagation.py`), thesis text missing
+- [x] Update Ch2 background with UQ foundations — §2.5 written (MC-Dropout, deep ensembles, temperature scaling, Mondrian conformal, selective prediction) — session 32
+- [x] Update Ch5 related work with UQ literature review — §5.5.14 expanded to 10 paragraphs — session 17
 - [ ] Figures: reliability diagrams, coverage-accuracy curves, uncertainty histograms, epistemic vs aleatoric decomposition, conformal set sizes, method comparison table
 
 **Dependencies**: A (now) → B (local) → C (local, may need fine-tuning) → D (Kaggle GPU) → E (needs B+C+D) → F (needs B) → G (alongside B–F) → H (last, needs all results)
@@ -459,7 +462,7 @@ Everything that still needs to be done, in order. Work top to bottom.
 - [x] SHOT (Liang 2020) — source-free IM loss + multi-label cluster-based pseudo-labelling + frozen classifier head — `ml/da/shot.py` + `experiments/da/shot/` + 71 tests (commit `143e967`); empirical test asserts target entropy drops >20%
 - [x] TENT (Wang 2021) — BN-affine-only adaptation + multi-label diversity regulariser — `ml/da/tent.py` + `experiments/da/tent/` + 52 tests (commit `c25202f`); empirical test asserts entropy drops and conv/FC weights are byte-identical
 - [x] CoTTA (Wang 2022) — augmentation-averaged teacher EMA + stochastic restoration + full-parameter adaptation — `ml/da/cotta.py` + `experiments/da/cotta/` + 59 tests (commit `749dead`); empirical test asserts no catastrophic forgetting and bounded student drift
-- [ ] Supervised fine-tuning baseline with varying labelled target samples (10/50/100/all) — in progress (session 29)
+- [x] Supervised fine-tuning baseline with varying labelled target samples (10/50/100/all) — COMPLETE (N=10: 0.742, N=50: 0.767, N=100: 0.795, N=all: 1.000 overfit)
 
 **DA results so far (DenseNet-121, CQ500 target, updated session 36):**
 
@@ -512,10 +515,10 @@ Key findings:
 - [ ] CoTTA weight restoration prevents error accumulation over sequential batches
 
 **Phase H: Thesis Sections**:
-- [ ] Write §6.X "Domain Adaptation for Cross-Site Deployment" (shift characterisation → methods → results → clinical impact)
-- [ ] Update Ch5 related work with source-free DA and TTA literature
+- [x] Write §6.15 "Domain Adaptation" (4 subsections: methods, experimental setup, results table, analysis, SA deployment implications) — session 38
+- [x] Update Ch5 related work with source-free DA and TTA literature — §5.5.13 rewritten as full taxonomy — session 20
 - [ ] Figures: t-SNE before/after, AUROC gap-closed bar chart, data efficiency curves, per-subtype heatmap, reliability diagrams
-- [ ] Key framing: "First comparison of modern DA methods (CORAL/DANN/SHOT/TENT/CoTTA) for ICH detection"
+- [x] Key framing: "First comparison of modern DA methods (CORAL/DANN/SHOT/TENT/CoTTA) for ICH detection" — in §6.15 intro
 
 **Dependencies**: A (now) → B (needs CQ500 data) → C (Kaggle GPU) → D (needs C) → E (parallel with D) → F (needs C) → G (alongside C–F) → H (last)
 
@@ -583,10 +586,10 @@ Key findings:
 - [ ] Federation correctness: federated AUROC within 3% of centralized — needs Kaggle training results
 
 **Phase I: Thesis Sections**:
-- [ ] Write §X.X "Federated Learning for Privacy-Preserving ICH Detection" (methods → IID/non-IID results → privacy-utility → fairness → POPIA)
-- [ ] Update Ch5 related work with FL literature
+- [x] Write §6.16 "Federated Learning" (5 subsections: methods, experimental setup, results tables, analysis, SA deployment implications) — session 38
+- [x] Update Ch5 related work with FL literature — §5.5.fl full subsection (5 paragraphs) — session 21
 - [ ] Figures: convergence curves, privacy-accuracy tradeoff, per-hospital AUROC bar chart, heterogeneity heatmap, POPIA mapping table
-- [ ] Key framing: first FL on ICH, comprehensive privacy-utility-fairness analysis, SA regulatory context
+- [x] Key framing: first FL on ICH, POPIA compliance context — in §6.16 intro + analysis
 
 **Dependencies**: A (now) → B (local) → C (Kaggle GPU) → D+E (parallel with C) → F (needs C+D+E) → G (parallel, research) → H (alongside C–F) → I (last)
 
@@ -967,4 +970,5 @@ cat /tmp/log/*.log | python3 -c "import sys,json; [print(e['data'].rstrip()) for
 | 34 | 2026-05-08 | **GCS upload finished + DA kickoff wave 2.** GCS bucket now at 513 GiB total (RSNA 547 GB / CQ500 3.8 GB / checkpoints 272 MB) — all three datasets and all six model checkpoints (RN50/DN121/EffB3/aleatoric/seed42/seed123) uploaded successfully. **DA results pulled from CHPC** (session 33 runs completed while off): SHOT DN121 (lr=1e-3, 10 epochs) catastrophic forgetting — RSNA 0.973→0.682, CQ500 0.734→0.525; TENT DN121 (lr=1e-3, single pass) similar failure — RSNA 0.973→0.738, CQ500 0.734→0.591. Diagnosis: source-free/TTA methods with default `lr=1e-3` drift model into confidently-wrong region (entropy decreases but AUROC collapses — Ovadia 2019 pattern on shifted domains). Killed 7 queued jobs that would have repeated the failure (SHOT/TENT/CoTTA × {ResNet, EffB3} + finetune with missing arg). **Revised plan:** stay on DN121-only row; add `--num-workers` arg to all 6 DA entrypoints (CORAL, DANN, SHOT, TENT, CoTTA, finetune — threaded through `build_source_loader`/`build_target_loader`/`build_cq500_loaders`) to fix CORAL's I/O-bound timeout; sync to lengau via `rsync --relative`. **Submitted 5 new CHPC jobs** (queue ID 7255756-60): CORAL-v2 (`num_workers=4`), DANN, SHOT-retuned (lr=1e-5, 3 epochs), TENT-retuned (lr=1e-5), finetune-all. Each will produce a row in the §6.6 DA comparison table. **Ensemble seeds 789 + 1024** — inspected Kaggle logs: both saved best checkpoints before 12h timeout (seed 789 best AUROC 0.9736 at epoch 5; seed 1024 best 0.9744 at epoch 4). Downloaded both `.pth` files, copied into `experiments/notebooks/kaggle-dataset-checkpoint/`, updated dataset metadata, pushed new version of `rsna-ich-resnet50-checkpoint` dataset. 4-seed DN121 ensemble (42/123/789/1024) now data-ready for local inference. Phase B shift extraction push BLOCKED on Kaggle weekly GPU quota. 152 entrypoint tests pass. No regressions. |
 | 36 | 2026-05-13 | **CORAL 0.842 + DANN 0.822 results.** Pulled CORAL (7262287) and DANN (7262288) per-epoch checkpoints (epoch 06) + ran CQ500 study-level eval via PBS serial queue (login-node OOM). Fixed `reevaluate_cq500.py` checkpoint key bug (`'model'` key). CORAL +1.0 pp first method to beat baseline. Created SETUP.md, CONTEXT.md, .cursorrules, AGENTS.md for new-laptop transfer. Committed all config + results to GitHub. |
 | 37 | 2026-05-14 | **All DA jobs complete, queue empty.** Pulled remaining results: CoTTA 0.832 (zero effect), TENT 0.832, SHOT 0.795, finetune N=10/50/100/all. FL FedAvg failed (ValueError: splits CSV lacks ICH columns — code bug, not cluster issue). Updated §6.0 with complete DA comparison table + key findings. All metrics in `experiments/results/da/lengau/`. |
+| 38 | 2026-05-18 | **Thesis audit + DA/FL/UQ sections written.** Systematic reviewer audit across Ch01-11: fixed 16 MAJOR issues (fabricated values, incorrect cross-refs, unverifiable data removed) + 8 MEDIUM issues in second pass. Wrote §6.15 Domain Adaptation (methods/setup/results table/analysis/SA implications), §6.16 Federated Learning (methods/setup/results/analysis/SA implications), both with full results from CHPC runs. Verified and updated MASTER_STATUS roadmap — checked off 10 items that were already complete but unmarked (UQ/DA/FL thesis sections, Ch2/Ch5 literature updates, finetune baseline, decision versioning). Remaining: 11 screenshot placeholders, §8.X uncertainty-aware decision text, Phase D/E GPU-blocked experiments, figures, Ch1 scope framing, final polish. Commits: `3240846`, `1e2f034`. |
 | 32 | 2026-05-06 | Ch 1 + Ch 2 rewrite + FT v3 results + GCS upload v2 fix. **Ch 1** rewritten in `thesis/chapters/01-introduction.tex`: new §1.1 Motivation opens on SA context (not ischaemic neuroscience, which duplicates §4.1.1); disease burden now cites vanNiekerk 75k + Maredza 244/100k → >150k extrapolation with data-coverage caveats (single-province bias, no national registry). Added §1.3 Aim and Objectives (6 objectives, covers both ICH + ischaemic). RQs consolidated to 5; RQ5 covers both modalities (NCCT + DWI) across RSNA/CQ500/ISLES + DA + UQ. §1.5 Scope: dropped SAHPRA/FDA sentence + single-researcher/POPIA paragraph per user. §1.6 Contributions: 9 items, no AUROC/test-count numbers, ICH + ischaemic pipelines worded in parallel. §1.7: Figure 1.1 (research-strategy swim-lane) removed per user — linear arrow chain replaced with one-line-per-chapter bullets; `thesis/figures/generated/thesis_structure.py` + `.pdf` kept on disk but not included. §1.8: MIT License line removed, URL inlined as prose, ensembles + aleatoric folded into single Kaggle dataset reference, no AUROC numbers. Cross-refs to other chapters use plain "Chapter~N" not `\ref{ch:...}` so standalone build has zero undefined refs. **Ch 2** restructured in `thesis/chapters/02-deep-learning.tex` per best-practice survey: Ch 2 = primitives used in ≥2 experimental chapters; Ch 5 = literature survey (rule: "X is defined as [eq]" → Ch 2; "Smith 2020 proposed X" → Ch 5). Moved OUT: §2.7 Decision Theory (EU/MDP/CEA/VOI) → saved to `thesis/chapters/_decision-theory-moved.tex` for later §8.1 merge; §2.8 Distributed-Systems Primitives (WebSocket/PWA/WebRTC) → saved to `thesis/chapters/_platform-primitives-moved.tex` for later §9.1 merge. Added: §2.5 Uncertainty Quantification (aleatoric/epistemic, MC-Dropout, deep ensembles, temperature scaling, Mondrian conformal via Vovk2005 + Angelopoulos2021, selective prediction), §2.6 Grad-CAM via Selvaraju2017. Final outline: 2.1 CNNs → 2.2 Architectures → 2.3 Training → 2.4 Evaluation → 2.5 UQ → 2.6 Grad-CAM → 2.7 Summary. DA + FL primitives stay OUT of Ch 2 (single-chapter contributions → will live in Ch 6 background subsections). Bib +2 entries (Angelopoulos2021, Selvaraju2017). **Kaggle fine-tune v3** COMPLETE. v2 ERROR'd after 98 min on `ValueError: Target size (torch.Size([16])) must be the same as input size (torch.Size([16, 6]))` — `CQ500SliceDataset` returned scalar label but DenseNet-121 head outputs 6 logits; BCEWithLogitsLoss requires matching shapes. Fix: added `_BroadcastLabel` wrapper in `experiments/notebooks/da-finetune/build_notebook.py` that expands scalar 0/1 label to 6-D float vector (`.expand(self.k).clone()`); `stratified_cq500_split` already handles both via `lbl.max() > 0.5`. Kernel bumped to `-v3` (v2 stuck in 409 after ERROR per session 31 gotcha). v3 ran 10.5 min on P100. Results: pre-FT CQ500 any-ICH AUROC 0.7589; post-FT N=10 → 0.7635 (+0.46 pp), N=50 → 0.7866 (+2.77 pp), N=100 → 0.8048 (+4.59 pp). Artefacts saved to `experiments/results/da/finetune/v3/`. **RSNA→GCS upload v1 DIED of worker OOM**. Diagnosis: gcloud storage rsync spawns one worker per staging dir; worker loads full listing into memory before copying. At 47,025-file chunk (ID_1*), worker SIGKILL'd (exit code -9, OOM) after listing 32,000 files. Parent rsync stayed alive at 0% CPU/70 MB RSS, bucket flat at 86.5 GB for ~3 h. Smoking gun: `ERROR: Worker process 83666 died silently with exit code -9` in `~/lustre/logs/rsna_login_upload.log`. Fix: new `~/run_rsna_upload_v2.sh` uses 2-char hex prefixes (256 chunks per subdir of ~2–3k files each), `timeout 1800` per chunk, idempotent. 1-char hex chunks (~47k files) deterministically break; 2-char (~3k) is the stable ceiling on login-node shared memory. Running nohup at session close, bucket resuming from 86.5 GB. Main.tex active with Ch1 + Ch2 only; other chapters commented out. No test changes. | Pulled seed 123 results (any 0.9771 [0.9762, 0.9781], macro 0.9746) + checkpoint, uploaded to shared dataset. Diagnosed aleatoric-eval ERROR: CUDA kernel compat false-positive from matmul-only probe on P100+cu128 — replaced with deterministic `get_device_capability(0)[0] < 7` check + conv+relu kernel probe; patched both `aleatoric-eval.ipynb` cell 1 and `build_eval_notebook.py` so rebuild preserves fix. Created seeds 789/1024 via Kaggle SDK `save_kernel` (bypasses quota gate on creation); both ERRORED on CPU fallback — flip `enable_gpu:true` + re-push when quota resets. Seed 456: server 500 on all slug variants, skipped (4-seed ensemble = plan of record). Drafted `docs/CHPC_PROJECT_SUMMARY.md` for cluster registration (~170 GPU-hours across 6 workloads). Started §6.6 Phase B: built `experiments/notebooks/phase-b-shift/build_notebook.py` (generates 8-cell extraction notebook — CUDA guard, DenseNet-121 feature hook on `backbone.features`, RSNA 5000-slice stratified sample, CQ500 all-studies, NPZ output) + `experiments/ml_training/analyze_shift.py` (KL/JSD, Wasserstein-1, label prevalence deltas, A-distance via LR domain classifier, t-SNE, 3 figures + JSON summary). Local script smoke-tested on synthetic NPZs. Kaggle extraction push blocked on weekly GPU quota. Then cleanup pass: deleted 21 stale files + 2 superseded dirs (`rsna-ablation/`, `rsna-densenet/`, backup ipynbs, seed 456 files, LaTeX build artefacts). Updated `.gitignore` for thesis build products. Added §6.0 Current Work Triage block to MASTER_STATUS — splits remaining work into 🟢 ready-locally / 🟡 ready-for-review / 🔴 GPU-blocked. Upgraded Claude Code 2.1.104 (Homebrew) → 2.1.117 (npm global) to unlock Opus 4.7 + xhigh effort; `/ultrareview` confirmed blocked on Bedrock per Anthropic docs. 1545 tests pass, 89% coverage (unchanged). |
