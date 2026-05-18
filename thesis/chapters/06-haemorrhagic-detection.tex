@@ -49,7 +49,7 @@ Grad-CAM \citep{selvaraju2017gradcam} produces spatial heatmaps indicating which
 \section{Haemorrhage Detection Model Evaluation}
 \label{sec:6.5}
 
-The ML component of this system includes an optional, advisory ICH detection model integrated as a preprocessing input to the decision engine. This section presents a structured evaluation of four haemorrhage detection approaches, three classical ML baselines and one deep learning model, evaluated on the full RSNA 2019 Intracranial Haemorrhage Detection dataset \citep{flanders2020construction} and an independent external validation set, CQ500 \citep{Chilamkurthy2018}. The goal is to quantify the performance characteristics of a single-model architecture under both in-distribution and cross-dataset conditions, and to measure the generalisation gap associated with cross-scanner deployment, a critical consideration for a South African healthcare context.
+The ML component of this system includes an optional, advisory ICH detection model integrated as a preprocessing input to the decision engine. This section presents a structured evaluation of six haemorrhage detection approaches, three classical ML baselines and three deep learning models, evaluated on the full RSNA 2019 Intracranial Haemorrhage Detection dataset \citep{flanders2020construction} and an independent external validation set, CQ500 \citep{Chilamkurthy2018}. The goal is to quantify the performance characteristics of a single-model architecture under both in-distribution and cross-dataset conditions, and to measure the generalisation gap associated with cross-scanner deployment, a critical consideration for a South African healthcare context.
 
 \subsection{Dataset and Experimental Setup}
 \label{sec:6.5.1}
@@ -60,7 +60,7 @@ Patient-level stratified splits, enforcing that all slices from a given patient 
 
 The class distribution reflects clinical prevalence: approximately 85\% of slices carry no haemorrhage annotation. Among positive slices, intraparenchymal and subdural subtypes are most common; epidural haemorrhage is the rarest subtype, present in under 1\% of all slices.
 
-Classical ML classifiers were trained and evaluated on the full dataset (training partition: 638{,}069 slices from 16{,}095 patients; test partition: 113{,}734 slices from 2,843 patients), using 56-dimensional handcrafted features (Hounsfield unit histogram statistics, GLCM texture descriptors, spatial moments). The ResNet-50 model was also trained and evaluated on the full dataset.
+Classical ML classifiers were trained on the combined training and validation partitions (638{,}069 slices from 16{,}095 patients, since classical models require no validation-based early stopping) and evaluated on the held-out test partition (113{,}734 slices from 2{,}843 patients), using 56-dimensional handcrafted features (Hounsfield unit histogram statistics, GLCM texture descriptors, spatial moments). Deep learning models used only the 70\% training partition for weight updates, with the 15\% validation partition for early stopping and hyperparameter selection.
 
 External validation used the CQ500 dataset \citep{Chilamkurthy2018}: 322 non-contrast head CT studies (134 ICH-positive, 188 normal) from five radiology centres in India, selected from the full 491-study corpus by excluding contrast-enhanced and non-head scans. No fine-tuning was performed on CQ500; the RSNA-trained model was applied directly.
 
@@ -151,18 +151,18 @@ The CQ500 dataset \citep{Chilamkurthy2018} provided an independent external vali
 
 \begin{table}[htbp]
 \centering
-\caption{External validation on CQ500 (322 studies, study-level evaluation). Bootstrap 95\% CIs computed from 1,000 study-level resamples. Classical ML models were applied using the same handcrafted features and RSNA-optimised thresholds. All six RSNA-trained models were evaluated.}
+\caption{External validation on CQ500 (322 studies, study-level max-pooled evaluation). Bootstrap 95\% CIs computed from 1,000 study-level resamples. Classical ML models were applied using the same handcrafted features. All six RSNA-trained models were evaluated without retraining or fine-tuning.}
 \label{tab:5.9}
-\begin{tabular}{lcccc}
+\begin{tabular}{lcc}
 \toprule
-Model & AUROC & 95\% CI & Sensitivity & Specificity \\
+Model & AUROC & 95\% CI \\
 \midrule
-SVM (RBF) & 0.500 & [0.500, 0.500] & 0.000 & 1.000 \\
-Logistic Regression & 0.500 & [0.500, 0.500] & 0.000 & 1.000 \\
-Random Forest & 0.553 & [0.477, 0.631] & 0.354 & 0.754 \\
-\textbf{ResNet-50 +TTA} & \textbf{0.856} & \textbf{[0.800, 0.907]} & \textbf{0.687} & \textbf{0.951} \\
-DenseNet-121 & 0.832 & [0.782, 0.881] & 0.672 & 0.952 \\
-EfficientNet-B3 & 0.833 & [0.781, 0.881] & 0.709 & 0.926 \\
+SVM (RBF) & 0.500 & [0.500, 0.500] \\
+Logistic Regression & 0.500 & [0.500, 0.500] \\
+Random Forest & 0.553 & [0.477, 0.631] \\
+\textbf{ResNet-50 +TTA} & \textbf{0.856} & \textbf{[0.800, 0.907]} \\
+DenseNet-121 & 0.832 & [0.782, 0.881] \\
+EfficientNet-B3 & 0.833 & [0.781, 0.881] \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -233,19 +233,19 @@ Table~\ref{tab:5.11} presents a consolidated comparison of all six models on bot
 
 \begin{table}[htbp]
 \centering
-\caption{Unified comparison across RSNA 2019 (in-distribution) and CQ500 (out-of-distribution). RSNA metrics are slice-level for all models. CQ500 metrics are study-level.}
+\caption{Unified comparison across RSNA 2019 (in-distribution, slice-level) and CQ500 (out-of-distribution, study-level). AUROC is threshold-independent and directly comparable across datasets.}
 \label{tab:5.11}
 \small
-\begin{tabular}{lrrrrrr}
+\begin{tabular}{lrrrr}
 \toprule
-Model & RSNA AUROC & RSNA Sens & RSNA Spec & CQ500 AUROC & CQ500 Sens & CQ500 Spec \\
+Model & RSNA AUROC & CQ500 AUROC & $\Delta$ AUROC & Relative Drop (\%) \\
 \midrule
-SVM (RBF) & 0.772 & 0.703 & 0.704 & 0.500 & 0.000 & 1.000 \\
-Logistic Regression & 0.763 & 0.778 & 0.625 & 0.500 & 0.000 & 1.000 \\
-Random Forest & 0.805 & 0.770 & 0.677 & 0.553 & 0.354 & 0.754 \\
-\textbf{ResNet-50 +TTA} & \textbf{0.900} & \textbf{0.906} & \textbf{0.922} & \textbf{0.856} & \textbf{0.687} & \textbf{0.951} \\
-DenseNet-121 & 0.975 & 0.921 & 0.931 & 0.832 & 0.672 & 0.952 \\
-EfficientNet-B3 & 0.974 & 0.918 & 0.929 & 0.833 & 0.709 & 0.926 \\
+SVM (RBF) & 0.772 & 0.500 & $-$0.272 & 35.2 \\
+Logistic Regression & 0.763 & 0.500 & $-$0.263 & 34.5 \\
+Random Forest & 0.805 & 0.553 & $-$0.252 & 31.3 \\
+\textbf{ResNet-50 +TTA} & \textbf{0.900} & \textbf{0.856} & \textbf{$-$0.044} & \textbf{4.9} \\
+DenseNet-121 & 0.975 & 0.832 & $-$0.143 & 14.7 \\
+EfficientNet-B3 & 0.974 & 0.833 & $-$0.141 & 14.5 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -269,7 +269,7 @@ Table~\ref{tab:5.12} contextualises the experimental results against key publish
 Source & Model & AUROC (any ICH) & Dataset & CQ500 AUROC \\
 \midrule
 Chilamkurthy et al.\ \citep{Chilamkurthy2018} & Multi-model ensemble & 0.94 & Qure.ai (India) & 0.940 \\
-Arbabshirani et al.\ (2018) & 3D CNN & 0.846 & Private (US) & N/A \\
+\citet{Arbabshirani2018} & 3D CNN & 0.846 & Private (US) & N/A \\
 Kuo et al.\ \citep{kuo2019expert} & ResNet-50$^\dagger$ & 0.958 & UCSF CT & N/A \\
 RSNA 2019 top-5 & Ensembles & >0.970 & RSNA 2019 (full) & N/A \\
 \textbf{This work} & \textbf{ResNet-50 +TTA} & \textbf{0.900}$^\ddagger$ & \textbf{RSNA 2019 (full)} & \textbf{0.856} \\
@@ -324,7 +324,7 @@ Figure~\ref{fig:5.8} shows the RSNA 2019 full dataset label distribution across 
 \label{fig:5.10}
 \end{figure}
 
-The integration impact analysis quantifies the clinical value added by the trained ICH detection model in the context of the full decision support system. Unlike the LVO ablation, which produced a dramatic 81\% disagreement rate, the ICH ablation is expected to affect a smaller proportion of cases, reflecting the lower prevalence of haemorrhagic stroke (approximately 15\% of acute stroke presentations) compared to large-vessel occlusion ischaemic stroke (approximately 30--40\% of ischaemic strokes).
+The integration of the ICH detection model into the decision support system is evaluated in Chapter~\ref{ch:decision-engines} via ablation studies. The ICH model serves as an input to the contraindication-checking logic: a positive ICH detection excludes the patient from thrombolytic therapy, redirecting the recommendation toward conservative management or neurosurgical referral.
 
 
 \section{Feature Importance Analysis}
@@ -481,7 +481,7 @@ Macro average & 0.9694 \\
 \subsection{Aleatoric versus epistemic decomposition}
 \label{sec:6.14.2}
 
-Aleatoric uncertainty is read from the learned log-variance head; epistemic uncertainty is the standard deviation of the predicted probability across 20 MC Dropout passes (dropout active, batch normalisation in evaluation mode). Across the test partition, aleatoric variance accounts for 99.4\% of total predictive variance and epistemic variance for 9.7\%; the two fractions exceed unity because the decomposition is additive in variance space and both components can be simultaneously non-zero.
+Aleatoric uncertainty is read from the learned log-variance head; epistemic uncertainty is the standard deviation of the predicted probability across 20 MC Dropout passes (dropout active, batch normalisation in evaluation mode). Across the test partition, aleatoric uncertainty dominates: the mean aleatoric variance is approximately 12$\times$ the mean epistemic variance (Table~\ref{tab:uq-correct-incorrect}), indicating that data noise rather than model uncertainty is the primary contributor to predictive variance.
 
 The aleatoric dominance reflects the task structure. Residual uncertainty in ICH prediction arises mainly from partial-volume effects at haematoma boundaries, beam-hardening artefacts mimicking subdural films, and motion blur, rather than from insufficient training data \citep{Kompa2021}.
 
@@ -631,7 +631,7 @@ Two additional axes were explored: \emph{data heterogeneity} (Dirichlet $\alpha 
 
 The RSNA 2019 training set (13{,}256 patients) was partitioned across 5 simulated hospital clients using a Dirichlet distribution over the binary ICH label \citep{Kairouz2021}. At $\alpha = 0.5$ (the primary setting), client ICH prevalence ranged from 9.7\% to 96.6\%, simulating the extreme label heterogeneity expected across South African facilities where tertiary centres see disproportionately more haemorrhagic cases. At $\alpha = 0.1$, some clients received near-zero positive cases; at $\alpha = 10.0$, the partition approached IID (prevalence 29.9\%--94.0\%).
 
-All experiments used DenseNet-121 with multi-window preprocessing, initialised from the centrally trained RSNA checkpoint (0.975 AUROC). Training ran on CHPC Lengau V100 GPUs for up to 10 communication rounds (1 local epoch per round, batch size 32, learning rate $10^{-4}$). A 12-hour PBS walltime limit allowed 4--5 rounds per job. Evaluation used the held-out RSNA validation set (20\% patient-stratified split, same as Section~\ref{sec:6.5}).
+All experiments used DenseNet-121 with multi-window preprocessing, initialised from the centrally trained RSNA checkpoint (0.975 AUROC). Training ran on CHPC Lengau V100 GPUs for up to 10 communication rounds (1 local epoch per round, batch size 32, learning rate $10^{-4}$). A 12-hour PBS walltime limit allowed 4--5 rounds per job. Evaluation used the held-out RSNA test set (15\% patient-stratified split, same as Section~\ref{sec:6.5}).
 
 \subsection{Results}
 \label{sec:6.16.3}
@@ -689,7 +689,7 @@ Performance degraded gracefully with increasing heterogeneity. Even at $\alpha =
 
 \paragraph{FedProx offers no benefit at this scale.} The proximal term ($\mu = 0.01$) constrains client drift, but with 1 local epoch and moderate heterogeneity the clients do not drift far enough for the constraint to activate meaningfully. FedProx would likely provide benefit with multiple local epochs or more extreme heterogeneity, where client models diverge substantially between communication rounds.
 
-\paragraph{Privacy-utility trade-off.} The DP-SGD experiment with noise multiplier 0.0 (gradient clipping only, no noise injection) achieved 0.9776 AUROC, identical to vanilla FedAvg. This confirms that per-sample gradient clipping at max norm 1.0 does not degrade performance for this model and dataset. Full DP results with noise multipliers 0.5, 1.0, and 2.0 will quantify the privacy-utility frontier for formal ($\varepsilon, \delta$)-differential privacy guarantees.
+\paragraph{Privacy-utility trade-off.} The DP-SGD experiment with noise multiplier 0.0 (gradient clipping only, no noise injection) achieved 0.9776 AUROC, identical to vanilla FedAvg. This confirms that per-sample gradient clipping at max norm 1.0 does not degrade performance for this model and dataset. Full DP results with noise multipliers 0.5, 1.0, and 2.0 are pending completion; these experiments are designed to quantify the privacy-utility frontier for formal ($\varepsilon, \delta$)-differential privacy guarantees and are discussed as future work in Chapter~\ref{ch:conclusion}.
 
 \subsection{Implications for South African Deployment}
 \label{sec:6.16.5}

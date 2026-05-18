@@ -6,7 +6,7 @@ This chapter introduces the deep-learning primitives used by the imaging models 
 \section{Convolutional Neural Networks}
 \label{sec:2.1}
 
-Convolutional neural networks (CNNs) are the dominant architecture for image classification. A CNN processes an input image through a sequence of layers that learn hierarchical spatial features, from low-level edge and texture detectors in early layers to semantic representations in deeper layers \citep{LeCun2015}.
+Convolutional neural networks (CNNs) remain the predominant architecture for medical image classification, though vision transformers have gained ground in natural-image benchmarks since 2021. A CNN processes an input image through a sequence of layers that learn hierarchical spatial features, from low-level edge and texture detectors in early layers to semantic representations in deeper layers \citep{LeCun2015}.
 
 \subsection{Core Operations}
 \label{sec:2.1.1}
@@ -30,7 +30,7 @@ Three CNN architectures are evaluated in the experimental chapters, chosen for t
 \subsection{ResNet-50}
 \label{sec:2.2.1}
 
-The Residual Network \citep{He2016} organises 48 convolutional layers into four stages of bottleneck blocks. Each bottleneck uses $1 \times 1$, $3 \times 3$, and $1 \times 1$ convolutions to reduce dimensionality, apply spatial filtering, and restore dimensionality. ResNet-50 contains approximately 25.6 million parameters and is the most widely deployed CNN baseline in medical-image classification.
+The Residual Network \citep{He2016} organises 48 convolutional layers into four stages of bottleneck blocks. Each bottleneck uses $1 \times 1$, $3 \times 3$, and $1 \times 1$ convolutions to reduce dimensionality, apply spatial filtering, and restore dimensionality. ResNet-50 contains approximately 25.6 million parameters and is among the most widely used CNN baselines in medical-image classification \citep{litjens2017survey}.
 
 \subsection{DenseNet-121}
 \label{sec:2.2.2}
@@ -84,7 +84,7 @@ Stochastic gradient descent with momentum remains a strong baseline. Adaptive-le
 \subsection{Learning-Rate Scheduling}
 \label{sec:2.3.4}
 
-The learning rate is the most important hyperparameter in neural-network training. \textbf{Cosine annealing} decreases the learning rate from $\eta_{\max}$ to $\eta_{\min}$ along a cosine curve:
+The learning rate is among the most consequential hyperparameters in neural-network training. \textbf{Cosine annealing} decreases the learning rate from $\eta_{\max}$ to $\eta_{\min}$ along a cosine curve:
 \begin{equation}
 \eta_t = \eta_{\min} + \frac{1}{2}(\eta_{\max} - \eta_{\min})\left(1 + \cos\frac{t\pi}{T}\right)
 \label{eq:cosine}
@@ -94,7 +94,7 @@ with $t$ the current epoch and $T$ the total number of epochs. \textbf{ReduceLRO
 \subsection{Data Augmentation}
 \label{sec:2.3.5}
 
-Data augmentation expands the training set by applying random transformations during training: horizontal flipping, rotation ($\pm 15^\circ$), affine translation ($\pm 10\%$), and intensity scaling ($\pm 10\%$). Vertical flipping is avoided for brain CT because it produces anatomically implausible images.
+Data augmentation expands the training set by applying random transformations during training: horizontal flipping, rotation ($\pm 15^\circ$), affine translation ($\pm 10\%$), and intensity scaling ($\pm 10\%$). Vertical flipping is avoided for brain CT because it produces anatomically implausible images (the brain is bilaterally symmetric about the midline but not vertically) \citep{litjens2017survey}.
 
 \textbf{MixUp} \citep{zhang2018mixup} creates convex combinations of training pairs:
 \begin{equation}

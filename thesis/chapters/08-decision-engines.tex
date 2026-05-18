@@ -73,7 +73,7 @@ The tPA benefit calculation implements:
 \text{Benefit}_{\text{tPA}} = B_0 \times e^{-k_{\text{tPA}} \times t}
 \]
 
-where $B_0 = 15$ represents the maximum benefit (15 additional patients per 100 achieving independence when treated at time zero), $k_{\text{tPA}} = 0.004$ is the decay constant (derived from NINDS and ECASS meta-analyses showing approximately 40\% benefit loss per hour), and $t$ is time since onset in minutes. This exponential decay reflects the ``time is brain'' principle \cite{Saver2006}, with earlier treatment producing substantially greater benefit.
+where $B_0 = 15$ represents the maximum benefit (15 additional patients per 100 achieving independence when treated at time zero), $k_{\text{tPA}} = 0.004$ is the decay constant (derived from the Emberson individual-patient-data meta-analysis of nine randomised trials showing approximately 40\% benefit loss per hour \citep{Emberson2014}), and $t$ is time since onset in minutes. This exponential decay reflects the ``time is brain'' principle \cite{Saver2006}, with earlier treatment producing substantially greater benefit.
 
 The EVT benefit calculation uses:
 
@@ -858,7 +858,7 @@ Figure~\ref{fig:8.6} presents the confusion matrix as a heatmap. Figure~\ref{fig
 \subsection{Scope and Status}
 \label{sec:8.10.0}
 
-The offline capability evaluation specified in the thesis proposal requires physical device testing: installing the PWA on representative Android devices (Samsung Galaxy A-series, Huawei Y-series), disabling network connectivity, executing triage cases, reconnecting, and verifying synchronisation correctness. This testing has not yet been completed at the time of writing, as it requires dedicated hardware and controlled network conditions that were not available during the Phase 3 evaluation period.
+Full empirical validation of offline capability requires physical device testing: installing the PWA on representative Android devices (Samsung Galaxy A-series, Huawei Y-series), disabling network connectivity, executing triage cases, reconnecting, and verifying synchronisation correctness. This physical device testing was not conducted within the scope of this thesis due to hardware availability constraints. The evaluation below is therefore limited to architectural analysis and automated test verification (23 integration tests covering service worker installation, cache population, offline case storage, background sync triggering, and conflict resolution). Physical device validation remains as future work (Section~\ref{sec:11.9.3}).
 
 \subsection{Proposed Methodology}
 \label{sec:8.10.1a}
@@ -1221,7 +1221,7 @@ The CHW screening engine was validated with 71 unit tests and 16 integration tes
 \section{Formal Decision-Theoretic Framework}
 \label{sec:8.16}
 
-The decision engines presented in preceding sections use ad-hoc benefit calculations and threshold-based eligibility rules. This section presents a formal decision-theoretic alternative that replaces heuristics with expected utility maximisation, evidence-based transition probabilities, and principled uncertainty analysis.
+The decision engines presented in preceding sections use threshold-based eligibility rules calibrated to guideline evidence. This section presents a formal decision-theoretic framework that replaces heuristics with expected utility maximisation, evidence-based transition probabilities, and principled uncertainty analysis. The framework is implemented in \texttt{decision/decision\_theory.py} and validated by 47 unit tests; however, it operates as a parallel advisory layer rather than the primary recommendation path, which remains the guideline-based engine for transparency and auditability reasons discussed in Section~\ref{sec:8.12}.
 
 \subsection{Utility Model}
 \label{sec:8.16.1}
@@ -1325,7 +1325,7 @@ VOI analysis provides a principled method for sequencing clinical tests. Tests a
 
 Expected utility maximisation assumes the decision-maker's objective is to maximise health outcomes without budget constraints. In resource-limited settings, cost-effectiveness analysis extends the framework to account for treatment costs.
 
-\textbf{Treatment costs.} South African costs (ZAR, 2024 estimates) are: tPA (R30,000 for a 70 kg patient), EVT procedure (R150,000), bridging (R170,000), conservative management (R5,000 for acute admission). Transfer costs include a base dispatch fee (R3,000) plus distance-dependent cost (R15/km). Inpatient costs depend on the mRS outcome: ICU days (R15,000/day) and ward days (R3,000/day) are weighted by outcome-specific length of stay distributions.
+\textbf{Treatment costs.} South African costs (ZAR, 2024 estimates) are derived from National Department of Health Uniform Patient Fee Schedule (UPFS) tariffs and published health economics literature \citep{Maredza2015}: tPA (approximately R30{,}000 for a 70 kg patient at current unit pricing), EVT procedure (approximately R150{,}000 including consumables and theatre time), bridging (approximately R170{,}000), conservative management (approximately R5{,}000 for acute admission). Transfer costs include a base dispatch fee (approximately R3{,}000) plus distance-dependent cost (approximately R15/km). Inpatient costs depend on the mRS outcome: ICU days (approximately R15{,}000/day) and ward days (approximately R3{,}000/day) are weighted by outcome-specific length of stay distributions. All costs are approximate and should be updated with institution-specific tariffs before deployment.
 
 \textbf{QALYs.} Quality-adjusted life years combine mRS utilities with remaining life expectancy. For a patient aged $a$ with outcome distribution $P(\text{mRS} = k)$ and life expectancy $L(a)$ (from Statistics South Africa tables), undiscounted QALYs are:
 \begin{equation}

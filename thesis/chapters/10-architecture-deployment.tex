@@ -40,10 +40,10 @@ The \textbf{presentation layer} comprises three interfaces. A REST API built wit
 \caption{FastAPI automatic OpenAPI documentation showing available endpoints for case management, decision evaluation, triage, telestroke sessions, and machine learning inference.}
 \label{fig:10.1}
 \end{figure}
-The \textbf{business logic layer} contains three decision engines. The \texttt{DecisionEngine} evaluates treatment eligibility and generates recommendations for the standard mode. The \texttt{TriageEngine} evaluates prehospital stroke scales and produces urgency and destination recommendations for the triage mode. The \texttt{TransferEngine} models time-dependent EVT benefit decay and generates inter-hospital transfer recommendations. These engines are stateless: each receives a case object as input and returns a result object as output, with no side effects.
+The \textbf{business logic layer} contains five decision engines serving the three operating modes. The \texttt{DecisionEngine} evaluates treatment eligibility and generates recommendations for the standard mode. The \texttt{TriageEngine} evaluates prehospital stroke scales and produces urgency and destination recommendations for the triage mode. The \texttt{TransferEngine} models time-dependent EVT benefit decay and generates inter-hospital transfer recommendations. The \texttt{ScreeningEngine} provides community health worker triage, and the \texttt{FollowUpEngine} generates post-acute care plans. All engines are stateless: each receives a case object as input and returns a result object as output, with no side effects.
 The \textbf{data layer} uses SQLAlchemy ORM models mapped to a SQLite database. A repository pattern provides the interface between domain models (Pydantic) and persistence models (SQLAlchemy), with bidirectional mapping via \texttt{to\_domain()} and \texttt{from\_domain()} methods. Five ORM models persist cases, decisions, telestroke sessions, triage cases, and triage results.
 The \textbf{configuration layer} externalises all clinical thresholds into a YAML file (\texttt{clinical\_parameters.yaml}) where every entry carries a mandatory evidence citation, an AHA/ASA evidence classification level, and optional clinical notes. Guideline updates, such as the 2026 AHA/ASA expansion of ASPECTS thresholds from 6 to 3 for EVT eligibility, are applied by modifying configuration rather than code.
-The technology stack comprises Python 3.11+, FastAPI for the API framework, Pydantic v2 for data validation, SQLAlchemy 2.0 for persistence, SQLite for the database, PyTorch for optional machine learning inference, Jinja2 for server-rendered templates, and vanilla JavaScript for the client-side triage engine and progressive web application. The codebase is organised into six packages: \texttt{core/} (domain models and configuration), \texttt{decision/} (three engines), \texttt{api/} (routes, schemas, dependencies), \texttt{db/} (ORM models and repositories), \texttt{ml/} (LVO and ICH inference), and \texttt{ui/} (templates and static assets).
+The technology stack comprises Python 3.11+, FastAPI for the API framework, Pydantic v2 for data validation, SQLAlchemy 2.0 for persistence, SQLite for the database, PyTorch for optional machine learning inference, Jinja2 for server-rendered templates, and vanilla JavaScript for the client-side triage engine and progressive web application. The codebase is organised into eleven packages: \texttt{core/} (domain models), \texttt{configs/} (clinical parameters), \texttt{decision/} (five engines), \texttt{api/} (routes, schemas, dependencies), \texttt{db/} (ORM models and repositories), \texttt{ml/} (LVO and ICH inference, domain adaptation, federated learning), \texttt{ui/} (templates and static assets), \texttt{analytics/} (KPIs, benchmarking, SPC), \texttt{audit/} (logging middleware), \texttt{auth/} (JWT and RBAC), and \texttt{report/} (PDF generation).
 \subsection{Domain Models}
 \label{sec:10.1.2}
 
@@ -208,7 +208,7 @@ Because the current deployment uses only synthetic data, the Protection of Perso
 \subsection{Regulatory Context}
 \label{sec:10.6.4}
 
-The system was designed with awareness of regulatory frameworks applicable to clinical decision support software in South Africa: IEC 62304:2006 (medical device software lifecycle), the FDA's 2022 guidance on Clinical Decision Support software, and the SAHPRA classification framework (Class A through D). The documentation set (Software Requirements Specification, risk analysis, architecture document, model card, and audit trail) was structured to align with IEC 62304 lifecycle documentation requirements. The system's "research and education only" designation positions it outside medical device regulations, but the documentation was prepared to the standard expected for regulatory clearance.
+The system was designed with awareness of regulatory frameworks applicable to clinical decision support software in South Africa: IEC 62304:2006+A1:2015 (medical device software lifecycle) \citep{IEC2015}, the IMDRF Software as a Medical Device framework \citep{IMDRF2014}, and the SAHPRA classification framework (Class A through D) \citep{SAHPRA2025}. The documentation set (Software Requirements Specification, risk analysis, architecture document, model card, and audit trail) was structured to align with IEC 62304 lifecycle documentation requirements. The system's "research and education only" designation positions it outside medical device regulations, but the documentation was prepared to the standard expected for regulatory clearance.
 Table~\ref{tab:risk-mitigations} summarises the principal risks and their mitigations.
 \begin{table}[htbp]
 \centering
@@ -351,7 +351,7 @@ GitHub Actions runs the full test suite with coverage reporting, Ruff linting, B
 
 
 \section{South African Deployment Considerations}
-\label{sec:10.11}
+\label{sec:10.10}
 
 The architecture and deployment strategy described in the preceding sections were designed with the South African healthcare context in mind. However, translating the system from a research prototype to an operational clinical tool in South Africa's public health sector requires addressing regulatory, infrastructural, workforce, and data governance constraints that extend beyond technical design alone. This section outlines these considerations.
 
@@ -369,7 +369,7 @@ Any deployment in the South African public sector would require SAHPRA registrat
 
 South Africa's National Health Insurance legislation establishes a framework for universal health coverage, with implications for digital health infrastructure. Although NHI implementation remains in progress at the time of writing, its core principle, a single-payer system integrating public and private care, will require digital health tools to interoperate with a national health information system. For a stroke decision support platform, this means that case data, referral requests, transfer decisions, and outcome records must eventually integrate with provincial health information systems and the NHI Fund's data architecture.
 
-The system's REST API design (Chapter~\ref{ch:architecture}) and database schema (Section~\ref{sec:10.8}) were designed with interoperability in mind. JSON-based data exchange via REST endpoints allows integration with external electronic health record (EHR) systems, patient administration systems, and ambulance dispatch systems. The use of international clinical terminologies (NIHSS, modified Rankin Scale, ASPECTS) and guideline-aligned data fields supports data exchange with other stroke care systems.
+The system's REST API design (Section~\ref{sec:10.1}) and database schema (Section~\ref{sec:10.8}) were designed with interoperability in mind. JSON-based data exchange via REST endpoints allows integration with external electronic health record (EHR) systems, patient administration systems, and ambulance dispatch systems. The use of international clinical terminologies (NIHSS, modified Rankin Scale, ASPECTS) and guideline-aligned data fields supports data exchange with other stroke care systems.
 
 However, full interoperability depends on standards adoption beyond the scope of a single system. The Fast Healthcare Interoperability Resources (FHIR) standard is increasingly becoming the international norm for clinical data exchange. A future production deployment would likely require mapping the system's domain models (Section~\ref{sec:10.1}) to FHIR resource profiles for conditions, observations, procedures, and care plans. This was not implemented in the thesis system but represents a clear path for future development.
 
@@ -447,7 +447,7 @@ South African deployment of this stroke decision support system faces regulatory
 
 
 \section{Summary}
-\label{sec:10.10}
+\label{sec:10.11}
 
 This chapter described the system architecture, infrastructure, and deployment of the stroke decision support system. The layered architecture separates clinical decision logic from presentation, persistence, and configuration concerns, allowing the same engines to serve REST API, web UI, and PWA interfaces. Clinical thresholds are externalised into evidence-cited YAML configuration, and machine learning integration follows an advisory-only pattern with graceful degradation. The progressive web application enables offline triage via a client-side JavaScript engine with IndexedDB storage and background synchronisation. Risk mitigation addresses clinical, technical, ethical, and regulatory concerns through confidence scoring, input validation, specialist override mechanisms, and audit trail logging.
 
