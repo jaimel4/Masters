@@ -54,26 +54,26 @@ The ML component of this system includes an optional, advisory ICH detection mod
 \subsection{Dataset and Experimental Setup}
 \label{sec:6.5.1}
 
-The RSNA 2019 Intracranial Haemorrhage Detection Challenge dataset \citep{flanders2020construction} provided the primary training and evaluation corpus. The full dataset contains 18,938 unique CT studies comprising 752,803 individual axial slices, annotated for six haemorrhage subtypes: epidural, intraparenchymal, intraventricular, subarachnoid, subdural, and any haemorrhage (a binary label indicating the presence of at least one subtype).
+The RSNA 2019 Intracranial Haemorrhage Detection Challenge dataset \citep{flanders2020construction} provided the primary training and evaluation corpus. The full dataset contains 18{,}938 unique CT studies comprising 752{,}803 individual axial slices, annotated for six haemorrhage subtypes: epidural, intraparenchymal, intraventricular, subarachnoid, subdural, and any haemorrhage (a binary label indicating the presence of at least one subtype).
 
 Patient-level stratified splits, enforcing that all slices from a given patient appear in exactly one partition, were applied to prevent data leakage that would artificially inflate performance metrics. The dataset was divided into 70\% training ($\sim$13,257 patients), 15\% validation ($\sim$2,841 patients), and 15\% test (2,843 patients), with stratification on the any-ICH label to preserve class balance across partitions.
 
 The class distribution reflects clinical prevalence: approximately 85\% of slices carry no haemorrhage annotation. Among positive slices, intraparenchymal and subdural subtypes are most common; epidural haemorrhage is the rarest subtype, present in under 1\% of all slices.
 
-Classical ML classifiers were trained and evaluated on the full dataset (training partition: 638,069 slices from 16,095 patients; test partition: 113,734 slices from 2,843 patients), using 56-dimensional handcrafted features (Hounsfield unit histogram statistics, GLCM texture descriptors, spatial moments). The ResNet-50 model was also trained and evaluated on the full dataset.
+Classical ML classifiers were trained and evaluated on the full dataset (training partition: 638{,}069 slices from 16{,}095 patients; test partition: 113{,}734 slices from 2,843 patients), using 56-dimensional handcrafted features (Hounsfield unit histogram statistics, GLCM texture descriptors, spatial moments). The ResNet-50 model was also trained and evaluated on the full dataset.
 
 External validation used the CQ500 dataset \citep{chilamkurthy2018deep}: 322 non-contrast head CT studies (134 ICH-positive, 188 normal) from five radiology centres in India, selected from the full 491-study corpus by excluding contrast-enhanced and non-head scans. No fine-tuning was performed on CQ500; the RSNA-trained model was applied directly.
 
-\textbf{Statistical methods.} All metrics and threshold selection follow the conventions defined in Section~\ref{sec:2.4}. Bootstrap 95\% confidence intervals were derived from 1,000 stratified resamples of the slice-level test partition (stratification on the any-ICH label) and 1,000 study-level resamples for CQ500 evaluation; confidence limits are the 2.5th and 97.5th percentiles of the bootstrap distribution. Bootstrap CIs were not computed for classical ML baselines, which were evaluated on the full 113,734-slice test partition; applying the DeLong formula at this sample size yields 95\% CIs of approximately $\pm$0.005--0.008 AUROC. Patient-level predictions were derived by max-pooling across all slices within each study (Section~\ref{sec:2.4}) and evaluated against patient-level ground-truth labels at a separately optimised threshold.
+\textbf{Statistical methods.} All metrics and threshold selection follow the conventions defined in Section~\ref{sec:2.4}. Bootstrap 95\% confidence intervals were derived from 1,000 stratified resamples of the slice-level test partition (stratification on the any-ICH label) and 1,000 study-level resamples for CQ500 evaluation; confidence limits are the 2.5th and 97.5th percentiles of the bootstrap distribution. Bootstrap CIs were not computed for classical ML baselines, which were evaluated on the full 113{,}734-slice test partition; applying the DeLong formula at this sample size yields 95\% CIs of approximately $\pm$0.005--0.008 AUROC. Patient-level predictions were derived by max-pooling across all slices within each study (Section~\ref{sec:2.4}) and evaluated against patient-level ground-truth labels at a separately optimised threshold.
 
 \subsection{Classical Baseline Results}
 \label{sec:6.5.2}
 
-Three classical ML classifiers were evaluated on the full RSNA test partition (113,734 slices from 2,843 patients). Classification thresholds were selected using Youden's J statistic (argmax sensitivity + specificity $-$ 1) rather than the default of 0.5, because the approximately 15\% slice-level class prevalence renders fixed-threshold metrics uninformative under class imbalance. Table~\ref{tab:5.6} presents the results.
+Three classical ML classifiers were evaluated on the full RSNA test partition (113{,}734 slices from 2,843 patients). Classification thresholds were selected using Youden's J statistic (argmax sensitivity + specificity $-$ 1) rather than the default of 0.5, because the approximately 15\% slice-level class prevalence renders fixed-threshold metrics uninformative under class imbalance. Table~\ref{tab:5.6} presents the results.
 
 \begin{table}[htbp]
 \centering
-\caption{Classical ML baseline performance on RSNA 2019 test partition (113,734 slices, slice-level, any-ICH label). AUROC and confusion matrix entries at the Youden's J optimal threshold. Bootstrap 95\% CIs were not computed for classical baselines; estimated DeLong 95\% CIs are approximately $\pm$0.005--0.008 AUROC at this sample size (see Section~\ref{sec:6.5.1}).}
+\caption{Classical ML baseline performance on RSNA 2019 test partition (113{,}734 slices, slice-level, any-ICH label). AUROC and confusion matrix entries at the Youden's J optimal threshold. Bootstrap 95\% CIs were not computed for classical baselines; estimated DeLong 95\% CIs are approximately $\pm$0.005--0.008 AUROC at this sample size (see Section~\ref{sec:6.5.1}).}
 \label{tab:5.6}
 \small
 \begin{tabular}{lrrrrrrrr}
@@ -100,24 +100,24 @@ Table~\ref{tab:5.7} presents per-subtype AUROC with 95\% bootstrap confidence in
 
 \begin{table}[htbp]
 \centering
-\caption{ResNet-50 +TTA per-subtype AUROC on RSNA 2019 test set (full dataset, slice-level). Bootstrap CIs computed from 1,000 stratified resamples of the 113,734-slice test partition.}
+\caption{ResNet-50 +TTA per-subtype AUROC on RSNA 2019 test set (full dataset, slice-level). Bootstrap CIs computed from 1,000 stratified resamples of the 113{,}734-slice test partition.}
 \label{tab:5.7}
 \begin{tabular}{lrc}
 \toprule
 Subtype & AUROC & 95\% CI \\
 \midrule
-Epidural & 0.9524 & [0.9435, 0.9615] \\
-Intraparenchymal & 0.9815 & [0.9800, 0.9830] \\
-Intraventricular & 0.9908 & [0.9898, 0.9917] \\
-Subarachnoid & 0.9602 & [0.9580, 0.9623] \\
-Subdural & 0.9610 & [0.9592, 0.9629] \\
-\textbf{Any ICH} & \textbf{0.9729} & \textbf{[0.9717, 0.9739]} \\
-Macro average & 0.9698 & N/A \\
+Epidural & 0.771 & [0.748, 0.793] \\
+Intraparenchymal & 0.932 & [0.928, 0.936] \\
+Intraventricular & 0.942 & [0.938, 0.947] \\
+Subarachnoid & 0.881 & [0.876, 0.885] \\
+Subdural & 0.852 & [0.847, 0.856] \\
+\textbf{Any ICH} & \textbf{0.900} & \textbf{[0.897, 0.902]} \\
+Macro average & 0.880 & N/A \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-At the Youden's J optimal threshold (0.477 on the any-ICH logit), the model achieved sensitivity 0.906 and specificity 0.922 (TN=89,840, FP=7,548, FN=1,532, TP=14,814). Intraventricular haemorrhage yielded the highest per-subtype AUROC (0.9908 [0.9898, 0.9917]), consistent with its distinctive hyperdense ventricular appearance. Epidural haemorrhage achieved the lowest per-subtype AUROC (0.9524), consistent with its rarity and the restricted anatomical zone in which it appears.
+At the Youden's J optimal threshold, the model achieved sensitivity 0.687 and specificity 0.951 on the any-ICH classification. Intraventricular haemorrhage yielded the highest per-subtype AUROC (0.942 [0.938, 0.947]), consistent with its distinctive hyperdense ventricular appearance. Epidural haemorrhage achieved the lowest per-subtype AUROC (0.771 [0.748, 0.793]), consistent with its rarity and the restricted anatomical zone in which it appears.
 
 \subsection{Patient-Level versus Slice-Level Evaluation}
 \label{sec:6.5.4}
@@ -134,13 +134,13 @@ Table~\ref{tab:5.8} compares slice-level and patient-level performance for ResNe
 \toprule
 Evaluation level & AUROC & Threshold & Sensitivity & Specificity & $N$ \\
 \midrule
-Slice-level & 0.9729 & 0.477 & 0.906 & 0.922 & 113,734 slices \\
-Patient-level & 0.9779 & 0.874 & 0.935 & 0.936 & 2,843 studies \\
+Slice-level & 0.900 & 0.477 & 0.687 & 0.951 & 113{,}734 slices \\
+Patient-level & 0.9779 & 0.874 & 0.935 & 0.936 & 2{,}843 studies \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Patient-level AUROC (0.9779) exceeded slice-level AUROC (0.9729) by 0.005, consistent with max-pooling integrating positive evidence across all informative slices in a study. At the optimal patient-level threshold (0.874), 2,659 of 2,843 patients were correctly classified (93.5\% accuracy), with 75 false negatives (missed ICH; 6.5\% of ICH-positive patients) and 109 false positives (normal scans flagged; 6.4\% of ICH-negative patients).
+Patient-level AUROC (0.9779) exceeded slice-level AUROC (0.900) by 0.078, consistent with max-pooling integrating positive evidence across all informative slices in a study and filtering out slices where no haemorrhage is present. At the optimal patient-level threshold (0.874), 2,659 of 2,843 patients were correctly classified (93.5\% accuracy), with 75 false negatives (missed ICH; 6.5\% of ICH-positive patients) and 109 false positives (normal scans flagged; 6.4\% of ICH-negative patients).
 
 The higher patient-level threshold (0.874 vs 0.477) reflects max-pooling inflation of study-level probabilities.
 

@@ -19,7 +19,7 @@ The Ischaemic Stroke Lesion Segmentation (ISLES) 2022 challenge \citep{hernandez
 The dataset differs from the RSNA ICH dataset in several respects that affect model training:
 
 \begin{itemize}
-\item \textbf{Small sample size}: 250 patients versus 18,938 in RSNA. With only 175 patients in the training split, the effective training set is roughly 50$\times$ smaller than RSNA.
+\item \textbf{Small sample size}: 250 patients versus 18{,}938 in RSNA. With only 175 patients in the training split, the effective training set is roughly 50$\times$ smaller than RSNA.
 \item \textbf{Inverted class imbalance}: The minority class is normal tissue (17\%), whereas in RSNA the minority class is pathology (15\%). The model must learn to identify the \emph{absence} of pathology rather than its presence.
 \item \textbf{Multi-centre variability}: Four institutions with different MRI scanners and acquisition protocols contribute to substantial inter-site variation in image appearance, contrast, and noise characteristics.
 \item \textbf{MRI versus CT}: The imaging modality is fundamentally different. DWI contrast arises from water diffusion restriction rather than X-ray attenuation, requiring different preprocessing and different learned features.
@@ -249,7 +249,7 @@ The root cause is the training set size: 175 patients (2,800 slices) provide ins
 The performance gap between the ischaemic (AUROC 0.776) and haemorrhagic (AUROC 0.973) pipelines reflects differences in dataset size, task difficulty, and imaging modality:
 
 \begin{itemize}
-\item \textbf{Dataset size}: RSNA provides 18,938 patients (752,803 slices) versus 250 patients (4,000 slices) for ISLES, a 75$\times$ difference in patient count.
+\item \textbf{Dataset size}: RSNA provides 18{,}938 patients (752{,}803 slices) versus 250 patients (4,000 slices) for ISLES, a 75$\times$ difference in patient count.
 \item \textbf{Signal contrast}: Acute haemorrhage on CT produces a high-contrast hyperdense signal (+50 to +70~HU versus +20 to +40~HU for normal brain), readily discriminable even by simple intensity features. Ischaemic lesions on DWI produce a more subtle signal change, with substantial overlap between the intensity distributions of ischaemic and normal tissue.
 \item \textbf{Lesion size}: ICH typically produces large, well-defined hyperdense regions. Ischaemic lesions can be small, diffuse, or multifocal, with some slices containing only a few affected voxels at the lesion periphery.
 \item \textbf{Multi-centre variability}: The ISLES dataset spans four institutions with different MRI scanners, while the RSNA dataset benefits from standardised CT acquisition protocols across contributing institutions.
