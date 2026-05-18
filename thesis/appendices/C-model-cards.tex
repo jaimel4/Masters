@@ -1,0 +1,68 @@
+\chapter{Model Cards}
+\label{app:model-cards}
+
+This appendix provides model cards for the machine learning models integrated into or evaluated by the decision support system, following the format proposed by Mitchell et al.\ (2019).
+
+\section{DenseNet-121 ICH Detection}
+
+\begin{longtable}{@{}p{3.5cm}p{10cm}@{}}
+\toprule
+\textbf{Field} & \textbf{Value} \\
+\midrule
+Model name & DenseNet-121 multi-window ICH classifier \\
+Architecture & DenseNet-121, final layer replaced with 6-unit sigmoid \\
+Input & 3-channel CT slice (brain, subdural, bone windows), 224$\times$224 \\
+Output & 6 probabilities (epidural, intraparenchymal, intraventricular, subarachnoid, subdural, any) \\
+Training data & RSNA 2019 (18{,}938 patients, 752{,}803 slices), 80/20 patient-stratified split \\
+Pretraining & ImageNet \\
+Optimiser & AdamW, lr $= 1 \times 10^{-4}$, weight decay $= 1 \times 10^{-5}$ \\
+Loss & BCEWithLogitsLoss, pos\_weight per subtype \\
+Epochs & 5 \\
+Hardware & Kaggle P100 GPU (16 GB) \\
+RSNA AUROC & 0.975 any ICH [0.974, 0.976]; 0.973 macro \\
+CQ500 AUROC & 0.832 [0.782, 0.881] (study-level, max-pooling) \\
+Checkpoint size & 28 MB \\
+Intended use & Advisory ICH probability for clinical decision support (research only) \\
+Limitations & Not validated on South African data; domain shift of 0.143 AUROC on CQ500 \\
+\bottomrule
+\end{longtable}
+
+\section{ResNet-50 Ischaemic Stroke Detection}
+
+\begin{longtable}{@{}p{3.5cm}p{10cm}@{}}
+\toprule
+\textbf{Field} & \textbf{Value} \\
+\midrule
+Model name & ResNet-50 DWI/ADC ischaemic classifier \\
+Architecture & ResNet-50, final layer replaced with 1-unit sigmoid \\
+Input & 3-channel MRI slice (DWI, ADC, DWI$\times$ADC), 224$\times$224 \\
+Output & Binary ischaemic stroke probability \\
+Training data & ISLES 2022 (250 patients, 4{,}000 slices), 70/15/15 patient-stratified split \\
+Pretraining & ImageNet \\
+Optimiser & AdamW, lr $= 5 \times 10^{-5}$, weight decay $= 1 \times 10^{-4}$ \\
+Loss & BCEWithLogitsLoss, pos\_weight = 0.20 \\
+Epochs & 30 \\
+Hardware & Kaggle P100 GPU (16 GB) \\
+AUROC & 0.776 slice-level [0.736, 0.819]; 0.811 patient-level [0.632, 0.949] \\
+Checkpoint size & 94 MB \\
+Intended use & Advisory ischaemic screening at hub sites with MRI (research only) \\
+Limitations & Small training set (250 cases); wide patient-level CI; no external validation \\
+\bottomrule
+\end{longtable}
+
+\section{IST Outcome Prediction (Logistic Regression)}
+
+\begin{longtable}{@{}p{3.5cm}p{10cm}@{}}
+\toprule
+\textbf{Field} & \textbf{Value} \\
+\midrule
+Model name & Logistic Regression 14-day mortality predictor \\
+Architecture & Logistic Regression, L2 regularisation ($C = 1.0$) \\
+Input & 12 clinical features (age, sex, NIHSS components, onset delay, comorbidities) \\
+Output & 14-day mortality probability \\
+Training data & International Stroke Trial (19{,}435 patients), 80/20 stratified split \\
+AUROC & 0.786 [0.769, 0.803] \\
+Intended use & Post-stroke prognosis communication and rehabilitation planning \\
+Limitations & Trained on 1991--1996 data; does not include imaging variables \\
+\bottomrule
+\end{longtable}

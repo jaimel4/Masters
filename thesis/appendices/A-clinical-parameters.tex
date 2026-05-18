@@ -1,0 +1,64 @@
+\chapter{Clinical Parameters Configuration}
+\label{app:clinical-parameters}
+
+This appendix documents the clinical thresholds encoded in the decision support system's configuration file (\texttt{clinical\_parameters.yaml}). Each threshold carries a mandatory evidence citation and AHA/ASA evidence classification level. The system uses these values at runtime; updating the YAML file modifies system behaviour without code changes.
+
+\section{Thrombolysis (tPA) Eligibility Criteria}
+
+\begin{longtable}{lll}
+\toprule
+\textbf{Parameter} & \textbf{Threshold} & \textbf{Source} \\
+\midrule
+Time window & $\leq$ 4.5 hours from onset & ECASS III; AHA/ASA 2019 \\
+Systolic BP & $<$ 185 mmHg & AHA/ASA 2019 Table 6 \\
+Diastolic BP & $<$ 110 mmHg & AHA/ASA 2019 Table 6 \\
+INR (warfarin) & $\leq$ 1.7 & AHA/ASA 2019 \\
+Platelet count & $\geq$ 100 $\times$ 10\textsuperscript{9}/L & AHA/ASA 2019 \\
+Glucose (min) & $\geq$ 2.8 mmol/L & AHA/ASA 2019 \\
+Glucose (max) & $\leq$ 22.2 mmol/L & AHA/ASA 2019 \\
+Recent surgery & $>$ 14 days & AHA/ASA 2019 \\
+Age (extended window) & $\leq$ 80 years & ECASS III \\
+NIHSS (extended, max) & $<$ 25 & ECASS III \\
+\bottomrule
+\end{longtable}
+
+\section{Endovascular Thrombectomy (EVT) Eligibility Criteria}
+
+\begin{longtable}{lll}
+\toprule
+\textbf{Parameter} & \textbf{Threshold} & \textbf{Source} \\
+\midrule
+Time window (anterior) & $\leq$ 24 hours & DAWN/DEFUSE 3 \\
+Time window (posterior) & $\leq$ 24 hours & AHA/ASA 2026 \\
+NIHSS (minimum) & $\geq$ 6 & HERMES 2016 \\
+ASPECTS (minimum) & $\geq$ 6 & HERMES 2016 \\
+LVO probability & $\geq$ 0.5 & System default \\
+eGFR (CI-AKI risk) & $\geq$ 30 mL/min/1.73m\textsuperscript{2} & AHA/ASA 2019 \\
+\bottomrule
+\end{longtable}
+
+\section{Transfer Decision Parameters}
+
+\begin{longtable}{lll}
+\toprule
+\textbf{Parameter} & \textbf{Threshold} & \textbf{Source} \\
+\midrule
+DIDO overhead & 45 minutes & System estimate \\
+Benefit decay (half-life) & 90 minutes & HERMES time-benefit \\
+Minimum benefit threshold & 5\% absolute & System default \\
+Maximum transfer time & 240 minutes & System default \\
+\bottomrule
+\end{longtable}
+
+\section{Prehospital Triage Thresholds}
+
+\begin{longtable}{lll}
+\toprule
+\textbf{Parameter} & \textbf{Threshold} & \textbf{Source} \\
+\midrule
+RACE (LVO likely) & $\geq$ 5 & P\'{e}rez de la Ossa 2014 \\
+LAMS (LVO likely) & $\geq$ 4 & Nazliel 2008 \\
+Time window (thrombolysis) & $\leq$ 4.5 hours & AHA/ASA 2019 \\
+Time window (EVT, known) & $\leq$ 24 hours & DAWN/DEFUSE 3 \\
+\bottomrule
+\end{longtable}

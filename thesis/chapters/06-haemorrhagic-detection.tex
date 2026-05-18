@@ -28,7 +28,7 @@ Classical ML baselines operate on a 56-dimensional handcrafted feature vector co
 
 Three classical baselines (SVM, Logistic Regression, Random Forest) were trained using scikit-learn with grid-search hyperparameter tuning over 5-fold cross-validation, optimising AUROC to account for class imbalance (approximately 15\% positive rate at slice level).
 
-Three deep learning architectures were evaluated: ResNet-50 \citep{He2016}, DenseNet-121 \citep{Huang2017}, and EfficientNet-B3 \citep{Tan2019}. Each initialises from ImageNet pretraining \citep{raghu2019transfusion}, which provides transferable low-level feature detectors despite the domain shift to medical imaging \citep{tajbakhsh2016convolutional}. The final classification layer is replaced with a 6-unit sigmoid output for multi-label binary classification.
+Three deep learning architectures were evaluated: ResNet-50 \citep{He2016}, DenseNet-121 \citep{Huang2017}, and EfficientNet-B3 \citep{tan2019efficientnet}. Each initialises from ImageNet pretraining \citep{raghu2019transfusion}, which provides transferable low-level feature detectors despite the domain shift to medical imaging \citep{tajbakhsh2016convolutional}. The final classification layer is replaced with a 6-unit sigmoid output for multi-label binary classification.
 
 \subsection{Training Procedure}
 \label{sec:6.1.4}

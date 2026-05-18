@@ -1,0 +1,28 @@
+\chapter{Synthetic Case Specifications}
+\label{app:synthetic-cases}
+
+This appendix summarises the 208 synthetic cases used for decision engine evaluation (Chapter~\ref{ch:decision-engines}). Cases are organised into ten scenario categories, each designed to test specific clinical decision boundaries.
+
+\section{Case Categories}
+
+\begin{longtable}{lcp{7cm}}
+\toprule
+\textbf{Category} & \textbf{$n$} & \textbf{Purpose} \\
+\midrule
+Standard tPA eligible & 30 & Baseline cases within 4.5 h, no contraindications \\
+Standard EVT eligible & 25 & LVO confirmed, within 24 h, ASPECTS $\geq$ 6 \\
+Bridging therapy & 20 & Eligible for both tPA and EVT \\
+Contraindicated & 35 & Various absolute contraindications (INR, surgery, ICH history) \\
+Time-boundary & 25 & Cases at or near the 4.5 h and 24 h windows \\
+DOAC pathway & 18 & Anticoagulated patients (4 agents, 3 decision branches each) \\
+Wake-up stroke & 15 & Unknown onset, testing mismatch pathway \\
+Transfer decision & 20 & Variable distances (30--240 min), benefit decay modelling \\
+Prehospital triage & 20 & RACE/LAMS inputs with varying severity \\
+\bottomrule
+\end{longtable}
+
+\section{Case Generation Methodology}
+
+Each case specifies: patient demographics (age, sex), onset timing (minutes from onset or ``unknown''), vital signs (systolic/diastolic BP), laboratory values (INR, platelets, glucose, eGFR), stroke scale scores (NIHSS, RACE, LAMS), imaging findings (ASPECTS, LVO status, ICH status), and medication history (anticoagulant type, last dose, reversal status). Values are drawn from clinically plausible ranges informed by published cohort demographics \citep{IST1997, Powers2019}.
+
+All cases and their expected outputs are defined in \texttt{experiments/cases/scenarios/} and are executed by \texttt{experiments/decision\_engine\_evaluation.py}. The evaluation script generates all figures and tables reported in Chapter~\ref{ch:decision-engines}.
