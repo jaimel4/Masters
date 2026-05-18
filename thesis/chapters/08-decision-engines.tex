@@ -707,7 +707,7 @@ The ASPECTS sweep (0--10) produces a single transition at ASPECTS 6: scores of 0
 \subsection{Transfer Time}
 \label{sec:8.8.7}
 
-The transfer time sweep (0--300 minutes) maps the decay of EVT benefit as inter-hospital transfer duration increases (Figure~\ref{fig:8.5}). At 0 minutes (patient already at an EVT-capable centre), residual EVT benefit is 0.123 (59.2\% of maximum), and the recommendation is \texttt{treat\_and\_transfer}. At 30 minutes, benefit has decayed to 0.106 (50.9\% preserved), and the recommendation remains \texttt{treat\_and\_transfer}.
+The transfer time sweep (0--300 minutes) maps the decay of EVT benefit as inter-hospital transfer duration increases (Figure~\ref{fig:8.5}), assuming a fixed onset time of 120 minutes. At 0 minutes transfer (patient already at an EVT-capable centre), residual EVT benefit is 0.123 (59.2\% of the benefit available at onset), and the recommendation is \texttt{treat\_and\_transfer}. At 30 minutes, benefit has decayed to 0.106 (50.9\% of onset benefit preserved), and the recommendation remains \texttt{treat\_and\_transfer}.
 
 At 45 minutes, the recommendation transitions to \texttt{not\_indicated}, with residual benefit of 0.099 (47.2\% preserved). This transition reflects the combined effect of actual transfer time and the door-in-door-out (DIDO) overhead of 60 minutes encoded in the clinical configuration. The effective delay at the 45-minute transfer mark is 45 + 60 = 105 minutes, at which point the expected EVT benefit (0.099) falls below the minimum threshold of 0.10 configured for transfer justification.
 
