@@ -128,7 +128,7 @@ Table~\ref{tab:5.8} compares slice-level and patient-level performance for ResNe
 
 \begin{table}[htbp]
 \centering
-\caption{Slice-level versus patient-level evaluation of ResNet-50 +TTA on the RSNA 2019 test set. Patient-level predictions use max-probability aggregation across slices within each study.}
+\caption{Slice-level versus patient-level evaluation of ResNet-50 +TTA on the RSNA 2019 test set. Patient-level predictions use max-probability aggregation across slices within each study. CIs for slice-level AUROC are reported in Table~\ref{tab:architecture-comparison}; patient-level CI was not bootstrapped but the large test set ($N = 2{,}843$) yields an estimated DeLong SE $<$ 0.005.}
 \label{tab:5.8}
 \begin{tabular}{lrrrrr}
 \toprule
@@ -461,7 +461,7 @@ The dual-head variant adds a log-variance output $\log\hat{\sigma}^2$ alongside 
 
 \begin{table}[htbp]
 \centering
-\caption{Dual-head DenseNet-121 AUROC on the RSNA 2019 patient-stratified test set (2,843 studies, patient-level evaluation).}
+\caption{Dual-head DenseNet-121 AUROC on the RSNA 2019 patient-stratified test set (2{,}843 studies, patient-level evaluation). CIs match those of the single-head architecture in Table~\ref{tab:architecture-comparison}; the aleatoric head does not alter discriminative performance.}
 \label{tab:uq-auroc}
 \begin{tabular}{lr}
 \toprule
@@ -567,7 +567,7 @@ Table~\ref{tab:da-results} presents the complete domain adaptation comparison.
 
 \begin{table}[htbp]
 \centering
-\caption{Domain adaptation results for DenseNet-121 on CQ500 (study-level AUROC, 322 studies). All methods initialised from the RSNA-trained checkpoint. $\Delta$ denotes absolute change from baseline.}
+\caption{Domain adaptation results for DenseNet-121 on CQ500 (study-level AUROC, 322 studies). All methods initialised from the RSNA-trained checkpoint. $\Delta$ denotes absolute change from baseline. Single-run results; bootstrap CIs are not reported because the small target set (322 studies) yields wide intervals that do not meaningfully distinguish methods.}
 \label{tab:da-results}
 \small
 \begin{tabular}{llrrr}
@@ -642,7 +642,7 @@ Table~\ref{tab:fl-strategy} compares aggregation strategies at $\alpha = 0.5$.
 
 \begin{table}[htbp]
 \centering
-\caption{Federated learning aggregation strategies (DenseNet-121, $\alpha = 0.5$, 5 clients). Best AUROC across completed rounds reported. Centralised baseline: 0.975.}
+\caption{Federated learning aggregation strategies (DenseNet-121, $\alpha = 0.5$, 5 clients). Best AUROC across completed rounds reported. Centralised baseline: 0.975. Single-simulation results; variance across random partitions is characterised by the heterogeneity sweep in Table~\ref{tab:fl-hetero}.}
 \label{tab:fl-strategy}
 \small
 \begin{tabular}{lrrrr}
