@@ -1,0 +1,9 @@
+# LaTeX build artifacts
+*.aux
+*.bbl
+*.blg
+*.log
+*.out
+
+# Compiled PDFs (rebuild from source via pdflatex+bibtex)
+main.pdf

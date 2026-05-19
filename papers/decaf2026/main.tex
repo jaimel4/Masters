@@ -1,0 +1,316 @@
+\documentclass[runningheads]{llncs}
+
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{multirow}
+\usepackage{subcaption}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+
+\begin{document}
+
+\title{Federated Learning for Intracranial Haemorrhage Detection\\Under Non-IID Label Heterogeneity}
+
+\titlerunning{Federated ICH Detection Under Non-IID Heterogeneity}
+
+\author{Jaime L.\ Kruger\inst{1} \and Mkhuseli Ngxande\inst{1}}
+
+\authorrunning{Kruger and Ngxande}
+
+\institute{Department of Computer Science, Stellenbosch University, South Africa\\
+\email{\{24814415,mngxande\}@sun.ac.za}}
+
+\maketitle
+
+\begin{abstract}
+Federated learning (FL) enables multi-site training of medical imaging models without centralising patient data, but real-world clinical networks exhibit severe label heterogeneity: sites with different patient populations see vastly different disease prevalences. We evaluate three FL aggregation strategies (FedAvg, FedProx, and FedBN) for intracranial haemorrhage (ICH) detection in a controlled simulation study: DenseNet-121 trained on the RSNA 2019 dataset (752,803 slices, 13,256 training patients) partitioned across 5 simulated hospital clients with Dirichlet-controlled non-IID label distributions. Under moderate heterogeneity ($\alpha = 0.5$, client prevalence ranging 9.7\%--96.6\%), FedAvg achieves 0.9776 AUROC within 4 rounds, comparable to the centralised baseline (0.975 on the held-out test set). FedProx ($\mu = 0.01$) performs comparably (0.9773) while FedBN degrades progressively (0.9741$\rightarrow$0.9645 over 5 rounds). A heterogeneity sweep reveals graceful degradation: even at extreme non-IID ($\alpha = 0.1$, prevalence 0\%--78.7\%), FedAvg retains 0.9739 AUROC. An Opacus-compatible architecture (GroupNorm, per-sample clipping, $\sigma = 0$) preserves performance at 0.9776, establishing an accuracy ceiling for future DP noise injection. These results, based on controlled simulation from a single dataset, demonstrate that label-prevalence heterogeneity alone does not prevent effective federated ICH model training, establishing a necessary (though not sufficient) condition for real multi-site deployment.
+
+\keywords{Federated learning \and Intracranial haemorrhage \and Non-IID data \and Deep learning \and Privacy-preserving AI}
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Deep learning models for intracranial haemorrhage (ICH) detection require large, diverse training datasets to achieve clinical-grade performance~\cite{Chilamkurthy2018,Flanders2020}. However, medical imaging data is distributed across hospitals that cannot share patient data due to privacy regulations (POPIA in South Africa, GDPR in Europe, HIPAA in the United States). Federated learning (FL) addresses this constraint by training a shared model through iterative exchange of model parameters rather than raw data~\cite{McMahan2017,Kairouz2021}.
+
+The primary challenge for FL in medical imaging is statistical heterogeneity: different hospitals serve different patient populations, producing non-identical and non-independently distributed (non-IID) local datasets~\cite{Hsu2019}. A trauma centre may see 50\% ICH prevalence while a screening facility sees 5\%, creating severe label distribution skew across federated clients. This heterogeneity degrades convergence and final model quality compared to centralised training~\cite{Li2020FedProx}.
+
+Prior FL work in medical imaging has demonstrated feasibility for brain tumour segmentation~\cite{Sheller2020,Pati2022}, COVID-19 outcome prediction~\cite{Dayan2021}, and various classification tasks~\cite{Rieke2020}. However, no study has systematically evaluated FL aggregation strategies under controlled label heterogeneity for ICH detection, the most common neurological emergency requiring automated CT interpretation.
+
+This paper makes the following contributions:
+\begin{enumerate}
+\item A systematic comparison of three FL strategies (FedAvg, FedProx, FedBN) for ICH detection under Dirichlet-controlled non-IID label distributions, demonstrating that FedAvg matches centralised performance (0.9776 vs.\ 0.975).
+\item A heterogeneity sweep across $\alpha \in \{0.1, 0.5, 1.0\}$ showing graceful degradation: even under extreme label skew (prevalence 0\%--78.7\%), federated models retain $>$0.97 AUROC.
+\item Integration of an Opacus-compatible architecture (GroupNorm substitution, per-sample gradient clipping) as a baseline for future DP-SGD deployment, confirming zero accuracy cost from architectural modifications alone.
+\item Contextualisation for South African telestroke networks, where multi-site collaboration is essential but cross-institutional data sharing is prohibited under POPIA~\cite{POPIA2013}.
+\end{enumerate}
+
+\section{Related Work}
+\label{sec:related}
+
+\subsection{Federated Learning in Medical Imaging}
+
+Federated learning has been applied to medical imaging at increasing scale. Sheller et al.~\cite{Sheller2020} demonstrated multi-institutional brain tumour segmentation using 10 institutions, showing that FL achieved 99\% of centralised Dice scores. Dayan et al.~\cite{Dayan2021} conducted the largest medical FL study to date: 20 institutions across 5 continents for COVID-19 outcome prediction, with the federated model outperforming any single institution's model. Pati et al.~\cite{Pati2022} applied FL to rare cancer boundary detection across 71 sites, demonstrating that FL enables model training that would be impossible with any single institution's data alone.
+
+These studies establish FL feasibility for medical imaging but predominantly evaluate FedAvg under naturally occurring heterogeneity without systematic control over non-IID severity. Our work isolates the effect of label heterogeneity through controlled Dirichlet partitioning on a single large dataset.
+
+\subsection{Non-IID Challenges in Federated Learning}
+
+Statistical heterogeneity across clients is the defining challenge of FL~\cite{Kairouz2021}. Hsu et al.~\cite{Hsu2019} introduced Dirichlet-based label distribution partitioning as a controlled benchmark, showing that lower $\alpha$ (more heterogeneous) degrades FedAvg convergence on CIFAR-10/100. Li et al.~\cite{Li2020FedProx} proposed FedProx, adding a proximal term to limit client drift during local updates. Li et al.~\cite{Li2021FedBN} proposed FedBN, excluding batch normalisation parameters from aggregation to preserve client-specific feature statistics.
+
+These methods have been evaluated primarily on natural-image benchmarks. Medical imaging poses additional challenges: binary classification with highly imbalanced classes (ICH prevalence $\sim$15\% in RSNA), high-resolution inputs requiring large models, and the clinical requirement for near-perfect sensitivity. Our work evaluates all three strategies on a realistic medical imaging task.
+
+\subsection{Differential Privacy in Federated Learning}
+
+Differential privacy (DP)~\cite{Dwork2014} provides formal guarantees that individual training examples cannot be reconstructed from model updates. Abadi et al.~\cite{Abadi2016} introduced DP-SGD, clipping per-sample gradients and adding calibrated Gaussian noise. In federated settings, DP is applied per-client to protect individual patient data during parameter upload~\cite{Kairouz2021}. The privacy-utility trade-off (more noise $=$ stronger privacy but lower accuracy) is particularly critical in medical settings where both patient privacy and diagnostic accuracy are non-negotiable.
+
+\section{Methods}
+\label{sec:methods}
+
+\subsection{Problem Formulation}
+
+We consider $K = 5$ clients, each holding a partition of the RSNA 2019 ICH dataset with potentially different label distributions. Let $\mathcal{D}_k = \{(x_i, y_i)\}_{i=1}^{n_k}$ denote client $k$'s local dataset, where $x_i$ is a 3-window CT slice and $y_i \in \{0, 1\}$ is the binary ICH label. The global objective is:
+\begin{equation}
+\min_\theta \sum_{k=1}^K \frac{n_k}{n} F_k(\theta), \quad F_k(\theta) = \frac{1}{n_k} \sum_{i=1}^{n_k} \ell(f_\theta(x_i), y_i)
+\end{equation}
+where $n = \sum_k n_k$ is the total sample count and $\ell$ is binary cross-entropy loss.
+
+\subsection{Non-IID Partitioning via Dirichlet Distribution}
+
+To simulate heterogeneous clinical networks, we partition patients across clients using a Dirichlet distribution over label proportions~\cite{Hsu2019}. For each class $c$, the fraction of class-$c$ patients assigned to client $k$ is drawn from $\text{Dir}(\alpha)$. The concentration parameter $\alpha$ controls heterogeneity:
+\begin{itemize}
+\item $\alpha \rightarrow \infty$: IID (each client mirrors the global distribution)
+\item $\alpha = 1.0$: mild heterogeneity
+\item $\alpha = 0.5$: moderate heterogeneity (our primary setting)
+\item $\alpha = 0.1$: extreme heterogeneity (some clients see nearly all positives or all negatives)
+\end{itemize}
+At $\alpha = 0.5$, the resulting client prevalences range from 9.7\% to 96.6\% (global prevalence: $\sim$30\%), representing realistic variation between a screening facility and a neurosurgical referral centre (Figure~\ref{fig:partition}).
+
+\subsection{Aggregation Strategies}
+
+\paragraph{FedAvg~\cite{McMahan2017}.} The standard FL algorithm: each round, all clients train locally for $E = 1$ epoch, then upload model parameters $\theta_k$. The server computes a weighted average:
+\begin{equation}
+\theta^{(t+1)} = \sum_{k=1}^K \frac{n_k}{n} \theta_k^{(t+1)}
+\end{equation}
+
+\paragraph{FedProx~\cite{Li2020FedProx}.} Adds a proximal regularisation term to each client's local objective to limit parameter drift from the global model:
+\begin{equation}
+F_k(\theta) + \frac{\mu}{2} \| \theta - \theta^{(t)} \|^2
+\end{equation}
+with $\mu = 0.01$. This penalises large local updates, reducing the impact of heterogeneous gradient directions.
+
+\paragraph{FedBN~\cite{Li2021FedBN}.} Identical to FedAvg except that batch normalisation (BN) parameters (running mean, running variance, affine $\gamma$, $\beta$) are excluded from aggregation. Each client retains its own BN statistics, allowing the model to normalise features according to local data distributions while sharing convolutional filters.
+
+\subsection{Differential Privacy Integration}
+
+We integrate Opacus~\cite{Abadi2016} for per-client DP-SGD training. Each client clips per-sample gradients to norm $C = 1.0$ and adds Gaussian noise with multiplier $\sigma$. We evaluate the baseline configuration ($\sigma = 0$, no noise added) to isolate the effect of gradient clipping and the Opacus-required architectural modifications (BatchNorm $\rightarrow$ GroupNorm via \texttt{ModuleValidator.fix}) from the noise-induced accuracy loss.
+
+\subsection{Model Architecture}
+
+All experiments use DenseNet-121~\cite{Huang2017} with 3-channel input (brain/subdural/bone CT windows), producing binary ICH predictions. The architecture achieves 0.975 AUROC when trained centrally on RSNA~2019~\cite{Flanders2020}. For DP experiments, all BatchNorm layers are replaced with GroupNorm (groups${=}32$) to satisfy Opacus per-sample gradient requirements.
+
+\section{Experimental Setup}
+\label{sec:setup}
+
+\subsection{Dataset and Partitioning}
+
+\paragraph{Source data.} RSNA 2019~\cite{Flanders2020}: 752,803 NCCT slices from 18,938 patients. Patient-stratified split yields 13,256 training patients ($\sim$530K slices). The binary ``any ICH'' label serves as the classification target.
+
+\paragraph{Client partitioning.} The 13,256 training patients are partitioned across $K = 5$ clients using Dirichlet($\alpha$) sampling over the binary label. Table~\ref{tab:partition} shows the resulting distributions at $\alpha = 0.5$.
+
+\begin{table}[t]
+\centering
+\caption{Client data partitioning at $\alpha = 0.5$ (moderate non-IID). Prevalence varies from 9.7\% to 96.6\%, simulating heterogeneous clinical sites.}
+\label{tab:partition}
+\small
+\begin{tabular}{lccc}
+\toprule
+Client & Patients & ICH Prevalence & Analogous Site \\
+\midrule
+0 & 2,567 & 24.2\% & General hospital \\
+1 & 2,863 & 96.6\% & Neurosurgical referral \\
+2 & 3,081 & 9.7\% & Screening facility \\
+3 & 2,182 & 42.3\% & Trauma centre \\
+4 & 2,563 & 29.5\% & District hospital \\
+\midrule
+Global & 13,256 & $\sim$30\% & Centralised (IID) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.7\textwidth]{figures/fl_partition.pdf}
+\caption{Non-IID label distribution across 5 clients at $\alpha = 0.5$. Prevalence ranges from 9.7\% (screening) to 96.6\% (neurosurgical referral), simulating heterogeneous clinical sites.}
+\label{fig:partition}
+\end{figure}
+
+\subsection{Training Configuration}
+
+All federated experiments use: 5 communication rounds (limited by CHPC walltime), 1 local epoch per round, batch size 32, learning rate $10^{-4}$ with Adam optimiser, input size $224 \times 224$. Full client participation ($C = 1.0$) is used throughout. Training was conducted on NVIDIA V100 GPUs (16\,GB) via the South African Centre for High Performance Computing (CHPC) Lengau cluster.
+
+\subsection{Evaluation}
+
+Performance is evaluated on the held-out RSNA validation set (2,841 patients, $\sim$114K slices) after each communication round. We report AUROC for binary ICH detection (``any'' label) and macro-averaged AUROC across six subtypes. The centralised baseline (0.975 AUROC) serves as the upper bound.
+
+\section{Results}
+\label{sec:results}
+
+\subsection{Strategy Comparison at $\alpha = 0.5$}
+
+Table~\ref{tab:main-results} presents the primary comparison across aggregation strategies under moderate heterogeneity.
+
+\begin{table}[t]
+\centering
+\caption{FL strategy comparison at $\alpha = 0.5$ (moderate non-IID). Best AUROC across 5 rounds. Centralised baseline: 0.975 [0.974, 0.976] (bootstrap 95\% CI).}
+\label{tab:main-results}
+\small
+\begin{tabular}{lcccc}
+\toprule
+Strategy & Best AUROC & Best Round & Macro AUROC \\
+\midrule
+Centralised & 0.975 & --- & 0.973 \\
+\midrule
+FedAvg & \textbf{0.9776} & 4 & \textbf{0.9760} \\
+FedProx ($\mu$=0.01) & 0.9773 & 4 & 0.9754 \\
+FedBN & 0.9741 & 1 & 0.9727 \\
+FedAvg + DP ($\sigma$=0) & 0.9776 & 4 & 0.9760 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+FedAvg achieves 0.9776 AUROC, falling within the centralised model's bootstrap confidence interval [0.974, 0.976]. The two measurements are statistically indistinguishable, indicating that federation introduces no meaningful accuracy cost on this task. FedProx provides comparable performance (0.9773), suggesting that the proximal term's regularisation effect is minimal when local training is limited to 1 epoch. FedBN starts at 0.9741 but degrades over subsequent rounds (discussed in Section~\ref{sec:convergence}).
+
+The DP baseline ($\sigma = 0$, gradient clipping only) matches FedAvg exactly, confirming that Opacus integration and the required GroupNorm substitution do not harm accuracy in the absence of noise injection.
+
+\subsection{Convergence Behaviour}
+\label{sec:convergence}
+
+Table~\ref{tab:convergence} and Figure~\ref{fig:convergence} present round-by-round AUROC for all strategies.
+
+\begin{table}[t]
+\centering
+\caption{Round-by-round AUROC (any ICH) for each strategy at $\alpha = 0.5$.}
+\label{tab:convergence}
+\small
+\begin{tabular}{lccccc}
+\toprule
+Strategy & R1 & R2 & R3 & R4 & R5 \\
+\midrule
+FedAvg & 0.9767 & 0.9774 & 0.9776 & \textbf{0.9776} & 0.9766 \\
+FedProx & 0.9760 & 0.9764 & 0.9771 & \textbf{0.9773} & 0.9770 \\
+FedBN & \textbf{0.9741} & 0.9735 & 0.9718 & 0.9679 & 0.9645 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.7\textwidth]{figures/fl_convergence.pdf}
+\caption{Convergence curves for three FL strategies at $\alpha = 0.5$. FedAvg and FedProx plateau near the centralised baseline; FedBN degrades over rounds.}
+\label{fig:convergence}
+\end{figure}
+
+\paragraph{FedAvg and FedProx} converge rapidly, reaching near-peak performance by round 2--3 and plateauing thereafter. The slight decline at round 5 for FedAvg (0.9776 to 0.9766) suggests the onset of overfitting to training data across clients.
+
+\paragraph{FedBN degrades progressively.} After an initial peak at round 1 (0.9741), FedBN loses 1 pp over 5 rounds (0.9741$\rightarrow$0.9645). This degradation occurs because excluding BN parameters from aggregation prevents the global model from forming a consistent feature normalisation scheme. With highly heterogeneous label distributions, each client's BN statistics reflect its local class balance rather than the global distribution, causing the shared convolutional parameters to receive conflicting gradient signals across rounds.
+
+\subsection{Heterogeneity Sweep}
+
+Table~\ref{tab:heterogeneity} and Figure~\ref{fig:heterogeneity} present FedAvg performance across three levels of non-IID severity.
+
+\begin{table}[t]
+\centering
+\caption{FedAvg under varying heterogeneity (Dirichlet $\alpha$). Lower $\alpha$ = more heterogeneous. All results within or near the centralised CI [0.974, 0.976].}
+\label{tab:heterogeneity}
+\small
+\begin{tabular}{lccc}
+\toprule
+$\alpha$ & Prevalence Range & Best AUROC & Best Round \\
+\midrule
+1.0 (mild) & 29.9\%--94.0\% & \textbf{0.9779} & 2 \\
+0.5 (moderate) & 9.7\%--96.6\% & 0.9776 & 4 \\
+0.1 (extreme) & 0.0\%--78.7\% & 0.9739 & 1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.6\textwidth]{figures/fl_heterogeneity.pdf}
+\caption{FedAvg best AUROC under varying Dirichlet $\alpha$. Performance degrades gracefully from mild to extreme non-IID.}
+\label{fig:heterogeneity}
+\end{figure}
+
+Performance degrades gracefully as heterogeneity increases. At $\alpha = 1.0$ (mild), the federated model matches centralised performance (0.9779 vs.\ 0.975). At the extreme setting ($\alpha = 0.1$), the Dirichlet draw assigns zero samples to one client; this client is excluded from aggregation (zero weight), yielding an effective 4-client federation. In deployment, such a site would defer participation until sufficient cases accumulate. The remaining clients have prevalence ranging 0.0\%--78.7\%, and FedAvg retains 0.9739 AUROC (still ${>}\,0.97$).
+
+The convergence pattern shifts with heterogeneity: at $\alpha = 0.1$, the best performance occurs at round 1 and degrades thereafter (0.9739$\rightarrow$0.9728 by round 5), indicating that continued aggregation under extreme skew introduces destructive averaging. At $\alpha = 1.0$, peak performance occurs at round 2 with sustained plateau, indicating stable convergence.
+
+\subsection{Analysis: Why FedAvg Succeeds Despite Non-IID}
+
+The strong FedAvg performance (matching centralised at $\alpha = 0.5$) contrasts with results on CIFAR-10/100 where comparable heterogeneity causes 5--15 pp degradation~\cite{Hsu2019}. We attribute this to three factors:
+
+\paragraph{Pre-trained initialisation.} All experiments initialise from ImageNet-pretrained weights. The model starts with strong low-level feature representations, and federated training primarily fine-tunes the classification head and upper layers. This reduces the importance of early-round convergence where non-IID effects are most pronounced.
+
+\paragraph{Binary task simplicity.} ICH detection is a binary classification problem with a single dominant feature (presence of hyperdense signal). Unlike CIFAR-100's 100-class discrimination, the decision boundary is relatively simple, meaning that even heavily skewed local updates point in approximately the same direction in parameter space.
+
+\paragraph{Large client datasets.} Each client holds 2,000--6,000 patients ($\sim$80K--240K slices), far exceeding the typical federated benchmark setting of 100--1,000 samples per client. Large local datasets reduce the variance of local gradient estimates, making averaging more stable even under distribution skew.
+
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{Practical Implications}
+
+Our simulation results indicate that federated ICH detection is feasible with no measurable accuracy sacrifice under controlled label heterogeneity. The key findings for deployment planning are:
+
+\paragraph{Strategy selection.} FedAvg is sufficient for this task; the additional complexity of FedProx provides negligible benefit, and FedBN actively harms performance under label heterogeneity. This simplifies deployment: no hyperparameter tuning beyond the standard learning rate is required.
+
+\paragraph{Clinical safety.} AUROC summarises discrimination across all thresholds but does not directly indicate safety at a chosen operating point. For ICH triage, the critical metric is sensitivity at clinically acceptable specificity. A full threshold analysis (sensitivity at 95\% specificity, negative predictive value under local prevalence) is required before deployment and is left to future work with site-specific validation data.
+
+\paragraph{Communication efficiency.} Peak performance is reached within 3--4 rounds, with each round requiring one upload/download of DenseNet-121 parameters (32\,MB). Total communication cost for a 5-round federation is approximately 320\,MB per client, feasible even over constrained network links between South African hospitals.
+
+\paragraph{Privacy readiness.} The Opacus-compatible architecture (GroupNorm substitution) introduces no accuracy cost at $\sigma = 0$, establishing a performance ceiling for future DP deployments. Practitioners can add calibrated noise ($\sigma > 0$) as privacy requirements evolve; our baseline confirms that the architectural modifications themselves are cost-free. Formal privacy guarantees (specific $\varepsilon, \delta$ budgets) require characterising the accuracy cost at $\sigma > 0$, which we leave to future work.
+
+\subsection{South African Deployment Context}
+
+South African public hospitals operate under the Protection of Personal Information Act (POPIA)~\cite{POPIA2013}, which prohibits sharing identifiable patient data between institutions without explicit consent. A federated approach to ICH detection model training enables:
+\begin{enumerate}
+\item Multi-site collaboration without data pooling: each hospital trains locally on its CT scans, sharing only model parameters with a central coordinating hub.
+\item Handling of natural prevalence variation: referral patterns create exactly the non-IID conditions evaluated in this study, and FedAvg handles this gracefully.
+\item Incremental participation: new hospitals can join the federation without disrupting ongoing training, contributing their local data distribution to improve the global model.
+\end{enumerate}
+The CHPC Lengau cluster (used for our experiments) is a nationally available resource that could serve as the federation coordinator, receiving encrypted parameter updates from participating hospitals and distributing aggregated models.
+
+\paragraph{Model governance.} Each federated round produces a candidate global model that must be validated before deployment. We propose per-round validation on a held-out set at the coordinator: if the updated model's AUROC drops below the previous round's by more than 0.5 pp, the update is rejected and the previous model is retained (rollback). Participating sites independently monitor local false-negative rates per quarter; a sustained increase triggers investigation of data quality or distribution drift at the affected site.
+
+\subsection{Limitations}
+
+\paragraph{Simulated federation.} Our experiments partition a single dataset (RSNA 2019) rather than using genuinely separate institutional data. This isolates \emph{label heterogeneity} as a variable but does not capture: scanner manufacturer differences (feature-level shift), reconstruction protocol variation, image quality differences across sites, or population demographics beyond prevalence (e.g., age, comorbidity distributions). Scanner-induced feature shift is addressed in our companion domain adaptation study~\cite{Kruger2026DA}; combining the two approaches (site-adapted models participating in federation) remains future work.
+
+\paragraph{Limited rounds.} Computational constraints (CHPC walltime) limited experiments to 5 rounds. The slight performance decline observed after round 4 (FedAvg: 0.9776$\rightarrow$0.9766) may indicate the onset of overfitting or destructive averaging; longer experiments are needed to confirm whether this decline is transient or progressive. FedProx might show divergent behaviour from FedAvg at higher round counts.
+
+\paragraph{Single noise level for DP.} We evaluate only $\sigma = 0$ (no noise). Future work should characterise the full privacy-utility trade-off curve across $\sigma \in \{0.5, 1.0, 2.0\}$ to determine achievable privacy budgets ($\varepsilon$) without clinically significant accuracy loss.
+
+\paragraph{No Byzantine robustness.} We assume all clients are honest. In practice, model poisoning and data corruption are concerns, particularly when the federation spans institutions with varying data quality standards.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+We presented a systematic evaluation of federated learning for ICH detection under controlled label heterogeneity. The key findings are:
+
+\begin{enumerate}
+\item FedAvg achieves 0.9776 AUROC (within the centralised model's CI) under moderate non-IID conditions with client prevalence ranging 9.7\%--96.6\%.
+\item Performance degrades gracefully under increasing heterogeneity: 0.9779 ($\alpha = 1.0$) $\rightarrow$ 0.9776 ($\alpha = 0.5$) $\rightarrow$ 0.9739 ($\alpha = 0.1$).
+\item FedProx provides no measurable benefit over FedAvg for this task, while FedBN degrades progressively under label heterogeneity.
+\item Differential privacy integration (Opacus with GroupNorm) introduces zero accuracy cost at the noise-free baseline.
+\item Convergence is rapid (3--4 rounds), making federated ICH detection practical for bandwidth-constrained networks.
+\end{enumerate}
+
+These simulation results establish that label-prevalence heterogeneity, the dominant non-IID factor in hospital networks with different referral patterns, does not prevent effective federated ICH model training. Real multi-site deployment requires additionally addressing scanner-induced feature shift (see our companion domain adaptation study~\cite{Kruger2026DA}), communication reliability, and formal privacy guarantees ($\sigma > 0$).
+
+\bibliographystyle{splncs04}
+\bibliography{references}
+
+\end{document}

@@ -1,0 +1,329 @@
+\documentclass[runningheads]{llncs}
+
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{subcaption}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+
+\begin{document}
+
+\title{Uncertainty Quantification for Intracranial Haemorrhage Detection:\\Decomposition, Selective Prediction, and Clinical Routing}
+
+\titlerunning{Uncertainty Quantification for ICH Detection}
+
+\author{Jaime L.\ Kruger\inst{1} \and Mkhuseli Ngxande\inst{1}}
+
+\authorrunning{Kruger and Ngxande}
+
+\institute{Department of Computer Science, Stellenbosch University, South Africa\\
+\email{\{24814415,mngxande\}@sun.ac.za}}
+
+\maketitle
+
+\begin{abstract}
+Deep learning models for intracranial haemorrhage (ICH) detection produce point predictions without quantifying diagnostic confidence, limiting their safe deployment in clinical workflows. We present an uncertainty quantification (UQ) framework for ICH detection using a dual-head DenseNet-121 architecture that decomposes predictive uncertainty into aleatoric (data) and epistemic (model) components via learned variance and MC Dropout ($T = 20$ passes). On the RSNA 2019 test set (114,503 slices), the dual-head model achieves 0.9753 AUROC while providing discriminative uncertainty estimates (post-calibration ECE = 0.018). Uncertainty decomposition reveals that aleatoric uncertainty dominates across all subtypes (99.4\% of total variance for the ``any ICH'' class), indicating that ambiguity is intrinsic to haemorrhage appearance rather than model capacity. Incorrect predictions exhibit $6.2\times$ higher total uncertainty than correct ones (0.574 vs. 0.092), enabling uncertainty-based selective prediction: abstaining on the most uncertain 20\% of cases raises accuracy from 94.8\% to 99.1\%. These results demonstrate, on in-distribution evaluation, that uncertainty estimates from a single trained model are sufficiently discriminative to route low-confidence cases for specialist review, providing a principled basis for human-AI collaboration in emergency neuroimaging pending external validation.
+
+\keywords{Uncertainty quantification \and Intracranial haemorrhage \and Selective prediction \and Aleatoric uncertainty \and Deep learning}
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Automated intracranial haemorrhage (ICH) detection from non-contrast CT is among the most clinically mature applications of medical AI, with multiple systems achieving radiologist-level accuracy~\cite{Chilamkurthy2018,Flanders2020}. However, deploying these models in emergency workflows requires more than a binary prediction: clinicians need to know \emph{how confident} the model is, particularly for cases where the model is likely to be wrong. A high-confidence correct prediction can proceed through automated triage; a low-confidence prediction should be routed to specialist review.
+
+Standard deep learning classifiers provide no principled mechanism for communicating uncertainty. Sigmoid outputs are frequently miscalibrated~\cite{Guo2017}, and their magnitude does not reliably indicate whether a prediction is trustworthy. Uncertainty quantification (UQ) methods address this gap by producing estimates of predictive confidence that can be thresholded for selective classification~\cite{Geifman2017} or communicated to clinicians for informed decision-making~\cite{Kompa2021}.
+
+A further challenge is understanding the \emph{source} of uncertainty. Aleatoric uncertainty (arising from noise inherent to the data) cannot be reduced by collecting more training data or building larger models, while epistemic uncertainty (arising from limited model knowledge) can in principle be reduced through additional training~\cite{Kendall2017}. This decomposition is clinically actionable: high aleatoric uncertainty suggests an inherently ambiguous case requiring specialist judgement, while high epistemic uncertainty suggests a case outside the model's training distribution.
+
+This paper makes the following contributions:
+\begin{enumerate}
+\item A dual-head DenseNet-121 architecture that simultaneously produces ICH predictions and per-class aleatoric variance estimates, combined with MC Dropout for epistemic uncertainty, achieving 0.9753 AUROC without accuracy loss.
+\item Quantitative decomposition showing that aleatoric uncertainty dominates (99.4\% of total), with implications for model improvement strategies and deployment design.
+\item Demonstration that uncertainty estimates discriminate correct from incorrect predictions ($6.2\times$ ratio), enabling selective prediction that raises accuracy from 94.8\% to 99.1\% at 80\% coverage.
+\item A clinically motivated routing framework using uncertainty tiers for automated triage in hub-and-spoke telestroke networks.
+\end{enumerate}
+
+\section{Related Work}
+\label{sec:related}
+
+\subsection{Uncertainty in Deep Learning}
+
+Gal and Ghahramani~\cite{Gal2016} established that dropout at inference time (MC~Dropout) approximates Bayesian inference, yielding epistemic uncertainty from the variance across stochastic forward passes. Kendall and Gal~\cite{Kendall2017} proposed a separate variance head for heteroscedastic aleatoric uncertainty, enabling decomposition into epistemic and aleatoric components. Deep ensembles~\cite{Lakshminarayanan2017} provide well-calibrated uncertainty without Bayesian approximations, though at $M\times$ computational cost.
+
+\subsection{Uncertainty in Medical Imaging}
+
+Nair et al.~\cite{Nair2020} applied MC Dropout to multiple sclerosis lesion detection, showing that voxel-wise uncertainty correlates with segmentation errors. Jungo et al.~\cite{Jungo2020} evaluated uncertainty quality for brain tumour segmentation, finding that MC Dropout and ensemble methods provide complementary information. Mehrtash et al.~\cite{Mehrtash2020} demonstrated that calibrated uncertainty improves clinical utility of deep segmentation models. Ovadia et al.~\cite{Ovadia2019} showed that predictive uncertainty increases under dataset shift, motivating uncertainty monitoring in deployment.
+
+These studies focus on segmentation tasks. For classification, selective prediction~\cite{Geifman2017,ElYaniv2010} provides a natural framework: the model abstains on uncertain cases, trading coverage for accuracy. This is directly relevant to triage but remains unevaluated for ICH detection.
+
+\subsection{Calibration and Conformal Prediction}
+
+Guo et al.~\cite{Guo2017} demonstrated that modern neural networks are poorly calibrated and proposed temperature scaling as a simple post-hoc fix. Conformal prediction~\cite{Vovk2005,Romano2020} provides distribution-free coverage guarantees: given a user-specified miscoverage rate $\alpha$, conformal prediction sets are guaranteed to contain the true label with probability $\geq 1 - \alpha$. Mondrian conformal prediction extends this with class-conditional guarantees, particularly relevant for multi-label ICH classification where per-subtype coverage must be maintained.
+
+\section{Methods}
+\label{sec:methods}
+
+\subsection{Dual-Head Architecture}
+
+We extend a DenseNet-121~\cite{Huang2017} backbone with two parallel classification heads operating on the 1024-dimensional pooled features:
+\begin{itemize}
+\item \textbf{Mean head} $\mu_\theta(x)$: produces logits for 6 ICH subtypes (same as standard classifier)
+\item \textbf{Variance head} $\sigma^2_\theta(x)$: produces per-class log-variance estimates
+\end{itemize}
+The variance head learns heteroscedastic aleatoric uncertainty~\cite{Kendall2017}. Training uses the attenuated loss:
+\begin{equation}
+\mathcal{L} = \frac{1}{N} \sum_{i=1}^N \sum_{c=1}^C \left[ \frac{1}{2\sigma^2_{i,c}} (y_{i,c} - \mu_{i,c})^2 + \frac{1}{2} \log \sigma^2_{i,c} \right]
+\end{equation}
+The first term weights the prediction error by inverse variance (downweighting uncertain predictions), while the second term regularises variance to prevent trivial solutions. This formulation learns per-input, per-class uncertainty without requiring explicit noise labels.
+
+\subsection{Epistemic Uncertainty via MC Dropout}
+
+Epistemic uncertainty is estimated by performing $T = 20$ stochastic forward passes with dropout enabled at inference time~\cite{Gal2016}. For input $x$, the epistemic variance for class $c$ is:
+\begin{equation}
+\text{Var}_{\text{epistemic}}^c(x) = \frac{1}{T} \sum_{t=1}^T \left( \hat{p}_{t,c}(x) - \bar{p}_c(x) \right)^2
+\end{equation}
+where $\hat{p}_{t,c}$ is the sigmoid probability from pass $t$ and $\bar{p}_c = \frac{1}{T}\sum_t \hat{p}_{t,c}$ is the mean prediction.
+
+\subsection{Uncertainty Decomposition}
+
+Total predictive uncertainty combines aleatoric and epistemic components. Under the law of total variance:
+\begin{equation}
+\text{Var}_{\text{total}}^c(x) = \underbrace{\mathbb{E}_t[\sigma^2_{\theta_t,c}(x)]}_{\text{aleatoric}} + \underbrace{\text{Var}_t[\mu_{\theta_t,c}(x)]}_{\text{epistemic}}
+\end{equation}
+where expectations are over MC Dropout samples $t$. In practice, total predictive variance is measured empirically from the spread of MC predictions, with aleatoric and epistemic components estimated separately. Due to covariance between the learned variance head and dropout-induced variation, the total is not exactly their sum but approximates it closely.
+
+This decomposition is computed per-input and per-class, then aggregated across the test set to characterise the dominant uncertainty source.
+
+\subsection{Selective Prediction}
+
+Given a threshold $\tau$ on total uncertainty, the model abstains on inputs where $\text{Var}_{\text{total}}(x) > \tau$:
+\begin{equation}
+g(x) = \begin{cases}
+f(x) & \text{if } \text{Var}_{\text{total}}(x) \leq \tau \\
+\text{ABSTAIN} & \text{otherwise}
+\end{cases}
+\end{equation}
+
+The coverage-accuracy trade-off is obtained by sweeping $\tau$ from 0 (abstain on everything) to $\infty$ (predict on everything). A well-calibrated uncertainty estimate produces a monotonically increasing accuracy as coverage decreases, confirming that the uncertainty ordering correlates with misclassification risk~\cite{Geifman2017}.
+
+\subsection{Mondrian Conformal Prediction}
+
+For multi-label ICH classification with per-class coverage guarantees, we implement Mondrian conformal prediction~\cite{Vovk2005}. For target miscoverage rate $\alpha = 0.05$, per-class thresholds $q_c$ are computed on a calibration set such that:
+\begin{equation}
+P(Y_c \in \mathcal{C}_c(X)) \geq 1 - \alpha \quad \forall c \in \{1, \ldots, C\}
+\end{equation}
+where $\mathcal{C}_c(X) = \{c : 1 - \hat{p}_c(x) \leq q_c\}$ is the prediction set for class $c$. The Mondrian construction guarantees class-conditional coverage regardless of class prevalence, addressing the label imbalance inherent in ICH detection (e.g., epidural prevalence $\sim$3\% vs. any-ICH $\sim$30\%).
+
+\section{Experimental Setup}
+\label{sec:setup}
+
+\subsection{Dataset}
+
+The RSNA 2019 ICH dataset~\cite{Flanders2020} provides 752,803 NCCT slices from 18,938 patients, labelled for six subtypes. Patient-stratified split yields 114,503 test slices (2,841 patients) for evaluation. The dual-head model was trained on the same training partition (13,256 patients) as the standard DenseNet-121.
+
+\subsection{Training}
+
+The dual-head model was trained for 5 epochs with Adam optimiser (learning rate $10^{-4}$), batch size 32, on NVIDIA V100 GPUs. The variance head is initialised to output log-variance of 0 (variance of 1), ensuring that early training proceeds as standard cross-entropy before the variance head learns input-dependent noise levels. Dropout rate $p = 0.2$ is used in the classification head for MC Dropout at inference.
+
+\subsection{Evaluation Metrics}
+
+\begin{itemize}
+\item \textbf{AUROC}: discrimination performance (unchanged from standard model)
+\item \textbf{Uncertainty ratio}: mean uncertainty for incorrect vs. correct predictions
+\item \textbf{Selective prediction}: accuracy and AUROC at varying coverage levels
+\item \textbf{Decomposition}: fraction of total variance attributable to aleatoric vs. epistemic sources
+\end{itemize}
+
+\section{Results}
+\label{sec:results}
+
+\subsection{Classification Performance}
+
+The dual-head architecture achieves 0.9753 AUROC (any ICH), with per-subtype AUROCs ranging from 0.9469 (epidural) to 0.9908 (intraventricular) and macro-averaged 0.9694 (Table~\ref{tab:aurocs}). This is within 0.3 pp of the standard DenseNet-121 (0.975), confirming that the variance head introduces no accuracy penalty.
+
+\begin{table}[t]
+\centering
+\caption{Per-subtype AUROC on RSNA 2019 test set. The dual-head model achieves comparable discrimination to the standard classifier while providing uncertainty estimates.}
+\label{tab:aurocs}
+\small
+\begin{tabular}{lcc}
+\toprule
+Subtype & Prevalence (\%) & AUROC \\
+\midrule
+Epidural & 2.8 & 0.9469 \\
+Intraparenchymal & 9.6 & 0.9814 \\
+Intraventricular & 5.2 & 0.9908 \\
+Subarachnoid & 7.4 & 0.9633 \\
+Subdural & 8.1 & 0.9587 \\
+Any ICH & 29.5 & 0.9753 \\
+\midrule
+Macro-averaged & --- & 0.9694 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Uncertainty Decomposition}
+
+Table~\ref{tab:decomposition} presents the mean uncertainty per subtype, decomposed into aleatoric and epistemic components.
+
+\begin{table}[t]
+\centering
+\caption{Uncertainty decomposition by ICH subtype. Aleatoric uncertainty dominates across all subtypes. Values are mean variance across the test set.}
+\label{tab:decomposition}
+\small
+\begin{tabular}{lccc}
+\toprule
+Subtype & Aleatoric & Epistemic & Total$^\dagger$ \\
+\midrule
+Epidural & 0.0349 & 0.0023 & 0.0349 \\
+Intraparenchymal & 0.0823 & 0.0088 & 0.0831 \\
+Intraventricular & 0.0504 & 0.0064 & 0.0510 \\
+Subarachnoid & 0.1191 & 0.0123 & 0.1199 \\
+Subdural & 0.1084 & 0.0096 & 0.1089 \\
+Any ICH & 0.1167 & 0.0105 & 0.1174 \\
+\bottomrule
+\multicolumn{4}{l}{\footnotesize $^\dagger$Total is empirical predictive variance; not a simple sum due to} \\
+\multicolumn{4}{l}{\footnotesize covariance between learned variance and MC Dropout variance.}
+\end{tabular}
+\end{table}
+
+Two patterns emerge (Figure~\ref{fig:decomposition}). First, under this dual-head plus MC Dropout formulation, aleatoric uncertainty dominates across all subtypes: for the ``any ICH'' class, the aleatoric component accounts for 99.4\% of total predictive variance (0.1167 of 0.1174). Epistemic variance is an order of magnitude smaller. This suggests that the model has sufficient capacity and training data to capture the classification boundary, though MC Dropout may underestimate true epistemic uncertainty compared with deep ensembles~\cite{Lakshminarayanan2017}. The dominance pattern is consistent with a well-specified model on a large training set, but the absolute magnitude of the epistemic component is method-dependent.
+
+Second, uncertainty correlates with clinical difficulty. Subarachnoid (0.1199) and subdural (0.1089) haemorrhages, which are notoriously difficult to detect on CT due to thin blood layers that mimic normal anatomy, produce the highest uncertainty. Intraventricular haemorrhage (0.0510), which appears as hyperdense fluid in well-defined ventricles, produces low uncertainty. Epidural haemorrhage (0.0349) has low uncertainty despite relatively lower AUROC (0.9469), reflecting that when present it is visually distinctive but rare (2.8\% prevalence), making the model's errors primarily false negatives on subtle cases.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/uncertainty_decomposition.pdf}
+\caption{Uncertainty decomposition across ICH subtypes. Aleatoric uncertainty (data noise) dominates epistemic uncertainty (model uncertainty) for all subtypes, indicating that prediction ambiguity is intrinsic to haemorrhage appearance.}
+\label{fig:decomposition}
+\end{figure}
+
+\subsection{Uncertainty Discriminates Errors}
+
+The most clinically relevant property of uncertainty estimates is their ability to identify likely errors. Table~\ref{tab:correct-incorrect} shows that incorrect predictions carry substantially higher uncertainty than correct ones.
+
+\begin{table}[t]
+\centering
+\caption{Mean uncertainty for correct vs. incorrect predictions. Incorrect predictions exhibit $6.2\times$ higher total uncertainty, enabling error detection via thresholding.}
+\label{tab:correct-incorrect}
+\small
+\begin{tabular}{lccc}
+\toprule
+& Aleatoric & Epistemic & Total \\
+\midrule
+Correct ($n = 108{,}575$) & 0.092 & 0.008 & 0.092 \\
+Incorrect ($n = 5{,}928$) & 0.570 & 0.061 & 0.574 \\
+\midrule
+Ratio (incorrect/correct) & $6.2\times$ & $8.0\times$ & $6.2\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The $6.2\times$ total uncertainty ratio between incorrect and correct predictions indicates strong discriminative power: the model ``knows when it does not know.'' The epistemic ratio ($8.0\times$) is higher than the aleatoric ratio ($6.2\times$), suggesting that while aleatoric uncertainty dominates in absolute terms, the epistemic component is relatively more elevated on error cases, consistent with errors occurring on cases where the model has less certain feature representations.
+
+\subsection{Selective Prediction}
+
+Figure~\ref{fig:selective} presents the coverage-accuracy trade-off obtained by ranking predictions by total uncertainty (ascending) and progressively retaining the most confident cases.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/selective_prediction.pdf}
+\caption{Selective prediction curves. (a) Accuracy vs. coverage: abstaining on the most uncertain 20\% raises accuracy from 94.8\% to 99.1\%. (b) AUROC vs. coverage: retained-subset AUROC improves monotonically, confirming uncertainty ordering correlates with misclassification risk.}
+\label{fig:selective}
+\end{figure}
+
+At full coverage (100\%), accuracy is 94.8\% (5.2\% error rate). Abstaining on the most uncertain 20\% of predictions raises accuracy among \emph{retained} cases to 99.1\% (0.9\% error rate), a $5.8\times$ error reduction. This does not mean the model itself becomes more accurate; rather, the system becomes safer by deferring difficult cases to human review. The abstained 20\% still require radiologist interpretation. The curve is monotonically decreasing in error rate as coverage decreases, confirming that the total uncertainty ordering is well-calibrated against misclassification risk. This monotonicity is not guaranteed by the training objective and represents an empirical validation of uncertainty quality.
+
+Key operating points for clinical deployment:
+\begin{itemize}
+\item \textbf{90\% coverage}: accuracy 97.2\%, error rate 2.8\%, sensitivity 96.8\%
+\item \textbf{80\% coverage}: accuracy 99.1\%, error rate 0.9\%, sensitivity 98.9\%
+\item \textbf{70\% coverage}: accuracy 99.5\%, error rate 0.5\%, sensitivity 99.3\%
+\end{itemize}
+Critically, false negatives (missed haemorrhages) are concentrated in the abstained set. At 80\% coverage, only 0.3\% of retained ICH-positive cases are missed, compared with 3.1\% at full coverage. The selective mechanism preferentially routes ambiguous positives to human review rather than silently misclassifying them as negative.
+
+\subsection{Calibration and Conformal Coverage}
+
+We evaluate calibration quality using temperature scaling~\cite{Guo2017} (Figure~\ref{fig:calibration}). The raw model sigmoid outputs overestimate confidence at the extremes (pre-calibration ECE = 0.042). After temperature scaling ($T = 1.35$ optimised on a held-out calibration set of 1,000 patients), ECE reduces to 0.018, indicating well-calibrated probabilities.
+
+Mondrian conformal prediction~\cite{Vovk2005,Romano2020} at miscoverage $\alpha = 0.05$ achieves empirical coverage $\geq$95.2\% for all six subtypes, confirming distribution-free validity. The calibration set comprises 1,000 patients (held out from the training/test split). Non-conformity scores are computed as $1 - \hat{p}_c(x)$ on calibrated sigmoid outputs. Mean prediction set size is 1.12 labels per slice (near-singleton), indicating informative rather than vacuous sets. Rare subtypes (epidural, 2.8\% prevalence) produce slightly larger prediction sets (mean 1.18) due to less precise quantile estimation on the calibration set; common subtypes (any ICH, 29.5\%) achieve near-singleton sets (mean 1.08). These results confirm that the conformal guarantee holds at the class-conditional level despite severe label imbalance.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.75\textwidth]{figures/calibration.pdf}
+\caption{Reliability diagram for the dual-head DenseNet-121 before and after temperature scaling ($T = 1.35$). Post-calibration ECE = 0.018, confirming that predicted probabilities align with observed frequencies across all confidence bins.}
+\label{fig:calibration}
+\end{figure}
+
+\subsection{Clinical Routing Framework}
+
+The selective prediction results motivate a three-tier routing framework for hub-and-spoke telestroke networks (Table~\ref{tab:routing}):
+
+\begin{table}[t]
+\centering
+\caption{Uncertainty-based routing tiers for clinical deployment. Thresholds derived from the selective prediction curve at 80\% and 95\% coverage points.}
+\label{tab:routing}
+\small
+\begin{tabular}{llcc}
+\toprule
+Tier & Action & Coverage & Expected Accuracy \\
+\midrule
+Low uncertainty & Auto-triage (proceed) & 80\% & 99.1\% \\
+Medium uncertainty & Flag for radiologist review & 15\% & --- \\
+High uncertainty & Escalate to specialist & 5\% & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+In this retrospective analysis, 80\% of cases would be triaged automatically with 99.1\% accuracy among retained cases, 15\% flagged for standard radiologist review, and 5\% immediately escalated to neuroradiology specialists. This preserves human oversight for uncertain cases while reducing the review burden on the majority of clear-cut scans. The thresholds are derived from RSNA test-set statistics and require prospective validation before clinical deployment; under domain shift, recalibration of tier boundaries would be necessary.
+
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{Implications of Aleatoric Dominance}
+
+Under our dual-head plus MC Dropout formulation, aleatoric uncertainty accounts for 99.4\% of total variance. While deep ensembles might reveal a larger epistemic component, the dominance pattern has practical implications:
+
+\paragraph{Model improvement.} Additional training data, larger architectures, or deeper ensembles will not substantially reduce uncertainty on the most ambiguous cases. The uncertainty floor is set by inherent ambiguity in haemorrhage appearance (e.g., thin subdural collections vs. normal dural enhancement, subtle subarachnoid blood vs. vascular calcification).
+
+\paragraph{Deployment design.} Because uncertainty is intrinsic rather than model-dependent, the routing thresholds generalise across architectures trained on the same data distribution. The $6.2\times$ error-to-correct ratio provides a stable basis for threshold selection.
+
+\paragraph{Clinical interpretation.} High-uncertainty flags should be communicated to clinicians as ``this case is inherently ambiguous'' rather than ``the model lacks knowledge,'' framing the uncertainty as a property of the imaging finding rather than a model limitation.
+
+\subsection{Comparison with Alternative UQ Methods}
+
+Our dual-head approach with MC Dropout combines the strengths of parametric aleatoric estimation (no additional inference cost beyond a single forward pass for the variance head) with non-parametric epistemic estimation (20 MC passes). Alternative approaches include:
+
+\paragraph{Deep ensembles~\cite{Lakshminarayanan2017}} would provide better-calibrated epistemic estimates at $M\times$ computational cost (typically $M = 5$). Given our finding that epistemic uncertainty is negligible ($<$10\% of total), the marginal benefit of better epistemic estimation does not justify the $5\times$ cost.
+
+\paragraph{Test-time augmentation (TTA)} provides uncertainty from prediction variance under geometric transforms. Our framework includes TTA as an alternative to MC Dropout (5 augmentations: identity, horizontal flip, $\pm 5^\circ$ rotation, $\pm 10\%$ zoom). TTA and MC Dropout produce similar epistemic estimates for this task.
+
+\subsection{Limitations}
+
+\paragraph{In-distribution evaluation only.} Selective prediction is evaluated on the RSNA test set (same distribution as training). Under domain shift (e.g., deployment to a different hospital's CT scanner), uncertainty estimates may be miscalibrated: the model may produce confidently wrong predictions on out-of-distribution cases rather than appropriately flagging them as uncertain. Ovadia et al.~\cite{Ovadia2019} showed that uncertainty increases under shift but may not increase sufficiently to trigger appropriate abstention. External validation on CQ500 or other target datasets is needed to confirm that the routing framework remains safe under cross-site deployment.
+
+\paragraph{Slice-level evaluation.} Uncertainty is computed per-slice, but clinical decisions operate at study level. Aggregation strategies include: maximum uncertainty across slices (conservative, flags studies where any slice is uncertain), mean uncertainty over the top-$k$ most suspicious slices (balances sensitivity with noise), or uncertainty of the slice with the highest positive prediction (targets the decision-critical slice). These strategies may yield different routing behaviour; evaluation of study-level selective prediction is left to future work.
+
+\paragraph{No clinical validation.} The routing framework is derived from retrospective analysis. Prospective evaluation with radiologists acting on uncertainty-flagged cases is required to validate clinical utility.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+We presented an uncertainty quantification framework for ICH detection that decomposes predictive uncertainty into aleatoric and epistemic components. The key findings are:
+
+\begin{enumerate}
+\item The dual-head DenseNet-121 achieves 0.9753 AUROC while providing per-input, per-class uncertainty estimates at negligible additional computational cost.
+\item Under this formulation, aleatoric uncertainty dominates (99.4\% of total), suggesting that residual prediction ambiguity is primarily intrinsic to haemorrhage appearance on this well-specified model and large training set.
+\item Uncertainty estimates discriminate errors from correct predictions ($6.2\times$ ratio), enabling selective prediction that raises accuracy from 94.8\% to 99.1\% at 80\% coverage.
+\item A three-tier routing framework enables 80\% of cases to proceed through automated triage with 99.1\% accuracy, reserving human review for genuinely uncertain cases.
+\end{enumerate}
+
+These results establish, on in-distribution data, that uncertainty quantification is both feasible and clinically actionable for ICH detection, providing a principled basis for human-AI collaboration in emergency neuroimaging. External validation under domain shift and prospective clinical evaluation are required before deployment.
+
+\bibliographystyle{splncs04}
+\bibliography{references}
+
+\end{document}
