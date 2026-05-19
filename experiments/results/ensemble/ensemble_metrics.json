@@ -1,0 +1,25 @@
+{
+  "source": "CHPC Lengau PBS 7261547 (completed 2026-05-11)",
+  "model": "DenseNet-121",
+  "seeds": [42, 123, 789, 1024],
+  "rsna_test": {
+    "ensemble_auroc": 0.9730,
+    "per_seed": {
+      "42": 0.9635,
+      "123": 0.9687,
+      "789": 0.9704,
+      "1024": 0.9653
+    }
+  },
+  "cq500_study_level": {
+    "ensemble_auroc": 0.8387,
+    "per_seed": {
+      "42": 0.8233,
+      "123": 0.8470,
+      "789": 0.8145,
+      "1024": 0.8346
+    },
+    "mean_disagreement": 0.096,
+    "max_disagreement": 0.372
+  }
+}

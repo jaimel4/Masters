@@ -39,6 +39,7 @@
 | ICH detection (RSNA 752K) | DenseNet-121 | 0.975 [0.974, 0.976] | CQ500: 0.832 |
 | ICH detection | EfficientNet-B3 | 0.974 [0.973, 0.975] | CQ500: 0.833 |
 | ICH detection | ResNet-50 | 0.973 [0.972, 0.974] | CQ500: 0.856 |
+| ICH deep ensemble (4-seed) | DenseNet-121 | 0.973 | CQ500: 0.839 |
 | Ischaemic (ISLES 250) | ResNet-50 | 0.776 slice / 0.811 patient | — |
 | Outcome (IST 19,435) | Logistic Regression | 0.786 [0.769, 0.803] | — |
 
@@ -53,9 +54,22 @@
 | Finetune N=100 | 0.795 | -3.7 pp |
 
 ### Federated Learning
-- FedAvg: 5/10 rounds, best **0.9776** — within centralised CI [0.974, 0.976] (statistically indistinguishable)
-- Non-IID Dirichlet α=0.5, 5 clients, prevalence range 9.7%–96.6%
-- 9 additional configs queued on CHPC (FedProx/FedBN + DP noise + heterogeneity sweeps)
+| Config | Rounds | Best AUROC | Notes |
+|---|---|---|---|
+| FedAvg α=0.5 (baseline) | 5/10 | **0.9776** | Within centralised CI [0.974, 0.976] |
+| FedAvg α=1.0 (near-IID) | 5/10 | **0.9779** | Best overall, minimal heterogeneity penalty |
+| FedAvg α=0.1 (extreme) | 5/10 | 0.9739 | -3.7 pp from baseline; client 1 zero-sample |
+| FedProx α=0.5 | 5/10 | 0.9773 | Proximal term adds marginal stability |
+| FedBN α=0.5 | 5/10 | 0.9741 | BN divergence hurts; final round drops to 0.9645 |
+| FedAvg DP nm=0 | 4/10 | 0.9776 | No noise baseline for DP comparison |
+
+- All configs: 5 clients, Dirichlet non-IID, all walltime-killed at 5/10 rounds
+- 3 more jobs still running/queued on CHPC (DP noise + remaining heterogeneity configs)
+
+### Deep Ensemble (4-seed DenseNet-121)
+- RSNA test: ensemble AUROC **0.9730**, per-seed range [0.9635, 0.9704]
+- CQ500 study-level: ensemble AUROC **0.8387**, per-seed range [0.8145, 0.8470]
+- Mean inter-seed disagreement: 0.096, max: 0.372
 
 ### Uncertainty Quantification
 - Dual-head DenseNet-121: aleatoric + epistemic decomposition (T=20 MC Dropout)
@@ -86,18 +100,16 @@
 
 | # | Task | Effort |
 |---|---|---|
-| 1 | Write §8.X "Uncertainty-Aware Decision Support" — engine integration, abstention logic, confidence tiers. Code done (`uncertainty_propagation.py`), thesis text missing. | ~2h |
-| 2 | Ch1 "Scope and Completeness" paragraph — distinguish completed work from in-progress validation | 30 min |
-| 3 | Final de-AI + consistency pass across all chapters | ~2h |
+| 1 | Final de-AI + consistency pass across all chapters | ~2h |
 
 ### Figures & Screenshots (no blockers, local work)
 
 | # | Task | Effort |
 |---|---|---|
-| 4 | 11 screenshot placeholders — run app locally, capture spoke/hub/PWA/Swagger/Docker/Vercel screens | ~1h |
-| 5 | Thesis figures — reliability diagrams, coverage-accuracy curves, t-SNE before/after, convergence curves, tornado diagrams, cost-effectiveness frontier | ~3h |
+| 4 | 11 screenshot placeholders — run app locally, capture spoke/hub/PWA/Swagger/Docker/Vercel screens (blocked: Supabase paused) | ~1h |
+| 5 | Additional thesis figures — reliability diagrams, t-SNE before/after, tornado diagrams, cost-effectiveness frontier | ~2h |
 
-### Production Testing (no blockers, local work)
+### Production Testing (blocked: Supabase paused)
 
 | # | Task | Effort |
 |---|---|---|
@@ -108,14 +120,13 @@
 
 | # | Task | Effort |
 |---|---|---|
-| 8 | Pull + review 4-seed ensemble eval (PBS 7261547) output | 30 min |
-| 9 | Check FL sweep results (9 configs: 7272496–7272504) — FedProx/FedBN + DP + heterogeneity | 1h |
+| 8 | Pull remaining 3 FL sweep jobs when complete (DP noise configs) | 30 min |
 
 ### Optional Experimental Extensions (not required for submission)
 
 These would strengthen the thesis but are not blocking submission:
 
-- Phase D/E UQ experiments: ensemble prediction, MC pass ablation (10/20/50), per-subtype uncertainty, failure mode grid, computational cost benchmarks
+- Phase D/E UQ experiments: MC pass ablation (10/20/50), per-subtype uncertainty, failure mode grid, computational cost benchmarks
 - DA extensions: per-subtype before/after, ECE analysis, data efficiency curves, simulated SA scanner shift, clinical impact (208 cases through decision engine)
 - FL extensions: privacy-accuracy tradeoff plots, per-hospital fairness, convergence curves for FedProx/FedBN, POPIA mapping table
 - Decision theory figures: decision tree, cost-effectiveness frontier, tornado diagram
@@ -194,4 +205,4 @@ export PATH="/Library/TeX/texbin:$PATH" && latexmk -pdf thesis/main.tex  # Thesi
 | 36 | May 13 | CORAL 0.842, DANN 0.822 — first results pulled from CHPC. |
 | 37 | May 14 | All DA complete (10 jobs). FL FedAvg failed on code bug. |
 | 38 | May 18 | FL FedAvg fixed + COMPLETE (0.9776). Thesis audit (24 fixes). §6.15 DA + §6.16 FL written. |
-| 39 | May 19 | 4 conference papers drafted + review-hardened. MASTER_STATUS rewritten. |
+| 39 | May 19 | 4 conference papers drafted + review-hardened. MASTER_STATUS rewritten. §8.17 UQ-aware decisions written. Ch1 scope paragraph added. 4 thesis figures generated. Screenshots blocked (Supabase paused). CHPC: ensemble eval pulled (0.9730/0.8387), FL sweep 6/9 configs. Examiner critique response: guideline consistency, 7 overclaiming fixes, Afrikaans abstract written, contribution hierarchy clarified, inline limitations added, ensemble + FL sweep results incorporated into Ch6/Ch11, reproducibility params added, de-AI pass. |
