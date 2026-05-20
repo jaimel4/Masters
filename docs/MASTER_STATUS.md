@@ -1,6 +1,6 @@
 # Master Status — Stroke Decision Support System
 
-**Last updated**: 2026-05-19 (session 39)
+**Last updated**: 2026-05-20 (session 40)
 
 ---
 
@@ -57,14 +57,15 @@
 | Config | Rounds | Best AUROC | Notes |
 |---|---|---|---|
 | FedAvg α=0.5 (baseline) | 5/10 | **0.9776** | Within centralised CI [0.974, 0.976] |
-| FedAvg α=1.0 (near-IID) | 5/10 | **0.9779** | Best overall, minimal heterogeneity penalty |
+| FedAvg α=1.0 (near-IID) | 5/10 | **0.9779** | Minimal heterogeneity penalty |
+| FedAvg α=10.0 (near-IID) | 4/10 | **0.9779** | Matches α=1.0; near-IID ceiling |
 | FedAvg α=0.1 (extreme) | 5/10 | 0.9739 | -3.7 pp from baseline; client 1 zero-sample |
 | FedProx α=0.5 | 5/10 | 0.9773 | Proximal term adds marginal stability |
 | FedBN α=0.5 | 5/10 | 0.9741 | BN divergence hurts; final round drops to 0.9645 |
 | FedAvg DP nm=0 | 4/10 | 0.9776 | No noise baseline for DP comparison |
 
-- All configs: 5 clients, Dirichlet non-IID, all walltime-killed at 5/10 rounds
-- 3 more jobs still running/queued on CHPC (DP noise + remaining heterogeneity configs)
+- All configs: 5 clients, Dirichlet non-IID, walltime-killed at 4-5/10 rounds
+- 3 DP noise jobs still queued on CHPC (noise multipliers 0.5, 1.0, 2.0)
 
 ### Deep Ensemble (4-seed DenseNet-121)
 - RSNA test: ensemble AUROC **0.9730**, per-seed range [0.9635, 0.9704]
@@ -206,3 +207,4 @@ export PATH="/Library/TeX/texbin:$PATH" && latexmk -pdf thesis/main.tex  # Thesi
 | 37 | May 14 | All DA complete (10 jobs). FL FedAvg failed on code bug. |
 | 38 | May 18 | FL FedAvg fixed + COMPLETE (0.9776). Thesis audit (24 fixes). §6.15 DA + §6.16 FL written. |
 | 39 | May 19 | 4 conference papers drafted + review-hardened. MASTER_STATUS rewritten. §8.17 UQ-aware decisions written. Ch1 scope paragraph added. 4 thesis figures generated. Screenshots blocked (Supabase paused). CHPC: ensemble eval pulled (0.9730/0.8387), FL sweep 6/9 configs. Examiner critique response: guideline consistency, 7 overclaiming fixes, Afrikaans abstract written, contribution hierarchy clarified, inline limitations added, ensemble + FL sweep results incorporated into Ch6/Ch11, reproducibility params added, de-AI pass. |
+| 40 | May 20 | Supervisor PDF annotations extracted (PyMuPDF) — 9 comments on Ch1-Ch2 (3 fixed: sentence split, age range, "both figures" clarified; abbreviations page already exists). Dual-model examiner review (Opus 4.7 + o3): both say Pass with Major Corrections, corrections are mechanical. Consolidated action document created: `docs/EXAMINER_REVIEW_CONSOLIDATED.md` (3A + 12B + 10C + 13D + 6E items + 14 viva questions). CHPC: FL α=10.0 complete (4/10 rounds, 0.9779) — 7/9 sweep done, 3 DP noise jobs still queued. |
