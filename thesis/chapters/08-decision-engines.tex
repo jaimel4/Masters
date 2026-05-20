@@ -366,7 +366,7 @@ XGBoost & 0.818 [0.805, 0.840] & 0.097 $\pm$ 0.006 & 0.856 $\pm$ 0.011 \\
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.75\textwidth]{figures/screening_roc.pdf}
-\caption{ROC curves for five machine learning models trained on the Kaggle stroke prediction dataset. Logistic Regression achieved the highest AUROC (0.837), followed by Gradient Boosting (0.825) and XGBoost (0.818). All models substantially outperformed random classification.}
+\caption{ROC curves for five machine learning models trained on the Kaggle stroke prediction dataset (best single fold shown; legend AUC values reflect this fold). Cross-validated mean AUROCs reported in Table~\ref{tab:screening-ml-results}: Logistic Regression 0.837 [0.808, 0.864], Gradient Boosting 0.825, XGBoost 0.818. All models substantially outperformed random classification.}
 \label{fig:screening-roc}
 \end{figure}
 
@@ -1160,7 +1160,7 @@ The follow-up engine implements trajectory detection by comparing the current mR
 \subsection{Evaluation}
 \label{sec:8.followup.eval}
 
-The follow-up engine was validated with 81 unit tests covering all classification functions, trajectory detection, complication screening thresholds, secondary prevention logic, medication compliance classification, and scheduling. Key test categories include:
+The follow-up engine was verified by 81 unit tests covering all classification functions, trajectory detection, complication screening thresholds, secondary prevention logic, medication compliance classification, and scheduling. Key test categories include:
 
 \begin{itemize}
     \item \textbf{mRS classification}: All seven mRS levels (0--6) mapped to four functional categories, verified against the van Swieten classification.
@@ -1221,7 +1221,7 @@ The CHW screening engine was verified by 71 unit tests and 16 integration tests 
 \section{Formal Decision-Theoretic Framework}
 \label{sec:8.16}
 
-The decision engines presented in preceding sections use threshold-based eligibility rules calibrated to guideline evidence. This section presents a formal decision-theoretic framework that replaces heuristics with expected utility maximisation, evidence-based transition probabilities, and principled uncertainty analysis. The framework is implemented in \texttt{decision/decision\_theory.py} and validated by 47 unit tests; however, it operates as a parallel advisory layer rather than the primary recommendation path, which remains the guideline-based engine for transparency and auditability reasons discussed in Section~\ref{sec:8.12}.
+The decision engines presented in preceding sections use threshold-based eligibility rules calibrated to guideline evidence. This section presents a formal decision-theoretic framework that replaces heuristics with expected utility maximisation, evidence-based transition probabilities, and principled uncertainty analysis. The framework is implemented in \texttt{decision/decision\_theory.py} and verified by 47 unit tests; however, it operates as a parallel advisory layer rather than the primary recommendation path, which remains the guideline-based engine for transparency and auditability reasons discussed in Section~\ref{sec:8.12}.
 
 \subsection{Utility Model}
 \label{sec:8.16.1}

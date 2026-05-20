@@ -196,7 +196,7 @@ At the patient level, the confusion matrix shows 9 false negatives out of 31 isc
 \subsection{Figures}
 \label{sec:7.4.4}
 
-Figure~\ref{fig:7.1} shows the ROC curve for both slice-level and patient-level evaluation. Figure~\ref{fig:7.2} presents the confusion matrix heatmap. Figure~\ref{fig:7.3} shows the prediction score distribution for ischaemic and normal cases. Figure~\ref{fig:7.4} shows the calibration reliability diagram. Figure~\ref{fig:7.5} illustrates representative failure cases.
+Figure~\ref{fig:7.1} shows the ROC curve for both slice-level and patient-level evaluation. Figure~\ref{fig:7.2} presents the confusion matrix heatmap. Figure~\ref{fig:7.3} shows the dataset class distribution and slice-per-volume characteristics. Figure~\ref{fig:7.4} shows the calibration reliability diagram. Figure~\ref{fig:7.5} illustrates representative failure cases.
 
 \begin{figure}[htbp]
 \centering
@@ -215,7 +215,7 @@ Figure~\ref{fig:7.1} shows the ROC curve for both slice-level and patient-level 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.8\textwidth]{isles_distribution.pdf}
-\caption{Distribution of predicted probabilities for ischaemic and normal slices. The distributions overlap substantially in the 0.4--0.8 range, reflecting the difficulty of the classification task on this dataset.}
+\caption{ISLES 2022 dataset characteristics. Left: patient-level class distribution (42 normal, 208 ischaemic; 83.2\% positive prevalence). Right: slice distribution per patient volume, showing uniform 16-slice resampling after preprocessing.}
 \label{fig:7.3}
 \end{figure}
 
