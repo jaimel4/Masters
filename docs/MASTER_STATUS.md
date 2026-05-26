@@ -1,6 +1,6 @@
 # Master Status — Stroke Decision Support System
 
-**Last updated**: 2026-05-20 (session 40)
+**Last updated**: 2026-05-26 (session 43)
 
 ---
 
@@ -107,19 +107,12 @@
 |---|---|---|
 | 1 | Final de-AI + consistency pass across all chapters | ~2h |
 
-### Figures & Screenshots (no blockers, local work)
+### Production Testing (optional, blocked: Supabase paused)
 
 | # | Task | Effort |
 |---|---|---|
-| 4 | 11 screenshot placeholders — run app locally, capture spoke/hub/PWA/Swagger/Docker/Vercel screens (blocked: Supabase paused) | ~1h |
-| 5 | Additional thesis figures — reliability diagrams, t-SNE before/after, tornado diagrams, cost-effectiveness frontier | ~2h |
-
-### Production Testing (blocked: Supabase paused)
-
-| # | Task | Effort |
-|---|---|---|
-| 6 | Phone-as-spoke + laptop-as-hub latency test — WebSocket latency, offline sync delay, door-to-decision time | ~1h |
-| 7 | Document results for Ch9 §9.9 and Ch10 | 30 min |
+| 2 | Phone-as-spoke + laptop-as-hub latency test — WebSocket latency, offline sync delay, door-to-decision time | ~1h |
+| 3 | Document results for Ch9 §9.9 and Ch10 | 30 min |
 
 ### CHPC-Dependent (needs SSH to lengau)
 
@@ -132,7 +125,6 @@ These would strengthen the thesis but are not blocking submission:
 - Phase D/E UQ experiments: MC pass ablation (10/20/50), per-subtype uncertainty, failure mode grid, computational cost benchmarks
 - DA extensions: per-subtype before/after, ECE analysis, data efficiency curves, simulated SA scanner shift, clinical impact (208 cases through decision engine)
 - FL extensions: privacy-accuracy tradeoff plots, per-hospital fairness, convergence curves for FedProx/FedBN, POPIA mapping table
-- Decision theory figures: decision tree, cost-effectiveness frontier, tornado diagram
 
 ---
 
@@ -140,16 +132,16 @@ These would strengthen the thesis but are not blocking submission:
 
 | Ch | Title | Status |
 |---|---|---|
-| 1 | Introduction | Done — scope paragraph needed |
+| 1 | Introduction | Done |
 | 2 | Foundations of Deep Learning | Done |
 | 3 | Brain Imaging and Preprocessing | Done |
 | 4 | Stroke Pathophysiology and SA Context | Done |
 | 5 | Related Work | Done |
 | 6 | Haemorrhagic Stroke Detection | Done (§6.14 UQ + §6.15 DA + §6.16 FL) |
 | 7 | Ischaemic Stroke Detection | Done |
-| 8 | Clinical Decision Support Engines | Done — §8.X UQ-aware decisions missing |
-| 9 | The Telestroke Platform | Needs screenshots + quantitative eval |
-| 10 | Architecture and Deployment | Needs 4 screenshots |
+| 8 | Clinical Decision Support Engines | Done (§8.17 UQ-aware decisions) |
+| 9 | The Telestroke Platform | Done (screenshots captured) |
+| 10 | Architecture and Deployment | Done (screenshots captured, schema diagram generated) |
 | 11 | Conclusion | Done |
 
 ---
@@ -212,3 +204,4 @@ export PATH="/Library/TeX/texbin:$PATH" && latexmk -pdf thesis/main.tex  # Thesi
 | 40 | May 20 | Supervisor PDF annotations extracted (PyMuPDF) — 9 comments on Ch1-Ch2 (3 fixed: sentence split, age range, "both figures" clarified; abbreviations page already exists). Dual-model examiner review (Opus 4.7 + o3): both say Pass with Major Corrections, corrections are mechanical. Consolidated action document created: `docs/EXAMINER_REVIEW_CONSOLIDATED.md` (3A + 12B + 10C + 13D + 6E items + 14 viva questions). CHPC: FL α=10.0 complete (4/10 rounds, 0.9779) — 7/9 sweep done, 3 DP noise jobs still queued. |
 | 41 | May 20–21 | Second-round examiner corrections (Δ-sign, opsomming, captions, terminology). FL DP-SGD: fixed Opacus inplace ReLU bug (nn.ReLU + F.relu monkey-patch), fixed NaN eval crash, fixed walltime (limit_per_client), identified root cause (BN/GN state dict mismatch on global model). |
 | 42 | May 26 | FL DP-SGD results complete: σ=0.5→0.7813, σ=1.0→0.7736, σ=2.0→0.7666 (full data, 5 rounds). Root cause of all failures: global model kept BatchNorm while local models were converted to GroupNorm — stale running stats produced NaN at eval. Fix: convert global model to GN at init. Thesis Ch6 updated with DP table + analysis. Ch11 updated (no longer future work). All CHPC experiments now complete. |
+| 43 | May 26 | Webapp screenshots captured via Playwright (spoke login/dashboard/session, hub dashboard/session/analytics, CHW screening, Swagger). Database schema ER diagram generated programmatically. Removed 3 unnecessary figure placeholders (docker/vercel/jitsi). Thesis figures added (FL convergence, DA t-SNE, reliability, tornado, cost-effectiveness). Repo cleanup: deleted stale LaTeX artifacts, organised figure-gen scripts, updated .gitignore. README/SETUP rewritten for reproducibility, .env.example added, pyproject.toml author fixed. All 2019 tests pass. |
