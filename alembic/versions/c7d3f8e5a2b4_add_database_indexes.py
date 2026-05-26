@@ -19,36 +19,19 @@ depends_on: str | Sequence[str] | None = None
 
 def upgrade() -> None:
     """Upgrade schema - add indexes for frequently queried fields."""
-    # Cases table indexes
-    # created_at is used for sorting in list queries (ORDER BY created_at DESC)
-    op.create_index("ix_cases_created_at", "cases", ["created_at"], unique=False)
-
-    # Telestroke sessions table indexes
-    # case_id is used for foreign key lookups
-    # Already has index=True in ORM definition, but ensure it exists
-    op.create_index(
-        "ix_telestroke_sessions_case_id", "telestroke_sessions", ["case_id"], unique=False
+    op.execute("CREATE INDEX IF NOT EXISTS ix_cases_created_at ON cases (created_at)")
+    op.execute(
+        "CREATE INDEX IF NOT EXISTS ix_telestroke_sessions_case_id ON telestroke_sessions (case_id)"
     )
-
-    # status is frequently filtered (e.g., get active sessions)
-    op.create_index(
-        "ix_telestroke_sessions_status", "telestroke_sessions", ["status"], unique=False
+    op.execute(
+        "CREATE INDEX IF NOT EXISTS ix_telestroke_sessions_status ON telestroke_sessions (status)"
     )
-
-    # initiated_at is used for sorting and time-based queries
-    op.create_index(
-        "ix_telestroke_sessions_initiated_at", "telestroke_sessions", ["initiated_at"], unique=False
+    op.execute(
+        "CREATE INDEX IF NOT EXISTS ix_telestroke_sessions_initiated_at ON telestroke_sessions (initiated_at)"
     )
-
-    # Audit logs table indexes
-    # event_type is frequently filtered
-    op.create_index("ix_audit_logs_event_type", "audit_logs", ["event_type"], unique=False)
-
-    # timestamp is used for sorting and time-range queries
-    op.create_index("ix_audit_logs_timestamp", "audit_logs", ["timestamp"], unique=False)
-
-    # case_id for case-specific audit queries
-    op.create_index("ix_audit_logs_case_id", "audit_logs", ["case_id"], unique=False)
+    op.execute("CREATE INDEX IF NOT EXISTS ix_audit_logs_event_type ON audit_logs (event_type)")
+    op.execute("CREATE INDEX IF NOT EXISTS ix_audit_logs_timestamp ON audit_logs (timestamp)")
+    op.execute("CREATE INDEX IF NOT EXISTS ix_audit_logs_case_id ON audit_logs (case_id)")
 
 
 def downgrade() -> None:

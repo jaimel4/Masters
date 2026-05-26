@@ -116,14 +116,7 @@ Video consultation enables the hub specialist to perform a remote neurological e
 \subsection{Integration Approach}
 \label{sec:9.5.1}
 
-Each telestroke session generates a unique Jitsi room name derived from the session identifier. Both spoke and hub session pages include a video panel (Figure~\ref{fig:9.6}) that loads the Jitsi iframe when the user activates the video consultation. The integration uses the Jitsi Meet external API (\texttt{JitsiMeetExternalAPI}), providing programmatic control over muting, camera toggling, and participant management.
-
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=0.8\textwidth]{screenshots/jitsi_video.pdf}
-\caption{Video consultation interface with embedded Jitsi Meet iframe enabling remote neurological examination.}
-\label{fig:9.6}
-\end{figure}
+Each telestroke session generates a unique Jitsi room name derived from the session identifier. Both spoke and hub session pages include a video panel that loads the Jitsi iframe when the user activates the video consultation. The integration uses the Jitsi Meet external API (\texttt{JitsiMeetExternalAPI}), providing programmatic control over muting, camera toggling, and participant management.
 
 Jitsi was selected over proprietary alternatives (Zoom, Microsoft Teams) because it is open-source and self-hostable (eliminating dependency on third-party services and their data residency policies), operates in-browser without requiring application installation, and supports low-bandwidth optimisation through adaptive bitrate and audio-only fallback modes.
 

@@ -66,6 +66,7 @@
 </div>
 
 <form method="POST" action="/spoke/screening" id="screening-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
     <!-- Step 1: Demographics -->
     <div class="step-section active" data-step="1">

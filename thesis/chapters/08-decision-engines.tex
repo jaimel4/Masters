@@ -1296,7 +1296,14 @@ The framework computes EU for all eligible treatments and selects the action wit
 a^* = \argmax \{\text{EU}(\text{conservative}), \text{EU}(\text{tPA}), \text{EU}(\text{EVT}), \text{EU}(\text{bridging})\}
 \label{eq:four-way}
 \end{equation}
-The margin $\Delta = \text{EU}(a^*) - \max_{a \neq a^*} \text{EU}(a)$ quantifies decision strength. Small margins indicate near-equivalent options, warranting additional information gathering.
+The margin $\Delta = \text{EU}(a^*) - \max_{a \neq a^*} \text{EU}(a)$ quantifies decision strength. Small margins indicate near-equivalent options, warranting additional information gathering. Figure~\ref{fig:tornado-sensitivity} illustrates the one-way sensitivity of net expected utility to each input parameter, varied across its clinically plausible range. ICH probability and time to treatment dominate, with ICH probability being the only parameter capable of reversing the treatment decision (crossing the EU = 0 threshold).
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/tornado_sensitivity.pdf}
+\caption{Tornado diagram showing one-way sensitivity of net expected utility (treat vs.\ conservative) to clinical input parameters. Each bar represents the EU range when that parameter is varied from its low to high clinically plausible bound while all other parameters are held at baseline. ICH probability is the dominant driver and the only parameter that reverses the treatment decision (crosses EU = 0).}
+\label{fig:tornado-sensitivity}
+\end{figure}
 
 \textbf{Dominance.} An action $a$ first-order stochastically dominates action $b$ if the cumulative distribution function of $a$ is everywhere above that of $b$: $\sum_{j=0}^{k} P(\text{mRS} = j \mid a) \geq \sum_{j=0}^{k} P(\text{mRS} = j \mid b)$ for all $k$. Dominance is a stronger property than EU superiority; a dominated action is inferior regardless of the utility function. The framework checks whether the optimal action dominates all alternatives, flagging cases where EU and dominance disagree.
 
@@ -1347,7 +1354,14 @@ ICER is interpreted against willingness-to-pay (WTP) thresholds. WHO guidelines 
 
 \textbf{Cost-effectiveness frontier.} For $n$ treatment strategies, the frontier consists of non-dominated options ordered by increasing cost. A strategy is dominated if another exists with both lower cost and higher QALYs. Extended dominance eliminates strategies with inconsistent ICERs (a more expensive strategy has worse cost-effectiveness than a still more expensive alternative). The frontier enables graphical comparison and identifies the optimal strategy at any WTP threshold.
 
-In South African clinical practice, cost-effectiveness analysis is essential. Provincial health departments allocate fixed budgets across competing priorities; EVT, which costs R150,000 per procedure, must be justified against alternative uses of the same funds. The framework supports these decisions by computing ICERs and net monetary benefit for each patient.
+In South African clinical practice, cost-effectiveness analysis is essential. Provincial health departments allocate fixed budgets across competing priorities; EVT, which costs R150,000 per procedure, must be justified against alternative uses of the same funds. The framework supports these decisions by computing ICERs and net monetary benefit for each patient. Figure~\ref{fig:cost-effectiveness} illustrates the cost-effectiveness frontier for the treatment strategies modelled by this system.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/cost_effectiveness_frontier.pdf}
+\caption{Cost-effectiveness frontier for stroke treatment strategies in the South African context. Filled markers indicate non-dominated strategies on the efficiency frontier; hollow markers indicate dominated strategies. The dashed line represents the WHO willingness-to-pay threshold at 1$\times$ GDP per capita (approximately R130{,}000/QALY). Strategies below and to the right of the frontier are cost-effective at the given threshold; the AI-assisted triage strategy achieves near-optimal effectiveness at substantially lower cost than direct transfer pathways.}
+\label{fig:cost-effectiveness}
+\end{figure}
 
 \subsection{Markov Decision Process Formulation}
 \label{sec:8.16.6}

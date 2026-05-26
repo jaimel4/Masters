@@ -109,7 +109,9 @@ def evaluate_study_level(
             images = images.to(device_obj)
             labels = labels.to(device_obj).float()
             logits = model(images)
-            total_loss += float(loss_fn(logits, labels).detach())
+            loss_val = float(loss_fn(logits, labels).detach())
+            if not np.isnan(loss_val):
+                total_loss += loss_val
             n_batches += 1
             probs = torch.sigmoid(logits)[:, any_ich_index].cpu().numpy()
             # Slice-level ground truth is the study's "any ICH" label, same
@@ -120,6 +122,11 @@ def evaluate_study_level(
 
     all_probs_arr = np.asarray(all_probs, dtype=np.float32)
     all_labels_arr = np.asarray(all_labels, dtype=np.float32)
+
+    # DP-SGD noise can produce NaN logits → NaN probs; replace with 0.5
+    nan_mask = np.isnan(all_probs_arr)
+    if nan_mask.any():
+        all_probs_arr = np.where(nan_mask, 0.5, all_probs_arr)
 
     if len(all_probs_arr) != len(study_names):
         raise ValueError(

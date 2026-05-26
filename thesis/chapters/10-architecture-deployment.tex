@@ -295,28 +295,12 @@ Production authentication uses Supabase Auth with JWT tokens, replacing the deve
 \subsection{Docker Containerisation}
 \label{sec:10.8.3}
 
-The application is containerised using Docker for consistent deployment across environments (Figure~\ref{fig:10.3}). The \texttt{Dockerfile} uses a Python 3.11 slim base image, installs dependencies from \texttt{requirements.txt}, and runs the FastAPI application via Uvicorn. A \texttt{docker-compose.yml} file defines the development stack: the application container, a PostgreSQL 15 container (port 5433 to avoid conflicts with any host PostgreSQL), and shared networking. Environment variables for database credentials, Supabase configuration, and API keys are injected via a \texttt{.env} file.
-
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=0.8\textwidth]{screenshots/docker_deployment.pdf}
-\caption{Docker Compose stack showing the application container and PostgreSQL 15 container with shared networking and environment variable configuration.}
-\label{fig:10.3}
-\end{figure}
+The application is containerised using Docker for consistent deployment across environments. The \texttt{Dockerfile} uses a Python 3.11 slim base image, installs dependencies from \texttt{requirements.txt}, and runs the FastAPI application via Uvicorn. A \texttt{docker-compose.yml} file defines the development stack: the application container, a PostgreSQL 15 container (port 5433 to avoid conflicts with any host PostgreSQL), and shared networking. Environment variables for database credentials, Supabase configuration, and API keys are injected via a \texttt{.env} file.
 
 \subsection{Vercel Deployment}
 \label{sec:10.8.4}
 
-The application is deployed to Vercel's serverless platform via an entry point at \texttt{api/index.py} that wraps the FastAPI application. Serverless deployment required two adaptations: lazy importing of ML dependencies (NumPy, PyTorch, scikit-learn) to avoid exceeding Vercel's 50~MB deployment size limit, and conditional route registration that skips ML and report generation routes when heavy dependencies are unavailable. The \texttt{vercel.json} configuration routes all requests through the Python serverless function, and a slim \texttt{requirements.txt} (excluding ML packages) keeps the deployment within size constraints.
-
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=0.8\textwidth]{screenshots/vercel_dashboard.pdf}
-\caption{Vercel deployment dashboard showing serverless deployment with HTTPS, global CDN, automatic scaling, and deployment history.}
-\label{fig:10.4}
-\end{figure}
-
-This deployment model provides HTTPS, global CDN, and automatic scaling at zero cost on Vercel's free tier (Figure~\ref{fig:10.4}), suitable for the research demonstration context of this thesis.
+The application is deployed to Vercel's serverless platform via an entry point at \texttt{api/index.py} that wraps the FastAPI application. Serverless deployment required two adaptations: lazy importing of ML dependencies (NumPy, PyTorch, scikit-learn) to avoid exceeding Vercel's 50~MB deployment size limit, and conditional route registration that skips ML and report generation routes when heavy dependencies are unavailable. The \texttt{vercel.json} configuration routes all requests through the Python serverless function, and a slim \texttt{requirements.txt} (excluding ML packages) keeps the deployment within size constraints. This deployment model provides HTTPS, global CDN, and automatic scaling at zero cost on Vercel's free tier, suitable for the research demonstration context of this thesis.
 
 \section{Testing and Continuous Integration}
 \label{sec:10.9}

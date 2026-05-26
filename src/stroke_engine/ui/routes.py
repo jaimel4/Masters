@@ -598,7 +598,12 @@ async def chw_screening_redirect(request: Request):
 @router.get("/chw/screen", response_class=HTMLResponse)
 async def chw_screening(request: Request):
     """Render CHW community stroke screening PWA."""
-    return templates.TemplateResponse("chw_screening.html", _ctx(request))
+    from stroke_engine.core.config import get_settings
+
+    return templates.TemplateResponse(
+        "chw_screening.html",
+        _ctx(request, demo_mode=get_settings().demo_mode),
+    )
 
 
 @router.get("/spoke/screening", response_class=HTMLResponse)
@@ -859,9 +864,15 @@ async def hub_dashboard(request: Request, db: Session = Depends(get_db)):
 
     # Calculate waiting time helper
     def waiting_time(session):
-        """Calculate minutes waiting since initiation."""
+        """Human-readable time since initiation."""
         delta = dt.now() - session.initiated_at
-        return int(delta.total_seconds() / 60)
+        minutes = int(delta.total_seconds() / 60)
+        if minutes < 60:
+            return f"{minutes}min"
+        elif minutes < 1440:
+            return f"{minutes // 60}h {minutes % 60}min"
+        else:
+            return session.initiated_at.strftime("%d %b %Y")
 
     return templates.TemplateResponse(
         "hub/dashboard.html",

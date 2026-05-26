@@ -60,18 +60,21 @@ class CSRFMiddleware(BaseHTTPMiddleware):
             if not cookie_token:
                 return RedirectResponse(url=path, status_code=status.HTTP_303_SEE_OTHER)
 
-            # Read form token
-            form_token = None
-            content_type = request.headers.get("content-type", "")
-            if (
-                "application/x-www-form-urlencoded" in content_type
-                or "multipart/form-data" in content_type
-            ):
-                form = await request.form()
-                form_token = form.get(CSRF_FORM_FIELD)
+            # Read form token from header first (non-destructive)
+            form_token = request.headers.get(CSRF_HEADER_NAME)
 
+            # Fall back to reading form body (caches on request._form)
             if not form_token:
-                form_token = request.headers.get(CSRF_HEADER_NAME)
+                content_type = request.headers.get("content-type", "")
+                if (
+                    "application/x-www-form-urlencoded" in content_type
+                    or "multipart/form-data" in content_type
+                ):
+                    body = await request.body()
+                    from urllib.parse import parse_qs
+
+                    parsed = parse_qs(body.decode())
+                    form_token = parsed.get(CSRF_FORM_FIELD, [None])[0]
 
             if not form_token or not hmac.compare_digest(cookie_token, form_token):
                 return RedirectResponse(url=path, status_code=status.HTTP_303_SEE_OTHER)

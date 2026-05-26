@@ -224,6 +224,7 @@
     <div class="section">
         <h2>Clinical Assessment</h2>
         <form method="POST" action="/spoke/session/{{ session.session_id }}/clinical">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <div class="form-row">
                 <div class="form-group">
                     <label for="nihss">NIHSS Score (0-42)</label>
@@ -378,6 +379,7 @@
     <!-- Action Buttons -->
     <div class="section">
         <form method="POST" action="/spoke/session/{{ session.session_id }}/run-engine" id="engine-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <button
                 type="submit"
                 class="btn btn-primary btn-large"
@@ -389,6 +391,7 @@
 
         {% if session.status.value == 'decision_made' %}
         <form method="POST" action="/spoke/session/{{ session.session_id }}/complete" style="margin-top: 1rem;" id="complete-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <button
                 type="submit"
                 class="btn btn-secondary btn-large"
@@ -404,6 +407,7 @@
     <div class="section" style="border-color: #fca5a5;">
         <form method="POST" action="/spoke/session/{{ session.session_id }}/abandon"
               onsubmit="return confirm('Are you sure you want to abandon this session?');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <button type="submit" class="btn btn-large" style="width: 100%; background: #fff; color: #dc2626; border: 1px solid #fca5a5;">
                 Abandon Session
             </button>

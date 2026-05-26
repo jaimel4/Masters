@@ -135,7 +135,7 @@ test_outputs/
 reports/*.pdf
 exports/
 
-# LaTeX build artefacts
+# LaTeX build artefacts (thesis/ and root — latexmk sometimes runs from repo root)
 thesis/**/*.aux
 thesis/**/*.bbl
 thesis/**/*.blg
@@ -145,7 +145,29 @@ thesis/**/*.log
 thesis/**/*.fls
 thesis/**/*.fdb_latexmk
 thesis/**/*.synctex.gz
+thesis/**/*.lof
+thesis/**/*.lot
 thesis/main.pdf
+/main.aux
+/main.fdb_latexmk
+/main.fls
+/main.lof
+/main.lot
+/main.out
+/main.pdf
+/main.toc
+/main.log
+/texput.log
+/appendices/
+/chapters/
+/front/
+
+# Playwright MCP session logs
+.playwright-mcp/
+
+# Temporary screenshots (final PDFs live in thesis/figures/screenshots/)
+/screenshots/
+thesis/screenshots/
 
 # SQLite database
 *.db

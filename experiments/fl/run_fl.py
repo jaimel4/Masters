@@ -317,13 +317,21 @@ def evaluate(model: nn.Module, loader: DataLoader, device: torch.device) -> dict
         images, labels = images.to(device), labels.to(device).float()
         logits = model(images)
         loss = nn.functional.binary_cross_entropy_with_logits(logits, labels)
-        total_loss += float(loss)
+        loss_val = float(loss)
+        if not np.isnan(loss_val):
+            total_loss += loss_val
         n_batches += 1
         all_probs.append(torch.sigmoid(logits).cpu().numpy())
         all_labels.append(labels.cpu().numpy())
     probs = np.concatenate(all_probs, axis=0)
     labels_arr = np.concatenate(all_labels, axis=0)
     metrics: dict[str, float] = {"loss": total_loss / max(n_batches, 1)}
+    # DP-SGD noise can produce NaN logits; treat as uninformative (0.5 prob)
+    nan_mask = np.isnan(probs)
+    if nan_mask.any():
+        nan_frac = float(nan_mask.mean())
+        metrics["nan_fraction"] = nan_frac
+        probs = np.where(nan_mask, 0.5, probs)
     aurocs = []
     for c in range(labels_arr.shape[1]):
         if len(np.unique(labels_arr[:, c])) > 1:
@@ -402,6 +410,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "for best_densenet121_ich.pth; if not found, train from ImageNet init.",
     )
     p.add_argument("--seed", type=int, default=42)
+    p.add_argument(
+        "--start-round",
+        type=int,
+        default=0,
+        help="Resume from this round (0-indexed). Loads round<N>.pth from output_dir.",
+    )
     return p
 
 
@@ -502,15 +516,35 @@ def main(argv: list[str] | None = None) -> int:
         seed=args.seed,
     )
 
+    # --- Resume from checkpoint if --start-round > 0
+    start_round = args.start_round
+    if start_round > 0:
+        ckpt = paths.output_dir / f"round{start_round:02d}.pth"
+        if not ckpt.exists():
+            logger.error("Cannot resume: %s not found", ckpt)
+            return 1
+        simulator.global_model.load_state_dict(
+            torch.load(ckpt, map_location=device, weights_only=True)
+        )
+        logger.info("Resumed from checkpoint: %s", ckpt)
+        # Load existing history if available
+        hist_path = paths.output_dir / "history.json"
+        history = json.loads(hist_path.read_text())[:start_round] if hist_path.exists() else []
+    else:
+        history = []
+
     # --- Rounds
-    history: list[dict[str, Any]] = []
-    for round_idx in range(args.rounds):
+    for round_idx in range(start_round, args.rounds):
         t0 = time.time()
         round_info = simulator.train_round(client_loaders, device=device)
         train_wall = time.time() - t0
 
-        # Eval on RSNA val
+        # Walltime-safe: save global model BEFORE eval (eval can crash on NaN).
         simulator.global_model.to(device)
+        ckpt_path = paths.output_dir / f"round{round_idx + 1:02d}.pth"
+        torch.save(simulator.global_model.state_dict(), ckpt_path)
+        logger.info("Saved round checkpoint: %s", ckpt_path)
+        # Eval on RSNA val
         val_metrics = evaluate(simulator.global_model, rsna_val, device)
         entry = {
             "round": round_idx + 1,
@@ -531,10 +565,6 @@ def main(argv: list[str] | None = None) -> int:
             val_metrics.get("auroc_any", float("nan")),
         )
         (paths.output_dir / "history.json").write_text(json.dumps(history, indent=2, default=str))
-        # Walltime-safe: save global model every round.
-        ckpt_path = paths.output_dir / f"round{round_idx + 1:02d}.pth"
-        torch.save(simulator.global_model.state_dict(), ckpt_path)
-        logger.info("Saved round checkpoint: %s", ckpt_path)
 
     # --- Final CQ500 eval
     metrics: dict[str, Any] = {

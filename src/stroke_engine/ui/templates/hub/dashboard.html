@@ -288,7 +288,7 @@
                     <div class="queue-content">
                         <div class="queue-title">{{ session.spoke_facility_name or 'Unknown Facility' }}</div>
                         <div class="queue-meta">
-                            <div><strong>Initiated:</strong> {{ session.initiated_at.strftime('%H:%M') }} ({{ waiting_time(session) }}min)</div>
+                            <div><strong>Initiated:</strong> {{ session.initiated_at.strftime('%H:%M') }} ({{ waiting_time(session) }})</div>
                             <div><strong>NIHSS:</strong> {{ session.nihss_score if session.nihss_score is not none else 'Unknown' }}</div>
                             {% if session.ai_ich_detected is not none %}
                             <div><strong>ICH:</strong> {{ 'Yes' if session.ai_ich_detected else 'No' }}</div>
@@ -319,7 +319,7 @@
                     <div class="queue-content">
                         <div class="queue-title">{{ session.spoke_facility_name or 'Unknown Facility' }}</div>
                         <div class="queue-meta">
-                            <div><strong>Initiated:</strong> {{ session.initiated_at.strftime('%H:%M') }} ({{ waiting_time(session) }}min)</div>
+                            <div><strong>Initiated:</strong> {{ session.initiated_at.strftime('%H:%M') }} ({{ waiting_time(session) }})</div>
                             <div><strong>NIHSS:</strong> {{ session.nihss_score if session.nihss_score is not none else 'Unknown' }}</div>
                             {% if session.ai_ich_detected is not none %}
                             <div><strong>ICH:</strong> {{ 'Yes' if session.ai_ich_detected else 'No' }}</div>
@@ -350,7 +350,7 @@
                     <div class="queue-content">
                         <div class="queue-title">{{ session.spoke_facility_name or 'Unknown Facility' }}</div>
                         <div class="queue-meta">
-                            <div><strong>Initiated:</strong> {{ session.initiated_at.strftime('%H:%M') }} ({{ waiting_time(session) }}min)</div>
+                            <div><strong>Initiated:</strong> {{ session.initiated_at.strftime('%H:%M') }} ({{ waiting_time(session) }})</div>
                             <div><strong>NIHSS:</strong> {{ session.nihss_score if session.nihss_score is not none else 'Unknown' }}</div>
                         </div>
                     </div>

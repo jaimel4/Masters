@@ -188,6 +188,7 @@
             <div class="card-header"><h3 style="margin:0;">Hub Specialist — Connect</h3></div>
             <div class="card-body">
                 <form method="POST" action="/telestroke/session/{{ session.session_id }}/connect">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <div class="form-group">
                         <label for="hub_facility_name">Hub Hospital *</label>
                         <input type="text" id="hub_facility_name" name="hub_facility_name" required placeholder="e.g., Groote Schuur Hospital">
@@ -227,6 +228,7 @@
             <div class="card-body" style="text-align: center; padding: 1.5rem;">
                 <p class="text-muted">Engine recommendation not yet generated.</p>
                 <form method="POST" action="/telestroke/session/{{ session.session_id }}/run-engine" style="margin-top: 0.5rem;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <button type="submit" class="btn btn-secondary">Run Decision Engine</button>
                 </form>
             </div>
@@ -264,6 +266,7 @@
             <div class="card-body" style="text-align: center; padding: 1.25rem;">
                 <p class="text-muted text-sm">Transfer analysis not yet run.</p>
                 <form method="POST" action="/telestroke/session/{{ session.session_id }}/evaluate-transfer" style="display: inline;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <div class="form-group" style="display: inline-block; margin: 0.5rem 0;">
                         <input type="number" name="transfer_minutes" min="0" max="600" placeholder="Transfer time (min)" style="width: 180px; display: inline; padding: 0.375rem 0.5rem;">
                     </div>
@@ -279,6 +282,7 @@
             <div class="card-header"><h3 style="margin:0;">Specialist Decision</h3></div>
             <div class="card-body">
                 <form method="POST" action="/telestroke/session/{{ session.session_id }}/specialist-decision">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <div class="form-group">
                         <label for="recommendation">Your Recommendation *</label>
                         <select id="recommendation" name="recommendation" required>
@@ -392,10 +396,12 @@
             <div class="card-body" style="display: flex; gap: 0.5rem; justify-content: center;">
                 {% if session.status.value == 'decision_made' %}
                 <form method="POST" action="/telestroke/session/{{ session.session_id }}/complete" style="display: inline;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <button type="submit" class="btn btn-primary">Complete Session</button>
                 </form>
                 {% endif %}
                 <form method="POST" action="/telestroke/session/{{ session.session_id }}/abandon" style="display: inline;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <button type="submit" class="btn btn-secondary" style="color: var(--danger);" onclick="return confirm('Abandon this session?')">Abandon</button>
                 </form>
             </div>

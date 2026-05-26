@@ -13,6 +13,7 @@
 </div>
 
 <form method="POST" action="/telestroke/new">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <div class="grid-2">
         <!-- Spoke Facility -->
         <div class="card">

@@ -13,6 +13,7 @@
 </div>
 
 <form method="POST" action="/spoke/session/new">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <div class="grid-2">
         <!-- Spoke Facility -->
         <div class="card">
@@ -74,7 +75,7 @@
                 <div class="form-group">
                     <label for="spoke_clinician_role">Your Role</label>
                     <select id="spoke_clinician_role" name="spoke_clinician_role">
-                        <option value="">—</option>
+                        <option value="">Select role...</option>
                         <option value="medical officer">Medical Officer</option>
                         <option value="registrar">Registrar</option>
                         <option value="nurse">Professional Nurse</option>

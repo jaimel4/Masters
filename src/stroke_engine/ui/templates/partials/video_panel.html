@@ -31,7 +31,7 @@
         🔒 Video Room Password
       </div>
       <div style="font-family: 'Courier New', monospace; font-size: 1.25rem; font-weight: 700; color: #1e40af; letter-spacing: 0.15em;">
-        {{ session.jitsi_room_password|default('generating...') }}
+        {{ session.jitsi_room_password or 'Not configured' }}
       </div>
       <div style="font-size: 0.75rem; color: #78350f; margin-top: 0.25rem;">
         Share this password with authorized participants only. Valid for this session.

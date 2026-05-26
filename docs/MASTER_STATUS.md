@@ -62,10 +62,14 @@
 | FedAvg α=0.1 (extreme) | 5/10 | 0.9739 | -3.7 pp from baseline; client 1 zero-sample |
 | FedProx α=0.5 | 5/10 | 0.9773 | Proximal term adds marginal stability |
 | FedBN α=0.5 | 5/10 | 0.9741 | BN divergence hurts; final round drops to 0.9645 |
-| FedAvg DP nm=0 | 4/10 | 0.9776 | No noise baseline for DP comparison |
+| FedAvg DP nm=0 (clip only, BN) | 4/10 | 0.9776 | Clipping alone costs nothing |
+| DP-SGD σ=0.5 (GN) | 5/5 | 0.7813 | ε≈4.6, full data |
+| DP-SGD σ=1.0 (GN) | 5/5 | 0.7736 | ε≈4.6, full data |
+| DP-SGD σ=2.0 (GN) | 5/5 | 0.7666 | ε≈4.6, full data |
 
-- All configs: 5 clients, Dirichlet non-IID, walltime-killed at 4-5/10 rounds
-- 3 DP noise jobs still queued on CHPC (noise multipliers 0.5, 1.0, 2.0)
+- All non-DP configs: 5 clients, Dirichlet non-IID, walltime-killed at 4-5/10 rounds
+- DP configs: 5 clients, 5 rounds, full data, GroupNorm + gradient clipping + Opacus noise
+- Privacy cost: ~20 pp (0.978→0.78), dominated by BN→GN conversion, not noise level
 
 ### Deep Ensemble (4-seed DenseNet-121)
 - RSNA test: ensemble AUROC **0.9730**, per-seed range [0.9635, 0.9704]
@@ -119,9 +123,7 @@
 
 ### CHPC-Dependent (needs SSH to lengau)
 
-| # | Task | Effort |
-|---|---|---|
-| 8 | Pull remaining 3 FL sweep jobs when complete (DP noise configs) | 30 min |
+All CHPC experiments complete. No outstanding jobs.
 
 ### Optional Experimental Extensions (not required for submission)
 
@@ -208,3 +210,5 @@ export PATH="/Library/TeX/texbin:$PATH" && latexmk -pdf thesis/main.tex  # Thesi
 | 38 | May 18 | FL FedAvg fixed + COMPLETE (0.9776). Thesis audit (24 fixes). §6.15 DA + §6.16 FL written. |
 | 39 | May 19 | 4 conference papers drafted + review-hardened. MASTER_STATUS rewritten. §8.17 UQ-aware decisions written. Ch1 scope paragraph added. 4 thesis figures generated. Screenshots blocked (Supabase paused). CHPC: ensemble eval pulled (0.9730/0.8387), FL sweep 6/9 configs. Examiner critique response: guideline consistency, 7 overclaiming fixes, Afrikaans abstract written, contribution hierarchy clarified, inline limitations added, ensemble + FL sweep results incorporated into Ch6/Ch11, reproducibility params added, de-AI pass. |
 | 40 | May 20 | Supervisor PDF annotations extracted (PyMuPDF) — 9 comments on Ch1-Ch2 (3 fixed: sentence split, age range, "both figures" clarified; abbreviations page already exists). Dual-model examiner review (Opus 4.7 + o3): both say Pass with Major Corrections, corrections are mechanical. Consolidated action document created: `docs/EXAMINER_REVIEW_CONSOLIDATED.md` (3A + 12B + 10C + 13D + 6E items + 14 viva questions). CHPC: FL α=10.0 complete (4/10 rounds, 0.9779) — 7/9 sweep done, 3 DP noise jobs still queued. |
+| 41 | May 20–21 | Second-round examiner corrections (Δ-sign, opsomming, captions, terminology). FL DP-SGD: fixed Opacus inplace ReLU bug (nn.ReLU + F.relu monkey-patch), fixed NaN eval crash, fixed walltime (limit_per_client), identified root cause (BN/GN state dict mismatch on global model). |
+| 42 | May 26 | FL DP-SGD results complete: σ=0.5→0.7813, σ=1.0→0.7736, σ=2.0→0.7666 (full data, 5 rounds). Root cause of all failures: global model kept BatchNorm while local models were converted to GroupNorm — stale running stats produced NaN at eval. Fix: convert global model to GN at init. Thesis Ch6 updated with DP table + analysis. Ch11 updated (no longer future work). All CHPC experiments now complete. |

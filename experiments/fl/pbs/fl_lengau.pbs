@@ -38,6 +38,7 @@ set -euo pipefail
 : "${SEED:=42}"
 : "${OUTPUT_NAME:=fl_default}"
 : "${SKIP_CQ500:=}"
+: "${START_ROUND:=0}"
 
 cd /mnt/lustre/users/jkruger2/code/stroke-decision-engine
 module purge
@@ -65,6 +66,9 @@ if [ -n "$LIMIT_PER_CLIENT" ]; then
 fi
 if [ -n "$SKIP_CQ500" ]; then
     EXTRA_ARGS="$EXTRA_ARGS --skip-cq500"
+fi
+if [ "$START_ROUND" -gt 0 ] 2>/dev/null; then
+    EXTRA_ARGS="$EXTRA_ARGS --start-round $START_ROUND"
 fi
 
 "/mnt/lustre/users/jkruger2/venvs/stroke/bin/python" -m experiments.fl.run_fl \

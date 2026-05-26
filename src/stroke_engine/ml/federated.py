@@ -946,6 +946,38 @@ class OpacusDPSGDEngine:
         errors = ModuleValidator.validate(model, strict=False)
         if errors:
             model = ModuleValidator.fix(model)
+        # Opacus backward hooks are incompatible with inplace ReLU —
+        # fix both nn.ReLU modules AND functional F.relu(inplace=True)
+        # in torchvision DenseNet's forward method.
+        for module in model.modules():
+            if isinstance(module, nn.ReLU) and module.inplace:
+                module.inplace = False
+        # Patch DenseNet forward which uses F.relu(features, inplace=True)
+        import types
+
+        import torch.nn.functional as F  # noqa: N812
+
+        def _find_densenet(m: nn.Module):
+            """Find any torchvision DenseNet submodule."""
+            from torchvision.models.densenet import DenseNet
+
+            for sub in m.modules():
+                if isinstance(sub, DenseNet):
+                    return sub
+            return None
+
+        densenet = _find_densenet(model)
+        if densenet is not None:
+
+            def _safe_forward(self, x):
+                features = self.features(x)
+                out = F.relu(features, inplace=False)
+                out = F.adaptive_avg_pool2d(out, (1, 1))
+                out = torch.flatten(out, 1)
+                out = self.classifier(out)
+                return out
+
+            densenet.forward = types.MethodType(_safe_forward, densenet)
         return model
 
     def make_private(
@@ -1092,6 +1124,11 @@ class FederatedSimulator:
         self.rng = np.random.default_rng(seed)
 
         self.global_model = model_factory()
+        # When using Opacus DP-SGD, local models are converted to GroupNorm.
+        # The global model must match so that aggregated state dicts are
+        # compatible and eval doesn't use stale BatchNorm running stats.
+        if dp_noise_multiplier > 0 and dp_mode == "opacus" and _OPACUS_AVAILABLE:
+            self.global_model = OpacusDPSGDEngine.fix_module(self.global_model)
         # Per-client running epsilon estimates (Opacus mode); indexed by client_id.
         self._client_epsilons: dict[int, float] = {}
         self.round_history: list[dict] = []
@@ -1143,15 +1180,13 @@ class FederatedSimulator:
 
             # Copy global model to local
             local_model = self.model_factory()
+            # Opacus requires GroupNorm (BN is incompatible with per-sample
+            # gradients). Convert BEFORE loading global state so keys match.
+            if use_opacus:
+                local_model = OpacusDPSGDEngine.fix_module(local_model)
             local_model.load_state_dict(self.global_model.state_dict())
             local_model.to(device)
             local_model.train()
-
-            # Opacus cannot differentiate through BatchNorm (per-sample grads
-            # mix across the batch); replace with GroupNorm before training.
-            if use_opacus:
-                local_model = OpacusDPSGDEngine.fix_module(local_model)
-                local_model.to(device)
 
             optimizer = torch.optim.Adam(local_model.parameters(), lr=self.lr)
 
@@ -1240,7 +1275,7 @@ class FederatedSimulator:
 
             aggregated_delta = self.secure_aggregator.aggregate(masked_updates)
             aggregated = apply_compressed_delta(global_state_before, aggregated_delta)
-            self.global_model.load_state_dict(aggregated, strict=not use_opacus)
+            self.global_model.load_state_dict(aggregated)
         elif self.compressor is not None:
             assert global_state_before is not None
             total = sum(client_weights)
@@ -1266,16 +1301,14 @@ class FederatedSimulator:
                         aggregated_delta[name] = tensor
 
             aggregated = apply_compressed_delta(global_state_before, aggregated_delta)
-            self.global_model.load_state_dict(aggregated, strict=not use_opacus)
+            self.global_model.load_state_dict(aggregated)
         elif self.strategy == "fedbn":
             aggregated = aggregate_fedbn(client_state_dicts, client_weights)
             # FedBN omits BN keys on purpose — global keeps its own BN state.
             self.global_model.load_state_dict(aggregated, strict=False)
         else:
             aggregated = aggregate_fedavg(client_state_dicts, client_weights)
-            # strict=False so Opacus-fixed GroupNorm state_dicts can round-trip
-            # even when the global model keeps its original BN layers.
-            self.global_model.load_state_dict(aggregated, strict=not use_opacus)
+            self.global_model.load_state_dict(aggregated)
 
         round_info = {
             "round": len(self.round_history) + 1,
