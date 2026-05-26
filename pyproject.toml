@@ -10,7 +10,7 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
 authors = [
-    { name = "Your Name", email = "your.email@example.com" }
+    { name = "Jaime Kruger", email = "jaimelkruger@outlook.com" }
 ]
 keywords = ["stroke", "clinical-decision-support", "medical-ai", "deep-learning"]
 classifiers = [
@@ -106,9 +106,9 @@ all = [
 stroke-engine = "stroke_engine.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/yourusername/stroke-decision-engine"
-Documentation = "https://github.com/yourusername/stroke-decision-engine#readme"
-Repository = "https://github.com/yourusername/stroke-decision-engine"
+Homepage = "https://github.com/jaimel4/Masters"
+Documentation = "https://github.com/jaimel4/Masters#readme"
+Repository = "https://github.com/jaimel4/Masters"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/stroke_engine"]

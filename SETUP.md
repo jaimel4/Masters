@@ -1,4 +1,4 @@
-# New Laptop Setup Guide
+# New Machine Setup Guide
 
 ## 1. Clone the repo
 
@@ -12,16 +12,25 @@ cd stroke-decision-engine
 ```bash
 python3.11 -m venv .venv   # or python3.12+
 source .venv/bin/activate
-pip install -e ".[ml,dev]"
+pip install -e ".[dev]"         # Core + test tools
+pip install -e ".[ml,viz]"      # Optional: ML inference + plotting
 ```
 
-## 3. Verify tests pass
+## 3. Environment variables
 
 ```bash
-pytest tests/ -v  # Should be 2019+ tests
+cp .env.example .env
+# For local dev with demo mode (SQLite), defaults are fine.
+# For Supabase, fill in DATABASE_URL and SUPABASE_* keys.
 ```
 
-## 4. Download model checkpoints from Kaggle
+## 4. Verify tests pass
+
+```bash
+pytest tests/ -v  # Should be 2019+ tests, ~89% coverage
+```
+
+## 5. Download model checkpoints from Kaggle
 
 ```bash
 pip install kaggle
@@ -42,7 +51,7 @@ This contains all trained models:
 - `finetune_n10_final.pth`, `finetune_n50_final.pth`, `finetune_n100_final.pth`, `finetune_all_final.pth`
 - `rsna_patient_splits.csv` (752K patient-stratified splits)
 
-## 5. Data (gitignored, re-downloadable)
+## 6. Data (gitignored, re-downloadable)
 
 | Data | Source | Size | Where to put it |
 |------|--------|------|-----------------|
@@ -50,17 +59,6 @@ This contains all trained models:
 | Screening dataset | [Kaggle](https://www.kaggle.com/datasets/fedesoriano/stroke-prediction-dataset) | 312 KB | `data/screening/healthcare-dataset-stroke-data.csv` |
 | RSNA ICH 2019 | [Kaggle competition](https://www.kaggle.com/c/rsna-intracranial-hemorrhage-detection) | 195 GB | Only needed on CHPC |
 | CQ500 | [qure.ai](http://headctstudy.qure.ai/) | 3.8 GB | Only needed on CHPC |
-
-## 6. Environment variables (`.env`)
-
-```bash
-# Get these from your Supabase dashboard (project: stroke-decision-engine)
-DATABASE_URL=postgresql://...
-SUPABASE_URL=https://...
-SUPABASE_KEY=...
-SUPABASE_JWT_SECRET=...
-SECRET_KEY=<any random string for CSRF>
-```
 
 ## 7. CHPC Lengau access
 
@@ -80,7 +78,7 @@ Data locations on lengau:
 - Venv: `~/lustre/venvs/stroke/`
 - Code: `~/lustre/code/stroke-decision-engine/`
 
-## 8. GCS bucket (backup)
+## 8. GCS bucket (RSNA backup)
 
 Bucket: `stroke-thesis-data-1777893839` (us-central1)
 Account: `jaimekrugermasters@gmail.com`
@@ -102,7 +100,17 @@ latexmk -pdf main.tex
 
 Or use Overleaf (linked to this repo's `thesis/` directory).
 
-## 10. Key commands
+## 10. Run the webapp
+
+```bash
+source .venv/bin/activate
+uvicorn src.stroke_engine.api.main:app --reload
+# Open http://localhost:8000
+# Spoke login: any username, role=paramedic
+# Hub login: any username, role=specialist
+```
+
+## 11. Key commands
 
 ```bash
 source .venv/bin/activate
@@ -110,10 +118,12 @@ pytest tests/ -v                                        # All tests
 pytest tests/ -v --cov=src/stroke_engine                # With coverage
 ruff check src/ tests/                                  # Lint
 black src/ tests/                                       # Format
+pre-commit run --all-files                              # All hooks
 uvicorn src.stroke_engine.api.main:app --reload          # Start server
+cd thesis && latexmk -pdf main.tex                      # Compile thesis
 ```
 
-## 11. AI assistant setup
+## 12. AI assistant setup
 
 This repo has:
 - `CLAUDE.md` — instructions for Claude Code (project-level)
