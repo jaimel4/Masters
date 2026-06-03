@@ -51,7 +51,7 @@ Two areas are incomplete in scope. The federated-learning sweep includes FedAvg,
 \section{Contributions}
 \label{sec:1.6}
 
-This thesis makes the following contributions. The primary contribution is an integrated telestroke decision-support system (item~1); items 2--9 describe the supporting components, technical studies, and evaluation framework that together constitute the system and characterise its properties.
+This thesis makes the following contributions. These ten contributions span the system's breadth rather than depth in any single area; collectively they constitute the system-level contribution of integrating multiple ML and clinical decision components into a cohesive telestroke platform. The primary contribution is an integrated telestroke decision-support system (item~1); items 2--10 describe the supporting components, technical studies, and evaluation framework that together constitute the system and characterise its properties.
 
 \begin{enumerate}
 \item \textit{[Artefact]} \textbf{A three-mode stroke decision-support platform for the South African context}, covering prehospital triage, district-hospital telestroke, and tertiary-centre decisions, with evidence-based rule logic, a complete audit trail, and regulatory-style documentation following IEC 62304 principles.
@@ -68,9 +68,11 @@ This thesis makes the following contributions. The primary contribution is an in
 
 \item \textit{[Empirical study]} \textbf{A systematic domain-adaptation and uncertainty-quantification study} for RSNA$\rightarrow$CQ500 domain shift, comparing supervised fine-tuning with five unsupervised methods (CORAL, DANN, SHOT, TENT, CoTTA) and characterising epistemic and aleatoric uncertainty via MC-Dropout ensembles and selective prediction. Mondrian conformal prediction infrastructure is implemented but not experimentally evaluated in this thesis.
 
-\item \textit{[Empirical study + artefact]} \textbf{A federated-learning implementation} (FedAvg, FedProx, FedBN) evaluated under synthetic hospital partitions with Dirichlet non-IID allocation, demonstrating that distributed training matches centralised performance under realistic data heterogeneity. The infrastructure additionally supports Opacus-backed differentially private SGD, Top-$k$ gradient compression with error feedback, and pairwise-masking secure aggregation; these mechanisms are implemented and unit-tested but not experimentally evaluated in this thesis.
+\item \textit{[Empirical study + artefact]} \textbf{A federated-learning implementation} (FedAvg, FedProx, FedBN) evaluated under synthetic hospital partitions with Dirichlet non-IID allocation, demonstrating that distributed training matches centralised performance under realistic data heterogeneity. Differentially private SGD (DP-SGD via Opacus) was experimentally evaluated at three noise levels ($\sigma \in \{0.5, 1.0, 2.0\}$), establishing a privacy-utility frontier ($\varepsilon \approx 4.6$, $\delta = 10^{-5}$) with $\sim$20~pp AUROC cost dominated by the required BatchNorm-to-GroupNorm conversion. The infrastructure additionally supports Top-$k$ gradient compression with error feedback and pairwise-masking secure aggregation; these mechanisms are implemented and unit-tested but not experimentally evaluated in this thesis.
 
 \item \textit{[Methodology]} \textbf{A systematic evaluation suite} comprising synthetic decision cases, ablation studies, sensitivity analyses, triage-to-engine agreement analysis, and external validation, supported by an automated test suite.
+
+\item \textit{[Empirical study]} \textbf{External validation and domain-shift quantification} of the ICH detection model on CQ500 (322 studies, India), establishing a baseline cross-site degradation of 14.7\% relative AUROC and demonstrating that domain adaptation via Deep CORAL recovers +1.0~pp without target labels, while federated learning under non-IID conditions achieves performance within the centralised CI.
 \end{enumerate}
 
 \section{Thesis Structure}
