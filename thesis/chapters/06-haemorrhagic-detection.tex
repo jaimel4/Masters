@@ -558,7 +558,7 @@ The ensemble does not improve RSNA performance over the single model, consistent
 \section{Domain Adaptation}
 \label{sec:6.15}
 
-Section~\ref{sec:6.5.6} established a 14.7\% relative AUROC drop when deploying DenseNet-121 from RSNA (US) to CQ500 (India) without adaptation. This section evaluates whether unsupervised domain adaptation can recover that lost performance without requiring labelled target-domain data, which would be a prerequisite for any future deployment across heterogeneous South African scanner populations.
+Section~\ref{sec:6.5.6} established a 14.7\% relative AUROC drop when deploying DenseNet-121 from RSNA (US) to CQ500 (India) without adaptation. A recent systematic review and meta-analysis of DL-based ICH detection \citep{Hu2024ICHMeta} pooled results across 36 studies and confirmed high in-distribution performance (pooled sensitivity 0.91, specificity 0.93) but noted limited cross-site validation evidence. Surveys of unsupervised DA methods for medical imaging \citep{Kumari2024} identify moment-matching, adversarial, and test-time approaches as the principal families but note that comparative evaluations on the same benchmark are rare. This section evaluates whether unsupervised domain adaptation can recover the cross-site performance loss without requiring labelled target-domain data, which would be a prerequisite for any future deployment across heterogeneous South African scanner populations.
 
 \subsection{Methods}
 \label{sec:6.15.1}
@@ -640,7 +640,7 @@ The 14.7\% relative domain shift from RSNA to CQ500 (Section~\ref{sec:6.5.6}) re
 \section{Federated Learning}
 \label{sec:6.16}
 
-Domain adaptation addresses cross-scanner generalisation by aligning feature distributions at deployment time. Federated learning addresses a complementary constraint: training on multi-site data without centralising patient images. In the South African context, district hospitals cannot share DICOM data with a central server due to POPIA (Protection of Personal Information Act) restrictions and bandwidth limitations. Federated learning enables collaborative model improvement while keeping data at each site \citep{Rieke2020, Kairouz2021}.
+Domain adaptation addresses cross-scanner generalisation by aligning feature distributions at deployment time. Federated learning addresses a complementary constraint: training on multi-site data without centralising patient images. In the South African context, district hospitals cannot share DICOM data with a central server due to POPIA (Protection of Personal Information Act) restrictions and bandwidth limitations. Federated learning enables collaborative model improvement while keeping data at each site \citep{Rieke2020, Kairouz2021}. Recent work has begun combining FL with uncertainty quantification for medical imaging \citep{Koutsoubis2025}, demonstrating that privacy-preserving training and calibrated confidence estimates can coexist within the same framework.
 
 \subsection{Methods}
 \label{sec:6.16.1}
