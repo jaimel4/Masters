@@ -73,7 +73,7 @@ The tPA benefit calculation implements:
 \text{Benefit}_{\text{tPA}} = B_0 \times e^{-k_{\text{tPA}} \times t}
 \]
 
-where $B_0 = 15$ represents the maximum benefit (15 additional patients per 100 achieving independence when treated at time zero), $k_{\text{tPA}} = 0.004$ is the decay constant (derived from the Emberson individual-patient-data meta-analysis of nine randomised trials showing approximately 40\% benefit loss per hour \citep{Emberson2014}), and $t$ is time since onset in minutes. This exponential decay reflects the ``time is brain'' principle \cite{Saver2006}, with earlier treatment producing substantially greater benefit.
+where $B_0 = 15$ represents the maximum benefit (15 additional patients per 100 achieving independence when treated at time zero), $k_{\text{tPA}} = 0.004$ is the decay constant (derived from the Emberson individual-patient-data meta-analysis of nine randomised trials showing approximately 40\% benefit loss per hour \citep{Emberson2014}), and $t$ is time since onset in minutes. This exponential decay reflects the ``time is brain'' principle \cite{Saver2006}, with earlier treatment producing substantially greater benefit. The smooth decay function represents expected benefit averaged over the population; individual patient outcomes are discrete (successful recanalization or not) rather than continuous.
 
 The EVT benefit calculation uses:
 
@@ -173,7 +173,7 @@ The JavaScript client reproduces the same three-stage logic verbatim. The consta
 \subsection{Parity Testing}
 \label{sec:8.2.9}
 
-A dedicated test suite (\texttt{tests/test\_triage\_parity.py}) runs the same synthetic cases through both implementations and compares outputs. The Python engine is invoked directly; the JavaScript engine is executed via a Node.js subprocess. Destination and urgency assignments are compared for equality; LVO probability is compared to within 0.001 tolerance to accommodate floating-point rounding. Parameterised cases cover RACE boundaries (0, 3, 5, 9), onset-time partitions (below and above 270~min), and scale combinations (RACE + LAMS, RACE + FAST).
+A dedicated test suite (\texttt{tests/test\_triage\_parity.py}) runs the same synthetic cases through both implementations and compares outputs. The Python engine is invoked directly; the JavaScript engine is executed via a Node.js subprocess. Destination and urgency assignments are compared for equality; LVO probability is compared to within 0.001 tolerance to accommodate floating-point rounding. Parameterised cases cover RACE boundaries (0, 3, 5, 9), onset-time partitions (below and above 270~min), and scale combinations (RACE + LAMS, RACE + FAST). Boundary-case testing (values within 0.001 of a clinical threshold) was not specifically isolated; in practice, all scoring functions produce integer outputs (RACE, LAMS), where floating-point tolerance is not a concern for decision boundaries.
 
 
 \section{Transfer Decision Engine}

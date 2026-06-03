@@ -38,7 +38,7 @@ Central axial slices were extracted from each volume (16 slices per patient, cen
 \begin{enumerate}
 \item \textbf{Channel 1} (DWI trace): The primary diagnostic sequence, showing hyperintense signal in regions of restricted diffusion (acute ischaemia).
 \item \textbf{Channel 2} (ADC map): The quantitative diffusion map, showing hypointense signal in true restricted diffusion and normal/elevated signal in T2 shine-through.
-\item \textbf{Channel 3} (DWI $\times$ ADC product): The element-wise product of the normalised DWI and ADC values, highlighting regions where both sequences contribute discriminative signal.
+\item \textbf{Channel 3} (DWI $\times$ ADC product): The element-wise product of the normalised DWI and ADC values, included empirically as an additional contrast signal. No prior work specifically validates this combination; ablation of input channels was not performed.
 \end{enumerate}
 
 Intensity normalisation followed a per-slice z-score approach (zero mean, unit variance) with clipping to $[-5, 5]$ standard deviations to remove outlier voxels. This approach accommodates the inter-scanner variability inherent in multi-centre MRI data, where absolute intensity values are not standardised across institutions.
