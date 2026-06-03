@@ -37,6 +37,8 @@ This thesis is organised around five research questions.
 
 \textbf{RQ5.} For automated detection of intracranial haemorrhage (non-contrast CT) and ischaemic stroke (diffusion-weighted MRI) using public benchmarks (RSNA 2019, CQ500, ISLES 2022), what accuracy and external generalisation are achievable? To what extent do unsupervised domain-adaptation methods (CORAL, DANN, SHOT, TENT, CoTTA) and uncertainty-quantification techniques (MC-Dropout ensembles, conformal prediction) recover or characterise the domain-shift gap under deployment-realistic constraints?
 
+\noindent RQ5 is deliberately broad, encompassing detection accuracy, external validation, domain adaptation, and uncertainty quantification. These aspects share a common empirical pipeline (DenseNet-121 trained on RSNA, validated on CQ500) and are answered collectively in Chapters~6--7.
+
 \section{Scope and Delimitations}
 \label{sec:1.5}
 
@@ -46,7 +48,7 @@ The decision engines encode international guideline logic (primarily AHA/ASA 201
 
 Several components carry full experimental results. The intracranial-haemorrhage detection pipeline reports AUROC, calibration, and external-validation metrics for three architectures, plus domain-adaptation and uncertainty-quantification results (Chapter~6). The ischaemic-stroke detection pipeline reports slice-level and patient-level AUROC on ISLES 2022 (Chapter~7). The clinical decision engines are exercised against 208 synthetic cases with ablation and sensitivity analysis, and the formal decision-theory layer (expected utility, value of information, decision-curve analysis, cost-effectiveness) is reported in Chapter~8. Federated learning is evaluated under three aggregation strategies (FedAvg, FedProx, FedBN) across multiple heterogeneity levels (Chapter~6, \S6.16), and the full telestroke platform is implemented and functionally demonstrated (Chapter~9).
 
-Two areas are incomplete in scope. The federated-learning sweep includes FedAvg, FedProx, and FedBN results across multiple heterogeneity levels, but the differential-privacy noise experiments (noise multipliers 0.5, 1.0, 2.0) were not completed before submission. The telestroke platform has not been evaluated against real users, so no latency or usability measurements are reported.
+One area is incomplete in scope. The telestroke platform has not been evaluated against real users, so no latency or usability measurements are reported.
 
 \section{Contributions}
 \label{sec:1.6}

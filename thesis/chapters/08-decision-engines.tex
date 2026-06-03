@@ -697,7 +697,7 @@ Elevated blood pressure, common in acute stroke presentations and particularly p
 
 The LVO probability sweep (0.0--1.0) reveals a two-stage transition (Figure~\ref{fig:8.4}). From 0.0 to 0.55, the recommendation is \texttt{tpa\_only}, with EVT eligibility initially \texttt{False} (below 0.5) and then \texttt{True} but insufficient to shift the primary recommendation (at 0.5--0.55). At 0.6, the recommendation transitions to \texttt{evt\_only} and remains there through 1.0.
 
-The EVT eligibility threshold at probability 0.5 and the recommendation crossover at 0.6 reflect the engine's requirement for a meaningful LVO probability before prioritising endovascular intervention. This threshold is clinically appropriate: estimates below 0.5 carry substantial uncertainty, and the consequences of an unnecessary inter-hospital transfer for thrombectomy, in the South African context, where transfer times can exceed 3 hours, may outweigh the potential benefit.
+The EVT eligibility threshold at probability 0.5 and the recommendation crossover at 0.6 are system design parameters, not derived from a published ROC analysis establishing an optimal operating point. No published study establishes a validated LVO probability threshold for treatment decisions. These values reflect clinical conservatism: estimates below 0.5 carry substantial uncertainty, and the consequences of an unnecessary inter-hospital transfer for thrombectomy in the South African context, where transfer times can exceed 3 hours, may outweigh the potential benefit. The sensitivity analysis (Figure~\ref{fig:8.4}) demonstrates system behaviour across the full [0, 1] range.
 
 \subsection{ASPECTS Score}
 \label{sec:8.8.6}
@@ -884,7 +884,7 @@ The PWA architecture described in the system design provides the technical found
 \subsection{Approach}
 \label{sec:8.11.1}
 
-Direct performance comparison between the proposed system and commercial stroke decision support platforms is not feasible, as these systems are validated on different datasets, use proprietary algorithms, and operate in different clinical contexts. Instead, this section presents a feature-level comparison that highlights the distinctive characteristics of each approach.
+Direct performance comparison between the proposed system and commercial stroke decision support platforms is not feasible, as these systems are validated on different datasets, use proprietary algorithms, and operate in different clinical contexts. The commercial systems listed (Brainomix e-Stroke, Viz.ai) have regulatory approval (CE mark, FDA clearance) and prospective clinical validation on thousands of patients, which this research prototype has not undergone. The comparison below addresses feature coverage only, not clinical performance or safety evidence. It highlights the distinctive characteristics of each approach.
 
 \subsection{Feature Comparison}
 \label{sec:8.11.2}

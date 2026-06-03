@@ -111,7 +111,7 @@ Neither model has been validated on South African patient populations, and this 
 \section{Progressive Web Application}
 \label{sec:10.4}
 
-The progressive web application (PWA) provides the offline-capable interface for the prehospital triage mode, designed for the device landscape identified in Chapter~\ref{ch:related-work}: mid-range Android smartphones (Samsung A-series, 2--4~GB RAM) with 3G baseline connectivity \cite{DataReportal2025}. The PWA functions offline after an initial load, stores case data locally, and synchronises when connectivity returns.
+The progressive web application (PWA) provides the offline-capable interface for the prehospital triage mode, designed for the device landscape identified in Chapter~\ref{ch:related-work}: mid-range Android smartphones (Samsung A-series, 2--4~GB RAM) with 3G baseline connectivity \cite{DataReportal2025}. The PWA functions offline after an initial load, stores case data locally, and synchronises when connectivity returns. A formal Lighthouse audit was not performed; the implementation includes \texttt{manifest.json}, service worker with offline caching, and responsive design, but has not been benchmarked against Google's PWA criteria scores (Performance, Accessibility, Best Practices, PWA).
 \subsection{Service Worker}
 \label{sec:10.4.1}
 
