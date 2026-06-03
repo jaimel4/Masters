@@ -746,7 +746,7 @@ Figure~\ref{fig:fl-dp-frontier} visualises the privacy-utility frontier. Formal 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.7\textwidth]{figures/fl_dp_privacy_utility.pdf}
-\caption{Privacy-utility frontier for federated DP-SGD. The dominant performance cost ($\sim$20 pp) arises from the required architectural changes (BatchNorm to GroupNorm conversion and gradient clipping), while increasing noise ($\sigma$ 0.5 to 2.0) adds only 1.5 pp additional degradation.}
+\caption{Privacy-utility frontier for federated DP-SGD. The $\sim$20 pp performance cost is hypothesised to arise primarily from the required architectural changes (BatchNorm to GroupNorm conversion and gradient clipping), as increasing noise four-fold ($\sigma$ 0.5 to 2.0) adds only 1.5 pp additional degradation. A GroupNorm-without-noise control was not run, so this attribution remains indirect.}
 \label{fig:fl-dp-frontier}
 \end{figure} All DP models remain above chance (0.5) but fall below clinically acceptable thresholds, suggesting that formal per-sample privacy at this budget ($\varepsilon \approx 4.6$) is incompatible with diagnostic-grade performance for this architecture and dataset scale. Federated learning without DP-SGD already provides practical privacy (raw data never leaves the hospital); the additional DP guarantee protects against gradient inversion attacks at the cost of diagnostic utility.
 
