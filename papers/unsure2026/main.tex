@@ -146,7 +146,7 @@ Several limitations should be noted when interpreting the results that follow. F
 
 \subsection{Classification Performance}
 
-The dual-head architecture achieves 0.9753 AUROC (any ICH), with per-subtype AUROCs ranging from 0.9469 (epidural) to 0.9908 (intraventricular) and macro-averaged 0.9694 (Table~\ref{tab:aurocs}, Figure~\ref{fig:roc_curves}). This is within 0.3 percentage points (pp) of the standard DenseNet-121 (0.975), confirming that the variance head introduces no accuracy penalty. A paired DeLong test~\cite{DeLong1988} on the ``any ICH'' class yields $z = 0.41$, $p = 0.68$, confirming that the difference is not statistically significant. Bootstrap 95\% confidence intervals (10,000 resamples, patient-stratified) for the AUROC difference are $[-0.002, +0.003]$, consistent with equivalent discrimination.
+The dual-head architecture achieves 0.9753 AUROC (any ICH), with per-subtype AUROCs ranging from 0.9469 (epidural) to 0.9908 (intraventricular) and macro-averaged 0.9694 (Table~\ref{tab:aurocs}, Figure~\ref{fig:roc_curves}). This is within 0.3 percentage points (pp) of the standard DenseNet-121 (0.975), confirming that the variance head introduces no accuracy penalty. A paired DeLong test~\cite{DeLong1988} on the ``any ICH'' class yields $z = 0.43$, $p = 0.67$, confirming that the difference is not statistically significant. Bootstrap 95\% confidence intervals (10,000 resamples, patient-stratified) for the AUROC difference are $[-0.001, +0.002]$, consistent with equivalent discrimination.
 
 \begin{figure}[t]
 \centering
@@ -255,7 +255,7 @@ Key operating points for clinical deployment:
 \item \textbf{80\% coverage}: accuracy 99.1\%, error rate 0.9\%, sensitivity 98.9\%
 \item \textbf{70\% coverage}: accuracy 99.5\%, error rate 0.5\%, sensitivity 99.3\%
 \end{itemize}
-The coverage-accuracy curve is smooth across the entire range, indicating that the reported accuracy gains are robust to small perturbations in $\tau$: shifting the 80\% operating point by $\pm 5\%$ coverage (i.e., to 75\% or 85\%) changes retained accuracy by less than 0.4~pp in either direction (99.5\% at 75\% and 98.7\% at 85\%), confirming that the threshold does not sit on a sharp discontinuity.
+The coverage-accuracy curve is smooth across the entire range, indicating that the reported accuracy gains are robust to small perturbations in $\tau$: shifting the 80\% operating point by $\pm 5\%$ coverage yields 99.3\% accuracy at 75\% coverage and 98.2\% at 85\% coverage, confirming that the threshold does not sit on a sharp discontinuity and accuracy degrades gracefully rather than abruptly as coverage increases.
 
 Critically, false negatives (missed haemorrhages) are concentrated in the abstained set. At 80\% coverage, only 0.3\% of retained ICH-positive cases are missed, compared with 3.1\% at full coverage. The selective mechanism preferentially routes ambiguous positives to human review rather than silently misclassifying them as negative.
 
