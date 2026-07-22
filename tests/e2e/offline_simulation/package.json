@@ -1,0 +1,9 @@
+{
+  "name": "offline-simulation-harness",
+  "private": true,
+  "type": "module",
+  "description": "Node.js test harness for the stroke-engine PWA offline capability simulation. Not part of the deployed application; devDependency-only, isolated from the main Python project.",
+  "devDependencies": {
+    "fake-indexeddb": "^6.2.5"
+  }
+}

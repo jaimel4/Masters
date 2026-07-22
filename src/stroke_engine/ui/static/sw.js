@@ -285,9 +285,14 @@ async function syncTriageCasesIndividual(db, queue) {
 // IndexedDB helpers (for use within service worker context)
 // -----------------------------------------------------------------
 
+// Must match TriageDB's DB_VERSION in db.js. IndexedDB throws a
+// VersionError if opened with a version LOWER than the database's
+// current version, so this cannot be left behind when db.js is upgraded.
+const DB_VERSION = 2;
+
 function openDB() {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open('StrokeTriageDB', 1);
+    const request = indexedDB.open('StrokeTriageDB', DB_VERSION);
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });

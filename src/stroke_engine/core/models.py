@@ -698,13 +698,18 @@ class TriageCase(BaseModel):
 
         Priority: RACE (most accurate) > LAMS > FAST.
         Returns (scale_name, score).
+
+        FAST has no graduated score (unlike RACE 0-9 or LAMS 0-5) — it is a
+        binary present/absent screening tool, so its score is always None.
+        Fabricating a numeric score (e.g. always 1) would be clinically
+        misleading in pre-notification messages that print "SCALE=score".
         """
         if self.race and self.race.total_score is not None:
             return ("race", self.race.total_score)
         if self.lams and self.lams.total_score is not None:
             return ("lams", self.lams.total_score)
         if self.fast and self.fast.positive:
-            return ("fast", 1)
+            return ("fast", None)
         return ("none", None)
 
 

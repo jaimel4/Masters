@@ -99,7 +99,13 @@ class TriageEngine:
         stroke_suspected = self._is_stroke_suspected(case)
 
         if scale_name == "none":
-            missing_data.append("No stroke assessment scale completed")
+            # Note: the missing-scale condition is recorded once, in
+            # _identify_missing_data() below ("Stroke assessment scale
+            # (RACE, LAMS, or FAST)"). Do not also append it here — doing
+            # so double-counted the same gap and over-penalised confidence
+            # by an extra 0.03 (mirrors the JS engine's behaviour, which
+            # only warns here and leaves missing_data tracking to
+            # identifyMissingData()).
             warnings.append("No prehospital scale data — clinical judgement required")
 
         # Step 2: Determine scale cutoff used
@@ -291,7 +297,13 @@ class TriageEngine:
         ref_time = case.symptom_onset or case.last_known_well
         if ref_time is None:
             return None
-        delta = datetime.now() - ref_time
+        # ref_time may be timezone-aware (e.g. a JSON payload with a "Z"
+        # suffix, as sent by the PWA's JS Date.toISOString() during
+        # background sync) or naive (e.g. datetime.now() in tests/direct
+        # Python callers). Match `now`'s awareness to ref_time's to avoid
+        # "can't subtract offset-naive and offset-aware datetimes".
+        now = datetime.now(ref_time.tzinfo) if ref_time.tzinfo is not None else datetime.now()
+        delta = now - ref_time
         return delta.total_seconds() / 60
 
     def _is_within_treatment_window(self, time_since_onset: float | None) -> bool | None:

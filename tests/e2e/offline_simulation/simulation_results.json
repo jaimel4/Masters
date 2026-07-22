@@ -1,0 +1,176 @@
+{
+  "meta": {
+    "generated_at": "2026-07-22T21:53:20.501Z",
+    "base_url": "http://127.0.0.1:8811",
+    "node_version": "v26.4.0"
+  },
+  "steps": {
+    "prep_install": {
+      "description": "Service worker install + app shell pre-cache while ONLINE (prerequisite for offline shell test)",
+      "pass": false,
+      "error": "addAll failed for /triage: HTTP 500",
+      "cached_urls": [
+        0
+      ]
+    },
+    "a_offline_triage": {
+      "description": "Client-side TriageEngine.evaluate() executed with navigator.onLine=false and fetch() forced to throw",
+      "pass": true,
+      "network_calls_during_evaluate": 0,
+      "evaluated_offline_flag_set_by_engine": true,
+      "sample_result": {
+        "case_id": "4f468e34-fea1-4293-ab8b-0032a3069992",
+        "stroke_suspected": true,
+        "lvo_suspected": true,
+        "lvo_probability": 0.55,
+        "urgency": "emergent",
+        "recommended_destination": "EVT-capable centre (direct transport)",
+        "transfer_recommended": true,
+        "thrombolytic_recommendation": "Consider tenecteplase 0.25 mg/kg IV bolus (AHA/ASA 2026) at receiving facility",
+        "scale_used": "race",
+        "scale_score": 6,
+        "scale_cutoff": 5,
+        "within_treatment_window": true,
+        "time_since_onset_minutes": 60,
+        "confidence": 0.8,
+        "confidence_level": "high",
+        "warnings": [],
+        "missing_data": [],
+        "immediate_actions": [
+          "Maintain NPO (nil per os)",
+          "Establish IV access if possible",
+          "Record vital signs (BP, HR, SpO2)",
+          "Record exact symptom onset time or last known well time",
+          "Pre-notify receiving facility: suspected LVO stroke",
+          "EMERGENT: Minimise scene time — rapid transport",
+          "Position head of bed at 30 degrees if available",
+          "Do NOT give aspirin or other antiplatelet agents"
+        ],
+        "pre_notification": "STROKE ALERT: 72yo male — suspected LVO | RACE score: 6 | Onset: 1h00m ago | BP: 170/95 | ETA: 45 min",
+        "engine_version": "0.1.0",
+        "evaluated_at": "2026-07-22T21:53:20.695Z",
+        "evaluated_offline": true
+      },
+      "latency": {
+        "iterations": 2000,
+        "min_ms": 0.007166,
+        "p50_ms": 0.008041,
+        "p95_ms": 0.014458,
+        "p99_ms": 0.038917,
+        "max_ms": 1.290291,
+        "mean_ms": 0.010446656499999998
+      }
+    },
+    "b_parity": {
+      "description": "JS vs Python TriageEngine output compared field-by-field across 12 shared cases",
+      "total_cases": 12,
+      "passed": 12,
+      "failed": 0,
+      "pass": true,
+      "results": [
+        {
+          "id": "race_positive_within_window",
+          "pass": true,
+          "mismatches": []
+        },
+        {
+          "id": "race_positive_outside_window",
+          "pass": true,
+          "mismatches": []
+        },
+        {
+          "id": "race_positive_onset_unknown",
+          "pass": true,
+          "mismatches": []
+        },
+        {
+          "id": "race_low_score_negative",
+          "pass": true,
+          "mismatches": []
+        },
+        {
+          "id": "race_max_score",
+          "pass": true,
+          "mismatches": []
+        },
+        {
+          "id": "race_zero_score",
+          "pass": true,
+          "mismatches": []
+        },
+        {
+          "id": "lams_positive_within_window",
+          "pass": true,
+          "mismatches": []
+        },
+        {
+          "id": "lams_negative",
+          "pass": true,
+          "mismatches": []
+        },
+        {
+          "id": "fast_positive",
+          "pass": true,
+          "mismatches": []
+        },
+        {
+          "id": "minimal_no_data",
+          "pass": true,
+          "mismatches": []
+        },
+        {
+          "id": "lvo_emergent_distant_evt",
+          "pass": true,
+          "mismatches": []
+        },
+        {
+          "id": "critical_high_bp",
+          "pass": true,
+          "mismatches": []
+        }
+      ]
+    },
+    "c_sw_offline_shell": {
+      "description": "Dispatches synthetic events to the real, unmodified sw.js event handlers while navigator.onLine=false / fetch() throws",
+      "triage_route_precache_attempt": {
+        "note": "sw.js's APP_SHELL list includes '/triage'. This sub-check fetches it directly (ONLINE) to report its real, current status — it is NOT a simulated result.",
+        "pass": false,
+        "http_status": 500
+      },
+      "cached_asset_served_from_cache_offline": {
+        "note": "Cache-first mechanism test using '/static/manifest.json' (a real APP_SHELL entry that IS reachable), seeded via the real sw.js 'caches' object, then served via the real sw.js fetch listener while offline.",
+        "pass": true,
+        "error": null,
+        "body_length": 718
+      },
+      "uncached_page_uses_builtin_offline_fallback": {
+        "pass": true,
+        "body_preview": "<!DOCTYPE html>\n    <html>\n    <head><title>Offline</title><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"></head>\n    <body style=\"font-family: system-ui; text-align: center; padd"
+      },
+      "pass": true
+    },
+    "d_indexeddb_persistence": {
+      "description": "Case saved via TriageDB.saveCase() while offline, then re-read via a fresh module context sharing the same fake-indexeddb backing store (proxy for \"new page load\")",
+      "case_id": "67ece6d7-a12a-4fb1-aa1f-2aaaeb90b3e5",
+      "pass": true,
+      "reopened_case_created_offline": true,
+      "reopened_case_synced": false,
+      "sync_queue_length_after_reopen": 1
+    },
+    "e_background_sync": {
+      "description": "navigator.onLine flipped back to true, sw.js \"sync\" event dispatched; syncTriageCases() drains the IndexedDB sync queue and POSTs to the REAL running FastAPI server",
+      "pass": false,
+      "sync_handler_error": null,
+      "server_case_count_before": 0,
+      "server_case_count_after": 1,
+      "case_found_on_server_after_sync": false,
+      "local_sync_queue_length_after": 0,
+      "http_calls_made_during_sync": [
+        {
+          "url": "http://127.0.0.1:8811/api/v1/triage/sync",
+          "method": "POST"
+        }
+      ]
+    }
+  }
+}

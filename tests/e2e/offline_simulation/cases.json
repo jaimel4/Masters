@@ -1,0 +1,99 @@
+{
+  "_comment": "Shared triage test-case fixtures for the offline-capability simulation. Used by BOTH generate_python_baseline.py (server-side TriageEngine) and run_offline_simulation.mjs (client-side TriageEngine in triage-engine.js) so the two are evaluated on identical inputs. `onset_minutes_ago` is resolved to an absolute onset timestamp independently by each runtime at the moment it executes (now - onset_minutes_ago), which keeps time_since_onset_minutes comparable without requiring clock-synchronised runs.",
+  "cases": [
+    {
+      "id": "race_positive_within_window",
+      "age": 72,
+      "sex": "male",
+      "onset_minutes_ago": 60,
+      "race": {"facial_palsy": 2, "arm_motor": 2, "leg_motor": 1, "gaze_deviation": 1, "aphasia_agnosia": 0},
+      "sbp_mmhg": 170,
+      "dbp_mmhg": 95,
+      "on_blood_thinners": false,
+      "estimated_transfer_minutes": 45
+    },
+    {
+      "id": "race_positive_outside_window",
+      "age": 68,
+      "sex": "female",
+      "onset_minutes_ago": 480,
+      "race": {"facial_palsy": 2, "arm_motor": 2, "leg_motor": 1, "gaze_deviation": 1, "aphasia_agnosia": 0},
+      "sbp_mmhg": 160,
+      "estimated_transfer_minutes": 45
+    },
+    {
+      "id": "race_positive_onset_unknown",
+      "age": 75,
+      "sex": "male",
+      "onset_unknown": true,
+      "race": {"facial_palsy": 2, "arm_motor": 2, "leg_motor": 1, "gaze_deviation": 1, "aphasia_agnosia": 0},
+      "sbp_mmhg": 150,
+      "estimated_transfer_minutes": 45
+    },
+    {
+      "id": "race_low_score_negative",
+      "age": 60,
+      "sex": "female",
+      "onset_minutes_ago": 60,
+      "race": {"facial_palsy": 1, "arm_motor": 1, "leg_motor": 0, "gaze_deviation": 0, "aphasia_agnosia": 0}
+    },
+    {
+      "id": "race_max_score",
+      "age": 80,
+      "sex": "male",
+      "onset_minutes_ago": 60,
+      "race": {"facial_palsy": 2, "arm_motor": 2, "leg_motor": 2, "gaze_deviation": 1, "aphasia_agnosia": 2}
+    },
+    {
+      "id": "race_zero_score",
+      "age": 55,
+      "sex": "female",
+      "onset_minutes_ago": 60,
+      "race": {"facial_palsy": 0, "arm_motor": 0, "leg_motor": 0, "gaze_deviation": 0, "aphasia_agnosia": 0}
+    },
+    {
+      "id": "lams_positive_within_window",
+      "age": 65,
+      "sex": "female",
+      "onset_minutes_ago": 120,
+      "lams": {"facial_droop": 1, "arm_drift": 2, "grip_strength": 2},
+      "sbp_mmhg": 155,
+      "on_blood_thinners": true
+    },
+    {
+      "id": "lams_negative",
+      "age": 58,
+      "sex": "male",
+      "onset_minutes_ago": 60,
+      "lams": {"facial_droop": 0, "arm_drift": 1, "grip_strength": 0}
+    },
+    {
+      "id": "fast_positive",
+      "age": 58,
+      "sex": "male",
+      "onset_minutes_ago": 90,
+      "fast": {"face_droop": true, "arm_weakness": true, "speech_difficulty": false},
+      "sbp_mmhg": 145
+    },
+    {
+      "id": "minimal_no_data",
+      "sex": "unknown"
+    },
+    {
+      "id": "lvo_emergent_distant_evt",
+      "age": 70,
+      "sex": "male",
+      "onset_minutes_ago": 60,
+      "race": {"facial_palsy": 2, "arm_motor": 2, "leg_motor": 1, "gaze_deviation": 1, "aphasia_agnosia": 0},
+      "estimated_transfer_minutes": 240
+    },
+    {
+      "id": "critical_high_bp",
+      "age": 66,
+      "sex": "female",
+      "onset_minutes_ago": 45,
+      "race": {"facial_palsy": 2, "arm_motor": 2, "leg_motor": 1, "gaze_deviation": 1, "aphasia_agnosia": 0},
+      "sbp_mmhg": 230
+    }
+  ]
+}
