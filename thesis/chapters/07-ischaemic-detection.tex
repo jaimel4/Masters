@@ -51,28 +51,28 @@ Patient-level stratified splitting allocated 70\% to training (175 patients, 2,8
 \section{Training Configuration and Challenges}
 \label{sec:7.3}
 
-The final training configuration was reached through iterative debugging. Several standard techniques that worked well on the RSNA dataset failed on ISLES. This section documents the failed approaches and the reasoning that led to each correction.
+The final training configuration was reached through several design iterations. Several standard techniques that worked well on the RSNA dataset degraded performance on ISLES. This section documents these iterations and the reasoning behind each correction.
 
-\subsection{Failed Approach 1: Data Augmentation}
+\subsection{Data Augmentation}
 \label{sec:7.3.1}
 
-Standard augmentation (random horizontal flip, rotation, affine translation) caused immediate train/validation divergence. Training loss decreased normally, but validation AUROC dropped below 0.60 within three epochs, worse than the no-augmentation baseline. The likely explanation is that with only 42 normal patients (672 normal slices), augmented versions of the same few normal images introduced repetitive noise patterns that the model memorised rather than learned from. The small dataset lacks the diversity needed for augmentation to provide genuine regularisation; instead, augmented copies reinforced the limited normal-class variation. \textbf{Resolution}: All augmentation was disabled.
+Standard augmentation (random horizontal flip, rotation, affine translation) caused immediate train/validation divergence. Training loss decreased normally, but validation AUROC dropped below 0.60 within three epochs, worse than the no-augmentation baseline. The likely explanation is that with only 42 normal patients (672 normal slices), augmented versions of the same few normal images introduced repetitive noise patterns that the model memorised rather than learned from. The small dataset lacks the diversity needed for augmentation to provide genuine regularisation; instead, augmented copies reinforced the limited normal-class variation. Augmentation was therefore disabled for all subsequent training.
 
-\subsection{Failed Approach 2: Frozen Backbone Layers}
+\subsection{Backbone Freezing and Batch Normalisation}
 \label{sec:7.3.2}
 
 The standard transfer learning strategy of freezing early ResNet-50 layers and fine-tuning only the later layers performed poorly, achieving validation AUROC below 0.70. The domain gap between ImageNet natural images and DWI/ADC MRI is substantially larger than the gap between ImageNet and CT (which the multi-window technique bridges). ImageNet features for edges, textures, and object parts do not directly correspond to the diffusion signal patterns in DWI. Unfreezing all layers and training with a low learning rate ($1 \times 10^{-4}$) allowed the network to adapt its entire feature hierarchy to the MRI domain.
 
 Batch normalisation presents a related issue. When layers are frozen but batch normalisation layers remain in training mode (the PyTorch default for \texttt{model.train()}), running statistics are updated using mini-batch statistics from the target domain while convolutional weights remain fixed on ImageNet features. This mismatch between feature distributions and normalisation statistics degrades performance. The correct approach when freezing layers is to override the \texttt{train()} method to keep batch normalisation in evaluation mode, using the pretrained running statistics. With fully unfrozen training, this issue does not arise.
 
-\textbf{Resolution}: Fully unfrozen fine-tuning with all parameters trainable.
+The model was therefore trained fully unfrozen, with all parameters trainable.
 
-\subsection{Failed Approach 3: Focal Loss with Positive Weight}
+\subsection{Loss Function and Class Imbalance}
 \label{sec:7.3.3}
 
 The initial training combined focal loss ($\gamma = 2$, $\alpha = 0.25$) with PyTorch's \texttt{pos\_weight} parameter in \texttt{BCEWithLogitsLoss}. Both mechanisms address class imbalance: focal loss down-weights well-classified examples, while \texttt{pos\_weight} up-weights the positive class. When combined, the minority class (normal tissue, 17\%) was double-downweighted: focal loss reduced the gradient contribution of the easily-classified normal examples, while \texttt{pos\_weight} further reduced it by weighting the positive (ischaemic) class more heavily. The model predicted ischaemic for virtually every slice, achieving 83\% accuracy by matching the class prior but learning no discriminative features.
 
-\textbf{Resolution}: Standard \texttt{BCEWithLogitsLoss} with \texttt{pos\_weight} set to the inverse prevalence ratio (0.20), without focal loss. This finding is consistent with the general principle noted in Section~\ref{sec:2.4.2}: focal loss and \texttt{pos\_weight} should not be combined, as both address imbalance through different mechanisms and their interaction is counterproductive.
+The final configuration therefore used standard \texttt{BCEWithLogitsLoss} with \texttt{pos\_weight} set to the inverse prevalence ratio (0.20) and no focal loss. This finding is consistent with the general principle noted in Section~\ref{sec:2.4.2}: focal loss and \texttt{pos\_weight} should not be combined, as both address imbalance through different mechanisms and their interaction is counterproductive.
 
 \subsection{Final Training Configuration}
 \label{sec:7.3.4}
@@ -246,19 +246,12 @@ The root cause is the training set size: 175 patients (2,800 slices) provide ins
 \subsection{Comparison with Haemorrhagic Pipeline}
 \label{sec:7.5.2}
 
-The performance gap between the ischaemic (AUROC 0.776) and haemorrhagic (AUROC 0.973) pipelines reflects differences in dataset size, task difficulty, and imaging modality:
+The performance gap between the ischaemic (AUROC 0.776) and haemorrhagic (AUROC 0.973) pipelines reflects three differences. First, dataset size: RSNA provides 18{,}938 patients (752{,}803 slices) against 250 patients (4{,}000 slices) for ISLES, a 75-fold difference in patient count. Second, signal and lesion characteristics: acute haemorrhage on CT is a high-contrast hyperdense signal (+50 to +70~HU versus +20 to +40~HU for normal brain) in large, well-defined regions, readily discriminable even by simple intensity features, whereas ischaemic lesions on DWI produce subtler, sometimes small or multifocal changes whose intensity distribution overlaps that of normal tissue. Third, acquisition consistency: ISLES spans four institutions with heterogeneous MRI scanners, while RSNA benefits from more standardised CT protocols. Together these factors make ischaemic detection on ISLES an intrinsically harder problem than haemorrhage detection on RSNA.
 
-\begin{itemize}
-\item \textbf{Dataset size}: RSNA provides 18{,}938 patients (752{,}803 slices) versus 250 patients (4,000 slices) for ISLES, a 75$\times$ difference in patient count.
-\item \textbf{Signal contrast}: Acute haemorrhage on CT produces a high-contrast hyperdense signal (+50 to +70~HU versus +20 to +40~HU for normal brain), readily discriminable even by simple intensity features. Ischaemic lesions on DWI produce a more subtle signal change, with substantial overlap between the intensity distributions of ischaemic and normal tissue.
-\item \textbf{Lesion size}: ICH typically produces large, well-defined hyperdense regions. Ischaemic lesions can be small, diffuse, or multifocal, with some slices containing only a few affected voxels at the lesion periphery.
-\item \textbf{Multi-centre variability}: The ISLES dataset spans four institutions with different MRI scanners, while the RSNA dataset benefits from standardised CT acquisition protocols across contributing institutions.
-\end{itemize}
-
-\subsection{Practical Lessons for Small Medical Datasets}
+\subsection{Methodological Implications for Small Medical Datasets}
 \label{sec:7.5.3}
 
-The iterative debugging process yielded several lessons applicable to medical imaging with small datasets:
+These iterations yield several methodological implications for medical imaging with small datasets:
 
 \begin{enumerate}
 \item \textbf{Augmentation is not always beneficial}. Standard augmentation techniques assume transformed versions of training images provide useful diversity. On small, imbalanced datasets where the minority class has few unique examples, augmentation may reinforce limited variation rather than expand it.

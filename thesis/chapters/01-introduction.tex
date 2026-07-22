@@ -74,7 +74,7 @@ This thesis makes the following contributions. These ten contributions span the 
 
 \item \textit{[Methodology]} \textbf{A systematic evaluation suite} comprising synthetic decision cases, ablation studies, sensitivity analyses, triage-to-engine agreement analysis, and external validation, supported by an automated test suite.
 
-\item \textit{[Empirical study]} \textbf{External validation and domain-shift quantification} of the ICH detection model on CQ500 (322 studies, India), establishing a baseline cross-site degradation of 14.7\% relative AUROC and demonstrating that domain adaptation via Deep CORAL recovers +1.0~pp without target labels, while federated learning under non-IID conditions achieves performance within the centralised CI.
+\item \textit{[Empirical study]} \textbf{External validation and domain-shift quantification} of the ICH detection model on CQ500 (322 studies, India), establishing a baseline cross-site degradation of at least 14.7\% relative AUROC (a conservative estimate, given the slice-level RSNA versus study-level CQ500 granularity difference) and demonstrating that domain adaptation via Deep CORAL recovers +1.0~pp without target labels, while federated learning under non-IID conditions achieves performance practically equivalent to centralised training.
 \end{enumerate}
 
 \section{Thesis Structure}

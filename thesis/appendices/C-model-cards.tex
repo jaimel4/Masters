@@ -56,13 +56,13 @@ Limitations & Small training set (250 cases); wide patient-level CI; no external
 \toprule
 \textbf{Field} & \textbf{Value} \\
 \midrule
-Model name & Logistic Regression 14-day mortality predictor \\
+Model name & Logistic Regression poor-outcome predictor \\
 Architecture & Logistic Regression, L2 regularisation ($C = 1.0$) \\
-Input & 12 clinical features (age, sex, NIHSS components, onset delay, comorbidities) \\
-Output & 14-day mortality probability \\
-Training data & International Stroke Trial (19{,}435 patients), 80/20 stratified split \\
+Input & 17 engineered clinical features (age, sex, systolic BP and high-BP flag, consciousness level, Bamford stroke subtype, deficit count and motor-weighted severity, atrial fibrillation, prior aspirin, visible infarct, age--deficit interaction) \\
+Output & Probability of poor outcome (death or dependence, mRS 3--6) at six months \\
+Training data & International Stroke Trial (19{,}435 patients), patient-level stratified 70/15/15 train/validation/test split \\
 AUROC & 0.786 [0.769, 0.803] \\
 Intended use & Post-stroke prognosis communication and rehabilitation planning \\
-Limitations & Trained on 1991--1996 data; does not include imaging variables \\
+Limitations & Trained on 1991--1996 data; no imaging variables and no NIHSS (severity approximated from neurological deficits) \\
 \bottomrule
 \end{longtable}
