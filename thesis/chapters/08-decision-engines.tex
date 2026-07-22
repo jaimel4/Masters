@@ -211,7 +211,7 @@ Time Since Onset & Transfer 30 min & Transfer 90 min & Transfer 180 min & Transf
 360 min (6 h) & Not indicated & Not indicated & Not indicated & Not indicated \\
 \bottomrule
 \end{tabular}
-\caption{Transfer decision matrix showing how the recommendation changes with onset time and transfer duration.}
+\caption{Transfer decision matrix showing how the recommendation changes with onset time and transfer duration. ``Not indicated'' means the engine recommends \emph{against} inter-hospital transfer (treat at the current facility), because the expected post-transfer EVT benefit falls below the useful threshold or the transfer would exceed the EVT time window; it does not denote missing or undetermined data.}
 \label{tab:transfer-matrix}
 \end{table}
 
@@ -497,9 +497,9 @@ Evaluation of a clinical decision support system requires a case set that is rep
 \subsection{Case Set Composition}
 \label{sec:8.6.1a}
 
-The synthetic case set comprises 208 cases distributed across the three engine modes: 123 decision engine cases (\texttt{StrokeCase} objects spanning 10 clinical scenario categories), 60 triage engine cases (\texttt{TriageCase} objects spanning 7 prehospital scenario categories), and 25 transfer engine cases (\texttt{StrokeCase} objects spanning 5 transfer scenario categories, evaluated by both the decision and transfer engines).
+The synthetic case set comprises 223 cases distributed across the three engine modes: 133 decision engine cases (\texttt{StrokeCase} objects spanning 12 clinical scenario categories), 60 triage engine cases (\texttt{TriageCase} objects spanning 7 prehospital scenario categories), and 30 transfer engine cases (\texttt{StrokeCase} objects spanning 5 transfer scenario categories, evaluated by both the decision and transfer engines).
 
-The 148 cases using the \texttt{StrokeCase} model (123 decision + 25 transfer) were used for ablation studies; they share a common input schema and can be processed by the standard decision engine under varying configurations.
+The 163 cases using the \texttt{StrokeCase} model (133 decision + 30 transfer) were used for ablation studies; they share a common input schema and can be processed by the standard decision engine under varying configurations.
 
 \subsection{Decision Engine Scenario Categories}
 \label{sec:8.6.2a}
@@ -532,43 +532,45 @@ Target outcomes & 14 & Ground-truth validation cases designed to elicit specific
 \subsection{Triage and Transfer Scenarios}
 \label{sec:8.6.3a}
 
-The 60 triage cases span 7 categories: RACE score spectrum (scores 0--9), LAMS score spectrum (scores 0--5), FAST-positive screening, combined scale assessment, time-urgency interactions, facility tier variation, and vital sign interactions. The 25 transfer cases span 5 categories: short transfers (15--60 minutes), medium transfers (75--120 minutes), long transfers (150--300 minutes), cases already at an EVT-capable centre, and time-pressure scenarios where onset-to-treatment plus transfer time approaches the EVT window limit.
+The 60 triage cases span 7 categories: RACE score spectrum (scores 0--9), LAMS score spectrum (scores 0--5), FAST-positive screening, combined scale assessment, time-urgency interactions, facility tier variation, and vital sign interactions. The 30 transfer cases span 5 categories: short transfers (15--60 minutes), medium transfers (75--120 minutes), long transfers (150--300 minutes), cases already at an EVT-capable centre, and time-pressure scenarios where onset-to-treatment plus transfer time approaches the EVT window limit.
 
 \subsection{Statistical Power Analysis}
 \label{sec:8.6.4a}
 
-The sample size of 208 cases was determined by the goal of covering a broad range of clinical scenarios rather than by formal power analysis. A post-hoc power analysis quantifies the statistical power available to detect treatment differences across the 10 decision engine scenario categories. This analysis uses Cohen's $h$ effect size for comparing two proportions \citep{Cohen1988}, a standard metric in clinical decision support evaluation where the primary outcome is a binary recommendation (e.g., treatment vs.\ no treatment).
+The sample size of 223 cases was determined by the goal of covering a broad range of clinical scenarios rather than by formal power analysis. A post-hoc power analysis quantifies the statistical power available to detect treatment differences across the 12 decision engine scenario categories. This analysis uses Cohen's $h$ effect size for comparing two proportions \citep{Cohen1988}, a standard metric in clinical decision support evaluation where the primary outcome is a binary recommendation (e.g., treatment vs.\ no treatment).
 
 Cohen's $h$ is defined as $h = 2 \left( \arcsin\sqrt{p_1} - \arcsin\sqrt{p_2} \right)$, where $p_1$ and $p_2$ are the proportions in two comparison groups. Effect size conventions are: $h = 0.2$ (small), $h = 0.5$ (medium), $h = 0.8$ (large). For power calculations, I assume a worst-case scenario of equal allocation between two comparison groups within each category (e.g., comparing recommendations before and after an engine modification), yielding $n/2$ cases per group. Power is computed for a two-sided proportion test at $\alpha = 0.05$ using normal approximation.
 
-Table~\ref{tab:power-analysis} presents the results. The minimum detectable effect (MDE) for 80\% power ranges from 0.97 (wake-up/unknown onset, $n=8$) to 0.71 (contraindications, $n=16$). Only categories with $n \geq 15$ cases achieve power $\geq 0.80$ for medium effects ($h = 0.5$). All categories achieve power $> 0.80$ for large effects ($h \geq 0.8$), except the two smallest (wake-up/unknown onset and missing data, both $n=8$, power 0.55--0.60 for $h = 0.8$). Small effects ($h = 0.2$) are not detectable with these sample sizes (power $< 0.20$ across all categories).
+Table~\ref{tab:power-analysis} presents the results. Within individual scenario categories the effective sample is only 4--8 cases per comparison group, so no single category reaches 80\% power even for a large effect ($h = 0.8$; per-category power 0.13--0.38), and the minimum detectable effect exceeds $h = 3$ in all but one category. Statistical power is available only in aggregate: pooled across all 133 decision cases (66 per group), the set reaches 83\% power for a medium effect ($h = 0.5$) and effectively full power ($>$99\%) for a large effect.
 
 \begin{table}[htbp]
 \centering
-\caption{Post-hoc power analysis for the 123 decision engine cases across 10 scenario categories. MDE: minimum detectable Cohen's $h$ effect size at target power with $\alpha=0.05$ (two-sided). Power reported for medium ($h{=}0.5$) and large ($h{=}0.8$) effects.}
+\caption{Post-hoc power analysis for the 133 decision engine cases across 12 scenario categories. MDE: minimum detectable Cohen's $h$ effect size at target power with $\alpha=0.05$ (two-sided); ``$>$3'' indicates no detectable effect below the $h=3$ search ceiling at the given per-group size. Power reported for medium ($h{=}0.5$) and large ($h{=}0.8$) effects. The pooled row aggregates all 133 cases (66 per group).}
 \label{tab:power-analysis}
 \small
 \begin{tabular}{lrrrrr}
 \toprule
 Category & $N$ & MDE 80\% & MDE 90\% & Power ($h{=}0.5$) & Power ($h{=}0.8$) \\
 \midrule
-Time window & 15 & 0.73 & 0.88 & 0.84 & 0.99 \\
-Contraindications & 16 & 0.71 & 0.85 & 0.86 & 0.99 \\
-DOAC anticoagulation & 12 & 0.82 & 0.99 & 0.73 & 0.97 \\
-Wake-up/unknown onset & 8 & 0.97 & 1.17 & 0.57 & 0.87 \\
-LVO and imaging & 15 & 0.73 & 0.88 & 0.84 & 0.99 \\
-NIHSS severity & 10 & 0.90 & 1.08 & 0.65 & 0.93 \\
-Borderline values & 12 & 0.82 & 0.99 & 0.73 & 0.97 \\
-Missing data & 8 & 0.97 & 1.17 & 0.57 & 0.87 \\
-Demographics & 13 & 0.79 & 0.95 & 0.77 & 0.98 \\
-Target outcomes & 14 & 0.76 & 0.91 & 0.81 & 0.99 \\
+Time window & 15 & $>$3 & $>$3 & 0.16 & 0.34 \\
+Contraindications & 16 & 1.48 & $>$3 & 0.18 & 0.38 \\
+DOAC anticoagulation & 12 & $>$3 & $>$3 & 0.14 & 0.30 \\
+Wake-up/unknown onset & 8 & $>$3 & $>$3 & 0.11 & 0.22 \\
+LVO and imaging & 15 & $>$3 & $>$3 & 0.16 & 0.34 \\
+NIHSS severity & 10 & $>$3 & $>$3 & 0.13 & 0.26 \\
+Borderline values & 12 & $>$3 & $>$3 & 0.14 & 0.30 \\
+Missing data & 8 & $>$3 & $>$3 & 0.11 & 0.22 \\
+Demographics & 13 & $>$3 & $>$3 & 0.14 & 0.30 \\
+Target outcomes & 14 & $>$3 & $>$3 & 0.16 & 0.34 \\
+eGFR/contrast safety & 5 & $>$3 & $>$3 & 0.08 & 0.13 \\
+Posterior circulation & 5 & $>$3 & $>$3 & 0.08 & 0.13 \\
 \midrule
-Total & 123 & N/A & N/A & N/A & N/A \\
+Pooled (all) & 133 & 0.48 & 0.55 & 0.83 & 1.00 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-The power analysis indicates that the case set is adequately powered to detect large effects ($h \geq 0.8$) in most categories, consistent with the evaluation goal of demonstrating that the engine produces appropriate recommendations across diverse clinical scenarios. The case set is not designed to detect small effects, which would require substantially larger sample sizes (approximately 200 cases per group for $h = 0.2$ at 80\% power). The two smallest categories (wake-up/unknown onset and missing data, $n=8$ each) are underpowered even for large effects, limiting statistical conclusions for those subgroups. However, the total sample size of 123 decision engine cases provides 99\% power to detect a medium effect ($h = 0.5$) in comparisons pooled across all categories, supporting aggregate analyses such as the ablation studies presented in Section~\ref{sec:8.6}.
+The power analysis shows that the evaluation supports aggregate, pooled comparisons, such as the ablation studies in Section~\ref{sec:8.7}, but is not powered for statistical inference within individual scenario categories: with only 4--8 cases per comparison group, no category reaches 80\% power even for a large effect. This is consistent with the purpose of the synthetic set, which is to exercise the engine's logic across a broad range of clinical scenarios rather than to establish category-level statistical differences. Detecting small effects ($h = 0.2$) would require roughly 200 cases per group and is out of scope. Pooled across all 133 decision engine cases, the set provides 83\% power for a medium effect ($h = 0.5$) and effectively full power for a large effect, supporting the aggregate ablation analyses; category-level observations in the following sections should be read as descriptive rather than as powered hypothesis tests.
 
 \section{Ablation Studies}
 \label{sec:8.7}
@@ -576,7 +578,7 @@ The power analysis indicates that the case set is adequately powered to detect l
 \subsection{Method}
 \label{sec:8.7.0}
 
-Ablation studies remove individual components from the decision engine and measure the resulting change in recommendations. Three ablations were performed on the full set of 148 \texttt{StrokeCase} objects (123 decision + 25 transfer cases):
+Ablation studies remove individual components from the decision engine and measure the resulting change in recommendations. Three ablations were performed on the full set of 163 \texttt{StrokeCase} objects (133 decision + 30 transfer cases):
 
 \begin{enumerate}
 \item \textbf{No DOAC logic} (\texttt{no\_doac}): The DOAC-specific eligibility pathway, time-since-last-dose assessment, reversal agent consideration, and agent-specific contraindication logic, was disabled, treating all anticoagulated patients as if DOAC status were irrelevant.
@@ -584,7 +586,7 @@ Ablation studies remove individual components from the decision engine and measu
 \item \textbf{No ML/LVO input} (\texttt{no\_ml}): All ML-derived inputs were removed (the LVO detection flag and LVO probability estimate). The engine used only clinical and laboratory data, without imaging-based LVO assessment.
 \end{enumerate}
 
-For each ablation, the engine was run on all 148 cases and the resulting recommendation was compared with the full-model recommendation. Agreement was defined as an identical primary recommendation (tPA only, EVT only, or conservative management).
+For each ablation, the engine was run on all 163 decision and transfer cases and the resulting recommendation was compared with the full-model recommendation. Agreement was defined as an identical primary recommendation (tPA only, EVT only, or conservative management).
 
 \subsection{Results}
 \label{sec:8.7.2}
@@ -599,9 +601,9 @@ Table~\ref{tab:8.2} presents the agreement rates for each ablation condition.
 \toprule
 Ablation & Agreement & Disagreement & Agreement Rate \\
 \midrule
-No DOAC logic & 148/148 & 0/148 & 100.0\% \\
-No wake-up/unknown onset & 143/148 & 5/148 & 96.6\% \\
-No ML/LVO input & 28/148 & 120/148 & 18.9\% \\
+No DOAC logic & 156/163 & 7/163 & 95.7\% \\
+No wake-up/unknown onset & 153/163 & 10/163 & 93.9\% \\
+No ML/LVO input & 34/163 & 129/163 & 20.9\% \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -609,30 +611,24 @@ No ML/LVO input & 28/148 & 120/148 & 18.9\% \\
 \subsection{DOAC Ablation}
 \label{sec:8.7.3}
 
-The DOAC ablation produced zero disagreements across all 148 cases, including the 12 cases specifically designed to test DOAC logic (four agents, each in recent-dose, cleared, and reversal-given scenarios). In every DOAC case, the full-model recommendation was \texttt{evt\_only}, unchanged when DOAC logic was removed. This reflects the engine architecture: DOAC status affects only tPA eligibility, not EVT eligibility. All 12 DOAC cases involved patients with confirmed LVO (probability 0.7--0.9) and ASPECTS scores sufficient for EVT, so the engine recommended EVT regardless of tPA eligibility. The DOAC pathway would produce observable differences only where a patient is on a DOAC, has no LVO or LVO probability below the EVT threshold, and DOAC status is the sole determinant of tPA eligibility. No such case exists in the current synthetic set, as DOAC cases were designed with concurrent LVO to test the interaction of anticoagulation with endovascular candidacy.
+Removing the DOAC logic changed 7 of 163 recommendations (4.3\%; agreement 95.7\%), a difference that is not statistically significant (McNemar $p = 1.0$). All seven disagreements were of the same type: a patient recommended for \texttt{evt\_only} by the full engine was upgraded to \texttt{bridging} (tPA plus EVT) when the DOAC logic was removed. This is the pathway working as intended. The DOAC logic correctly excludes intravenous thrombolysis for patients anticoagulated with a direct oral anticoagulant; with it removed, these anticoagulated large-vessel-occlusion patients are spuriously deemed tPA-eligible and receive an inappropriate bridging recommendation. The DOAC pathway therefore affects only tPA eligibility, never the endovascular decision itself. The non-significant McNemar result reflects the small number of anticoagulated cases in the set rather than the pathway being unimportant: each such case is a clinically consequential safety exclusion.
 
 \subsection{Wake-Up/Unknown Onset Ablation}
 \label{sec:8.7.4}
 
-Removing the wake-up and unknown onset pathway produced 5 disagreements out of 148 cases (3.4\%). All five followed the same pattern: the full model recommended \texttt{conservative} management for patients with missing or unknown onset data, while the ablated model recommended \texttt{tpa\_only}. The affected cases were:
+Removing the wake-up and unknown onset pathway produced 10 disagreements out of 163 cases (6.1\%), split evenly between two patterns. In five cases the full model recommended \texttt{conservative} management for patients with unknown or missing onset data, while the ablated model defaulted to a permissive \texttt{tpa\_only} recommendation. In the other five, the full model recommended \texttt{evt\_only} while the ablated model recommended \texttt{bridging}. In both patterns, removing the onset-time guard led the engine to treat an indeterminate onset as if it were within the thrombolysis window.
 
-\begin{itemize}
-\item \texttt{unknown\_onset\_no\_lvo}: unknown onset without LVO detection
-\item \texttt{missing\_minimal\_viable}: near-complete data absence
-\item \texttt{missing\_demographics\_only}: only demographic data available
-\item \texttt{target\_defer\_1} and \texttt{target\_defer\_2}: designed to test deferred-recommendation scenarios
-\end{itemize}
-
-In each case, the full model correctly identified that onset time was indeterminate and that insufficient imaging data was available to justify thrombolysis under extended-window criteria. Without this pathway, the ablated model defaulted to standard eligibility assessment, which, in the absence of a known contraindication, yielded a permissive \texttt{tpa\_only} recommendation. The wake-up/unknown onset logic therefore prevents inappropriate thrombolysis recommendations when temporal eligibility cannot be established.
+In each case, the full model correctly identified that onset time was indeterminate and that insufficient imaging data was available to justify thrombolysis under extended-window criteria. Without this pathway, the ablated model defaulted to standard eligibility assessment, which, in the absence of a known contraindication, yielded a permissive thrombolysis recommendation (\texttt{tpa\_only}, or \texttt{bridging} where a large-vessel occlusion was present). The wake-up/unknown onset logic therefore prevents inappropriate thrombolysis recommendations when temporal eligibility cannot be established.
 
 \subsection{ML/LVO Ablation}
 \label{sec:8.7.5}
 
-Removing ML-derived LVO inputs produced the largest effect: only 28 of 148 cases (18.9\%) retained the same recommendation, while 120 cases (81.1\%) changed. The recommendation shift was unidirectional and followed two patterns (Figure~\ref{fig:8.2}):
+Removing ML-derived LVO inputs produced the largest effect: only 34 of 163 cases (20.9\%) retained the same recommendation, while 129 cases (79.1\%) changed. Every shift removed the endovascular component of the recommendation, following three patterns (Figure~\ref{fig:8.2}):
 
 \begin{itemize}
-\item \textbf{EVT to tPA only} (64 cases, 53.3\%): Cases where the full model recommended EVT on the basis of confirmed LVO were downgraded to tPA only, as without LVO data the engine could identify tPA eligibility but had no basis for EVT referral.
-\item \textbf{EVT to conservative} (56 cases, 46.7\%): Cases where the full model recommended EVT but the patient was outside the tPA window or had tPA contraindications received a conservative recommendation, as neither reperfusion pathway could be justified without LVO evidence.
+\item \textbf{Bridging to tPA only} (82 cases, 63.6\% of changes): cases where the full model recommended bridging therapy (tPA plus EVT) on the basis of confirmed LVO were downgraded to tPA only, as without LVO data the engine retained tPA eligibility but had no basis for EVT referral.
+\item \textbf{EVT to conservative} (46 cases, 35.7\%): cases where the full model recommended EVT but the patient was outside the tPA window or had a tPA contraindication received a conservative recommendation, as neither reperfusion pathway could be justified without LVO evidence.
+\item \textbf{EVT to tPA only} (1 case, 0.8\%): a single EVT case that remained within tPA eligibility was downgraded to tPA only.
 \end{itemize}
 
 No cases shifted from a less aggressive to a more aggressive recommendation when LVO data was removed. The 28 cases that maintained agreement fell into three groups: cases already receiving conservative management due to absolute contraindications (e.g., ICH detected), cases receiving tPA only due to low LVO probability in the full model, and cases with missing LVO data in both conditions.
@@ -644,7 +640,7 @@ Figure~\ref{fig:8.1} presents the agreement rates as a grouped bar chart. Figure
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.8\textwidth]{figures/ablation_agreement.pdf}
-\caption{Ablation agreement rates for three component removals. DOAC logic removal had no effect (100\% agreement), wake-up/unknown onset removal caused 3.4\% disagreement, and ML/LVO removal caused 81.1\% disagreement.}
+\caption{Ablation agreement rates for three component removals. DOAC logic removal caused 4.3\% disagreement, wake-up/unknown onset removal caused 6.1\%, and ML/LVO removal caused 79.1\% disagreement.}
 \label{fig:8.1}
 \end{figure}
 
@@ -912,7 +908,7 @@ SA-contextualised thresholds & Yes & No & No & No \\
 Evidence-based configuration & Yes (YAML) & Proprietary & Proprietary & Variable \\
 Cost & Open-source & Commercial & Commercial & Staff time \\
 Regulatory clearance & Research only & CE Mark, FDA & FDA 510(k) & N/A \\
-Deployment scale & Single-site & 1,700+ hospitals & 1,700+ hospitals & Universal \\
+Deployment scale & Research prototype & 1,700+ hospitals & 1,700+ hospitals & Universal \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -1452,4 +1448,4 @@ This chapter presented the six clinical decision support engines and their evalu
 
 Section~\ref{sec:8.16} presented a formal decision-theoretic alternative to the threshold-based engines. The framework uses mRS-based utility weights from \citet{HongSaver2009}, evidence-based transition probabilities from RCT meta-analyses (Emberson 2014 for tPA, HERMES for EVT), and expected utility maximisation to select treatments. Value of information analysis identifies which diagnostic tests (CTA, MRI, perfusion imaging) provide the greatest decision-relevant information. Cost-effectiveness analysis computes ICERs and cost-effectiveness frontiers using South African treatment costs and QALY calculations. The Markov decision process formulation extends the framework to sequential decisions, trading off immediate action against information-gathering delays. Formal properties (monotonicity, stochastic dominance, independence of irrelevant alternatives) and sensitivity analysis (tornado diagrams, threshold identification) provide rigorous validation. Decision curve analysis confirms clinical utility over threshold ranges 0.15--0.40. Section~\ref{sec:8.17} extended this framework by propagating ICH model uncertainty through the engine via Monte Carlo sampling, producing stability-based confidence tiers that route cases to auto-triage, clinician review, or specialist referral.
 
-Ablation studies demonstrated that ML-derived LVO assessment is the dominant driver of engine output (81.1\% recommendation change when removed), while the wake-up stroke pathway prevents 3.4\% of inappropriate recommendations. Sensitivity analysis identified clinically appropriate transition points across all engines. Triage-to-engine agreement showed sensitivity of 0.75 and specificity of 0.47, with a clinically preferable over-triage bias. Together, the six engines and the formal decision-theoretic framework address the full stroke care continuum from community screening and prevention through acute management to long-term recovery, with particular attention to the constraints of the South African health system. Chapter~\ref{ch:telestroke} presents the telestroke platform that delivers these engines to clinicians through role-specific web interfaces, real-time hub-and-spoke communication, and offline-capable mobile deployment.
+Ablation studies demonstrated that ML-derived LVO assessment is the dominant driver of engine output (79.1\% recommendation change when removed), while the wake-up stroke pathway prevents 6.1\% of inappropriate recommendations. Sensitivity analysis identified clinically appropriate transition points across all engines. Triage-to-engine agreement showed sensitivity of 0.75 and specificity of 0.47, with a clinically preferable over-triage bias. Together, the six engines and the formal decision-theoretic framework address the full stroke care continuum from community screening and prevention through acute management to long-term recovery, with particular attention to the constraints of the South African health system. Chapter~\ref{ch:telestroke} presents the telestroke platform that delivers these engines to clinicians through role-specific web interfaces, real-time hub-and-spoke communication, and offline-capable mobile deployment.

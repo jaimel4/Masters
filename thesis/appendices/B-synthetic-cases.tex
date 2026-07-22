@@ -1,7 +1,7 @@
 \chapter{Synthetic Case Specifications}
 \label{app:synthetic-cases}
 
-This appendix summarises the 208 synthetic cases used for decision engine evaluation (Chapter~\ref{ch:decision-engines}). Cases are organised into ten scenario categories, each designed to test specific clinical decision boundaries.
+This appendix summarises the 223 synthetic cases used for decision engine evaluation (Chapter~\ref{ch:decision-engines}): 133 decision-engine cases across 12 scenario categories, 60 prehospital triage cases across 7 categories, and 30 transfer cases across 5 categories. Each category is designed to test specific clinical decision boundaries.
 
 \section{Case Categories}
 
@@ -9,15 +9,25 @@ This appendix summarises the 208 synthetic cases used for decision engine evalua
 \toprule
 \textbf{Category} & \textbf{$n$} & \textbf{Purpose} \\
 \midrule
-Standard tPA eligible & 30 & Baseline cases within 4.5 h, no contraindications \\
-Standard EVT eligible & 25 & LVO confirmed, within 24 h, ASPECTS $\geq$ 6 \\
-Bridging therapy & 20 & Eligible for both tPA and EVT \\
-Contraindicated & 35 & Various absolute contraindications (INR, surgery, ICH history) \\
-Time-boundary & 25 & Cases at or near the 4.5 h and 24 h windows \\
-DOAC pathway & 18 & Anticoagulated patients (4 agents, 3 decision branches each) \\
-Wake-up stroke & 15 & Unknown onset, testing mismatch pathway \\
-Transfer decision & 20 & Variable distances (30--240 min), benefit decay modelling \\
-Prehospital triage & 20 & RACE/LAMS inputs with varying severity \\
+\multicolumn{3}{l}{\textit{Decision engine (133 cases, 12 categories)}} \\
+Time window & 15 & Cases at and across the 4.5 h tPA and 24 h EVT time boundaries \\
+Contraindications & 16 & Absolute and relative contraindications (INR, surgery, ICH history, blood pressure) \\
+DOAC anticoagulation & 12 & Anticoagulated patients (four agents across recent-dose, cleared, and reversal-given branches) \\
+Wake-up/unknown onset & 8 & Unknown or wake-up onset, testing the mismatch and deferral pathway \\
+LVO and imaging & 15 & LVO status and ASPECTS combinations driving EVT eligibility \\
+NIHSS severity & 10 & Full NIHSS severity spectrum (0--42) \\
+Borderline values & 12 & Parameters near eligibility thresholds \\
+Missing data & 8 & Incomplete inputs, testing missing-data handling \\
+Demographics & 13 & Age and sex variation, including octogenarian benefit penalties \\
+Target outcomes & 14 & Cases designed to elicit each recommendation type \\
+eGFR/contrast safety & 5 & Renal-function constraints on contrast administration \\
+Posterior circulation & 5 & Posterior-circulation presentations \\
+\midrule
+\multicolumn{3}{l}{\textit{Prehospital triage (60 cases, 7 categories)}} \\
+Triage scales and routing & 60 & RACE/LAMS/FAST spectra, combined scales, time-urgency, facility tier, and vital-sign interactions \\
+\midrule
+\multicolumn{3}{l}{\textit{Transfer engine (30 cases, 5 categories)}} \\
+Transfer decisions & 30 & Variable transfer distances (short to long) and time-pressure scenarios, benefit-decay modelling \\
 \bottomrule
 \end{longtable}
 
@@ -25,4 +35,4 @@ Prehospital triage & 20 & RACE/LAMS inputs with varying severity \\
 
 Each case specifies: patient demographics (age, sex), onset timing (minutes from onset or ``unknown''), vital signs (systolic/diastolic BP), laboratory values (INR, platelets, glucose, eGFR), stroke scale scores (NIHSS, RACE, LAMS), imaging findings (ASPECTS, LVO status, ICH status), and medication history (anticoagulant type, last dose, reversal status). Values are drawn from clinically plausible ranges informed by published cohort demographics \citep{IST1997, Powers2019}.
 
-All cases and their expected outputs are defined in \texttt{experiments/cases/scenarios/} and are executed by \texttt{experiments/decision\_engine\_evaluation.py}. The evaluation script generates all figures and tables reported in Chapter~\ref{ch:decision-engines}.
+All cases and their expected outputs are defined in \texttt{experiments/cases/scenarios/} and are evaluated by the scripts \texttt{experiments/run\_ablations.py} (ablation agreement), \texttt{experiments/ablation\_bootstrap.py} (bootstrap confidence intervals and McNemar tests), \texttt{experiments/run\_sensitivity.py} and \texttt{experiments/sensitivity\_2d.py} (sensitivity sweeps), \texttt{experiments/run\_agreement.py} (triage-to-engine agreement), and \texttt{experiments/power\_analysis.py} (post-hoc power analysis), which produce the tables reported in Chapter~\ref{ch:decision-engines}.

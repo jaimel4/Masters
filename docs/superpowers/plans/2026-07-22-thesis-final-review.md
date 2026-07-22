@@ -210,6 +210,10 @@ Author chose reframe (V5 confirmed no DenseNet study-level RSNA number exists; n
 
 ---
 
+## Phase 6 — Overall independent review (author-requested)
+
+Beyond the fix-list, the author requested a holistic independent review of the whole thesis. Launched 2026-07-22 as four parallel `reviewer` agents (Ch1–3, Ch4–6, Ch7–9, Ch10–11+appendices), each reporting prioritised findings on argumentation, consistency, warranted conclusions, and examiner-flag risks. Synthesis + triage of their findings into new tasks pending their completion. Also add S5 (done), S10 (done) here.
+
 ## Phase 5 — Final verification
 
 ### Z1 `[FIX]` Resolve `rsfs10` font + clean compile

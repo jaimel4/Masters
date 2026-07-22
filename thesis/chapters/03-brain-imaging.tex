@@ -113,7 +113,7 @@ The DWI--FLAIR mismatch concept exploits the different time courses of signal ch
 \subsection{Clinical Relevance for South Africa}
 \label{sec:3.4.3}
 
-MRI availability in the South African public health system is limited. Most district hospitals lack MRI scanners; MRI is available primarily at regional and tertiary centres. The ischaemic stroke detection experiments in Chapter~\ref{ch:ischaemic} use MRI data (the ISLES 2022 DWI dataset) because it provides the reference standard for ischaemic lesion detection, but a production deployment in South Africa would rely primarily on NCCT for district-level imaging.
+MRI availability in the South African public health system is limited. Most district hospitals lack MRI scanners; MRI is available primarily at regional and tertiary centres. The ischaemic stroke detection experiments in Chapter~\ref{ch:ischaemic} use MRI data (the ISLES 2022 DWI dataset) because it provides the reference standard for ischaemic lesion detection, but a production deployment in South Africa would rely primarily on NCCT for district-level imaging. NCCT is insensitive to hyperacute ischaemia, early infarcts are frequently invisible on CT for several hours after onset, so an NCCT-based ischaemic classifier is not clinically viable; the DWI-based classifier developed here is therefore applicable at MRI-equipped regional and tertiary centres, while district sites rely on NCCT primarily to exclude haemorrhage before treatment.
 
 \section{Medical Image Data Formats}
 \label{sec:3.5}
