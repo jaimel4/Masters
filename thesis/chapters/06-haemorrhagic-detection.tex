@@ -266,7 +266,8 @@ Table~\ref{tab:5.12} contextualises the experimental results against key publish
 \caption{Comparison with published ICH detection results (any-ICH AUROC). $\dagger$Kuo et al.\ \citep{kuo2019expert} trained and evaluated on UCSF institutional CT data; their result is cited for architectural reference, not dataset-level comparison. $\ddagger$This work reports both slice-level AUROC (ResNet-50: 0.900; DenseNet-121: 0.975; EfficientNet-B3: 0.974) and patient-level AUROC; slice-level is used for comparability with competition benchmarks.}
 \label{tab:5.12}
 \small
-\begin{tabular}{llrlr}
+\footnotesize
+\begin{tabularx}{\textwidth}{YlrYr}
 \toprule
 Source & Model & AUROC (any ICH) & Dataset & CQ500 AUROC \\
 \midrule
@@ -278,7 +279,7 @@ RSNA 2019 top-5 & Ensembles & >0.970 & RSNA 2019 (full) & N/A \\
 \textbf{This work} & \textbf{DenseNet-121} & \textbf{0.975}$^\ddagger$ & \textbf{RSNA 2019 (full)} & \textbf{0.832} \\
 \textbf{This work} & \textbf{EfficientNet-B3} & \textbf{0.974}$^\ddagger$ & \textbf{RSNA 2019 (full)} & \textbf{0.833} \\
 \bottomrule
-\end{tabular}
+\end{tabularx}
 \end{table}
 
 DenseNet-121 and EfficientNet-B3 achieved RSNA any-ICH AUROCs of 0.975 and 0.974 (slice-level), approaching the top-5 RSNA competition ensemble range (>0.970) despite using single models, a notable outcome given the computational constraints of a thesis project. ResNet-50 achieved 0.900 (slice-level), also competitive with classical baselines but lower than the higher-capacity architectures. Kuo et al.\ \citep{kuo2019expert} reported an AUROC of 0.958 using the same multi-window ResNet-50 architecture, but on an independent institutional dataset from UCSF rather than the RSNA corpus; this figure is cited as an architectural reference point rather than a dataset-level comparison. The close correspondence in performance across two independent datasets lends further support to the transferability of the multi-window preprocessing scheme.
@@ -454,7 +455,7 @@ DenseNet-121 and EfficientNet-B3 achieve near-identical performance despite diff
 \section{Uncertainty Quantification for ICH Detection}
 \label{sec:6.14}
 
-Deployment of an ICH classifier in clinical decision support requires interpretable confidence, not only point probabilities. The decomposition of predictive uncertainty into aleatoric (irreducible, data-inherent) and epistemic (reducible, model-inherent) components \citep{Kendall2017} determines whether errors can be mitigated by more data, larger models, or must be handled through abstention. This section quantifies both components for the dual-head DenseNet-121 on the patient-stratified RSNA test set ($n = 114{,}503$ slices over 2{,}843 studies), using 20 Monte Carlo Dropout passes \citep{Gal2016}.
+Deployment of an ICH classifier in clinical decision support requires interpretable confidence, not only point probabilities. The decomposition of predictive uncertainty into aleatoric (irreducible, data-inherent) and epistemic (reducible, model-inherent) components \citep{Kendall2017} determines whether errors can be mitigated by more data, larger models, or must be handled through abstention. This section quantifies both components for the dual-head DenseNet-121 on the patient-stratified RSNA test set ($n = 114{,}503$ slices over 2{,}843 studies; the small difference from the 113{,}734-slice classification test partition of Section~\ref{sec:6.5} reflects a difference in slice inclusion between the two evaluation pipelines), using 20 Monte Carlo Dropout passes \citep{Gal2016}.
 
 \subsection{Deterministic performance}
 \label{sec:6.14.1}

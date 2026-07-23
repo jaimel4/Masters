@@ -12,7 +12,8 @@ These findings define five design requirements. First, the system supports three
 Table~\ref{tab:operating-modes} summarises the three operating modes, their intended contexts, input requirements, outputs, and connectivity assumptions.
 \begin{table}[htbp]
 \centering
-\begin{tabular}{llllll}
+\footnotesize
+\begin{tabularx}{\textwidth}{lYYYYl}
 \toprule
 Mode & Context & Typical Users & Key Inputs & Key Outputs & Connectivity \\
 \midrule
@@ -20,7 +21,7 @@ Standard & Tertiary / academic hospital & Stroke physicians, registrars & Full c
 Prehospital Triage & EMS, PHC clinic, community & Paramedics, nurses, CHWs & FAST/RACE/LAMS scales, vitals, onset time & Urgency level, destination, LVO probability, pre-notification message & Offline-capable \\
 Telestroke & District hospital + remote hub & Medical officers (spoke), neurologists (hub) & Clinical data + CT + AI analysis via session & Treatment recommendation + transfer decision + specialist override & Online required \\
 \bottomrule
-\end{tabular}
+\end{tabularx}
 \caption{Three operating modes of the stroke decision support system, with context, inputs, outputs, and connectivity requirements.}
 \label{tab:operating-modes}
 \end{table}
@@ -73,7 +74,8 @@ The configuration includes a dedicated section documenting the 2026 AHA/ASA guid
 Table~\ref{tab:clinical-config} shows representative entries from the clinical configuration.
 \begin{table}[htbp]
 \centering
-\begin{tabular}{llll}
+\footnotesize
+\begin{tabularx}{\textwidth}{YYYY}
 \toprule
 Parameter & Value & Source & Evidence Level \\
 \midrule
@@ -84,7 +86,7 @@ RACE LVO cutoff & $\geq$ 5 & \cite{PerezdelaOssa2014, Duvekot2021} & Class IIa, 
 DIDO overhead & 60 min & \cite{Holodinsky2018} &, \\
 Tenecteplase dose & 0.25 mg/kg bolus & AHA/ASA 2026; AcT \cite{Menon2022} &, \\
 \bottomrule
-\end{tabular}
+\end{tabularx}
 \caption{Representative entries from the clinical configuration file, showing the mandatory source and evidence level fields.}
 \label{tab:clinical-config}
 \end{table}
@@ -128,7 +130,8 @@ Offline case data is stored in IndexedDB, a transactional client-side database t
 Table~\ref{tab:indexeddb-schema} describes the IndexedDB schema.
 \begin{table}[htbp]
 \centering
-\begin{tabular}{llll}
+\footnotesize
+\begin{tabularx}{\textwidth}{YYYY}
 \toprule
 Object Store & Key & Indexed Fields & Purpose \\
 \midrule
@@ -136,7 +139,7 @@ Object Store & Key & Indexed Fields & Purpose \\
 \texttt{triageResults} & \texttt{case\_id} (string, UUID) & \texttt{synced} (boolean) & Stores triage evaluation results keyed to their case \\
 \texttt{syncQueue} & \texttt{id} (auto-increment integer) & \texttt{created\_at} (ISO timestamp) & Queues cases pending upload; entries removed after successful sync \\
 \bottomrule
-\end{tabular}
+\end{tabularx}
 \caption{IndexedDB schema for offline triage case storage.}
 \label{tab:indexeddb-schema}
 \end{table}
@@ -165,7 +168,8 @@ Every ORM model includes audit-relevant fields: a unique identifier (UUID), crea
 Table~\ref{tab:database-tables} summarises the core database tables.
 \begin{table}[htbp]
 \centering
-\begin{tabular}{llll}
+\footnotesize
+\begin{tabularx}{\textwidth}{YYYY}
 \toprule
 Table & Key Fields & Relationships & Purpose \\
 \midrule
@@ -175,7 +179,7 @@ Table & Key Fields & Relationships & Purpose \\
 \texttt{triage\_cases} & id (UUID), race (JSON), lams (JSON), fast (JSON), urgency & One-to-one $\rightarrow$ triage\_results & Store prehospital triage input \\
 \texttt{triage\_results} & id (UUID), lvo\_probability, urgency, destination, confidence & One-to-one $\rightarrow$ triage\_cases & Store triage evaluation output \\
 \bottomrule
-\end{tabular}
+\end{tabularx}
 \caption{Core database tables with key fields, relationships, and purpose.}
 \label{tab:database-tables}
 \end{table}
@@ -212,7 +216,8 @@ The system was designed with awareness of regulatory frameworks applicable to cl
 Table~\ref{tab:risk-mitigations} summarises the principal risks and their mitigations.
 \begin{table}[htbp]
 \centering
-\begin{tabular}{llll}
+\footnotesize
+\begin{tabularx}{\textwidth}{YYYY}
 \toprule
 Risk & Severity & Mitigation & Implementation \\
 \midrule
@@ -224,7 +229,7 @@ Data loss during offline operation & Medium & IndexedDB persistence, background 
 Unauthorised access to clinical data & Medium & API key authentication, no patient identifiers in demo & Optional API key; synthetic data only in current deployment \\
 Guideline update not reflected in thresholds & Medium & Externalised YAML with mandatory evidence citations & Configuration change triggers version increment; evidence field required \\
 \bottomrule
-\end{tabular}
+\end{tabularx}
 \caption{Principal risks, severity ratings, mitigation strategies, and their implementation.}
 \label{tab:risk-mitigations}
 \end{table}

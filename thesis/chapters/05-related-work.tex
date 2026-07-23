@@ -17,6 +17,7 @@ Three operational models exist. In drip-and-ship, patients present at a spoke, r
 
 \begin{figure}[htbp]
 \centering
+\resizebox{\textwidth}{!}{%
 \begin{tikzpicture}[
     node distance=1.8cm and 2.5cm,
     hub/.style={draw, rounded corners, fill=black!8, minimum width=3.2cm, minimum height=1.2cm, align=center, font=\small\bfseries},
@@ -58,7 +59,8 @@ Three operational models exist. In drip-and-ship, patients present at a spoke, r
 % Hub services box
 \node[font=\scriptsize, above=0.3cm of hub, align=center] {Neurologist, CTA/CTP, EVT suite};
 
-\end{tikzpicture}
+\end{tikzpicture}%
+}
 \caption{Hub-and-spoke telestroke architecture showing the two dominant transport models. Solid arrows indicate patient or data flow; dashed arrows indicate secondary transfer. In drip-and-ship (left), the patient receives thrombolysis at the spoke under remote guidance and transfers to the hub for thrombectomy if indicated. In the mothership model (right), patients with suspected large-vessel occlusion bypass the spoke entirely.}
 \label{fig:telestroke-architecture}
 \end{figure}
@@ -416,7 +418,7 @@ Functional outcome at 90 days, measured on the modified Rankin Scale, is the sta
 \caption{Selected outcome-prediction models for acute ischaemic stroke}
 \label{tab:5.5.16.scores}
 \small
-\begin{tabular}{lllll}
+\begin{tabularx}{\textwidth}{lYYlY}
 \toprule
 Model & Features & $n$ / cohort & AUROC & Endpoint \\
 \midrule
@@ -425,7 +427,7 @@ PLAN \citep{ODonnell2012PLAN} & Pre-stroke status, LOC, age, NIHSS & 10{,}399 / 
 ASTRAL \citep{Ntaios2012} & Age, NIHSS, onset-to-admission, rankin, visual field, glucose & 1{,}645 / multi-centre European & 0.85 & Unfavourable 90-day mRS \\
 Heo et al.\ \citep{Heo2019} & Clinical admission variables, gradient-boosted & 2{,}604 / Korean single-centre & 0.80 & mRS 0--2 at 90 days \\
 \bottomrule
-\end{tabular}
+\end{tabularx}
 \end{table}
 
 The integer scores were derived in high-income administrative registries. iScore uses eight admission variables obtainable without imaging and reaches AUROC 0.83 for 30-day mortality \citep{Saposnik2011}. PLAN uses four bedside domains (pre-stroke function, level of consciousness, age, neurological deficit) and reaches AUROC 0.87 for in-hospital death or severe disability \citep{ODonnell2012PLAN}. ASTRAL extends this to 90-day unfavourable mRS in a European multi-centre cohort (AUROC 0.85) \citep{Ntaios2012}.

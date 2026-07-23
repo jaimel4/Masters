@@ -16,14 +16,15 @@ The standard decision engine is the most comprehensive of the three engines, des
 For tPA eligibility, the engine evaluates the following criteria. The \textbf{time window} requires onset within 4.5 hours (ECASS III; AHA/ASA 2019). Wake-up stroke and unknown onset cases are excluded. \textbf{Blood pressure} must be below 185/110 mmHg (AHA/ASA 2019, Table 6). \textbf{Coagulation status} is assessed through INR ($\leq$ 1.7 for warfarin patients) and a dedicated DOAC pathway. The DOAC pathway evaluates four agents (apixaban, rivaroxaban, dabigatran, edoxaban) through a three-branch decision: tPA is permitted if a reversal agent has been administered, if the DOAC level is confirmed subtherapeutic, or if the last dose was more than 48~hours ago with normal renal function. \textbf{Platelet count} must be at least 100 $\times$ 10$^{9}$/L. \textbf{Glucose} is evaluated against a minimum of 2.8 mmol/L (hypoglycaemia may mimic stroke) and maximum of 22.2 mmol/L. \textbf{Recent major surgery} within 14 days and \textbf{ICH history} are absolute contraindications.
 For EVT eligibility, the engine evaluates five criteria. \textbf{Large vessel occlusion} must be present, assessed from a binary detection flag, an LVO probability threshold of 0.5, or flagged as requiring CTA if neither is available. \textbf{ASPECTS} must meet a minimum threshold (6 per HERMES; the 2026 guidelines lower this to 3). The \textbf{time window} has two tiers: standard ($\leq$ 6 hours) and extended (6--24 hours with favourable perfusion imaging \cite{Nogueira2018, Albers2018}). \textbf{NIHSS} of at least 6 is a relative criterion. \textbf{Pre-stroke mRS} of 0--2 is likewise relative, with pre-existing disability reducing expected benefit.
 Overall eligibility for each treatment is determined by the conjunction of all required (absolute) criteria. If all required criteria are met, the patient is eligible; any single unmet required criterion renders the patient ineligible for that treatment.
-\textbf{Step 3: Benefit calculation.} For each eligible treatment, the engine calculates expected utility using a number-needed-to-treat-based model. The tPA calculation starts from a base good-outcome probability of 0.35, applies exponential time decay (half-life 90~minutes), and subtracts a SICH penalty (base rate 6.2\%, increased 1.5$\times$ for patients over 80). The EVT calculation starts from 0.46 (HERMES: 46\% vs 27\% functional independence), scales by LVO probability, applies an exponential time decay \cite{Saver2016}, and reduces benefit by 30\% when ASPECTS falls below 6. Bridging benefit is modelled as a 5\% uplift over EVT alone, with combined SICH risk.
+\textbf{Step 3: Benefit calculation.} For each eligible treatment, the engine calculates expected utility over the modified Rankin Scale outcome distribution (Section~\ref{sec:8.1.3}). The tPA calculation shifts a severity- and age-conditioned baseline distribution by a time-dependent odds ratio (largest within 90~minutes of onset) and applies a SICH penalty (base rate 6.2\%, increased 1.5$\times$ for patients over 80). The EVT calculation applies the HERMES common odds ratio (2.49; 46\% vs 27\% functional independence), scaled by LVO probability and decayed with time \cite{Saver2016}, and reduces the effective odds ratio by 40\% when ASPECTS falls below 6. Bridging benefit combines both pathways with a combined SICH risk.
 \textbf{Step 4: Recommendation selection.} The engine selects the treatment with the highest expected utility. If both tPA and EVT are eligible, bridging therapy is also evaluated. If the highest utility falls below 0.1, the engine recommends conservative management, as the expected benefit does not justify the risks of intervention. The recommendation hierarchy is: EVT or bridging (highest utility) > tPA only > conservative > defer.
 \textbf{Steps 5--7: Uncertainty quantification.} The engine identifies missing critical data (onset time, NIHSS, ASPECTS, LVO status, INR for anticoagulated patients, perfusion imaging for extended-window candidates) and borderline criteria (values within 10\% of thresholds, such as SBP 175--184, time 240--270 minutes, INR 1.5--1.7). A composite confidence score starts from 0.70, increases with data completeness (+0.05 per critical field), decreases with missing data ($-$0.05 per item, capped at 0.25) and borderline values ($-$0.04 per factor, capped at 0.15). Confidence maps to high ($\geq$ 0.8), medium (0.5--0.8), or low (< 0.5).
 \textbf{Steps 8--10: Clinical output generation.} The engine generates ordered clinical workflow steps appropriate to the recommendation, checks time criticality (flagging cases beyond 3 hours from onset), and produces a human-readable explanation with key factors.
 Table~\ref{tab:eligibility-thresholds} summarises the key eligibility thresholds implemented in the engine.
 \begin{table}[htbp]
 \centering
-\begin{tabular}{lllll}
+\footnotesize
+\begin{tabularx}{\textwidth}{YYlYY}
 \toprule
 Criterion & Threshold & Treatment & Source & Evidence Level \\
 \midrule
@@ -39,7 +40,7 @@ EVT time window (extended) & 6--24 hours + perfusion & EVT & DAWN; DEFUSE 3 & Cl
 ASPECTS minimum & $\geq$ 6 (HERMES) / $\geq$ 3 (2026) & EVT & HERMES; AHA/ASA 2026 & Class I, Level A \\
 NIHSS minimum & $\geq$ 6 & EVT & HERMES & Class IIa, Level B-R \\
 \bottomrule
-\end{tabular}
+\end{tabularx}
 \caption{Key eligibility thresholds in the standard decision engine, with evidence sources and classification levels.}
 \label{tab:eligibility-thresholds}
 \end{table}
@@ -65,25 +66,11 @@ Endovascular thrombectomy eligibility follows the same short-circuit pattern: ti
 \subsection{Benefit Calculation}
 \label{sec:8.1.3}
 
-For cases eligible for treatment, the system estimates absolute benefit in terms of additional patients achieving functional independence (mRS 0--2) per 100 treated, using time-decay formulas derived from meta-analysis data.
+For cases eligible for treatment, the system estimates absolute benefit as the number of additional patients per 100 treated who achieve functional independence (mRS 0--2). Rather than a closed-form decay curve, the benefit is computed from an expected-utility model over the full modified Rankin Scale (mRS) outcome distribution; the formal framework is detailed in Section~\ref{sec:8.16}, and the calculation summarised here is the one exercised by \texttt{calculate\_benefit\_estimates()}. For each treatment, a baseline no-treatment mRS distribution, conditioned on stroke severity (NIHSS) and age, is shifted toward better outcomes by a time-dependent treatment odds ratio. The reported benefit is the resulting increase in the probability of a good outcome relative to conservative management, and the expected utility of each distribution is evaluated using mRS-based utility weights \citep{HongSaver2009}.
 
-The tPA benefit calculation implements:
+For \textbf{tPA}, the odds ratio for a good outcome follows the time bands of the Emberson individual-patient-data meta-analysis \citep{Emberson2014}: approximately 2.81 within 90 minutes of onset, declining to 1.55 by 3 hours, 1.40 by 4.5 hours, and negligible benefit thereafter. A symptomatic intracranial haemorrhage penalty (base rate 6.2\%, increased 1.5$\times$ for patients over 80) is then applied to the shifted distribution, capturing the elevated bleeding risk that reduces net benefit in older patients.
 
-\[
-\text{Benefit}_{\text{tPA}} = B_0 \times e^{-k_{\text{tPA}} \times t}
-\]
-
-where $B_0 = 15$ represents the maximum benefit (15 additional patients per 100 achieving independence when treated at time zero), $k_{\text{tPA}} = 0.0077$ is the decay constant corresponding to a 90-minute half-life for the odds of good outcome (from the Emberson individual-patient-data meta-analysis of nine randomised trials \citep{Emberson2014}, equivalent to approximately 37\% benefit loss per hour), and $t$ is time since onset in minutes. This exponential decay reflects the ``time is brain'' principle \cite{Saver2006}, with earlier treatment producing substantially greater benefit. The smooth decay function represents expected benefit averaged over the population; individual patient outcomes are discrete (successful recanalization or not) rather than continuous.
-
-The EVT benefit calculation uses:
-
-\[
-\text{Benefit}_{\text{EVT}} = B_0 \times e^{-k_{\text{EVT}} \times t}
-\]
-
-with $B_0 = 25$ (reflecting the larger effect size of EVT versus tPA in LVO strokes) and $k_{\text{EVT}} = 0.005$ (slower decay than tPA, reflecting EVT's extended time window and more stable benefit profile; calibrated to the HERMES time-to-treatment analysis \citep{Saver2016}). These constants are configurable in \texttt{clinical\_parameters.yaml} to accommodate local data or updated meta-analyses.
-
-The implementation in \texttt{calculate\_benefit\_estimates()} evaluates both exponential-decay formulas on the elapsed time (using \texttt{time\_since\_onset} if known, otherwise \texttt{time\_last\_known\_well}) and applies age-dependent penalties for patients over 80 years: a factor of 0.7 on tPA benefit and 0.8 on EVT benefit. These penalties reflect reduced treatment response in octogenarians observed in clinical trials; the factors are conservative and can be overridden by local data.
+For \textbf{EVT}, the HERMES common odds ratio of 2.49 \citep{Goyal2016} is scaled by the estimated LVO probability and decayed exponentially with a 120-minute half-life \citep{Saver2016}; a low ASPECTS ($<$6) reduces the effective odds ratio by 40\%, and a symptomatic-haemorrhage rate of 5\% is applied. All of these parameters are configurable in \texttt{clinical\_parameters.yaml} to accommodate local data or updated meta-analyses.
 
 \subsection{Decision Logic}
 \label{sec:8.1.4}
@@ -113,7 +100,8 @@ Rather than applying a binary cutoff, the engine maps each scale score to a cont
 Table~\ref{tab:prehospital-scales} summarises the characteristics of the three prehospital scales.
 \begin{table}[htbp]
 \centering
-\begin{tabular}{llll}
+\footnotesize
+\begin{tabularx}{\textwidth}{lYYY}
 \toprule
 Characteristic & RACE & LAMS & FAST \\
 \midrule
@@ -126,7 +114,7 @@ Specificity at cutoff & 0.68 & 0.83--0.89 & N/A \\
 Primary use & LVO detection and routing & LVO detection and routing & Stroke screening only \\
 Validation context & European, urban EMS & North American, hospital & Population-level campaigns \\
 \bottomrule
-\end{tabular}
+\end{tabularx}
 \caption{Comparison of prehospital stroke assessment scales supported by the triage engine.}
 \label{tab:prehospital-scales}
 \end{table}
@@ -157,13 +145,7 @@ The following subsections detail the Python backend, JavaScript client, and pari
 
 The Python triage engine maps a \texttt{TriageCase} to a \texttt{TriageDecision} in three stages. An LVO probability is derived from the prehospital scale score via \texttt{estimate\_lvo\_probability()} (Section~\ref{sec:8.2.2}). Destination routing selects the comprehensive stroke centre when the probability exceeds \texttt{params.triage\_lvo\_threshold}, the nearest primary stroke centre when any stroke sign is present below that threshold, and the closest emergency department otherwise. Urgency is emergency when the LVO probability exceeds 0.5, urgent when onset is within 270 minutes, otherwise routine.
 
-The \texttt{estimate\_lvo\_probability()} function implements a simple logistic regression model using prehospital scale scores (RACE, LAMS) as predictors. For RACE scores, the mapping is:
-
-\[
-P(\text{LVO} \mid \text{RACE}) = \frac{1}{1 + e^{-(a + b \times \text{RACE})}}
-\]
-
-with $a = -2.5$ and $b = 0.5$ derived from PRESTO study validation data \cite{Duvekot2021}. RACE scores $\geq 5$ correspond to LVO probabilities $> 0.5$, triggering direct routing to comprehensive centres. The \texttt{params.triage\_lvo\_threshold} defaults to 0.4, balancing sensitivity (capturing most LVO cases) against specificity (avoiding overloading comprehensive centres).
+The \texttt{estimate\_lvo\_probability()} function maps prehospital scale scores to an estimated LVO probability using the discrete probability bands defined in the clinical configuration (Section~\ref{sec:8.2.2}). For RACE, scores of 0--2, 3--4, 5--6, and 7--9 map to LVO probabilities of 0.05, 0.20, 0.55, and 0.80 respectively; for LAMS, scores of 0--1, 2--3, and 4--5 map to 0.05, 0.25, and 0.70. These bands are calibrated to the RACE and PRESTO validation data \citep{PerezdelaOssa2014, Duvekot2021}. A RACE score of 5 or above (LVO probability $\geq 0.55$) triggers direct routing to a comprehensive centre. The \texttt{params.triage\_lvo\_threshold} defaults to 0.4, balancing sensitivity (capturing most LVO cases) against specificity (avoiding overloading comprehensive centres).
 
 \subsection{JavaScript Triage Implementation}
 \label{sec:8.2.8}

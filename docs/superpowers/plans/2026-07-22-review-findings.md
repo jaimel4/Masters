@@ -48,6 +48,19 @@ Ch7 quantitatively self-consistent (praised); Ch9 candid about unmeasured produc
 
 ---
 
+# STATUS (end of autonomous session)
+
+**DONE & committed** (4a69f71, 22fb6bf, 809753c, b3b69c6): outcome model; FedAvg CI; cross-dataset reframe; all Phase-0 verifications; temp scaling; own-results out of Ch5 (partial→more done); conformal/TTA overclaim; Ch7 reframes; Ch11 PhD trim; Ch4 wording; multiple-comparisons; S5/S10; **4 offline code bugs fixed+verified**; **full reproducibility integration** (ablations 79.1/6.1/4.3, DOAC finding, case counts 208→223, power analysis corrected, App B script+table, dataset slice sum); **T2 benefit-decay maths**; HERMES NNT; EVT threshold; ResNet 0.9729→0.900; language 80→60%; OMeara2024/Kompa2021/Gal2016/Ovadia2019 citations; SAHPRA/IMDRF; iScore/PLAN citations; AHA2026 verified real.
+
+**REMAINING** (for author / next session):
+- **RACE→LVO mapping** (§8.2.2 discrete bands vs §8.2.7 logistic): needs a code check to pick the canonical form. Config has discrete bands.
+- **§8.1.3 structural**: constants fixed, but the simple-exponential description vs the actual expected-utility (EU-framework) code in engine.py — needs author's call on how to present (simplified model vs EU framework). Line 86's "0.7/0.8 age penalties" claim may also not match engine.py.
+- **§6.14 slice count** 114,503 vs §6.5's 113,734 (dual-head UQ model used a different subset) — add a reconciling note.
+- **Stale figures**: `ablation_recommendation_shift.pdf` shows old 64/56; no committed generating script — needs regeneration.
+- **Layout pass**: 156 overfull hboxes (one 88pt), tables off-page (5.2/6.7/10.1) — mechanical polish, do LAST.
+- **de-AI pass** over newly written paragraphs; **rsfs10 font** install for a clean final build; full **reference audit**; **L4** Stellenbosch repo URL (blocked on author).
+- PLAN 0.87 vs 0.83 (both endpoint-labelled — left as-is, low priority).
+
 # AUTHORITATIVE RE-RUN NUMBERS (ml-engineer, 2026-07-22) — for T1 integration
 
 **Ablation (163 cases = 133 decision + 30 transfer; triage NOT in ablations):**
