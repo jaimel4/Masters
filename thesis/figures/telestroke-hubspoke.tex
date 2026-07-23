@@ -1,6 +1,7 @@
 % Hub-and-spoke telestroke architecture diagram for Chapter 9
 \begin{figure}[htbp]
 \centering
+\resizebox{\textwidth}{!}{%
 \begin{tikzpicture}[
   node distance=2.5cm,
   spoke/.style={rectangle, draw, fill=blue!15, text width=3cm, align=center, minimum height=2.2cm, thick, rounded corners=3pt},
@@ -50,7 +51,8 @@
   \textbf{Session Lifecycle:} INITIATED $\rightarrow$ CONNECTED $\rightarrow$ ASSESSING $\rightarrow$ DECISION\_MADE $\rightarrow$ COMPLETED
 };
 
-\end{tikzpicture}
+\end{tikzpicture}%
+}
 \caption{Hub-and-spoke telestroke architecture. District hospital clinicians at spoke sites initiate telestroke sessions that are routed to specialist neurologists at hub centres. The platform provides real-time WebSocket synchronisation, Jitsi video consultation, CT image viewing, and decision engine integration.}
 \label{fig:telestroke-hubspoke}
 \end{figure}

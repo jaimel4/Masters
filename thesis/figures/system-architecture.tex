@@ -1,6 +1,7 @@
 % System architecture layered diagram for Chapter 10
 \begin{figure}[htbp]
 \centering
+\resizebox{\textwidth}{!}{%
 \begin{tikzpicture}[
   node distance=0.15cm,
   layer/.style={rectangle, draw, thick, text width=11cm, align=center, minimum height=1.5cm, rounded corners=2pt},
@@ -57,7 +58,8 @@
 \draw[-{Stealth[length=2mm]}, thick, gray] (business.south) -- (data.north);
 \draw[-{Stealth[length=2mm]}, thick, gray] (data.south) -- (config.north);
 
-\end{tikzpicture}
+\end{tikzpicture}%
+}
 \caption{System architecture showing the five-layer design. The presentation layer provides three interfaces (spoke, hub, PWA). The API layer handles REST and WebSocket communication with authentication. The business logic layer implements clinical decision engines and ML inference. The data layer persists cases and sessions using PostgreSQL and Supabase Storage. The configuration layer externalises clinical thresholds with evidence citations.}
 \label{fig:system-architecture}
 \end{figure}
