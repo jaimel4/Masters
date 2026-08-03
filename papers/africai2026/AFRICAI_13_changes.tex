@@ -1,0 +1,38 @@
+\documentclass[11pt]{article}
+\usepackage[margin=25mm]{geometry}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\setlist{itemsep=2pt,topsep=3pt}
+\begin{document}
+
+\begin{center}
+{\large\bfseries Summary of Camera-Ready Changes}\\[2pt]
+Submission 13 --- \emph{Towards Privacy-Preserving Multi-Site ICH Detection for South African Telestroke Networks}
+\end{center}
+
+\noindent We thank the reviewers and chairs. Below we summarise the changes made for the camera-ready version. No new experiments or results were added; requested further experiments are reflected in the Limitations and Future Work.
+
+\section*{Required items (meta-review)}
+\begin{itemize}
+  \item \textbf{Non-significance hedge carried into the abstract and conclusion.} The abstract and conclusion now state that the Deep CORAL improvement (+1.0~pp) is not statistically significant at $n=322$, matching the framing previously confined to the Limitations.
+  \item \textbf{DP cost claim stated more carefully.} The abstract and conclusion no longer assert that the differential-privacy cost is ``dominated by architectural constraints''; they now present this as an attribution supported by the observation that quadrupling the noise multiplier costs only 1.5~pp, and note that isolating it would require a GroupNorm-without-DP baseline.
+  \item \textbf{Fine-tuning evaluation clarified.} We now state explicitly that the labelled CQ500 studies used for fine-tuning (Table~2) were held out of the fine-tuning evaluation via a stratified split, so those AUROCs are measured on unseen studies with no data leakage.
+  \item \textbf{FedAvg--centralised comparison corrected.} The statement that FedAvg falls within the centralised bootstrap CI [0.974, 0.976] was corrected: 0.9776 lies marginally \emph{above} the interval ($+0.3$~pp over the 0.975 point estimate, a single-run difference). The corresponding table caption was also corrected.
+\end{itemize}
+
+\section*{Reviewer suggestions reflected in Limitations / Future Work}
+\begin{itemize}
+  \item Multi-seed evaluation with formal statistical significance testing, and metrics beyond AUROC (sensitivity, specificity, F1, precision--recall AUC, and calibration), are stated as future work (both reviewers).
+  \item The single-run nature of the federated and DP results is stated explicitly.
+  \item The federated experiments are described as a simulation of label heterogeneity on a partitioned dataset rather than a test of true multi-site federation (which would add feature shift and communication failures).
+  \item The absence of South African data is retained as the central limitation, with a real South African pilot dataset named as the priority next step.
+  \item A GroupNorm-without-DP baseline is named as the way to isolate the differential-privacy accuracy cost.
+  \item Code release is stated to support reproduction.
+\end{itemize}
+
+\section*{Other camera-ready changes}
+\begin{itemize}
+  \item Author and affiliation de-anonymised; acknowledgements and a Disclosure of Interests statement added (no competing interests).
+\end{itemize}
+
+\end{document}
