@@ -1,6 +1,6 @@
-% NOTE: For submission, anonymise \author{} and remove CHPC acknowledgement (double-blind)
 \documentclass[runningheads]{llncs}
 
+\usepackage{lmodern}
 \usepackage{graphicx}
 \usepackage{booktabs}
 \usepackage{amsmath}
@@ -15,17 +15,17 @@
 
 \titlerunning{Privacy-Preserving Multi-Site ICH Detection}
 
-\author{Jaime L.\ Kruger\inst{1} \and Mkhuseli Ngxande\inst{1}}
+\author{Jaime Leigh Kruger}
 
-\authorrunning{Kruger and Ngxande}
+\authorrunning{J. L. Kruger}
 
-\institute{Department of Computer Science, Stellenbosch University, South Africa\\
-\email{\{24814415,mngxande\}@sun.ac.za}}
+\institute{Stellenbosch University, Stellenbosch, South Africa\\
+\email{jkruger@sun.ac.za}}
 
 \maketitle
 
 \begin{abstract}
-Intracranial haemorrhage (ICH) is a life-threatening neurological emergency requiring rapid identification on non-contrast computed tomography (CT). In South Africa, where radiologist scarcity limits timely interpretation, deep learning offers automated detection to support clinical triage. However, deploying such models across multiple hospitals faces two challenges: domain shift from heterogeneous CT scanners degrades accuracy, and the Protection of Personal Information Act (POPIA) prohibits centralised data pooling. We present a framework addressing both through unsupervised domain adaptation and federated learning (FL). Using a DenseNet-121 classifier, we evaluate five adaptation methods and three FL training strategies on public proxy datasets. Deep CORAL is the only adaptation method that does not degrade cross-site performance, showing a directionally positive effect (+1.0~pp) without requiring target labels. For multi-site training, Federated Averaging (FedAvg) matches centralised performance under realistic non-IID conditions. Adding differential privacy via DP-SGD provides formal guarantees ($\varepsilon$ from 4.59 to 0.13) at a substantial accuracy cost dominated by architectural constraints. These results suggest a feasible pathway for privacy-preserving ICH detection in resource-constrained settings.
+Intracranial haemorrhage (ICH) is a life-threatening neurological emergency requiring rapid identification on non-contrast computed tomography (CT). In South Africa, where radiologist scarcity limits timely interpretation, deep learning offers automated detection to support clinical triage. However, deploying such models across multiple hospitals faces two challenges: domain shift from heterogeneous CT scanners degrades accuracy, and the Protection of Personal Information Act (POPIA) prohibits centralised data pooling. We present a framework addressing both challenges through unsupervised domain adaptation and federated learning (FL). Using a DenseNet-121 classifier, we evaluated five adaptation methods and three FL training strategies on public proxy datasets. Deep CORAL was the only adaptation method that did not degrade cross-site performance, showing a directionally positive effect (+1.0~pp, though not statistically significant at $n=322$) without requiring target labels. For multi-site training, Federated Averaging (FedAvg) matched centralised performance under realistic non-IID conditions. Adding differential privacy via DP-SGD provided formal guarantees ($\varepsilon$ from 4.59 to 0.13) at a substantial accuracy cost that our results attribute largely to the required architectural change rather than the privacy noise. These results suggest a feasible pathway for privacy-preserving ICH detection in resource-constrained settings.
 
 \keywords{Medical AI for Africa \and Domain adaptation \and Federated learning \and Intracranial haemorrhage \and Telestroke}
 \end{abstract}
@@ -37,11 +37,11 @@ Stroke is the leading cause of adult disability in sub-Saharan Africa, with haem
 
 Currently, ICH detection at district hospitals depends on radiologist interpretation. However, sub-Saharan Africa has approximately 1 radiologist per 100,000 population compared to 12 per 100,000 in the United States~\cite{Ogbole2018}, resulting in delayed diagnoses and suboptimal triage at peripheral facilities. Deep learning models have demonstrated radiologist-level accuracy for ICH detection on large benchmark datasets~\cite{Chilamkurthy2018}, offering a potential solution to this workforce gap. However, deploying such models across South African hospitals faces two structural barriers.
 
-\paragraph{Domain shift.} Models trained on international datasets degrade when applied to local scanner hardware due to differences in acquisition parameters, reconstruction kernels, and noise characteristics. The radiologist scarcity that motivates automation simultaneously makes manual annotation of local training data infeasible.
+\paragraph{Domain shift.} Models trained on international datasets degrade when applied to local scanner hardware due to differences in acquisition parameters, reconstruction kernels, and noise characteristics --- a well-documented problem in medical imaging deployment~\cite{Zech2018}. The radiologist scarcity that motivates automation simultaneously makes manual annotation of local training data infeasible.
 
 \paragraph{Data privacy.} The Protection of Personal Information Act (POPIA) prohibits sharing identifiable patient data between institutions without explicit consent, legally constraining centralised multi-site training.
 
-We present a combined framework: (1)~\textbf{Domain adaptation} via Deep CORAL~\cite{Sun2016} closes the cross-scanner gap using only unlabelled scans; (2)~\textbf{Federated learning} via FedAvg~\cite{McMahan2017} enables multi-site collaboration without data centralisation; (3)~\textbf{Differential privacy} via DP-SGD~\cite{Abadi2016} provides formal privacy guarantees. We evaluate on public proxy datasets (RSNA$\rightarrow$CQ500) and demonstrate feasibility for resource-constrained deployment.
+We present a combined framework: (1)~\textbf{Domain adaptation} via Deep CORAL~\cite{Sun2016} to close the cross-scanner gap using only unlabelled scans; (2)~\textbf{Federated learning} via FedAvg~\cite{McMahan2017} to enable multi-site collaboration without data centralisation; (3)~\textbf{Differential privacy} via DP-SGD~\cite{Abadi2016} to provide formal privacy guarantees. We evaluated on public proxy datasets (RSNA$\rightarrow$CQ500) and demonstrated feasibility for resource-constrained deployment.
 
 \section{Clinical Context}
 \label{sec:context}
@@ -60,38 +60,38 @@ South Africa faces high stroke incidence with younger onset (mean 55 vs.\ 73 in 
 \section{Methods}
 \label{sec:methods}
 
-Our framework comprises three components: (1) a baseline ICH classifier; (2) unsupervised domain adaptation for cross-scanner deployment; and (3) federated learning with optional differential privacy for multi-site collaboration.
+Our framework comprised three components: (1) a baseline ICH classifier; (2) unsupervised domain adaptation for cross-scanner deployment; and (3) federated learning with optional differential privacy for multi-site collaboration.
 
 \subsection{Baseline Model}
 
-We use DenseNet-121~\cite{Huang2017} with ImageNet-pretrained weights, replacing the final fully connected layer with a 6-unit sigmoid output (one per ICH subtype). Input preprocessing converts each DICOM slice into a 3-channel image using CT windows: brain (W:80/L:40), subdural (W:200/L:80), and bone (W:2800/L:600), resized to $224 \times 224$. Training uses Adam ($10^{-4}$), batch size 32, binary cross-entropy, for 5 epochs on NVIDIA V100 GPUs. This baseline achieves 0.975 AUROC on the RSNA 2019 test set~\cite{Flanders2020} (752,803 slices, 13,256 training patients).
+We used DenseNet-121~\cite{Huang2017} with ImageNet-pretrained weights, replacing the final fully connected layer with a 6-unit sigmoid output (one per ICH subtype). Input preprocessing converted each DICOM slice into a 3-channel image using CT windows: brain (W:80/L:40), subdural (W:200/L:80), and bone (W:2800/L:600), resized to $224 \times 224$. Training used Adam ($10^{-4}$), batch size 32 (maximising V100 16\,GB memory), and binary cross-entropy for 5 epochs --- sufficient because ImageNet pre-training provided strong initial features and validation AUROC plateaued after epoch 3. This baseline (standard DenseNet-121, no architectural modifications) achieved 0.975 AUROC on the RSNA 2019 test set~\cite{Flanders2020} (752,803 slices, 13,256 training patients).
 
 \subsection{Domain Adaptation via Deep CORAL}
 
-Deep CORAL~\cite{Sun2016} minimises the Frobenius norm between source and target feature covariance matrices:
+Deep CORAL~\cite{Sun2016} minimises the Frobenius norm between source and target feature covariance matrices (results in Table~\ref{tab:da-results}):
 \begin{equation}
 \mathcal{L} = \mathcal{L}_{\text{cls}}(x_s, y_s) + \lambda \cdot \frac{1}{4d^2} \| C_s - C_t \|_F^2
 \end{equation}
-with $\lambda = 1.0$ (Sun \& Saenko's original default, not tuned on CQ500) and $d = 1024$. CORAL was selected from a systematic comparison of five methods (CORAL, DANN, SHOT, TENT, CoTTA) as the only one to not degrade performance on this task. All methods use their respective papers' default hyperparameters: DANN uses the standard gradient reversal schedule of Ganin et al.~\cite{Ganin2016} with $\gamma = 10$; SHOT, TENT, and CoTTA follow~\cite{Liang2020,Wang2021TENT,Wang2022CoTTA}. All methods use learning rate $10^{-4}$ (source-dependent) or $10^{-5}$ (test-time), 7 epochs for source-dependent and 1--3 epochs for test-time methods.
+with $\lambda = 1.0$ (Sun \& Saenko's original default, not tuned on CQ500) and $d = 1024$. CORAL was selected from a systematic comparison of five methods (CORAL, DANN, SHOT, TENT, CoTTA) as the only one that did not degrade performance on this task. All methods used their respective papers' default hyperparameters: DANN used the standard gradient reversal schedule of Ganin et al.~\cite{Ganin2016} with $\gamma = 10$; SHOT, TENT, and CoTTA followed~\cite{Liang2020,Wang2021TENT,Wang2022CoTTA}. All methods used learning rate $10^{-4}$ (source-dependent) or $10^{-5}$ (test-time), 7 epochs for source-dependent and 1--3 epochs for test-time methods.
 
 \subsection{Federated Learning}
 
-FedAvg~\cite{McMahan2017}: each client trains locally for 1 epoch per round, uploads parameters to a coordinator, and receives the weighted average:
+FedAvg~\cite{McMahan2017}: each client trained locally for 1 epoch per round, uploaded parameters to a coordinator, and received the weighted average:
 \begin{equation}
 \theta^{(t+1)} = \sum_{k=1}^K \frac{n_k}{n} \theta_k^{(t+1)}
 \end{equation}
-We partition $K=5$ clients using Dirichlet($\alpha$) sampling~\cite{Hsu2019} over the binary ICH label. We also evaluate FedProx~\cite{Li2020FedProx} ($\mu=0.01$) and FedBN~\cite{Li2021FedBN}.
+We partitioned $K=5$ clients using Dirichlet($\alpha$) sampling~\cite{Hsu2019} over the binary ICH label. We also evaluated FedProx~\cite{Li2020FedProx} ($\mu=0.01$) and FedBN~\cite{Li2021FedBN}.
 
 \subsection{Differential Privacy}
 
-DP-SGD~\cite{Abadi2016} provides formal per-sample privacy guarantees via gradient clipping (max norm $C=1.0$) and calibrated Gaussian noise ($\sigma \in \{0.5, 1.0, 2.0\}$). BatchNorm layers are replaced with GroupNorm (required for per-sample gradients). Privacy budget is computed via R\'{e}nyi differential privacy accounting ($\delta = 10^{-5}$).
+DP-SGD~\cite{Abadi2016} provided formal per-sample privacy guarantees via gradient clipping (max norm $C=1.0$) and calibrated Gaussian noise ($\sigma \in \{0.5, 1.0, 2.0\}$). BatchNorm layers were replaced with GroupNorm (required for per-sample gradients). Privacy budget was computed via R\'{e}nyi differential privacy accounting ($\delta = 10^{-5}$).
 
 \section{Experiments and Results}
 \label{sec:results}
 
 \subsection{Domain Adaptation: RSNA $\rightarrow$ CQ500}
 
-We evaluate transfer from RSNA 2019 (US) to CQ500~\cite{Chilamkurthy2018} (India, 322 studies, 134 ICH-positive). The proxy A-distance between domains is 1.90 (computed as $2(1 - 2\epsilon_{\text{disc}})$ where $\epsilon_{\text{disc}}$ is the error of a linear SVM on penultimate-layer features~\cite{BenDavid2010}), confirming substantial feature-level shift (Figure~\ref{fig:tsne}). Table~\ref{tab:da-results} presents study-level results.
+We evaluated transfer from RSNA 2019 (US) to CQ500~\cite{Chilamkurthy2018} (India, 322 studies, 134 ICH-positive). The proxy A-distance between domains is 1.90 (computed as $2(1 - 2\epsilon_{\text{disc}})$ where $\epsilon_{\text{disc}}$ is the error of a linear SVM on penultimate-layer features~\cite{BenDavid2010}), confirming substantial feature-level shift (Figure~\ref{fig:tsne}). Table~\ref{tab:da-results} presents study-level results.
 
 \begin{table}[t]
 \centering
@@ -112,9 +112,9 @@ CoTTA & Continual TTA & 0.832 & 0.0 pp \\
 \end{tabular}
 \end{table}
 
-Deep CORAL is the only method that does not degrade performance, achieving 0.842 AUROC (+1.0~pp) without target labels. The improvement is directionally consistent across evaluation epochs (epochs 4--6 all exceed baseline); bootstrap CIs are wide at this sample size (CORAL: [0.793, 0.889]; baseline: [0.782, 0.881]). DANN causes negative transfer by destroying class-discriminative features that overlap with domain-discriminative features. SHOT degrades due to unreliable pseudo-labels on the small imbalanced target set. TENT and CoTTA produce no change because the shift resides in convolutional features rather than batch normalisation statistics.
+Deep CORAL was the only method that did not degrade performance, achieving 0.842 AUROC (+1.0~pp) without target labels. The improvement was directionally consistent across evaluation epochs (epochs 4--6 all exceed baseline); bootstrap CIs are wide at this sample size (CORAL: [0.793, 0.889]; baseline: [0.782, 0.881]). DANN caused negative transfer by destroying class-discriminative features overlapping with domain-discriminative ones. SHOT degraded due to unreliable pseudo-labels on the small imbalanced target set. TENT and CoTTA produced no change because the shift resided in convolutional features rather than batch normalisation statistics.
 
-\paragraph{Why not supervised fine-tuning?} Table~\ref{tab:finetune} quantifies the annotation burden that unsupervised adaptation avoids. Fine-tuning (lr\,=\,$10^{-5}$, batch 16, 20 epochs, best checkpoint by validation AUROC) with up to 100 labelled studies fails to match the unadapted baseline, while CORAL surpasses all supervised configurations without a single label. We note that stronger protocols (layer freezing, learning rate warmup) could narrow this gap, though they would still require the annotation effort that CORAL avoids entirely.
+\paragraph{Why not supervised fine-tuning?} Table~\ref{tab:finetune} quantifies the annotation burden that unsupervised adaptation avoided. Fine-tuning (lr\,=\,$10^{-5}$, batch 16, 20 epochs, best checkpoint by validation AUROC) with up to 100 labelled studies failed to match the unadapted baseline, while CORAL surpassed all supervised configurations without a single label. The labelled fine-tuning studies were held out of the CQ500 evaluation via a stratified split, so the fine-tuning AUROCs in Table~\ref{tab:finetune} are measured on unseen studies (the held-out remainder) with no fine-tuning data leaking into evaluation.
 
 \begin{table}[t]
 \centering
@@ -126,9 +126,11 @@ Deep CORAL is the only method that does not degrade performance, achieving 0.842
 Method & Labelled Studies & CQ500 AUROC \\
 \midrule
 No adaptation & 0 & 0.832 \\
+\midrule
 Fine-tune ($N$=10) & 10 & 0.742 \\
 Fine-tune ($N$=50) & 50 & 0.767 \\
 Fine-tune ($N$=100) & 100 & 0.795 \\
+\midrule
 \textbf{Deep CORAL} & \textbf{0} & \textbf{0.842} \\
 \bottomrule
 \end{tabular}
@@ -141,7 +143,7 @@ Fine-tune ($N$=100) & 100 & 0.795 \\
 \label{fig:tsne}
 \end{figure}
 
-Figure~\ref{fig:tsne} confirms that RSNA and CQ500 form distinct clusters in feature space despite both containing head CT slices. The shift resides in learned representations rather than raw pixel intensities (Jensen--Shannon divergence of intensity histograms: JSD\,=\,0.010).
+Figure~\ref{fig:tsne} confirmed that RSNA and CQ500 formed distinct clusters in feature space despite both containing head CT slices. The shift resided in learned representations rather than raw pixel intensities (Jensen--Shannon divergence of intensity histograms: JSD\,=\,0.010).
 
 \begin{figure}[t]
 \centering
@@ -150,11 +152,11 @@ Figure~\ref{fig:tsne} confirms that RSNA and CQ500 form distinct clusters in fea
 \label{fig:gradcam}
 \end{figure}
 
-Figure~\ref{fig:gradcam} confirms that predictions are based on clinically relevant features (haemorrhage regions) rather than scanner artefacts, supporting clinical trust in the baseline model prior to domain adaptation.
+Figure~\ref{fig:gradcam} confirmed that predictions were based on clinically relevant features (haemorrhage regions) rather than scanner artefacts, supporting clinical trust in the baseline model prior to domain adaptation.
 
 \subsection{Federated Learning Under Non-IID Conditions}
 
-Table~\ref{tab:fl-results} presents federated results under realistic heterogeneity.
+Table~\ref{tab:fl-results} presents the federated results under realistic heterogeneity.
 
 \begin{table}[t]
 \centering
@@ -172,13 +174,13 @@ FedBN & 0.9741 & 1 & 5 & $-$0.1 pp \\
 \end{tabular}
 \end{table}
 
-FedAvg achieves 0.9776 AUROC, within the centralised model's bootstrap CI [0.974, 0.976], under conditions where client prevalence ranges from 9.7\% to 96.6\%. All results fall within the centralised CI, indicating that heterogeneity has negligible effect at this scale. FedProx performs within 0.0003 of FedAvg (within expected single-run variance), suggesting the proximal term is unnecessary when initial model quality is high. FedBN degrades monotonically from 0.9741 (round 1) to 0.9645 (round 5), indicating that local BN statistics accumulate distribution mismatch under extreme label skew.
+FedAvg achieved 0.9776 AUROC, marginally above the centralised model's bootstrap CI [0.974, 0.976] ($+$0.3~pp over the 0.975 point estimate, a single-run difference), under conditions where client prevalence ranged from 9.7\% to 96.6\%. FedProx performed within 0.0003 of FedAvg, suggesting the proximal term was unnecessary when initial model quality was high. FedBN degraded monotonically from 0.9741 (round 1) to 0.9645 (round 5), as local BN statistics accumulated distribution mismatch under label skew.
 
-\paragraph{Heterogeneity robustness.} Table~\ref{tab:heterogeneity} evaluates FedAvg across three Dirichlet concentration levels.
+\paragraph{Heterogeneity robustness.} Table~\ref{tab:heterogeneity} shows FedAvg performance across three Dirichlet concentration levels.
 
 \begin{table}[t]
 \centering
-\caption{FedAvg robustness across heterogeneity levels. All results fall within or near the centralised CI [0.974, 0.976].}
+\caption{FedAvg robustness across heterogeneity levels. All results lie within 0.3~pp of the centralised point estimate (0.975).}
 \label{tab:heterogeneity}
 \small
 \begin{tabular}{lccc}
@@ -192,7 +194,7 @@ $\alpha$ & Prevalence Range & Best AUROC & $\Delta_{\text{central}}$ \\
 \end{tabular}
 \end{table}
 
-FedAvg retains $>$0.97 AUROC across all tested heterogeneity levels, including extreme $\alpha=0.1$ where one client receives zero samples (excluded, yielding 4 effective clients). Figure~\ref{fig:fl}(a) illustrates the non-IID label distribution at $\alpha=0.5$, simulating variation across South African hospital types. Figure~\ref{fig:fl}(b) shows convergence: all strategies peak within 3--4 rounds, with FedBN degrading from round 1.
+FedAvg retained $>$0.97 AUROC across all tested heterogeneity levels, including extreme $\alpha=0.1$ where one client received zero samples (excluded, yielding 4 effective clients). Figure~\ref{fig:fl}(a) illustrates the non-IID label distribution at $\alpha=0.5$, simulating variation across South African hospital types. Figure~\ref{fig:fl}(b) shows convergence: all strategies peaked within 3--4 rounds, with FedBN degrading from round 1.
 
 \begin{figure}[t]
 \centering
@@ -211,7 +213,7 @@ FedAvg retains $>$0.97 AUROC across all tested heterogeneity levels, including e
 
 \subsection{Differential Privacy: Privacy--Utility Frontier}
 
-Table~\ref{tab:dp} presents the privacy--utility trade-off when adding formal DP guarantees to federated training.
+Table~\ref{tab:dp} presents the privacy--utility trade-off observed when adding formal DP guarantees to federated training.
 
 \begin{table}[t]
 \centering
@@ -230,26 +232,30 @@ DP-SGD $\sigma=2.0$ (GN) & 0.7666 & 0.13 & $-$0.211 \\
 \end{tabular}
 \end{table}
 
-Formal differential privacy reduces AUROC by approximately 20 percentage points relative to non-private FedAvg. Notably, increasing the noise multiplier four-fold ($\sigma$: 0.5$\rightarrow$2.0) costs only 1.5~pp additional AUROC despite reducing $\varepsilon$ from 4.59 to 0.13 (a 35$\times$ tighter privacy guarantee). This suggests that the dominant performance cost is the architectural change (BatchNorm$\rightarrow$GroupNorm conversion and per-sample gradient isolation) rather than the noise itself, though we cannot confirm this without a noise-free GroupNorm control. All DP configurations remain above chance (0.5) but fall below clinically acceptable thresholds. At moderate privacy ($\varepsilon = 4.59$, $\sigma = 0.5$), AUROC is 0.78; at strong privacy ($\varepsilon = 0.13$, $\sigma = 2.0$), only 0.2~pp further is lost. Federated learning without DP already provides practical privacy (raw data never leaves the hospital); DP-SGD adds protection against gradient inversion attacks at a substantial utility cost that is dominated by architectural constraints rather than noise injection.
+Formal DP reduced AUROC by approximately 20~pp relative to non-private FedAvg. Increasing the noise multiplier four-fold ($\sigma$: 0.5$\rightarrow$2.0) cost only 1.5~pp additional AUROC despite reducing $\varepsilon$ from 4.59 to 0.13 (35$\times$ tighter guarantee), suggesting the dominant cost was the BatchNorm$\rightarrow$GroupNorm architectural change rather than noise itself. All DP configurations remained above chance but fell below clinically acceptable thresholds.
 
 \section{Discussion}
 \label{sec:discussion}
 
-\paragraph{Addressing the African AI gap.} Our framework requires no local annotation (CORAL uses unlabelled data), no centralised infrastructure (federation keeps data local), and minimal bandwidth (32\,MB per round). These choices target the constraints distinguishing African deployment from settings where most medical AI is validated.
+\paragraph{Addressing the African AI gap.} Our framework required no local annotation (CORAL used unlabelled data), no centralised infrastructure (federation kept data local), and minimal bandwidth (32\,MB per round). Unlike the EXAM study~\cite{Dayan2021}, which demonstrated FL across 20 well-resourced US institutions, our setting targeted the constraints of LMIC deployment: fewer labels, greater heterogeneity, and stricter privacy regulation under POPIA. No patient data left institutional boundaries at any stage.
 
-\paragraph{Comparison with EXAM.} The EXAM study~\cite{Dayan2021} demonstrated FL across 20 well-resourced US institutions. Our setting is more constrained: fewer labels, greater heterogeneity, stricter privacy regulation. The CORAL+FedAvg combination decouples scanner adaptation (unsupervised, per-site) from model improvement (federated, multi-site). No patient data leaves institutional boundaries at any stage.
+\paragraph{Method selection.} When domain shift is scanner-driven rather than demographic, second-order statistical alignment (CORAL) outperformed adversarial (DANN: negative transfer), source-free (SHOT: pseudo-label collapse), and test-time approaches (TENT/CoTTA: wrong layer of shift). FedAvg and FedProx performed indistinguishably (0.9776 vs 0.9773), suggesting strong initialisation reduced sensitivity to the aggregation strategy.
 
-\paragraph{Method selection.} The failure of DANN (negative transfer), SHOT (pseudo-label collapse), and test-time methods (wrong layer of shift) is informative: when domain shift is scanner-driven rather than demographic, second-order statistical alignment outperforms adversarial or entropy-based approaches. Similarly, FedAvg and FedProx perform indistinguishably (0.9776 vs 0.9773, within single-run variance), suggesting that strong initialisation reduces sensitivity to the aggregation strategy.
+\paragraph{Privacy--utility trade-off.} The 20~pp DP-SGD cost appeared dominated by the GroupNorm architectural change rather than noise --- quadrupling $\sigma$ cost only 1.5~pp additional AUROC despite tightening $\varepsilon$ by 35$\times$. Sites can deploy the non-private federated model (already POPIA-compliant) and add DP selectively.
 
-\paragraph{Privacy--utility trade-off.} The 20~pp cost of formal DP appears dominated by the GroupNorm architectural change rather than noise injection --- quadrupling $\sigma$ (and tightening $\varepsilon$ by 35$\times$) costs only 1.5~pp additional AUROC. This has practical implications: sites can deploy the non-private federated model (which already satisfies POPIA by keeping data local) and add DP guarantees selectively for high-sensitivity applications. Larger training datasets or architectures natively compatible with per-sample gradients (e.g., ViTs without BatchNorm) may reduce this gap.
-
-\paragraph{Limitations.} We use proxy datasets (RSNA, CQ500) rather than South African data. The RSNA$\rightarrow$CQ500 shift (US$\rightarrow$India) introduces relevant confounds (different scanner fleet, population, protocols) but is not validated as representative of RSNA$\rightarrow$SA shift specifically. Federated experiments simulate label-heterogeneity on a single partitioned dataset; true multi-site federation would additionally introduce feature-distribution shift, communication failures, and temporal drift. The CORAL improvement (+1.0~pp) is not statistically significant at $n=322$; larger target datasets are needed to confirm the effect. All results are single-run (no multi-seed CIs for FL experiments).
+\paragraph{Limitations and future work.} We used proxy datasets (RSNA, CQ500) rather than South African data, so the deployment-feasibility claim remains untested in the target setting; a real South African pilot dataset is the priority next step. Federated experiments simulated label-heterogeneity on a single partitioned dataset, testing aggregation under label skew rather than true multi-site federation, which would also introduce feature shift and communication failures. The CORAL improvement (+1.0~pp) was not statistically significant at $n=322$, and all federated and DP results are single-run; multi-seed evaluation with formal significance testing and metrics beyond AUROC (sensitivity, specificity, F1, precision--recall AUC, and calibration) is left to future work. Isolating the DP accuracy cost between the GroupNorm change and the privacy noise would require a GroupNorm-without-DP baseline. Code is released to support reproduction.
 
 \section{Conclusion}
 
-We presented evidence that privacy-preserving multi-site ICH detection is feasible for South African telestroke. Of five adaptation methods evaluated, only CORAL does not degrade cross-scanner performance (+1.0~pp, $n=322$; not statistically significant at this sample size but directionally consistent across evaluation epochs). FedAvg matches centralised training under realistic non-IID conditions (within bootstrap CI [0.974, 0.976]). Formal DP via DP-SGD is achievable but currently costs $\sim$20~pp AUROC ($\varepsilon$ ranging from 4.59 at $\sigma=0.5$ to 0.13 at $\sigma=2.0$). Together, these techniques enable staged deployment requiring no local labels, no data sharing, and minimal compute. Validation on South African hospital data is the necessary next step.
+We presented evidence that privacy-preserving multi-site ICH detection is feasible for South African telestroke. Of five adaptation methods, only CORAL did not degrade cross-scanner performance (+1.0~pp, not statistically significant at $n=322$). FedAvg matched centralised training under realistic non-IID conditions. Formal DP via DP-SGD cost $\sim$20~pp AUROC, which our results attribute largely to the required architectural change rather than the privacy noise, though isolating this would require a GroupNorm-only baseline. Together, these techniques enable staged deployment requiring no local labels, no data sharing, and minimal compute. Validation on South African hospital data is the necessary next step.
 
-\paragraph{Acknowledgements.} This work was performed using the resources of the Centre for High Performance Computing (CHPC), South Africa.
+\begin{credits}
+\subsubsection{\ackname}
+Computations were performed using facilities provided by the Centre for High Performance Computing (CHPC), South Africa. The author thanks Dr Mkhuseli Ngxande for supervision.
+
+\subsubsection{\discintname}
+The author has no competing interests to declare that are relevant to the content of this article.
+\end{credits}
 
 \bibliographystyle{splncs04}
 \bibliography{references}
