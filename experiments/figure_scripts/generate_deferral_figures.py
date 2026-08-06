@@ -64,8 +64,8 @@ def load_sweeps() -> list[dict]:
 
 
 def fig_boundary_sweeps(sweeps: list[dict]) -> None:
-    """Two-panel figure: stability vs onset time and vs LVO probability."""
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.0, 2.6))
+    """Three-panel figure: stability vs onset time, LVO probability and SBP."""
+    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(7.0, 2.3))
 
     time_rows = [r for r in sweeps if r["sweep"] == "time_hours"]
     t = [float(r["value"]) for r in time_rows]
@@ -105,6 +105,32 @@ def fig_boundary_sweeps(sweeps: list[dict]) -> None:
     ax2.set_ylabel("Recommendation stability")
     ax2.set_ylim(0.3, 1.03)
     ax2.set_title("(b) LVO-probability sweep", fontsize=9)
+
+    # (c) SBP, with and without a measurement-error model
+    import json
+
+    sbp = json.loads((RESULTS / "supplementary.json").read_text())["sbp_sweep"]
+    for key, style, lab in [
+        ("without_sbp_noise", dict(ls="--", color="#999999"), "no BP noise"),
+        ("with_sbp_noise", dict(ls="-", color="black"), "with BP noise"),
+    ]:
+        pts = sbp[key]["points"]
+        ax3.plot(
+            [p["sbp"] for p in pts],
+            [p["stability"] for p in pts],
+            lw=1.2,
+            ms=2.5,
+            marker=".",
+            **style,
+            label=lab,
+        )
+    ax3.axvline(185, color="#888888", ls=":", lw=0.9)
+    ax3.annotate("185 mmHg", xy=(185, 0.36), xytext=(187, 0.36), fontsize=7.5, color="#444444")
+    ax3.set_xlabel("Systolic BP (mmHg)")
+    ax3.set_ylabel("Recommendation stability")
+    ax3.set_ylim(0.3, 1.03)
+    ax3.set_title("(c) Blood-pressure sweep", fontsize=9)
+    ax3.legend(fontsize=6.5, loc="lower right", framealpha=0.9)
 
     fig.tight_layout()
     fig.savefig(OUT / "boundary_stability.pdf", bbox_inches="tight")

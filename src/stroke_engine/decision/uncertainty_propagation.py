@@ -40,6 +40,8 @@ def sample_uncertain_inputs(
     n_samples: int = 500,
     seed: int | None = None,
     noise_scale: float = 1.0,
+    correlation: float = 0.0,
+    perturb_sbp: bool = False,
 ) -> list[StrokeCase]:
     """
     Sample perturbed versions of a StrokeCase reflecting input uncertainty.
@@ -49,6 +51,7 @@ def sample_uncertain_inputs(
     - Time since onset: Gaussian noise (std=5 min, clinical recording imprecision)
     - ASPECTS: Discrete inter-rater variability {score-1, score, score+1}
     - NIHSS: Discrete inter-rater variability {score-1, score, score+1}
+    - Systolic BP (optional): Gaussian noise (std=5 mmHg, cuff measurement error)
 
     Args:
         case: The base StrokeCase to perturb
@@ -58,6 +61,12 @@ def sample_uncertain_inputs(
             Scales the LVO variance, the onset-time standard deviation, and the
             off-by-one inter-rater probability mass for ASPECTS and NIHSS. Used for
             robustness analysis of the noise models.
+        correlation: In [0, 1]. Strength of a shared per-sample assessment-quality
+            factor that scales all noise magnitudes together, modelling a rushed or
+            inexperienced assessment degrading onset history, NIHSS and imaging
+            interpretation simultaneously. 0.0 perturbs inputs independently.
+        perturb_sbp: Apply measurement noise to systolic blood pressure. Off by
+            default so existing behaviour is unchanged.
 
     Returns:
         List of StrokeCase objects with perturbed inputs
@@ -68,6 +77,14 @@ def sample_uncertain_inputs(
     for _ in range(n_samples):
         updates = {}
 
+        # Shared assessment-quality factor: one draw per sample, applied to every
+        # input, so a poor assessment degrades all measurements together.
+        if correlation > 0:
+            quality = rng.lognormal(mean=0.0, sigma=correlation)
+            sample_scale = noise_scale * quality
+        else:
+            sample_scale = noise_scale
+
         # 1. Perturb LVO probability
         if case.lvo_probability is not None:
             lvo_prob = case.lvo_probability
@@ -76,7 +93,7 @@ def sample_uncertain_inputs(
             # Beta distribution centered on lvo_prob, spread inversely proportional to confidence
             # Use method-of-moments to get alpha, beta from mean and variance
             # Mean = lvo_prob, Var = (1-confidence) * 0.05 (heuristic variance scaling)
-            variance = (1 - confidence) * 0.05 * noise_scale
+            variance = (1 - confidence) * 0.05 * sample_scale
             # Clamp variance to avoid numerical issues when lvo_prob near 0 or 1
             variance = min(variance, lvo_prob * (1 - lvo_prob) * 0.9)
 
@@ -102,14 +119,14 @@ def sample_uncertain_inputs(
         # 2. Perturb time since onset (by modifying symptom_onset datetime)
         if case.symptom_onset is not None:
             # Add Gaussian noise with std=5 minutes
-            time_noise_minutes = rng.normal(0, 5 * noise_scale)
+            time_noise_minutes = rng.normal(0, 5 * sample_scale)
             perturbed_onset = case.symptom_onset + timedelta(minutes=time_noise_minutes)
             # Ensure perturbed onset is not in the future
             if perturbed_onset < datetime.now():
                 updates["symptom_onset"] = perturbed_onset
         elif case.last_known_well is not None:
             # Perturb last_known_well if symptom_onset unavailable
-            time_noise_minutes = rng.normal(0, 5 * noise_scale)
+            time_noise_minutes = rng.normal(0, 5 * sample_scale)
             perturbed_lkw = case.last_known_well + timedelta(minutes=time_noise_minutes)
             if perturbed_lkw < datetime.now():
                 updates["last_known_well"] = perturbed_lkw
@@ -118,7 +135,7 @@ def sample_uncertain_inputs(
         if case.aspects is not None:
             # Sample from {aspects-1, aspects, aspects+1} with weights [0.15, 0.70, 0.15]
             aspects_choices = [case.aspects - 1, case.aspects, case.aspects + 1]
-            weights = _inter_rater_weights(noise_scale)
+            weights = _inter_rater_weights(sample_scale)
             sampled_aspects = rng.choice(aspects_choices, p=weights)
             # Clamp to [0, 10]
             updates["aspects"] = int(np.clip(sampled_aspects, 0, 10))
@@ -127,10 +144,15 @@ def sample_uncertain_inputs(
         if case.nihss is not None:
             # Sample from {nihss-1, nihss, nihss+1} with weights [0.15, 0.70, 0.15]
             nihss_choices = [case.nihss - 1, case.nihss, case.nihss + 1]
-            weights = _inter_rater_weights(noise_scale)
+            weights = _inter_rater_weights(sample_scale)
             sampled_nihss = rng.choice(nihss_choices, p=weights)
             # Clamp to [0, 42]
             updates["nihss"] = int(np.clip(sampled_nihss, 0, 42))
+
+        # 5. Perturb systolic blood pressure (cuff measurement error)
+        if perturb_sbp and case.sbp_mmhg is not None:
+            sampled_sbp = rng.normal(case.sbp_mmhg, 5 * sample_scale)
+            updates["sbp_mmhg"] = int(np.clip(round(sampled_sbp), 60, 300))
 
         # Create perturbed case
         perturbed = case.model_copy(update=updates)
@@ -145,6 +167,8 @@ def monte_carlo_benefit_propagation(
     n_samples: int = 500,
     seed: int | None = None,
     noise_scale: float = 1.0,
+    correlation: float = 0.0,
+    perturb_sbp: bool = False,
 ) -> dict:
     """
     Run Monte Carlo simulation of benefit calculations and recommendations.
@@ -161,6 +185,8 @@ def monte_carlo_benefit_propagation(
         n_samples: Number of Monte Carlo samples
         seed: Random seed for reproducibility
         noise_scale: Multiplier on input noise magnitudes (see sample_uncertain_inputs)
+        correlation: Shared assessment-quality factor strength (see sample_uncertain_inputs)
+        perturb_sbp: Apply systolic blood-pressure measurement noise
 
     Returns:
         Dict containing:
@@ -175,7 +201,12 @@ def monte_carlo_benefit_propagation(
     """
     # Generate perturbed samples
     perturbed_cases = sample_uncertain_inputs(
-        case, n_samples=n_samples, seed=seed, noise_scale=noise_scale
+        case,
+        n_samples=n_samples,
+        seed=seed,
+        noise_scale=noise_scale,
+        correlation=correlation,
+        perturb_sbp=perturb_sbp,
     )
 
     # Storage for results
@@ -236,6 +267,7 @@ def monte_carlo_benefit_propagation(
     recommendation_stability = dominant_count / n_samples
 
     return {
+        "utility_samples": utilities_by_treatment,
         "mean_utilities": mean_utilities,
         "ci_lower": ci_lower,
         "ci_upper": ci_upper,
