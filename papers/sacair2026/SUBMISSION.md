@@ -4,7 +4,8 @@
 **Submission:** via the SACAIR 2026 system (link on <https://2026.sacair.org.za/call-for-papers/>)
 **Track:** Traditional/Data-Driven AI (Computer Science) — secondary fit: Responsible and Ethical AI
 **Format:** Springer LNCS (`llncs`). Requirement: 12–15 pp excluding references, references max 2 pp.
-**Current build:** 17 pp total = ~14.9 pp body + ~1.8 pp references ✔ compliant
+**Current build:** 17 pp total = 15 pp body + credits block + 2 pp references ✔ compliant
+(Body content ends on p15; only the required Disclosure of Interests block sits on p16 before References.)
 
 ## Title
 Knowing When to Defer: Uncertainty-Aware Selective Decision Support for Stroke Treatment in Low-Resource Telestroke Networks
@@ -65,6 +66,7 @@ consideration elsewhere. No overlapping submissions are permitted."
 | Noise-scale robustness (0.5×/1×/2×) | `noise_scale` arg of `monte_carlo_benefit_propagation` → `experiments/results/deferral/noise_robustness.json` |
 | Multi-seed variability, convergence, paired comparator, risk-coverage, correlated errors, BP sweep | `python experiments/run_deferral_analyses.py` → `experiments/results/deferral/supplementary.json` |
 | ML/LVO ablation (79.1%, 129/163) | `python experiments/run_ablations.py --full --csv experiments/results/ablation_163.csv` |
+| Threshold policies, cheaper baselines, structural uncertainty | `python experiments/run_deferral_analyses2.py` → `experiments/results/deferral/supplementary2.json` |
 | Figures | `python experiments/figure_scripts/generate_deferral_figures.py` |
 
 ## Pre-submission checklist

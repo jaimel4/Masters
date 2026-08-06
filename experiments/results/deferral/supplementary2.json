@@ -1,0 +1,169 @@
+{
+  "hysteresis": {
+    "plain_0.95": {
+      "n_changing_tier": 52,
+      "change_rate": 0.31901840490797545,
+      "tier_counts_at_mean": {
+        "routine": 143,
+        "clinician": 9,
+        "specialist": 11
+      }
+    },
+    "hysteresis_band_0.01": {
+      "n_changing_tier": 56,
+      "change_rate": 0.34355828220858897,
+      "tier_counts_at_mean": {
+        "routine": 94,
+        "clinician": 58,
+        "specialist": 11
+      }
+    },
+    "hysteresis_band_0.02": {
+      "n_changing_tier": 26,
+      "change_rate": 0.15950920245398773,
+      "tier_counts_at_mean": {
+        "routine": 89,
+        "clinician": 63,
+        "specialist": 11
+      }
+    },
+    "relocated_0.90": {
+      "n_changing_tier": 3,
+      "change_rate": 0.018404907975460124,
+      "tier_counts_at_mean": {
+        "routine": 145,
+        "clinician": 7,
+        "specialist": 11
+      }
+    },
+    "relocated_0.99": {
+      "n_changing_tier": 0,
+      "change_rate": 0.0,
+      "tier_counts_at_mean": {
+        "routine": 84,
+        "clinician": 68,
+        "specialist": 11
+      }
+    }
+  },
+  "baselines": {
+    "n_referred_by_full_mc": 11,
+    "referred_labels": [
+      "border_time_240min",
+      "border_time_255min",
+      "border_time_269min",
+      "facility_phc_lvo_early",
+      "lvo_no_cta",
+      "lvo_prob_0.5",
+      "time_24h",
+      "time_4.25h",
+      "time_4.5h_exact",
+      "time_4h",
+      "time_4h29m"
+    ],
+    "threshold_distance": {
+      "recall_of_full_mc_referrals": 0.5454545454545454,
+      "spearman_with_stability": 0.3117057653194119,
+      "engine_evals_per_case": 0
+    },
+    "one_at_a_time": {
+      "recall_of_full_mc_referrals": 0.6363636363636364,
+      "spearman_with_stability": 0.23213682034570857,
+      "engine_evals_per_case": 10
+    },
+    "stability_n50": {
+      "recall_of_full_mc_referrals": 1.0,
+      "spearman_with_stability": 0.8853835879872091,
+      "engine_evals_per_case": 50
+    },
+    "entropy": {
+      "recall_of_full_mc_referrals": 1.0,
+      "spearman_with_stability": -0.8898725899324433,
+      "engine_evals_per_case": 500
+    }
+  },
+  "structural": {
+    "n_samples": 200,
+    "per_case": {
+      "target_tpa_only_1": {
+        "expected": "tpa_only",
+        "structural_dominant": "tpa_only",
+        "structural_stability": 1.0,
+        "correct": true
+      },
+      "target_tpa_only_2": {
+        "expected": "tpa_only",
+        "structural_dominant": "tpa_only",
+        "structural_stability": 1.0,
+        "correct": true
+      },
+      "target_tpa_only_3": {
+        "expected": "tpa_only",
+        "structural_dominant": "tpa_only",
+        "structural_stability": 1.0,
+        "correct": true
+      },
+      "target_evt_only_1": {
+        "expected": "evt_only",
+        "structural_dominant": "evt_only",
+        "structural_stability": 1.0,
+        "correct": true
+      },
+      "target_evt_only_2": {
+        "expected": "evt_only",
+        "structural_dominant": "evt_only",
+        "structural_stability": 1.0,
+        "correct": true
+      },
+      "target_evt_only_3": {
+        "expected": "evt_only",
+        "structural_dominant": "evt_only",
+        "structural_stability": 1.0,
+        "correct": true
+      },
+      "target_bridging_1": {
+        "expected": "bridging",
+        "structural_dominant": "bridging",
+        "structural_stability": 1.0,
+        "correct": true
+      },
+      "target_bridging_2": {
+        "expected": "bridging",
+        "structural_dominant": "tpa_only",
+        "structural_stability": 0.98,
+        "correct": false
+      },
+      "target_bridging_3": {
+        "expected": "bridging",
+        "structural_dominant": "bridging",
+        "structural_stability": 0.57,
+        "correct": true
+      },
+      "target_conservative_1": {
+        "expected": "conservative",
+        "structural_dominant": "conservative",
+        "structural_stability": 1.0,
+        "correct": true
+      },
+      "target_conservative_2": {
+        "expected": "conservative",
+        "structural_dominant": "conservative",
+        "structural_stability": 1.0,
+        "correct": true
+      },
+      "target_conservative_3": {
+        "expected": "conservative",
+        "structural_dominant": "conservative",
+        "structural_stability": 1.0,
+        "correct": true
+      }
+    },
+    "labelled_errors": [
+      "target_bridging_2"
+    ],
+    "mean_structural_stability": 0.9625,
+    "structural_stability_of_errors": {
+      "target_bridging_2": 0.98
+    }
+  }
+}
