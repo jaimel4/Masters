@@ -17,29 +17,30 @@ Selective prediction; Uncertainty quantification; Clinical decision support; Hum
 
 ## Abstract (for the 10 Aug registration — plain text)
 Time-critical stroke reperfusion decisions in low-resource settings are increasingly supported by
-clinical decision-support systems operated by non-specialist clinicians, yet such systems typically
-emit a single point recommendation that conceals how sensitive that recommendation is to noisy,
-incomplete inputs. In a district hospital without a neurologist, a confidently wrong recommendation
-is more dangerous than an explicit "refer to a specialist." We present a method for
+clinical decision-support systems operated by non-specialist clinicians, yet such systems
+typically emit a single point recommendation that conceals how sensitive that recommendation is to
+noisy, incomplete inputs. In a district hospital without a neurologist, a confidently wrong
+recommendation is more dangerous than an explicit "refer to a specialist." We present a method for
 uncertainty-aware selective decision support that propagates heterogeneous clinical-input
 uncertainty — a machine-learned large-vessel-occlusion probability, imprecise symptom-onset time,
 and inter-rater variability in ASPECTS and NIHSS scores — through a hybrid stroke-treatment engine
 coupling machine-learned perception to guideline-based decision-theoretic reasoning over modified
 Rankin Scale outcome utilities. Monte Carlo forward sampling yields a recommendation-stability
-score that drives three-tier human-in-the-loop routing (autonomous triage, clinician review,
-specialist referral). On 163 synthetic decision cases and 104-point single-parameter sweeps,
-instability concentrates precisely at clinical decision boundaries: stability falls to 0.41 at the
-4.5-hour thrombolysis window edge, 0.58 at the 24-hour thrombectomy window edge, and 0.52 near the
-large-vessel-occlusion decision threshold, while clear-cut contraindication and wake-up scenarios
-remain at 0.99–1.00. The routing tier assigns 6.7% of cases to specialist referral — exclusively
-boundary cases — while 56% qualify for autonomous handling. Decomposing a binary abstention rule
-shows that a naive confidence-interval-overlap criterion over-defers (62.6% of cases), whereas the
-stability signal is selective (3.1%), indicating that abstention-rule design, not merely
-uncertainty estimation, determines clinical usefulness. We frame deferral as a mechanism for
-accountable AI deployment in the Global South: where specialist oversight is scarce, a system that
-recognises the limits of its own competence and routes accordingly is safer than one that always
-answers. We report a methods evaluation on synthetic and trial-derived data, not a clinical
-validation.
+score that drives three-tier human-in-the-loop routing (routine confirmation, clinician review,
+specialist referral). On 163 synthetic decision cases and single-parameter sweeps, instability
+concentrates precisely at clinical decision boundaries: stability falls to 0.41 at the 4.5-hour
+thrombolysis window edge, 0.58 at the 24-hour thrombectomy window edge, and 0.52 near the large-
+vessel-occlusion decision threshold, while clear-cut contraindication and wake-up scenarios remain
+at 0.99--1.00. Two results qualify the method as much as they support it. Stability measures
+robustness, not correctness: on the cases carrying an a priori expected recommendation, both
+engine errors occurred at high stability (1.00 and 0.95), so the score did not flag them. And
+although stability estimates are precise (standard deviation 0.005 across five seeds), 32% of
+cases change tier because they cluster in a 0.004-wide band just below the 0.95 cutoff, so
+threshold placement rather than estimator variance governs routing reliability. A marginal
+confidence-interval criterion also over-defers (62.6% of cases) relative to a paired analysis of
+the same samples (42.3%). We frame deferral as a mechanism for accountable AI deployment in the
+Global South, and report this as internal validation on synthetic and trial-derived data, not a
+clinical validation.
 
 ## Originality / overlap statement (for our records)
 SACAIR requires work that "has yet to be published and has not been submitted for publication or
@@ -68,7 +69,7 @@ consideration elsewhere. No overlapping submissions are permitted."
 
 ## Pre-submission checklist
 - [x] Body 12–15 pp excl. refs; refs ≤ 2 pp
-- [x] All 22 references verified against DOI/PubMed/DBLP (no fabrications)
+- [x] All 23 references verified against DOI/PubMed/DBLP (no fabrications)
 - [x] Every paper number cross-checked against experiment output files (28 claims verified)
 - [x] Ablation numbers reproducible from committed code + CSV
 - [x] Synthetic-evaluation limitation stated in abstract, intro, setup, limitations
