@@ -1,0 +1,75 @@
+# SACAIR 2026 — Submission Info
+
+**Deadlines (SAST, strict):** abstract **10 Aug 2026** · full paper **17 Aug 2026** · notification 28 Sep · camera-ready 5 Oct
+**Submission:** via the SACAIR 2026 system (link on <https://2026.sacair.org.za/call-for-papers/>)
+**Track:** Traditional/Data-Driven AI (Computer Science) — secondary fit: Responsible and Ethical AI
+**Format:** Springer LNCS (`llncs`). Requirement: 12–15 pp excluding references, references max 2 pp.
+**Current build:** 15 pp total = ~12.3 pp body + ~1.8 pp references ✔ compliant
+
+## Title
+Knowing When to Defer: Uncertainty-Aware Selective Decision Support for Stroke Treatment in Low-Resource Telestroke Networks
+
+## Authors
+Jaime L. Kruger, Mkhuseli Ngxande — Department of Computer Science, Stellenbosch University
+
+## Keywords
+Selective prediction; Uncertainty quantification; Clinical decision support; Human-in-the-loop; Stroke; Global South
+
+## Abstract (for the 10 Aug registration — plain text)
+Time-critical stroke reperfusion decisions in low-resource settings are increasingly supported by
+clinical decision-support systems operated by non-specialist clinicians, yet such systems typically
+emit a single point recommendation that conceals how sensitive that recommendation is to noisy,
+incomplete inputs. In a district hospital without a neurologist, a confidently wrong recommendation
+is more dangerous than an explicit "refer to a specialist." We present a method for
+uncertainty-aware selective decision support that propagates heterogeneous clinical-input
+uncertainty — a machine-learned large-vessel-occlusion probability, imprecise symptom-onset time,
+and inter-rater variability in ASPECTS and NIHSS scores — through a hybrid stroke-treatment engine
+coupling machine-learned perception to guideline-based decision-theoretic reasoning over modified
+Rankin Scale outcome utilities. Monte Carlo forward sampling yields a recommendation-stability
+score that drives three-tier human-in-the-loop routing (autonomous triage, clinician review,
+specialist referral). On 163 synthetic decision cases and 104-point single-parameter sweeps,
+instability concentrates precisely at clinical decision boundaries: stability falls to 0.41 at the
+4.5-hour thrombolysis window edge, 0.58 at the 24-hour thrombectomy window edge, and 0.52 near the
+large-vessel-occlusion decision threshold, while clear-cut contraindication and wake-up scenarios
+remain at 0.99–1.00. The routing tier assigns 6.7% of cases to specialist referral — exclusively
+boundary cases — while 56% qualify for autonomous handling. Decomposing a binary abstention rule
+shows that a naive confidence-interval-overlap criterion over-defers (62.6% of cases), whereas the
+stability signal is selective (3.1%), indicating that abstention-rule design, not merely
+uncertainty estimation, determines clinical usefulness. We frame deferral as a mechanism for
+accountable AI deployment in the Global South: where specialist oversight is scarce, a system that
+recognises the limits of its own competence and routes accordingly is safer than one that always
+answers. We report a methods evaluation on synthetic and trial-derived data, not a clinical
+validation.
+
+## Originality / overlap statement (for our records)
+SACAIR requires work that "has yet to be published and has not been submitted for publication or
+consideration elsewhere. No overlapping submissions are permitted."
+
+- **The contribution** (uncertainty propagation → recommendation stability → tiered routing, plus the
+  boundary-concentration, abstention-decomposition and noise-robustness experiments) is **not
+  published or under review anywhere**. Experiments were generated 5 Aug 2026
+  (`experiments/run_selective_deferral.py`; results in `experiments/results/deferral/`).
+- **ICH detector** appears only as a *cited black-box input* (one sentence + footnote to the public
+  code repo). No architecture, training, metrics, domain adaptation, federated learning or DP —
+  that is the AFRICAI 2026 paper's contribution and is deliberately excluded.
+- **IST outcome model** appears only as one perception component with a single-line result. The
+  outcome-prediction contribution belongs to the SWITCH+ draft.
+- **MIRASOL** systems paper was desk-rejected (out of scope); the platform description here is
+  limited to a brief scope note, not a contribution.
+
+## Reproducibility
+| Paper claim | Regenerate with |
+|---|---|
+| Stability, tiers, abstention decomposition | `python experiments/run_selective_deferral.py` |
+| Noise-scale robustness (0.5×/1×/2×) | `noise_scale` arg of `monte_carlo_benefit_propagation` → `experiments/results/deferral/noise_robustness.json` |
+| ML/LVO ablation (79.1%, 129/163) | `python experiments/run_ablations.py --full --csv experiments/results/ablation_163.csv` |
+| Figures | `python experiments/figure_scripts/generate_deferral_figures.py` |
+
+## Pre-submission checklist
+- [x] Body 12–15 pp excl. refs; refs ≤ 2 pp
+- [x] All 22 references verified against DOI/PubMed/DBLP (no fabrications)
+- [x] Every paper number cross-checked against experiment output files
+- [x] Ablation numbers reproducible from committed code + CSV
+- [x] Synthetic-evaluation limitation stated in abstract, intro, setup, limitations
+- [ ] Register abstract by 10 Aug
+- [ ] Submit full paper by 17 Aug

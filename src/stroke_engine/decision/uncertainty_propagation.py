@@ -25,8 +25,21 @@ if TYPE_CHECKING:
     from stroke_engine.decision.engine import DecisionEngine
 
 
+def _inter_rater_weights(noise_scale: float) -> list[float]:
+    """Weights for the {score-1, score, score+1} inter-rater model.
+
+    At noise_scale 1.0 this is the calibrated [0.15, 0.70, 0.15]. Larger scales move
+    probability mass to the off-by-one outcomes, capped at a uniform distribution.
+    """
+    off_by_one = min(0.15 * noise_scale, 1.0 / 3.0)
+    return [off_by_one, 1.0 - 2 * off_by_one, off_by_one]
+
+
 def sample_uncertain_inputs(
-    case: StrokeCase, n_samples: int = 500, seed: int | None = None
+    case: StrokeCase,
+    n_samples: int = 500,
+    seed: int | None = None,
+    noise_scale: float = 1.0,
 ) -> list[StrokeCase]:
     """
     Sample perturbed versions of a StrokeCase reflecting input uncertainty.
@@ -41,6 +54,10 @@ def sample_uncertain_inputs(
         case: The base StrokeCase to perturb
         n_samples: Number of Monte Carlo samples to generate
         seed: Random seed for reproducibility
+        noise_scale: Multiplier on all noise magnitudes (1.0 = calibrated defaults).
+            Scales the LVO variance, the onset-time standard deviation, and the
+            off-by-one inter-rater probability mass for ASPECTS and NIHSS. Used for
+            robustness analysis of the noise models.
 
     Returns:
         List of StrokeCase objects with perturbed inputs
@@ -59,7 +76,7 @@ def sample_uncertain_inputs(
             # Beta distribution centered on lvo_prob, spread inversely proportional to confidence
             # Use method-of-moments to get alpha, beta from mean and variance
             # Mean = lvo_prob, Var = (1-confidence) * 0.05 (heuristic variance scaling)
-            variance = (1 - confidence) * 0.05
+            variance = (1 - confidence) * 0.05 * noise_scale
             # Clamp variance to avoid numerical issues when lvo_prob near 0 or 1
             variance = min(variance, lvo_prob * (1 - lvo_prob) * 0.9)
 
@@ -85,14 +102,14 @@ def sample_uncertain_inputs(
         # 2. Perturb time since onset (by modifying symptom_onset datetime)
         if case.symptom_onset is not None:
             # Add Gaussian noise with std=5 minutes
-            time_noise_minutes = rng.normal(0, 5)
+            time_noise_minutes = rng.normal(0, 5 * noise_scale)
             perturbed_onset = case.symptom_onset + timedelta(minutes=time_noise_minutes)
             # Ensure perturbed onset is not in the future
             if perturbed_onset < datetime.now():
                 updates["symptom_onset"] = perturbed_onset
         elif case.last_known_well is not None:
             # Perturb last_known_well if symptom_onset unavailable
-            time_noise_minutes = rng.normal(0, 5)
+            time_noise_minutes = rng.normal(0, 5 * noise_scale)
             perturbed_lkw = case.last_known_well + timedelta(minutes=time_noise_minutes)
             if perturbed_lkw < datetime.now():
                 updates["last_known_well"] = perturbed_lkw
@@ -101,7 +118,7 @@ def sample_uncertain_inputs(
         if case.aspects is not None:
             # Sample from {aspects-1, aspects, aspects+1} with weights [0.15, 0.70, 0.15]
             aspects_choices = [case.aspects - 1, case.aspects, case.aspects + 1]
-            weights = [0.15, 0.70, 0.15]
+            weights = _inter_rater_weights(noise_scale)
             sampled_aspects = rng.choice(aspects_choices, p=weights)
             # Clamp to [0, 10]
             updates["aspects"] = int(np.clip(sampled_aspects, 0, 10))
@@ -110,7 +127,7 @@ def sample_uncertain_inputs(
         if case.nihss is not None:
             # Sample from {nihss-1, nihss, nihss+1} with weights [0.15, 0.70, 0.15]
             nihss_choices = [case.nihss - 1, case.nihss, case.nihss + 1]
-            weights = [0.15, 0.70, 0.15]
+            weights = _inter_rater_weights(noise_scale)
             sampled_nihss = rng.choice(nihss_choices, p=weights)
             # Clamp to [0, 42]
             updates["nihss"] = int(np.clip(sampled_nihss, 0, 42))
@@ -123,7 +140,11 @@ def sample_uncertain_inputs(
 
 
 def monte_carlo_benefit_propagation(
-    engine: DecisionEngine, case: StrokeCase, n_samples: int = 500, seed: int | None = None
+    engine: DecisionEngine,
+    case: StrokeCase,
+    n_samples: int = 500,
+    seed: int | None = None,
+    noise_scale: float = 1.0,
 ) -> dict:
     """
     Run Monte Carlo simulation of benefit calculations and recommendations.
@@ -139,6 +160,7 @@ def monte_carlo_benefit_propagation(
         case: The base StrokeCase
         n_samples: Number of Monte Carlo samples
         seed: Random seed for reproducibility
+        noise_scale: Multiplier on input noise magnitudes (see sample_uncertain_inputs)
 
     Returns:
         Dict containing:
@@ -152,7 +174,9 @@ def monte_carlo_benefit_propagation(
         - recommendation_stability: float — fraction agreeing with dominant
     """
     # Generate perturbed samples
-    perturbed_cases = sample_uncertain_inputs(case, n_samples=n_samples, seed=seed)
+    perturbed_cases = sample_uncertain_inputs(
+        case, n_samples=n_samples, seed=seed, noise_scale=noise_scale
+    )
 
     # Storage for results
     utilities_by_treatment = {

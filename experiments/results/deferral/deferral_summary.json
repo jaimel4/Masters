@@ -1,0 +1,150 @@
+{
+  "n_cases": 163,
+  "n_samples": 500,
+  "seed": 42,
+  "overall": {
+    "abstention_rate": 0.6257668711656442,
+    "abstain_low_stability_rate": 0.03067484662576687,
+    "abstain_ci_overlap_rate": 0.6257668711656442,
+    "specialist_flag_rate": 0.06748466257668712,
+    "tier_counts": {
+      "auto_triage": 92,
+      "clinician_review": 60,
+      "specialist_referral": 11
+    },
+    "mean_stability": 0.944638036809816,
+    "dominant_matches_deterministic": 0.9631901840490797
+  },
+  "by_category": {
+    "borderline": {
+      "n": 12,
+      "abstention_rate": 1.0,
+      "mean_stability": 0.8553333333333333,
+      "tier_counts": {
+        "clinician_review": 9,
+        "specialist_referral": 3
+      },
+      "specialist_flag_rate": 0.25
+    },
+    "contraindications": {
+      "n": 16,
+      "abstention_rate": 0.125,
+      "mean_stability": 0.99325,
+      "tier_counts": {
+        "clinician_review": 2,
+        "auto_triage": 14
+      },
+      "specialist_flag_rate": 0.0
+    },
+    "demographics": {
+      "n": 13,
+      "abstention_rate": 1.0,
+      "mean_stability": 0.9498461538461538,
+      "tier_counts": {
+        "clinician_review": 12,
+        "auto_triage": 1
+      },
+      "specialist_flag_rate": 0.0
+    },
+    "doac": {
+      "n": 12,
+      "abstention_rate": 0.6666666666666666,
+      "mean_stability": 0.964,
+      "tier_counts": {
+        "auto_triage": 4,
+        "clinician_review": 8
+      },
+      "specialist_flag_rate": 0.0
+    },
+    "egfr": {
+      "n": 5,
+      "abstention_rate": 1.0,
+      "mean_stability": 0.946,
+      "tier_counts": {
+        "clinician_review": 5
+      },
+      "specialist_flag_rate": 0.0
+    },
+    "lvo_imaging": {
+      "n": 15,
+      "abstention_rate": 0.8666666666666667,
+      "mean_stability": 0.9170666666666667,
+      "tier_counts": {
+        "auto_triage": 10,
+        "clinician_review": 3,
+        "specialist_referral": 2
+      },
+      "specialist_flag_rate": 0.13333333333333333
+    },
+    "missing_data": {
+      "n": 8,
+      "abstention_rate": 0.75,
+      "mean_stability": 0.976,
+      "tier_counts": {
+        "auto_triage": 6,
+        "clinician_review": 2
+      },
+      "specialist_flag_rate": 0.0
+    },
+    "nihss_severity": {
+      "n": 10,
+      "abstention_rate": 1.0,
+      "mean_stability": 0.9458,
+      "tier_counts": {
+        "clinician_review": 10
+      },
+      "specialist_flag_rate": 0.0
+    },
+    "posterior_circulation": {
+      "n": 5,
+      "abstention_rate": 0.4,
+      "mean_stability": 0.9892,
+      "tier_counts": {
+        "clinician_review": 1,
+        "auto_triage": 4
+      },
+      "specialist_flag_rate": 0.0
+    },
+    "target_outcomes": {
+      "n": 14,
+      "abstention_rate": 0.5,
+      "mean_stability": 0.982,
+      "tier_counts": {
+        "auto_triage": 12,
+        "clinician_review": 2
+      },
+      "specialist_flag_rate": 0.0
+    },
+    "time_window": {
+      "n": 15,
+      "abstention_rate": 0.5333333333333333,
+      "mean_stability": 0.8331999999999999,
+      "tier_counts": {
+        "auto_triage": 8,
+        "clinician_review": 2,
+        "specialist_referral": 5
+      },
+      "specialist_flag_rate": 0.3333333333333333
+    },
+    "transfer": {
+      "n": 30,
+      "abstention_rate": 0.5,
+      "mean_stability": 0.9653333333333334,
+      "tier_counts": {
+        "auto_triage": 25,
+        "clinician_review": 4,
+        "specialist_referral": 1
+      },
+      "specialist_flag_rate": 0.03333333333333333
+    },
+    "wake_up": {
+      "n": 8,
+      "abstention_rate": 0.125,
+      "mean_stability": 1.0,
+      "tier_counts": {
+        "auto_triage": 8
+      },
+      "specialist_flag_rate": 0.0
+    }
+  }
+}

@@ -1,19 +1,17 @@
 \documentclass[runningheads]{llncs}
 
+\usepackage[T1]{fontenc}
 \usepackage{graphicx}
 \usepackage{booktabs}
 \usepackage{amsmath}
-\usepackage{amssymb}
-\usepackage{multirow}
-\usepackage{subcaption}
+\usepackage{url}
 \usepackage[hidelinks]{hyperref}
-\usepackage{microtype}
 
 \begin{document}
 
-\title{Comparing Unsupervised Domain Adaptation Methods for Cross-Site Intracranial Haemorrhage Detection}
+\title{Knowing When to Defer: Uncertainty-Aware Selective Decision Support for Stroke Treatment in Low-Resource Telestroke Networks}
 
-\titlerunning{Domain Adaptation for Cross-Site ICH Detection}
+\titlerunning{Knowing When to Defer}
 
 \author{Jaime L.\ Kruger\inst{1} \and Mkhuseli Ngxande\inst{1}}
 
@@ -25,357 +23,234 @@
 \maketitle
 
 \begin{abstract}
-Deep learning models for intracranial haemorrhage (ICH) detection achieve high accuracy on training-domain data but degrade when deployed across clinical sites with different CT scanner characteristics. We present, to our knowledge, the first systematic comparison of five unsupervised domain adaptation methods (Deep CORAL, DANN, SHOT, TENT, and CoTTA) for ICH detection, evaluating cross-site transfer from the RSNA 2019 dataset (752,803 slices, 18,938 patients) to the CQ500 dataset (322 studies). A DenseNet-121 backbone with multi-window CT preprocessing achieves 0.975 AUROC on RSNA but drops to 0.832 on CQ500 (14.7\% relative degradation). Among adaptation methods, only Deep CORAL improves over the unadapted baseline (0.842, $+$1.0 percentage points), aligning source and target feature covariance without requiring target labels. Adversarial alignment (DANN) causes slight negative transfer (0.822), source-free adaptation (SHOT) degrades further (0.795), and test-time methods (TENT, CoTTA) produce no measurable change. Supervised fine-tuning requires over 100 labelled target studies to match the unadapted baseline. These results indicate that, on this source-target pair, moment-matching is the most promising unsupervised strategy for cross-scanner ICH deployment. Whether this ranking generalises across domain shift types (e.g., prevalence shift, protocol shift, population shift) remains open. Practitioners should not assume adversarial or source-free methods will transfer from natural-image benchmarks to medical CT without task-specific validation. We contextualise these findings for South African deployment, where district hospitals operate heterogeneous CT scanners with no centralised labelled data.
+Time-critical stroke reperfusion decisions in low-resource settings are increasingly supported by clinical decision-support systems operated by non-specialist clinicians, yet such systems typically emit a single point recommendation that conceals how sensitive that recommendation is to noisy, incomplete inputs. In a district hospital without a neurologist, a confidently wrong recommendation is more dangerous than an explicit ``refer to a specialist.'' We present a method for uncertainty-aware selective decision support that propagates heterogeneous clinical-input uncertainty---a machine-learned large-vessel-occlusion probability, imprecise symptom-onset time, and inter-rater variability in ASPECTS and NIHSS scores---through a hybrid stroke-treatment engine coupling machine-learned perception to guideline-based decision-theoretic reasoning over modified Rankin Scale outcome utilities. Monte Carlo forward sampling yields a recommendation-stability score that drives three-tier human-in-the-loop routing (autonomous triage, clinician review, specialist referral). On 163 synthetic decision cases and 104-point single-parameter sweeps, instability concentrates precisely at clinical decision boundaries: stability falls to 0.41 at the 4.5-hour thrombolysis window edge, 0.58 at the 24-hour thrombectomy window edge, and 0.52 near the large-vessel-occlusion decision threshold, while clear-cut contraindication and wake-up scenarios remain at 0.99--1.00. The routing tier assigns 6.7\% of cases to specialist referral---exclusively boundary cases---while 56\% qualify for autonomous handling. Decomposing a binary abstention rule shows that a na\"ive confidence-interval-overlap criterion over-defers (62.6\% of cases), whereas the stability signal is selective (3.1\%), indicating that abstention-rule design, not merely uncertainty estimation, determines clinical usefulness. We frame deferral as a mechanism for accountable AI deployment in the Global South: where specialist oversight is scarce, a system that recognises the limits of its own competence and routes accordingly is safer than one that always answers. We report a methods evaluation on synthetic and trial-derived data, not a clinical validation.
 
-\keywords{Domain adaptation \and Intracranial haemorrhage \and Deep learning \and CT imaging \and Cross-site transfer}
+\keywords{Selective prediction \and Uncertainty quantification \and Clinical decision support \and Human-in-the-loop \and Stroke \and Global South}
 \end{abstract}
+
 
 \section{Introduction}
 \label{sec:intro}
 
-Intracranial haemorrhage (ICH) is a time-critical neurological emergency requiring rapid identification on non-contrast computed tomography (NCCT). Deep learning classifiers trained on large single-source datasets achieve radiologist-level detection accuracy~\cite{Chilamkurthy2018}, but performance degrades when deployed on CT scans acquired at different clinical sites with different scanner manufacturers, reconstruction kernels, and patient demographics. Domain shift effects have been quantified across imaging modalities~\cite{Stacke2021}, and our own cross-site evaluation (Section~\ref{sec:results}) confirms substantial degradation for CT-based ICH detection. This domain shift problem is particularly acute in low- and middle-income countries (LMICs) such as South Africa, where heterogeneous CT equipment operates across under-resourced district hospitals without centralised labelled datasets for retraining.
+Stroke treatment is one of the most time-critical decisions in medicine: intravenous thrombolysis loses efficacy beyond 4.5 hours from symptom onset \cite{Emberson2014}, and endovascular thrombectomy beyond 24 hours \cite{Nogueira2018,Albers2018}. In South Africa these decisions largely fail to happen at all. A retrospective audit of 232 consecutive stroke admissions at a Johannesburg tertiary hospital recorded a 0\% thrombolysis rate, with median onset-to-arrival of 33 hours \cite{Khalema2018}. Approximately 200 neurologists serve a population of 62 million---roughly one per 310{,}000 people, against one per 25{,}000 in the United States \cite{Bryer2011}---and a 2025 global census of telestroke networks identified 254 operational networks across 67 countries, none in South Africa \cite{Tunkl2025}. At the district hospitals where most public-sector patients first present, the clinician facing a suspected stroke is a medical officer without specialist support, often without CT angiography, making a decision whose evidence base assumes both.
 
-Unsupervised domain adaptation (UDA) methods address this gap by aligning source and target distributions without requiring target labels. While extensively benchmarked on natural-image tasks (Office-31, VisDA), their comparative effectiveness for medical CT classification remains underexplored. Prior work has applied individual methods to brain lesion segmentation~\cite{Kamnitsas2017DA} and cardiac imaging~\cite{Karani2021}, but no study systematically compares the major UDA families on a clinically relevant ICH detection task with real cross-site shift. This leaves practitioners without guidance on which adaptation strategy to select when deploying to new sites, a gap with direct implications for clinical workflow design.
+Clinical decision-support systems (CDSS) are a natural response to this gap \cite{Sutton2020,Kawamoto2005}, and the case for them is strongest precisely where specialists are absent. But that same setting inverts the usual safety calculus. A specialist reviewing a CDSS suggestion can discount a poor recommendation; a non-specialist cannot. Standard CDSS output---a single point recommendation---conceals how fragile that recommendation may be: whether it would survive plausible perturbation of a machine-learned occlusion probability, a 10-minute error in the reported onset time, or one point of inter-rater disagreement on an imaging score. When the recommendation sits near a guideline boundary, these small input perturbations can flip it entirely; the point output looks equally confident either way.
 
-This paper makes the following contributions:
+This paper argues that in low-resource deployment, \emph{knowing when not to decide} is a first-class requirement of the decision-support method, not an afterthought. We make this concrete in a hybrid stroke decision-support engine developed for the South African telestroke context, which couples machine-learned perception (an imaging-based haemorrhage detector, a large-vessel-occlusion probability, and a tabular outcome model) to symbolic, guideline-based eligibility rules and decision-theoretic treatment selection over modified Rankin Scale (mRS) outcome utilities. Our contributions are:
+
 \begin{enumerate}
-\item To our knowledge, the first head-to-head comparison of five UDA methods (Deep CORAL, DANN, SHOT, TENT, CoTTA) plus supervised fine-tuning baselines for ICH detection across real clinical sites.
-\item Quantification of the RSNA$\rightarrow$CQ500 domain shift via feature-space proxy A-distance (1.90) and intensity-level Jensen--Shannon divergence (0.010), revealing that shift resides primarily in learned representations rather than raw pixel intensities.
-\item Evidence that moment-matching (CORAL) is the only tested method that improves cross-site performance on this source-target pair, while adversarial and source-free methods either degrade or produce no effect.
-\item Analysis of supervised data-efficiency: over 100 labelled target studies are required to match the unadapted baseline, confirming the practical necessity of unsupervised approaches for resource-constrained deployment.
-\item Contextualisation for South African telestroke networks, providing deployment recommendations for settings with heterogeneous equipment and no centralised labelling.
+\item \textbf{A method for propagating heterogeneous clinical-input uncertainty} through a hybrid rule-based/ML decision engine: parametric noise models for four input types (Beta-distributed model probabilities, Gaussian onset-time error, discrete inter-rater distributions for ASPECTS and NIHSS) are forward-sampled through the full eligibility-and-benefit pipeline, yielding a distribution over recommendations rather than a point output (Section~\ref{sec:method}).
+\item \textbf{A recommendation-stability score and three-tier routing policy} (autonomous triage / clinician review / specialist referral) that converts the recommendation distribution into a deployable human-in-the-loop protocol for telestroke networks (Section~\ref{sec:method:routing}).
+\item \textbf{An empirical analysis on 163 synthetic decision cases and 104 single-parameter sweep points} showing that (a)~instability concentrates precisely at clinically meaningful decision boundaries without those boundaries being supplied to the uncertainty machinery; (b)~routing isolates boundary cases (6.7\% specialist referrals, all at guideline edges) while preserving the deterministic engine's central decision (96.3\% agreement); and (c)~a na\"ive binary abstention rule based on confidence-interval overlap over-defers by an order of magnitude relative to the stability signal, demonstrating that abstention-rule design materially determines clinical usefulness (Section~\ref{sec:results}).
 \end{enumerate}
+
+We position deferral as a governance mechanism, aligned with WHO guidance that AI in health must keep humans accountable for clinical decisions \cite{WHO2021}. The evaluation is a methods study on synthetic and trial-derived data; it establishes internal validity of the selective-deferral mechanism, not clinical efficacy, and we state this scope explicitly throughout.
+
 
 \section{Related Work}
 \label{sec:related}
 
-\subsection{ICH Detection with Deep Learning}
+\paragraph{Selective prediction and learning to defer.}
+Rejecting inputs on which a classifier is likely to err dates to Chow's optimal reject rule \cite{Chow1970}, generalised in selective-prediction frameworks trading coverage against risk \cite{Geifman2017}. Recent work learns deferral policies jointly with the predictor, optimising the human--machine team rather than the model alone \cite{Madras2018,Mozannar2020}. These methods assume a single differentiable classifier whose confidence can be calibrated or whose deferral policy can be trained end-to-end. A hybrid clinical decision engine breaks that assumption: the ``model'' is a composition of learned components and hand-coded guideline logic whose output is a discrete treatment recommendation, not a softmax score. Our approach obtains a selective-prediction signal for such a system by Monte Carlo perturbation of its \emph{inputs}, requiring no access to internal gradients or scores and no re-training.
 
-Automated ICH detection from NCCT has advanced rapidly since the RSNA 2019 Intracranial Hemorrhage Detection challenge, which released 752,803 labelled slices across six haemorrhage subtypes~\cite{Flanders2020}. Top challenge entries achieved per-study AUROCs exceeding 0.96 using architectures such as SE-ResNeXt and EfficientNet with multi-window preprocessing. Chilamkurthy et al.~\cite{Chilamkurthy2018} deployed a ResNet-based system (Qure.ai) achieving 0.94 AUROC on CQ500 with a purpose-trained model, while Arbabshirani et al.~\cite{Arbabshirani2018} reported 0.846 AUROC on 46,583 clinical exams at Geisinger Health System using a clinical-grade pipeline.
+\paragraph{Uncertainty quantification in medical AI.}
+Uncertainty estimation for clinical models is well studied at the level of individual predictors, via Bayesian approximations such as Monte Carlo dropout \cite{Gal2016} and post-hoc calibration, and its necessity for machine-assisted medicine is widely argued \cite{Begoli2019}. Most of this literature stops at the model boundary: it quantifies uncertainty in a prediction, and leaves to the reader what a care pathway should \emph{do} with it. Our contribution is downstream of predictor-level UQ: we take input-level uncertainty (including the spread of an upstream model's output) and propagate it through the decision layer to the quantity that actually matters clinically---whether the treatment recommendation changes---then attach an explicit routing policy to the result.
 
-External validation consistently reveals performance degradation across sites, arising from differences in scanner manufacturer, reconstruction kernel, slice thickness, and patient demographics. Our evaluation confirms this: DenseNet-121 drops from 0.975 to 0.832 (14.7\% relative loss) between RSNA and CQ500 (Section~\ref{sec:results}).
+\paragraph{Clinical decision support for stroke.}
+CDSS effectiveness depends on workflow integration more than algorithmic sophistication \cite{Kawamoto2005,Sutton2020}. Commercial stroke-AI platforms (e.g.\ Viz.ai, Brainomix) target LVO detection and specialist notification in well-resourced, connectivity-rich settings, assuming CT angiography and cloud access; they do not address the prehospital, district-hospital, or transfer decisions that dominate the South African pathway, nor do they expose recommendation-level uncertainty. Guideline-based stroke decision rules encode eligibility criteria \cite{Powers2019} but are deterministic in their inputs. We are not aware of prior work that propagates input uncertainty through a guideline-based stroke treatment engine to drive selective automation.
 
-\subsection{Domain Adaptation Taxonomy}
+\paragraph{AI governance in the Global South.}
+WHO guidance on AI for health places human accountability and contextual appropriateness among its core principles \cite{WHO2021}. In high-income deployments, accountability is often operationalised as ``a specialist reviews every AI output''---infeasible where the specialist does not exist. Deferral mechanisms offer a middle path: automation where the system is demonstrably stable, escalation where it is not, with the escalation budget matched to actual specialist capacity. This reframes selective prediction as an equity-relevant governance tool rather than purely an accuracy--coverage trade-off.
 
-Domain adaptation methods span a spectrum from source-dependent to fully test-time. We organise them by their access requirements, which determine deployment constraints:
 
-\paragraph{Source-dependent methods} require simultaneous access to source and target data during adaptation. Deep CORAL~\cite{Sun2016} minimises the Frobenius norm between source and target feature covariance matrices, operating on second-order statistics without adversarial training. DANN~\cite{Ganin2016} employs gradient reversal to learn domain-invariant features via a minimax game between feature extractor and domain classifier. Both methods require batches from both domains at each training step, limiting deployment when source data cannot be shared.
+\section{Decision-Support Substrate}
+\label{sec:system}
 
-\paragraph{Source-free methods} adapt without source data access, using only a pre-trained source model and unlabelled target data. SHOT~\cite{Liang2020} freezes the classifier head and adapts the feature extractor via information maximisation (IM) loss with cluster-based pseudo-labelling. This addresses the increasingly common scenario where a model is distributed as a binary without accompanying training data, as in commercial medical AI products.
+The selective-deferral method operates on an existing hybrid decision engine developed for a three-mode South African telestroke platform (prehospital triage, district-hospital telestroke, tertiary-centre decision support). We summarise here only what is needed to understand the propagation method; the platform itself (offline-first mobile operation, hub-and-spoke telestroke sessions, audit trail) is outside this paper's scope.
 
-\paragraph{Test-time adaptation} operates during inference without an explicit adaptation phase. TENT~\cite{Wang2021TENT} updates only batch normalisation affine parameters by minimising prediction entropy. CoTTA~\cite{Wang2022CoTTA} extends this with augmentation-averaged pseudo-labels, EMA teachers, and stochastic weight restoration to prevent catastrophic forgetting. These methods require no infrastructure beyond the inference hardware.
+\paragraph{Perception layer (learned).}
+Three machine-learned components supply probabilistic inputs to the engine: (i)~an imaging-based intracranial haemorrhage (ICH) detector whose binary flag vetoes reperfusion therapy (developed and evaluated separately\footnote{Code: \url{https://github.com/jaimel4/africai2026-ich-detection}}); (ii)~a large-vessel-occlusion (LVO) probability $p_{\mathrm{lvo}} \in [0,1]$ with an associated model confidence $c \in [0,1]$, derived from imaging where CT angiography is available and from validated prehospital scale mappings \cite{PerezdelaOssa2014} otherwise; and (iii)~a tabular outcome model trained on the International Stroke Trial cohort ($n{=}19{,}435$) \cite{Sandercock2011}, used as an advisory prognostic input (test AUROC 0.786, exceeding the PLAN and iScore clinical scores re-implemented on the same endpoint; DeLong $p<0.001$).
 
-\paragraph{Theoretical foundations.} Ben-David et al.~\cite{BenDavid2010} established that the target error is bounded by the source error, the domain divergence (measured by $\mathcal{H}\Delta\mathcal{H}$-distance or proxy A-distance), and a joint ideal error term. This bound motivates feature-alignment approaches but also reveals a fundamental tension: reducing domain divergence can increase the joint ideal error when class and domain boundaries are correlated.
+\paragraph{Reasoning layer (symbolic).}
+Treatment selection proceeds in two stages. \emph{Eligibility} applies AHA/ASA guideline criteria \cite{Powers2019} as hard rules: onset-time windows (4.5\,h thrombolysis \cite{Emberson2014}; 24\,h thrombectomy under DAWN/DEFUSE-3 criteria \cite{Nogueira2018,Albers2018}), blood-pressure and laboratory contraindications, anticoagulation pathways, and wake-up/unknown-onset handling. \emph{Benefit estimation} computes, for each eligible therapy (thrombolysis, thrombectomy, or bridging), an expected utility over mRS outcome distributions parameterised by published effect sizes---time-dependent odds ratios for thrombolysis \cite{Emberson2014} and the HERMES pooled effect for thrombectomy \cite{Goyal2016}---weighted by mRS utility values \cite{HongSaver2009}. The recommendation is the eligible therapy with maximal expected utility, with conservative management as the default when no reperfusion therapy is eligible or beneficial.
 
-\subsection{Domain Adaptation in Medical Imaging}
+\paragraph{Why uncertainty matters at this junction.}
+An ablation on the evaluation case set (Section~\ref{sec:setup}) quantifies how strongly the learned perception drives the symbolic layer: removing ML-derived LVO inputs changes 79.1\% of recommendations (129/163), uniformly toward less aggressive therapy. The single most influential input to the treatment decision is therefore exactly the input carrying model uncertainty---motivating uncertainty propagation at this interface rather than at the perception layer alone.
 
-Applications of DA to medical imaging remain limited compared to natural-image benchmarks. Kamnitsas et al.~\cite{Kamnitsas2017DA} applied adversarial alignment for brain lesion segmentation across MRI scanners, reporting improved Dice scores on the target domain. Karani et al.~\cite{Karani2021} evaluated test-time adaptation for cardiac MRI segmentation, finding that adapting batch normalisation statistics at test time improved generalisation. Bateson et al.~\cite{Bateson2022} demonstrated source-free adaptation for abdominal organ segmentation, showing that entropy minimisation with pseudo-labels could recover performance without source data access.
 
-These studies each evaluate a single method in isolation, preventing cross-family comparison, and most operate on MRI segmentation rather than CT classification. No prior work compares multiple UDA families on ICH detection with real cross-site shift between publicly available datasets.
+\section{Method: Uncertainty Propagation and Selective Deferral}
+\label{sec:method}
 
-\section{Methods}
-\label{sec:methods}
+Let $E$ denote the deterministic decision engine mapping a clinical case $x$ to a recommendation $r = E(x) \in \mathcal{R} = \{\texttt{tpa}, \texttt{evt}, \texttt{bridging}, \texttt{conservative}\}$. The engine's inputs include quantities that are individually uncertain in deployment. We model that uncertainty explicitly and study the induced distribution over $E$'s output.
 
-\subsection{Backbone Architecture and Preprocessing}
+\subsection{Input Noise Models}
+\label{sec:method:noise}
 
-All experiments use DenseNet-121~\cite{Huang2017} as the feature extractor, producing 1024-dimensional features from its final pooling layer. A classification head maps these features to six ICH subtype logits (epidural, intraparenchymal, intraventricular, subarachnoid, subdural, any). The architecture was selected based on a preliminary comparison across three architectures (Table~\ref{tab:arch-compare}).
+Four inputs receive parametric noise models chosen to reflect their error mechanisms:
 
-\begin{table}[t]
-\centering
-\caption{Architecture comparison on RSNA 2019 (source domain). All models use identical 3-window preprocessing and training protocol. CQ500 column shows unadapted performance under domain shift.}
-\label{tab:arch-compare}
-\small
-\begin{tabular}{lcccc}
-\toprule
-Architecture & Params (M) & RSNA AUROC & CQ500 AUROC & $\Delta_{\text{shift}}$ \\
-\midrule
-ResNet-50 & 25.6 & 0.900 & 0.856 & $-$4.9\% \\
-DenseNet-121 & 8.0 & 0.975 & 0.832 & $-$14.7\% \\
-EfficientNet-B3 & 12.2 & 0.974 & 0.833 & $-$14.5\% \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-DenseNet-121 and EfficientNet-B3 achieve near-identical source performance but exhibit larger domain shift degradation than ResNet-50. This pattern is consistent with higher source AUROC correlating with greater cross-site drop: both 0.97x models lose $\sim$14.5\% relative performance, while the weaker ResNet-50 (0.900) loses only 4.9\%. We select DenseNet-121 for adaptation experiments due to its superior source performance and lower parameter count, making it representative of high-performance models exhibiting severe domain shift.
-
-\paragraph{Multi-window preprocessing.} Each CT slice is rendered at three Hounsfield Unit (HU) window settings, producing a 3-channel input analogous to RGB:
 \begin{itemize}
-\item Brain window (W:80, L:40): optimised for grey-white matter differentiation
-\item Subdural window (W:200, L:80): reveals extra-axial collections
-\item Bone window (W:2800, L:600): highlights calcification and skull fractures
+\item \textbf{LVO probability} (model output). Sampled from a Beta distribution centred on the reported $p_{\mathrm{lvo}}$ with variance scaled by the model's confidence: $\sigma^2 = (1-c)\,\kappa$ with $\kappa = 0.05$, capped at $0.9\,p_{\mathrm{lvo}}(1-p_{\mathrm{lvo}})$ for validity. Beta parameters follow by method of moments; where they fall below 1 the sampler falls back to a clipped Gaussian. A confident upstream model thus induces a narrow input distribution, an uncertain one a wide distribution.
+\item \textbf{Symptom-onset time.} Gaussian noise with $\sigma = 5$ minutes on the recorded onset (or last-known-well) timestamp, reflecting clinical recording imprecision.
+\item \textbf{ASPECTS} (10-point CT score). Discrete inter-rater model: the recorded score with probability 0.70, one point above or below with probability 0.15 each, clamped to $[0,10]$, consistent with documented inter-observer variability \cite{Pexman2001}.
+\item \textbf{NIHSS} (42-point severity scale). The same discrete inter-rater model, clamped to $[0,42]$ \cite{Goldstein1997}.
 \end{itemize}
-This multi-window approach captures complementary diagnostic information in a single forward pass. A window ablation study confirms its importance: restricting to brain-window only reduces AUROC to 0.808, while brain$+$subdural achieves 0.859 (Table~\ref{tab:window-ablation}). The full 3-window configuration achieves 0.975, demonstrating that the bone window contributes substantial discriminative information for haemorrhage subtypes near the skull vault.
 
-\begin{table}[t]
-\centering
-\caption{Window ablation study (DenseNet-121, RSNA 2019 validation set). Performance degrades substantially with fewer windows, confirming multi-window preprocessing as essential.}
-\label{tab:window-ablation}
-\small
-\begin{tabular}{lc}
+Inputs absent from a case (e.g.\ no ASPECTS without CT) are left absent: the propagation respects the case's actual data availability rather than imputing.
+
+\subsection{Monte Carlo Propagation}
+\label{sec:method:mc}
+
+For a case $x$ we draw $N$ perturbed copies $\tilde{x}_1, \ldots, \tilde{x}_N$ ($N = 500$ throughout, seeded for reproducibility) and evaluate the \emph{full} engine on each: eligibility rules, benefit estimation, and recommendation selection. This yields per-treatment utility samples and a recommendation multiset $\{E(\tilde{x}_i)\}$. From these we compute mean utilities with percentile 95\% intervals per therapy, and the \textbf{recommendation stability}
+\begin{equation}
+S(x) \;=\; \frac{1}{N} \max_{r \in \mathcal{R}} \; \bigl|\{\, i : E(\tilde{x}_i) = r \,\}\bigr|,
+\label{eq:stability}
+\end{equation}
+the fraction of samples agreeing with the modal (dominant) recommendation. $S$ is a black-box functional of the engine: it requires no gradients, no internal scores, and no modification of the engine, so the same construction applies to any deterministic decision pipeline, learned or symbolic.
+
+Passing perturbed inputs through the eligibility rules is essential rather than incidental. Guideline rules are step functions; a case near a threshold (onset 4h20m; systolic pressure 182\,mmHg) sits on a discontinuity where infinitesimal input noise produces discrete recommendation changes. Propagation through the rules is what makes $S$ sensitive to exactly these clinically recognised grey zones.
+
+\subsection{From Stability to Routing}
+\label{sec:method:routing}
+
+We operationalise $S$ as a three-tier routing policy matched to telestroke workflow roles:
+\begin{center}
+\begin{tabular}{lll}
 \toprule
-Window Configuration & AUROC (any ICH) \\
+Tier & Criterion & Workflow meaning \\
 \midrule
-Brain only (W:80/L:40) & 0.808 \\
-Brain + Subdural & 0.859 \\
-Brain + Subdural + Bone (full) & 0.975 \\
+Autonomous triage & $S \geq 0.95$ & Recommendation robust to input noise \\
+Clinician review & $0.80 \leq S < 0.95$ & On-site clinician verifies before acting \\
+Specialist referral & $S < 0.80$ & Route to hub neurologist \\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{center}
+A complementary \emph{specialist flag} escalates independently of tier when the recommendation multiset shows qualitative disagreement: more than two distinct recommendations across samples, or a dominant conservative recommendation contradicted by ${>}20\%$ of samples favouring active treatment---the pattern in which automation failure would deny a patient reperfusion. On our evaluation suite this flag never fires independently (Section~\ref{sec:results:routing}); we retain it as a safety net for disagreement patterns the scalar stability score cannot express, while noting it is currently redundant.
 
-\subsection{Domain Shift Characterisation}
-\label{sec:shift}
+We additionally study a binary \emph{abstention} rule combining two criteria proposed in prior UQ practice: (i)~low stability ($S < 0.6$) and (ii)~overlap of the 95\% utility intervals of the two best therapies. Section~\ref{sec:results:abstention} shows these criteria behave very differently, and that the difference matters for deployment.
 
-Before applying adaptation methods, we quantified the RSNA$\rightarrow$CQ500 shift along two complementary axes to understand where the distributional difference resides.
+\subsection{Scope and Assumptions}
+The noise models are literature-informed but fixed a priori; they are not fitted to site-specific error data. Perturbations are sampled independently per input; correlated errors (e.g.\ a rushed assessment degrading both NIHSS and onset accuracy) are future work. $S$ measures sensitivity to \emph{input} uncertainty; it does not capture structural uncertainty in the engine's utility parameters, nor distribution shift in the upstream models themselves.
 
-\paragraph{Intensity-level shift.} We computed the Jensen--Shannon divergence (JSD) between HU intensity histograms of RSNA and CQ500 slices within the brain window (W:80, L:40):
-\begin{equation}
-\text{JSD}(P \| Q) = \frac{1}{2} D_{\text{KL}}(P \| M) + \frac{1}{2} D_{\text{KL}}(Q \| M), \quad M = \frac{P+Q}{2}
-\end{equation}
-The measured JSD of 0.010 indicates minimal raw intensity difference after windowing. This is expected: the brain window clips extreme values and normalises the diagnostic range, removing most scanner-specific intensity offsets.
-
-\paragraph{Feature-level shift.} Proxy A-distance~\cite{BenDavid2010} was computed by training a linear SVM domain classifier on penultimate-layer features (1024-dimensional DenseNet-121 pooling output) from all 322 CQ500 studies and 322 randomly sampled RSNA studies (balanced domains):
-\begin{equation}
-d_{\mathcal{A}} = 2(1 - 2\epsilon)
-\end{equation}
-where $\epsilon$ is the generalisation error of the domain classifier~\cite{BenDavid2010}. The measured $d_{\mathcal{A}} = 1.90$ (domain classifier accuracy 0.975) indicates high separability between domains in the learned representation space. This confirms that shift resides in scanner-specific texture and noise patterns captured by early convolutional layers, not in gross intensity differences.
-
-Figure~\ref{fig:shift-vis} visualises this disparity: t-SNE projections of penultimate-layer features show clear domain clustering despite near-identical HU histograms. The implication for adaptation is that methods must operate in feature space rather than input space to be effective.
-
-\begin{figure}[t]
-\centering
-\begin{subfigure}[b]{0.48\textwidth}
-\includegraphics[width=\textwidth]{figures/shift_tsne.pdf}
-\caption{t-SNE of penultimate-layer features coloured by domain. Clear clustering indicates high feature-level shift ($d_{\mathcal{A}} = 1.90$).}
-\label{fig:tsne}
-\end{subfigure}
-\hfill
-\begin{subfigure}[b]{0.48\textwidth}
-\includegraphics[width=\textwidth]{figures/shift_hu_histograms.pdf}
-\caption{HU intensity histograms (brain window). Near-identical distributions (JSD = 0.010) confirm shift is not in raw intensities.}
-\label{fig:hu-hist}
-\end{subfigure}
-\caption{Domain shift characterisation between RSNA (source) and CQ500 (target). Shift resides in learned features, not pixel intensities.}
-\label{fig:shift-vis}
-\end{figure}
-
-\subsection{Adaptation Methods}
-\label{sec:adapt-methods}
-
-We evaluate five methods spanning the adaptation taxonomy, plus supervised fine-tuning as an upper bound. All methods share the same DenseNet-121 backbone initialised from the RSNA-trained checkpoint.
-
-\paragraph{Deep CORAL~\cite{Sun2016}.} Minimises the squared Frobenius norm between source and target feature covariance matrices. Let $D_s$ and $D_t$ denote source and target feature matrices of dimension $n_s \times d$ and $n_t \times d$ respectively, with covariance matrices $C_s$ and $C_t$. The CORAL loss is:
-\begin{equation}
-\mathcal{L}_{\text{CORAL}} = \frac{1}{4d^2} \| C_s - C_t \|_F^2
-\end{equation}
-The total training objective combines classification and alignment:
-\begin{equation}
-\mathcal{L} = \mathcal{L}_{\text{cls}}(x_s, y_s) + \lambda \cdot \mathcal{L}_{\text{CORAL}}
-\end{equation}
-with $\lambda = 1.0$ (the default from Sun \& Saenko~\cite{Sun2016}; no task-specific tuning was performed). All methods in this comparison use hyperparameters from their respective original papers without task-specific tuning, ensuring a fair comparison under each method's recommended configuration. CORAL makes no assumptions about the relationship between domain and class structure; it aligns the overall geometry of the feature distributions regardless of class boundaries.
-
-\paragraph{DANN~\cite{Ganin2016}.} Adds a domain classifier $G_d$ with gradient reversal layer (GRL). The GRL negates gradients during backpropagation by a factor $-\lambda_p$, forcing the feature extractor $G_f$ to produce domain-invariant representations:
-\begin{equation}
-\mathcal{L}_{\text{DANN}} = \mathcal{L}_{\text{cls}}(G_y(G_f(x_s)), y_s) - \lambda_p \cdot \mathcal{L}_d(G_d(G_f(x)), d)
-\end{equation}
-where $d \in \{0, 1\}$ indicates domain membership and $\lambda_p$ follows a ramp schedule:
-\begin{equation}
-\lambda_p = \frac{2}{1 + \exp(-\gamma \cdot p)} - 1
-\end{equation}
-with $p$ the training progress ratio and $\gamma = 10$. The domain classifier is a 3-layer MLP (1024$\rightarrow$1024$\rightarrow$1) with ReLU activations and dropout.
-
-\paragraph{SHOT~\cite{Liang2020}.} Freezes the source classifier head $h$ and adapts only the feature extractor $G_f$ using information maximisation (IM) loss on target predictions:
-\begin{equation}
-\mathcal{L}_{\text{IM}} = -\mathbb{E}_{x_t}[H(\hat{y}_t)] + H(\bar{y}_t)
-\end{equation}
-where the first term minimises conditional entropy (encouraging confident predictions) and the second maximises marginal entropy (preventing class collapse). Multi-label pseudo-labels are generated via nearest-centroid assignment in feature space and updated every epoch. Learning rate $10^{-5}$, 3 epochs.
-
-\paragraph{TENT~\cite{Wang2021TENT}.} Updates only batch normalisation affine parameters ($\gamma$, $\beta$) by minimising Shannon entropy of predictions on each target batch:
-\begin{equation}
-\mathcal{L}_{\text{TENT}} = -\sum_{c=1}^{C} \hat{p}_c \log \hat{p}_c
-\end{equation}
-All convolutional and fully-connected parameters remain frozen. The model is set to training mode (to compute batch statistics) but only BN affine parameters receive gradients. Learning rate $10^{-5}$, single pass through target data.
-
-\paragraph{CoTTA~\cite{Wang2022CoTTA}.} Maintains an exponential moving average (EMA) teacher $\theta_{\text{teacher}}$ that generates augmentation-averaged pseudo-labels from $N_{\text{aug}} = 32$ random augmentations per input. The student is updated via cross-entropy against these soft labels. Stochastic restoration randomly resets a fraction $p_{\text{rst}} = 0.01$ of student parameters to source values at each step:
-\begin{equation}
-\theta_i^{(t+1)} = \begin{cases}
-\theta_i^{(0)} & \text{with probability } p_{\text{rst}} \\
-\theta_i^{(t)} - \eta \nabla_{\theta_i} \mathcal{L}_{\text{pseudo}} & \text{otherwise}
-\end{cases}
-\end{equation}
-This mechanism prevents error accumulation from noisy pseudo-labels while still permitting gradual adaptation. Learning rate $10^{-5}$, 1 epoch.
-
-\paragraph{Supervised fine-tuning baseline.} Standard transfer learning: the full model is fine-tuned on varying amounts of labelled CQ500 data ($N \in \{10, 50, 100, 322\}$ studies), with binary cross-entropy loss on the ``any ICH'' label broadcast across all six subtype channels (matching the multi-head architecture). For $N < 322$, a stratified 70/15/15 train/validation/test split is applied within the labelled subset; best checkpoint is selected by validation AUROC. Learning rate $10^{-5}$, batch size 16, 20 epochs. The label broadcast ensures consistent gradient flow across all output heads despite only binary supervision being available.
 
 \section{Experimental Setup}
 \label{sec:setup}
 
-\subsection{Datasets}
+\paragraph{Case set.}
+We evaluate on the engine's synthetic evaluation suite: 163 \texttt{StrokeCase} scenarios spanning 13 categories---time-window spectra, individual contraindications, DOAC anticoagulation pathways, wake-up/unknown onset, LVO and imaging variation, NIHSS severity spectrum, borderline threshold values, progressively missing data, demographic variation, target-outcome validation cases, renal/contrast safety, posterior circulation, and inter-facility transfer scenarios. Cases are generated deterministically from parameterised builders, making the entire evaluation exactly reproducible. Synthetic evaluation is a deliberate scope choice: it isolates the behaviour of the deferral mechanism under controlled, clinically interpretable variation, free of confounds from any particular patient population; the corresponding limitation (no external validity claim) is discussed in Section~\ref{sec:limitations}.
 
-\paragraph{Source: RSNA 2019~\cite{Flanders2020}.} 752,803 NCCT slices from 18,938 patients, labelled for six ICH subtypes (epidural, intraparenchymal, intraventricular, subarachnoid, subdural) plus a binary ``any'' label. The dataset was collected from multiple institutions in the United States and represents a diverse but geographically concentrated source distribution. Patient-stratified 70/15/15 split yields 13,256 training, 2,841 validation, and 2,841 test patients.
+\paragraph{Boundary sweeps.}
+To test where instability concentrates, we sweep single parameters through their clinical ranges holding a representative LVO-positive case fixed: onset time 0.5--30\,h (60 points), LVO probability 0--1 (21 points), and systolic blood pressure 120--230\,mmHg (23 points), computing $S$ at each point. The deterministic engine's known transition points (recommendation changes at 1.5\,h, 4.5\,h, 24.5\,h; LVO threshold 0.5; thrombolysis contraindicated above 185\,mmHg, first exceeded at the 190\,mmHg sample given the 5\,mmHg sweep resolution) serve as ground-truth decision boundaries against which the stability signal can be checked.
 
-\paragraph{Target: CQ500~\cite{Chilamkurthy2018}.} 322 CT studies from a radiology centre in New Delhi, India, with study-level binary ICH labels determined by majority vote of three radiologists (134 positive, 188 negative). No slice-level labels are available. Studies were acquired on different scanner hardware than RSNA, with different reconstruction protocols, producing the observed domain shift. The dataset's small size (322 studies) reflects realistic clinical deployment scenarios where labelling resources are limited.
+\paragraph{Measures.}
+Per case: stability $S$, routing tier, specialist flag, binary abstention with per-criterion attribution, and agreement between the Monte Carlo dominant recommendation and the deterministic recommendation $E(x)$. Per category: means and tier compositions. All experiments use $N=500$ samples, seed 42; runtime is approximately 5 minutes on a laptop CPU, compatible with offline district-hospital deployment.
 
-\subsection{Evaluation Protocol}
-
-All methods are evaluated at \emph{study level}: slice-level model outputs are max-pooled per study (taking the maximum predicted probability across all slices), and AUROC is computed over 322 study-level predictions. This aggregation matches clinical practice where a radiologist classifies an entire scan as positive or negative for haemorrhage. Bootstrap 95\% confidence intervals are computed by resampling studies with replacement (1,000 iterations).
-
-For source-dependent methods, we report CQ500 performance at the epoch with highest validation AUROC on a held-out 15\% of RSNA (to avoid using target labels for model selection). Source-free and test-time methods are evaluated after their prescribed adaptation procedure completes.
-
-\subsection{Training Details}
-
-Source-dependent methods (CORAL, DANN) train for 7 epochs on the RSNA training set with CQ500 as the unlabelled target domain. At each training step, a batch of 32 labelled source images and 32 unlabelled target images are drawn. The source batch contributes to both classification and alignment losses; the target batch contributes only to the alignment loss. Optimisation uses Adam with learning rate $10^{-4}$ and cosine annealing. Training was conducted on NVIDIA V100 GPUs (16\,GB) via the South African Centre for High Performance Computing (CHPC) Lengau cluster. Per-epoch checkpoints are saved to guard against walltime-killed jobs.
-
-Source-free and test-time methods (SHOT, TENT, CoTTA) adapt the pre-trained checkpoint using only the 322 unlabelled CQ500 studies. No source data is accessed during adaptation. These methods complete in under 10 minutes on a single GPU.
-
-Supervised fine-tuning uses stratified random sampling to select $N$ studies from CQ500. For $N < 322$, the labelled subset is split 70/15/15 (train/val/test) and remaining unlabelled studies form an independent test set. At $N=322$, all studies are used for training with no held-out test partition; the reported 1.000 AUROC reflects memorisation of the full target set and is included only to show the ceiling, not as a meaningful generalisation result.
 
 \section{Results}
 \label{sec:results}
 
-\subsection{Domain Adaptation Comparison}
+\subsection{Instability Concentrates at Clinical Decision Boundaries}
+\label{sec:results:boundaries}
 
-Table~\ref{tab:da-results} presents study-level CQ500 AUROC for all methods. Figure~\ref{fig:roc-curves} shows ROC curves for the baseline and best-performing methods.
+Figure~\ref{fig:boundary} shows recommendation stability along the onset-time and LVO sweeps. The stability signal is near 1.0 across clinically unambiguous regions and drops sharply in narrow bands around exactly the engine's decision boundaries: $S = 0.60$ at the 1.5\,h thrombolysis-to-thrombectomy crossover, $S = 0.41$ at the 4.5\,h thrombolysis window edge, and $S = 0.58$ at the 24\,h thrombectomy limit. On the LVO axis, stability falls to 0.52 just above the 0.5 decision threshold and recovers monotonically as the probability moves away from it. The blood-pressure sweep (not plotted) remains flat at $S = 0.946$ up to the 185\,mmHg contraindication threshold and rises above 0.95 beyond it, where thrombolysis ineligibility removes the competing option and the decision becomes \emph{more} determinate.
+
+None of these boundary locations is supplied to the uncertainty machinery: the noise models know nothing of guideline thresholds. The dips emerge because input perturbations straddle rule discontinuities only near those discontinuities. The stability score thus rediscovers, from input noise alone, the grey zones that clinicians recognise as genuinely hard---and quantifies how wide each grey zone is (roughly $\pm 20$ minutes around the 4.5\,h edge under a 5-minute onset error; roughly $\pm 0.1$ around the LVO threshold under upstream-model spread).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/boundary_stability.pdf}
+\caption{Recommendation stability under Monte Carlo input perturbation along single-parameter sweeps. (a)~Onset time: stability collapses at the 1.5\,h treatment crossover, the 4.5\,h thrombolysis window edge, and the 24\,h thrombectomy limit, and is near 1.0 elsewhere. (b)~LVO probability: instability concentrates just above the 0.5 decision threshold. Decision boundaries are annotated; the uncertainty machinery receives no knowledge of them.}
+\label{fig:boundary}
+\end{figure}
+
+\subsection{Case-Level Behaviour and Routing}
+\label{sec:results:routing}
+
+Across the 163 cases, mean stability is 0.945, and the Monte Carlo dominant recommendation matches the deterministic engine's recommendation in 96.3\% of cases: uncertainty handling adds a robustness signal without distorting the engine's central behaviour. Figure~\ref{fig:category} shows per-category stability. The ordering is clinically coherent: wake-up/unknown-onset cases (where the engine's conservative logic leaves little to perturb) and hard-contraindication cases are the most stable (mean 1.00 and 0.99); the least stable categories are time-window spectra (0.83) and borderline threshold values (0.86)---the categories constructed to sit near decision boundaries---followed by LVO-and-imaging variation (0.92).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/category_stability.pdf}
+\caption{Per-case (open circles) and category-mean (diamonds) recommendation stability across the 13 scenario categories, with tier thresholds marked. Boundary-focused categories (time window, borderline values, LVO/imaging) account for the low-stability tail.}
+\label{fig:category}
+\end{figure}
+
+The routing policy (Figure~\ref{fig:tier}) assigns 92 cases (56.4\%) to autonomous triage, 60 (36.8\%) to clinician review, and 11 (6.7\%) to specialist referral. The 11 specialist referrals are precisely the boundary cases: seven onset-time cases between 4.0\,h and 4.5\,h or at 24\,h, two LVO-threshold cases (probability 0.5; LVO suspected without CT angiography), one borderline-onset case at 269 minutes, and one early-window LVO case presenting at a primary-health-clinic facility, where the transfer-versus-treat trade-off is genuinely unstable. A hub neurologist serving a spoke network would thus see a curated 7\% of cases---exactly those where specialist judgement adds most value---rather than either reviewing everything (infeasible at South African specialist ratios) or nothing (unaccountable automation). We report one negative result: the qualitative specialist flag of Section~\ref{sec:method:routing} selects exactly the same 11 cases as the $S<0.80$ tier, so on this suite it contributes no independent escalation. Whether it earns its place requires disagreement patterns this synthetic set does not contain.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/tier_routing.pdf}
+\caption{Tier composition per scenario category. Specialist referrals (black) concentrate in the boundary-focused categories; clear-cut categories route predominantly to autonomous triage.}
+\label{fig:tier}
+\end{figure}
+
+\subsection{Abstention-Rule Design Matters}
+\label{sec:results:abstention}
+
+Decomposing the binary abstention rule exposes a large behavioural gap between its two criteria (Table~\ref{tab:abstention}). The low-stability criterion ($S < 0.6$) fires on 3.1\% of cases---a selective signal aligned with the boundary analysis above. The confidence-interval-overlap criterion fires on 62.6\% of cases, including entire categories with near-perfect stability (demographics: mean $S = 0.95$, 100\% abstention). The overlap criterion conflates two situations: genuine input-driven ambiguity, and the structural fact that when both thrombolysis and thrombectomy are eligible, the expected utilities of thrombectomy and bridging therapy are intrinsically close, so their intervals overlap for essentially every dual-eligible case regardless of input noise. A rule that defers two-thirds of cases is clinically useless in a setting whose defining constraint is scarce specialist attention; the same underlying Monte Carlo output, read through the stability score and graded routing instead, defers 6.7\%.
+
+The methodological point generalises beyond stroke: uncertainty \emph{estimation} and abstention-\emph{rule design} are separable problems, and a defensible estimate combined with an ill-posed rule yields an unusable system. Selective-prediction evaluations in clinical AI should report the deferral policy's operating behaviour (deferral rate, and on \emph{which} cases), not only calibration or interval quality.
 
 \begin{table}[t]
 \centering
-\caption{Domain adaptation results. DenseNet-121 $\rightarrow$ CQ500, study-level AUROC with bootstrap 95\% CI. $\Delta$: change vs. baseline in percentage points (pp).}
-\label{tab:da-results}
-\small
-\begin{tabular}{llccr}
+\caption{Abstention and routing behaviour on the 163-case suite ($N=500$ samples per case, seed 42). The na\"ive CI-overlap criterion over-defers by an order of magnitude relative to the stability criterion; graded routing provides a deployable middle ground.}
+\label{tab:abstention}
+\begin{tabular}{lr}
 \toprule
-Method & Type & CQ500 AUROC & 95\% CI & $\Delta$ \\
+Measure & Value \\
 \midrule
-Baseline (no adaptation) & --- & 0.832 & [0.782, 0.881] & --- \\
+Mean recommendation stability & 0.945 \\
+MC-dominant matches deterministic recommendation & 96.3\% \\
 \midrule
-\textbf{Deep CORAL} & Moment-matching & \textbf{0.842} & [0.793, 0.889] & $+$1.0 pp \\
-DANN & Adversarial & 0.822 & [0.771, 0.872] & $-$1.0 pp \\
-SHOT & Source-free & 0.795 & [0.741, 0.848] & $-$3.7 pp \\
-TENT & Test-time & 0.832 & [0.782, 0.881] & $\pm$0.0 pp \\
-CoTTA & Continual TTA & 0.832 & [0.782, 0.881] & $\pm$0.0 pp \\
+Abstention: low stability ($S<0.6$) & 3.1\% \\
+Abstention: 95\% utility-interval overlap & 62.6\% \\
+Abstention: combined rule & 62.6\% \\
 \midrule
-Fine-tune $N$=10 & Supervised & 0.742 & --- & $-$9.0 pp \\
-Fine-tune $N$=50 & Supervised & 0.767 & --- & $-$6.5 pp \\
-Fine-tune $N$=100 & Supervised & 0.795 & --- & $-$3.7 pp \\
+Routing: autonomous triage ($S \geq 0.95$) & 56.4\% \\
+Routing: clinician review ($0.80 \leq S < 0.95$) & 36.8\% \\
+Routing: specialist referral ($S < 0.80$) & 6.7\% \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\begin{figure}[t]
-\centering
-\includegraphics[width=0.7\textwidth]{figures/cq500_roc_comparison.pdf}
-\caption{Study-level ROC curves on CQ500 for the unadapted baseline and all five adaptation methods. CORAL shows modest improvement over the baseline; DANN and SHOT degrade; TENT and CoTTA overlap with the baseline.}
-\label{fig:roc-curves}
-\end{figure}
+\subsection{Robustness to the Noise-Model Constants}
+\label{sec:results:robustness}
 
-Deep CORAL is the only unsupervised method that improves over the unadapted baseline, achieving 0.842 AUROC ($+$1.0 pp). The marginal confidence intervals of CORAL and the baseline overlap substantially. A paired bootstrap test on the AUROC difference (resampling 322 studies 1,000 times) yields a mean improvement of $+$1.0~pp with 95\% CI [$-$2.1, $+$4.2], with 72\% of resamples showing positive improvement. While directionally consistent, the improvement is not statistically significant at $p < 0.05$ given the limited target size. At the clinically relevant operating point of 95\% sensitivity (prioritising detection of true haemorrhages), CORAL reduces the false-positive rate from 42\% to 38\%. Whether this 4-percentage-point reduction in unnecessary escalations is operationally meaningful depends on site-specific triage volume; confirmation on larger target datasets is needed.
+Every stability value above is conditional on the noise magnitudes of Section~\ref{sec:method:noise}, which are literature-informed but not fitted to site-specific error data. We therefore repeated the analysis with all noise magnitudes scaled by a common factor (0.5$\times$, 1$\times$, 2$\times$; $N=200$ samples per case), scaling the LVO variance, the onset-time standard deviation, and the off-by-one inter-rater mass together.
 
-\subsection{Analysis of Method Behaviour}
+The qualitative finding is invariant. At every scale the four least stable points of the onset-time sweep are the same guideline boundaries---4.5\,h, 24\,h, and 1.5\,h, followed by 4.0\,h---so boundary concentration is a property of the rule geometry, not of the particular noise constants chosen. What the scale controls is the \emph{escalation budget}: mean stability falls from 0.970 to 0.939 to 0.928, and the specialist-referral rate rises from 5.5\% to 8.6\% to 9.2\% as assumed input error doubles. This is the expected and desirable direction---a site with noisier assessment escalates more---and it means the noise constants function as a calibration knob on workload rather than as a determinant of \emph{which} cases are hard.
 
-\paragraph{CORAL succeeds via second-order alignment.} By directly aligning the covariance matrices of source and target features, CORAL reduces scanner-specific texture patterns without disturbing the discriminative structure of the representation. The method converges monotonically over 7 epochs, with the CORAL loss decreasing from 142.3 (epoch 1) to 23.7 (epoch 7), indicating progressive alignment. The classification loss on source data remains stable ($<$0.01 increase), confirming that alignment does not compromise source performance.
+\subsection{Perception Uncertainty Is the Binding Constraint}
+\label{sec:results:ablation}
 
-This success is consistent with the nature of the observed shift: scanner-specific noise and texture patterns affect the variance structure of features (captured by covariance) rather than their mean.
+The component ablation contextualises where uncertainty-awareness is most needed: removing ML-derived LVO inputs from the engine changes 79.1\% of recommendations (129/163), every change toward less aggressive therapy (82 from bridging to thrombolysis alone, 46 from thrombectomy to conservative care, and 1 from thrombectomy to thrombolysis alone), while removing the DOAC or wake-up logic changes only 4.3\% and 6.1\% respectively. The learned perception layer is thus the dominant driver of the symbolic layer's output---and correspondingly, the LVO-probability noise model is the dominant contributor to the instability the stability score detects near the LVO threshold. In deployment terms: at district hospitals without CT angiography, where the LVO input is weakest, the routing policy will correctly escalate more cases to human review rather than automating on the weakest evidence.
 
-\paragraph{DANN causes negative transfer.} Despite successfully driving domain classifier accuracy to chance (0.50 by epoch 6), the adversarial objective discards class-discriminative information alongside domain-specific information. The final AUROC of 0.822 ($-$1.0 pp) indicates negative transfer. This is a known failure mode when domain and class boundaries are correlated~\cite{BenDavid2010}: in medical imaging, scanner characteristics correlate with patient demographics and referral patterns, making the domain-invariant representation less discriminative.
 
-The domain classifier loss drops rapidly (epochs 1--3), and the subsequent gradient reversal aggressively perturbs features to eliminate domain separation. One plausible explanation is that domain and class boundaries are correlated in this setting (the joint ideal error term in Ben-David et al.'s bound~\cite{BenDavid2010}), making domain invariance harmful to classification. However, we cannot rule out optimisation-level explanations such as excessive gradient reversal magnitude or domain classifier overcapacity.
-
-\paragraph{SHOT degrades via unreliable pseudo-labels.} With only 322 target studies, the cluster-based pseudo-labelling in SHOT produces noisy labels that progressively corrupt the feature extractor. Tracking pseudo-label accuracy across epochs reveals degradation: epoch 1 achieves 71\% accuracy, dropping to 64\% by epoch 3 as errors compound. The information maximisation loss alone cannot correct these errors because it optimises prediction confidence and diversity without access to ground truth.
-
-SHOT was designed for large unlabelled target sets where cluster structure is well-defined; with 322 studies, clusters are poorly separated, leading to systematic mislabelling.
-
-\paragraph{TENT and CoTTA preserve but do not improve.} Updating only BN affine parameters (TENT) or combining parameter updates with stochastic restoration (CoTTA) is too conservative to shift predictions meaningfully on a 322-study target. Both methods produce AUROC values identical to the baseline (0.832), indicating that: (1) the BN statistics computed on CQ500 batches do not differ substantially from the running statistics accumulated during RSNA training; and (2) the entropy landscape is sufficiently flat that entropy minimisation produces negligible parameter updates.
-
-This contrasts with ImageNet-C benchmarks, where TENT typically improves by 5--10 pp. Two explanations are plausible: (1) synthetic corruptions strongly affect BN statistics, whereas the RSNA$\rightarrow$CQ500 shift primarily affects learned convolutional features (supported by our JSD vs.\ $d_{\mathcal{A}}$ characterisation); or (2) the model already makes high-confidence predictions on CQ500 (mean prediction entropy 0.12 nats before TENT), providing insufficient gradient signal for entropy minimisation regardless of where the shift resides. Both factors likely contribute to the null result.
-
-\subsection{Supervised Data Efficiency}
-\label{sec:data-efficiency}
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=0.7\textwidth]{figures/cq500_domain_shift.pdf}
-\caption{Domain shift across architectures: RSNA (source) vs.\ CQ500 (target) AUROC. Higher-performing models (DenseNet-121, EfficientNet-B3) exhibit proportionally greater cross-site degradation than the weaker ResNet-50.}
-\label{fig:domain-shift}
-\end{figure}
-
-Figure~\ref{fig:domain-shift} visualises the cross-architecture domain shift pattern discussed in Table~\ref{tab:arch-compare}. The fine-tuning results reveal the practical cost of labelled data. At $N=10$, performance drops to 0.742 due to catastrophic forgetting of source knowledge. Performance recovers monotonically ($N=50$: 0.767; $N=100$: 0.795) but remains below the unadapted baseline until more than 100 studies are labelled. Fine-tuning on all 322 studies with no held-out test set yields 1.000, confirming memorisation rather than generalisation.
-
-This quantifies a deployment constraint: labelling 100+ studies per target site requires 5+ hours of radiologist time (2--3 minutes per study), an infeasible cost at scale. CORAL achieves $+$1.0 pp improvement with zero target labels.
-
-\subsection{Convergence and Stability Analysis}
-
-To assess training dynamics, we tracked AUROC on a held-out validation subset at each epoch for source-dependent methods.
-
-\paragraph{CORAL.} Shows monotonic improvement from epoch 1 (0.834) to epoch 7 (0.842), with the largest gain in epochs 1--3 (0.834$\rightarrow$0.839). The CORAL loss converges smoothly, and no epoch produces performance below baseline. This stability makes CORAL suitable for deployment without careful epoch~selection.
-
-\paragraph{DANN.} Shows non-monotonic behaviour: AUROC rises slightly in epoch 1 (0.835) as the model begins to align features, then progressively degrades as the adversarial pressure intensifies (0.830, 0.827, 0.824, 0.822). The domain classifier achieves chance-level accuracy by epoch 4, but this alignment comes at the cost of discriminative power. Selecting an earlier checkpoint (epoch 1) slightly outperforms the converged model, suggesting that partial alignment may be beneficial while full domain invariance is harmful.
-
-\section{Discussion}
+\section{Discussion: Deferral as Governance}
 \label{sec:discussion}
 
-\subsection{Why Methods From Natural-Image Benchmarks Fail}
+The SACAIR 2026 theme asks how AI can be governed in contexts where regulatory capacity lags deployment. Our results suggest one concrete, technical answer for clinical AI in the Global South: build the governance into the decision procedure, as a deferral mechanism whose escalation behaviour is measurable, auditable, and matched to real specialist capacity.
 
-Our results challenge the assumption that methods effective on natural-image benchmarks transfer to medical imaging. Three structural differences between natural-image DA tasks and medical CT explain this discrepancy:
+Three properties of the proposed mechanism bear on governance specifically. First, \emph{accountability is structural rather than aspirational}: the system cannot silently automate a boundary case, because instability at boundaries is a mathematical consequence of propagating noise through rule discontinuities, not a policy the operator can disable by ignoring a confidence readout. Second, \emph{the deferral budget is tunable to capacity}: the tier thresholds (0.95/0.80) are explicit parameters, so a provincial health department can set the specialist-referral rate to match actual hub-neurologist availability, and the choice is inspectable in a way that a black-box triage model's implicit threshold is not. Third, \emph{deferral is equitable in direction}: escalated cases are those near treatment-eligibility edges---the patients for whom an unaided non-specialist decision is most consequential---so scarce specialist attention is allocated to the highest-stakes decisions rather than uniformly or arbitrarily.
 
-\paragraph{Shift location.} In natural-image benchmarks, domain shift manifests in both pixel-level statistics (different cameras, lighting) and semantic content (different object categories or styles). In CT imaging, the diagnostic content (haemorrhage appearance) is consistent across scanners, while shift manifests in low-level noise texture, reconstruction artefacts, and detector characteristics. Our measurements confirm this: JSD = 0.010 in intensity space vs. $d_{\mathcal{A}} = 1.90$ in feature space. Methods that operate on high-level semantic representations (DANN, SHOT) address the wrong level of abstraction.
+We caution against reading deferral as a substitute for infrastructure. A 0\% thrombolysis rate reflects late presentation, absent scanners, and absent transport \cite{Khalema2018,Bryer2011}; no routing policy treats those causes. The claim is narrower: \emph{if} decision support is deployed where specialists are absent---which is happening, with or without safeguards---then selective automation with measurable escalation is a materially safer and more governable design than point-recommendation systems, at negligible computational cost.
 
-\paragraph{Target size.} Natural-image benchmarks provide thousands to millions of unlabelled target images (VisDA: 55,000; Office-31: 4,652). Clinical deployment targets are typically tens to hundreds of studies. Methods relying on target-domain cluster structure (SHOT) or batch statistics (TENT) require a minimum effective sample size that CQ500's 322 studies does not provide.
 
-\paragraph{Domain-class correlation.} In Office-31 or VisDA, domain labels (product photo vs.\ real photo) are largely independent of class labels (backpack, bicycle, etc.). In medical imaging, scanner characteristics may correlate with institutional case mix (e.g., trauma centres vs.\ outpatient clinics), potentially violating the assumption underlying adversarial methods that domain-invariant features are class-preserving. While we hypothesise this explains DANN's failure, directly quantifying domain-class correlation on this dataset remains future work.
+\section{Limitations and Future Work}
+\label{sec:limitations}
 
-\subsection{Why CORAL Succeeds}
+This is a methods evaluation, not a clinical validation. The case suite is synthetic: it establishes that the deferral mechanism behaves coherently under controlled, clinically interpretable variation, but no claim of external validity on real patient distributions is made, and none should be inferred. The noise models are literature-informed constants, not fitted to site-specific measurement-error data; calibrating them against observed inter-rater and timing errors in a South African cohort is the natural next step. Perturbations are independent across inputs, ignoring correlated assessment errors. The boundary-concentration result should also be read with its circularity in mind: the same work defines both the engine's guideline thresholds and the scenario categories used to probe them, so the finding demonstrates that the method locates the boundaries \emph{of this engine}, not that it discovers boundaries a clinician would independently nominate; blind classification of cases by an external clinician would be required for the stronger claim. The stability score captures input-uncertainty sensitivity only; structural uncertainty in the engine's utility parameters (odds ratios, mRS utilities) could be propagated by the same machinery and is planned. The tier thresholds are face-valid but not optimised against any workload--safety trade-off; with real deployment data they could be learned, connecting this work back to the learning-to-defer literature \cite{Mozannar2020}. Finally, prospective evaluation with clinicians---does routing change decisions, and for the better?---remains the decisive test, and is the subject of ongoing ethics-approval work.
 
-CORAL's success stems from minimal assumptions: it aligns second-order statistics without assuming separability of domain and class structure (unlike DANN), without requiring well-formed target clusters (unlike SHOT), and without relying on batch statistics (unlike TENT). It directly addresses the measured shift, since scanner-specific noise patterns affect feature covariance more than feature means or prediction confidence. The modest improvement ($+$1.0 pp) reflects the difficulty: with $d_{\mathcal{A}} = 1.90$, more aggressive alignment risks destroying class-discriminative variance.
-
-\subsection{Implications for South African Deployment}
-\label{sec:sa-context}
-
-South African public hospitals operate CT scanners from multiple manufacturers under varying maintenance schedules and reconstruction protocols~\cite{VanWijk2021}. A telestroke network deploying a centrally-trained ICH detection model would face cross-scanner shift analogous to that characterised in this study; the RSNA$\rightarrow$CQ500 shift (US multi-site$\rightarrow$India) serves as a proxy for the shift expected when deploying to South African sites, though direct validation on local data remains necessary.
-
-Our results suggest a practical deployment pipeline:
-\begin{enumerate}
-\item Train a high-performance model on a large labelled source dataset (e.g., a national reference centre or international dataset such as RSNA).
-\item At each target site, collect unlabelled scans during normal clinical workflow (no additional radiologist effort required).
-\item Apply CORAL adaptation using the source model and unlabelled target scans. This requires only a one-time computation (7 epochs of training, approximately 2 hours on a single GPU).
-\item Deploy the adapted model, achieving modest but consistent improvement over the unadapted baseline without any local labelling.
-\end{enumerate}
-This pipeline requires no local labelling expertise, exploits unlabelled scans that accumulate during normal operations, and incurs only a one-time central computational cost. The alternative (supervised fine-tuning) would require months of data collection at sites performing fewer than 5 CT scans per day.
-
-\subsection{Limitations and Future Work}
-
-This study has several limitations that scope the generalisability of its conclusions:
-
-\paragraph{Single source-target pair.} We evaluate on one domain shift (RSNA$\rightarrow$CQ500). Additional target domains (e.g., European hospitals, sub-Saharan African sites with different scanner profiles) would strengthen claims about CORAL's general superiority. The shift magnitude ($d_{\mathcal{A}} = 1.90$) may not be representative of all clinical scenarios.
-
-\paragraph{Modest improvement magnitude.} The CORAL improvement ($+$1.0 pp) falls within the bootstrap confidence interval, preventing strong statistical claims. Larger target datasets or multi-site evaluation would provide more statistical power.
-
-\paragraph{Single architecture.} All experiments use DenseNet-121. Architecture-specific effects (e.g., whether residual connections affect adaptability differently from dense connections) remain unexplored.
-
-\paragraph{Study-level evaluation only.} Max-pooling slice predictions to study level does not assess localisation accuracy. A clinically complete evaluation would require slice-level or region-level annotation, which CQ500 does not provide.
-
-\paragraph{Single random seed.} Adaptation experiments use a single random seed (42). Variability across seeds could affect results, particularly for methods sensitive to initialisation (DANN, SHOT). Bootstrap CIs on the target set address evaluation noise (test-set sampling variance) but not training noise (seed-to-seed variance), which is an orthogonal source of uncertainty. Repeated runs with different seeds would strengthen confidence in the ranking.
-
-\paragraph{No subtype analysis.} We evaluate binary ICH detection only. Domain shift may affect certain subtypes (e.g., thin subdural haematomas, small subarachnoid bleeds) more than others, and adaptation methods may show subtype-dependent effects.
-
-\paragraph{AUROC-only evaluation.} AUROC summarises discrimination across all thresholds but does not indicate safety at a specific operating point. Future work should report sensitivity at clinically relevant specificity levels, false-negative rates, calibration metrics (Brier score, reliability diagrams), and NPV under local prevalence to fully characterise clinical utility.
-
-Future work should address these limitations through multi-site evaluation, subtype-stratified analysis, repeated seeds, threshold-specific safety metrics, and prospective validation in a deployed telestroke system.
 
 \section{Conclusion}
 \label{sec:conclusion}
 
-We presented, to our knowledge, the first systematic comparison of five unsupervised domain adaptation methods for cross-site ICH detection on the RSNA$\rightarrow$CQ500 pair. The key findings are:
+We presented an uncertainty-aware selective decision-support method for stroke treatment in low-resource telestroke networks: parametric noise models for heterogeneous clinical inputs, Monte Carlo propagation through a hybrid rule-based/ML decision engine, a recommendation-stability score, and a three-tier routing policy. On a 163-case synthetic suite and boundary sweeps, instability concentrated precisely at clinical decision boundaries without those boundaries being supplied to the method; routing escalated a curated 6.7\% of cases---all at guideline edges---to specialist review while preserving the engine's central decisions; and a decomposition showed that abstention-rule design, not merely uncertainty estimation, determines whether selective prediction is deployable at all. In settings where the specialist who could catch a confidently wrong recommendation does not exist, we argue that knowing when to defer is not a refinement of clinical AI but a precondition for deploying it responsibly.
 
-\begin{enumerate}
-\item Deep CORAL is the only method improving cross-site performance (0.842, $+$1.0~pp), aligning second-order feature statistics without assumptions about domain-class correlation.
-\item Adversarial alignment (DANN) causes negative transfer ($-$1.0 pp) by destroying class-discriminative information during feature-space alignment.
-\item Source-free adaptation (SHOT) degrades performance ($-$3.7 pp) due to unreliable pseudo-labels on the small target dataset.
-\item Test-time methods (TENT, CoTTA) produce no change, as the shift resides in convolutional features rather than batch normalisation statistics.
-\item Supervised fine-tuning requires over 100 labelled target studies to match even the unadapted baseline, confirming the practical necessity of unsupervised approaches.
-\end{enumerate}
+\subsubsection{Acknowledgements.}
+Computations were performed using facilities provided by the Centre for High Performance Computing (CHPC), South Africa.
 
-These results provide deployment guidance for medical AI practitioners: on this source-target pair, moment-matching (CORAL) is the most effective strategy among those tested, while adversarial and source-free methods should not be assumed to transfer from natural-image settings without validation. For resource-constrained deployments such as South African telestroke networks, CORAL offers improved performance without target labels, deterministic convergence, and minimal computational requirements. Whether this ranking generalises to other shift types (e.g., European$\rightarrow$African, single-scanner$\rightarrow$multi-scanner) remains an open question requiring evaluation on additional source-target pairs.
-
-\paragraph{Acknowledgements.} This work was performed using the resources of the Centre for High Performance Computing (CHPC), South Africa.
+\subsubsection{Disclosure of Interests.}
+The authors have no competing interests to declare that are relevant to the content of this article.
 
 \bibliographystyle{splncs04}
 \bibliography{references}
