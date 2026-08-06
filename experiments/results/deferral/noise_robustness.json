@@ -1,6 +1,7 @@
 {
   "0.5": {
-    "mean_stability": 0.9695092024539878,
+    "n_samples": 500,
+    "mean_stability": 0.9687975460122699,
     "tiers": {
       "auto_triage": 145,
       "clinician_review": 9,
@@ -10,73 +11,75 @@
     "lowest_stability_times": [
       [
         4.5,
-        0.41
+        0.404
       ],
       [
         1.5,
-        0.665
+        0.66
       ],
       [
         24.0,
-        0.665
+        0.66
       ],
       [
         3.0,
-        0.82
+        0.834
       ]
     ]
   },
   "1.0": {
-    "mean_stability": 0.9392024539877301,
+    "n_samples": 500,
+    "mean_stability": 0.9447484662576687,
     "tiers": {
-      "auto_triage": 91,
-      "clinician_review": 58,
-      "specialist_referral": 14
+      "auto_triage": 92,
+      "clinician_review": 60,
+      "specialist_referral": 11
     },
-    "referral_rate": 0.08588957055214724,
+    "referral_rate": 0.06748466257668712,
     "lowest_stability_times": [
       [
         4.5,
-        0.465
+        0.412
       ],
       [
         24.0,
-        0.535
+        0.588
       ],
       [
         1.5,
-        0.55
+        0.6
       ],
       [
         4.0,
-        0.735
+        0.784
       ]
     ]
   },
   "2.0": {
-    "mean_stability": 0.9283128834355828,
+    "n_samples": 500,
+    "mean_stability": 0.9213006134969325,
     "tiers": {
-      "auto_triage": 89,
-      "clinician_review": 59,
+      "auto_triage": 84,
+      "clinician_review": 64,
       "specialist_referral": 15
     },
     "referral_rate": 0.09202453987730061,
     "lowest_stability_times": [
       [
         1.5,
-        0.5
+        0.51
       ],
       [
         4.5,
-        0.515
+        0.516
       ],
       [
         24.0,
-        0.515
+        0.516
       ],
       [
         4.0,
-        0.67
+        0.672
       ]
     ]
   }
