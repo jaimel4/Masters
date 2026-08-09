@@ -1,0 +1,285 @@
+\documentclass[runningheads]{llncs}
+
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\begin{document}
+
+\title{Knowing When to Defer: Uncertainty-Aware Selective Decision Support for Stroke Treatment in Low-Resource Telestroke Networks}
+
+\titlerunning{Knowing When to Defer}
+
+\author{Anonymous Author(s)}
+
+\authorrunning{Anonymous}
+
+\institute{Affiliation withheld for double-blind review}
+
+\maketitle
+
+\begin{abstract}
+Time-critical stroke reperfusion decisions in low-resource settings are increasingly supported by clinical decision-support systems operated by non-specialist clinicians, yet such systems typically emit a single point recommendation that conceals how sensitive that recommendation is to noisy, incomplete inputs. In a district hospital without a neurologist, a confidently wrong recommendation is more dangerous than an explicit ``refer to a specialist.'' We present a method for uncertainty-aware selective decision support that propagates heterogeneous clinical-input uncertainty---a machine-learned large-vessel-occlusion probability, imprecise onset time, and inter-rater variability in ASPECTS and NIHSS---through a hybrid stroke-treatment engine coupling machine-learned perception to guideline-based decision-theoretic reasoning. Monte Carlo forward sampling yields a recommendation-stability score that drives three-tier human-in-the-loop routing (routine confirmation, clinician review, specialist referral). On 163 synthetic decision cases and single-parameter sweeps, instability concentrates precisely at clinical decision boundaries: stability falls to 0.41 at the 4.5-hour thrombolysis window edge, 0.58 at the 24-hour thrombectomy window edge, and 0.52 near the large-vessel-occlusion decision threshold, while clear-cut scenarios remain at 0.99--1.00. Two results qualify the method as much as they support it. Stability measures robustness, not correctness: on the cases carrying an a priori expected recommendation, both engine errors occurred at high stability (1.00 and 0.95), so the score did not flag them. And although stability estimates are precise (standard deviation 0.005 across five seeds), 32\% of cases change tier because they cluster in a 0.004-wide band just below the 0.95 cutoff, so threshold placement rather than estimator variance governs routing reliability. A marginal confidence-interval criterion also over-defers (62.6\% of cases) relative to a paired analysis of the same samples (42.3\%). We frame deferral as a mechanism for accountable AI deployment in the Global South, and report this as internal validation on synthetic and trial-derived data, not a clinical validation.
+
+\keywords{Selective prediction \and Uncertainty quantification \and Clinical decision support \and Human-in-the-loop \and Stroke \and Global South}
+\end{abstract}
+
+
+\section{Introduction}
+\label{sec:intro}
+
+Stroke treatment is one of the most time-critical decisions in medicine: intravenous thrombolysis loses efficacy beyond 4.5 hours from symptom onset \cite{Emberson2014}, and endovascular thrombectomy beyond 24 hours \cite{Nogueira2018,Albers2018}. In South Africa these decisions largely fail to happen at all. A retrospective audit of 232 consecutive stroke admissions at a Johannesburg tertiary hospital recorded a 0\% thrombolysis rate, with median onset-to-arrival of 33 hours \cite{Khalema2018}. Approximately 200 neurologists serve a population of 62 million---roughly one per 310{,}000 people, against one per 25{,}000 in the United States \cite{Bryer2011}---and a 2025 global census of telestroke networks identified 254 operational networks across 67 countries, none in South Africa \cite{Tunkl2025}. At the district hospitals where most public-sector patients first present, the clinician facing a suspected stroke is a medical officer without specialist support, often without CT angiography, making a decision whose evidence base assumes both.
+
+Clinical decision-support systems (CDSS) are a natural response \cite{Sutton2020,Kawamoto2005}, and the case for them is strongest precisely where specialists are absent. But that setting inverts the usual safety calculus: a specialist reviewing a CDSS suggestion can discount a poor recommendation, a non-specialist cannot. Standard CDSS output---a single point recommendation---conceals how fragile it may be: whether it would survive plausible perturbation of a machine-learned occlusion probability, a 10-minute error in the recorded onset time, or one point of inter-rater disagreement on an imaging score. Near a guideline boundary such perturbations can flip the recommendation entirely, and the point output looks equally confident either way.
+
+This paper argues that in low-resource deployment, \emph{knowing when not to decide} is a first-class requirement of the decision-support method, not an afterthought. We make this concrete in a hybrid stroke decision-support engine developed for the South African telestroke context, which couples machine-learned perception (an imaging-based haemorrhage detector, a large-vessel-occlusion probability, and a tabular outcome model) to symbolic, guideline-based eligibility rules and decision-theoretic treatment selection over modified Rankin Scale (mRS) outcome utilities. Our contributions are:
+
+\begin{enumerate}
+\item \textbf{A method for propagating heterogeneous clinical-input uncertainty} through a hybrid rule-based/ML decision engine: parametric noise models for each uncertain input are forward-sampled through the full eligibility-and-benefit pipeline, yielding a distribution over recommendations rather than a point output (Section~\ref{sec:method}).
+\item \textbf{A recommendation-stability score and three-tier routing policy} (routine confirmation / clinician review / specialist referral) that converts the recommendation distribution into a deployable human-in-the-loop protocol for telestroke networks. Every tier retains a human decision-maker; the tiers grade \emph{who} confirms, not \emph{whether} anyone does (Section~\ref{sec:method:routing}).
+\item \textbf{An empirical analysis on 163 synthetic decision cases and single-parameter sweeps} showing that instability concentrates at the engine's decision boundaries without those boundaries being supplied to the method, while preserving its central decision (96.3\% agreement); and that the signal is not reproduced by cheaper proximity heuristics, though a tenfold smaller sample suffices (Section~\ref{sec:results}).
+\item \textbf{Two limiting results that bound what the method can claim.} On cases carrying an a priori expected recommendation, the engine's errors occur at \emph{high} stability, so the score does not detect incorrect logic---only sensitivity to input noise. And although stability estimates are precise across seeds, a third of cases change tier because they cluster at the 0.95 cutoff, showing that threshold placement, not estimator variance, governs routing reliability (Sections~\ref{sec:results:correctness}--\ref{sec:results:variability}).
+\end{enumerate}
+
+We position deferral as a governance mechanism, aligned with WHO guidance that AI in health must keep humans accountable for clinical decisions \cite{WHO2021}. The evaluation is a methods study on synthetic and trial-derived data; it establishes internal validity of the selective-deferral mechanism, not clinical efficacy, and we state this scope explicitly throughout.
+
+
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Selective prediction and learning to defer.}
+Rejecting inputs on which a classifier is likely to err dates to Chow's optimal reject rule \cite{Chow1970}, generalised in selective-prediction frameworks trading coverage against risk \cite{Geifman2017}, and extended to deferral policies learned jointly with the predictor \cite{Madras2018,Mozannar2020}. These assume a single differentiable classifier whose confidence can be calibrated or whose policy can be trained end-to-end. A hybrid clinical decision engine breaks that assumption: the ``model'' composes learned components with hand-coded guideline logic and emits a discrete recommendation, not a softmax score. We obtain a selective-prediction signal for such a system by perturbing its \emph{inputs}, requiring no gradients, internal scores, or re-training.
+
+\paragraph{Uncertainty quantification in medical AI.}
+Uncertainty estimation for clinical models is well studied at the level of individual predictors, via Bayesian approximations such as Monte Carlo dropout \cite{Gal2016} and post-hoc calibration, and its necessity for machine-assisted medicine is widely argued \cite{Begoli2019}. Most of this literature stops at the model boundary, quantifying uncertainty in a prediction and leaving open what a care pathway should \emph{do} with it. We work downstream of predictor-level UQ: input-level uncertainty is propagated through the decision layer to the clinically decisive quantity---whether the recommendation changes---and attached to an explicit routing policy.
+
+\paragraph{Clinical decision support for stroke.}
+CDSS effectiveness depends on workflow integration more than algorithmic sophistication \cite{Kawamoto2005,Sutton2020}. Commercial stroke-AI platforms (e.g.\ Viz.ai, Brainomix) target LVO detection in connectivity-rich settings assuming CT angiography, and do not expose recommendation-level uncertainty; guideline-based decision rules \cite{Powers2019} are deterministic in their inputs. We are not aware of prior work propagating input uncertainty through a guideline-based stroke engine to drive selective automation.
+
+\paragraph{AI governance in the Global South.}
+WHO guidance on AI for health places human accountability and contextual appropriateness among its core principles \cite{WHO2021}. In high-income deployments, accountability is often operationalised as ``a specialist reviews every AI output''---infeasible where the specialist does not exist. Deferral mechanisms offer a middle path: automation where the system is demonstrably stable, escalation where it is not, with the escalation budget matched to actual specialist capacity. This reframes selective prediction as an equity-relevant governance tool rather than purely an accuracy--coverage trade-off.
+
+
+\section{Decision-Support Substrate}
+\label{sec:system}
+
+The selective-deferral method operates on an existing hybrid decision engine developed for a three-mode South African telestroke platform (prehospital triage, district-hospital telestroke, tertiary-centre decision support). We summarise here only what is needed to understand the propagation method; the platform itself (offline-first mobile operation, hub-and-spoke telestroke sessions, audit trail) is outside this paper's scope.
+
+\paragraph{Perception layer (learned).}
+Three machine-learned components supply probabilistic inputs to the engine: (i)~an imaging-based intracranial haemorrhage (ICH) detector whose binary flag vetoes reperfusion therapy (developed and evaluated separately; that work is under review elsewhere and its code is publicly released, cited here as \textsc{Anon}~\cite{anon2026ich}); (ii)~a large-vessel-occlusion (LVO) probability $p_{\mathrm{lvo}} \in [0,1]$ with an associated model confidence $c \in [0,1]$, derived from imaging where CT angiography is available and from validated prehospital scale mappings \cite{PerezdelaOssa2014} otherwise; and (iii)~a tabular outcome model trained on the International Stroke Trial cohort ($n{=}19{,}435$) \cite{Sandercock2011}, used as an advisory prognostic input (test AUROC 0.786).
+
+\paragraph{Reasoning layer (symbolic).}
+Treatment selection proceeds in two stages. \emph{Eligibility} applies AHA/ASA guideline criteria \cite{Powers2019} as hard rules: onset-time windows (4.5\,h thrombolysis \cite{Emberson2014}; 24\,h thrombectomy under DAWN/DEFUSE-3 criteria \cite{Nogueira2018,Albers2018}), blood-pressure and laboratory contraindications, anticoagulation pathways, and wake-up/unknown-onset handling. \emph{Benefit estimation} computes, for each eligible therapy (thrombolysis, thrombectomy, or bridging), an expected utility over mRS outcome distributions parameterised by published effect sizes---time-dependent odds ratios for thrombolysis \cite{Emberson2014} and the HERMES pooled effect for thrombectomy \cite{Goyal2016}---weighted by mRS utility values \cite{HongSaver2009}. The recommendation is the eligible therapy with maximal expected utility, with conservative management as the default when no reperfusion therapy is eligible or beneficial.
+
+\paragraph{Why uncertainty matters at this junction.}
+An ablation on the evaluation case set quantifies how strongly the learned perception drives the symbolic layer: removing ML-derived LVO inputs changes 79.1\% of recommendations (129/163), uniformly toward less aggressive therapy, against 4.3\% and 6.1\% for the DOAC and wake-up pathways. The most influential input to the treatment decision is therefore exactly the input carrying model uncertainty, motivating propagation at this interface rather than at the perception layer alone.
+
+
+\section{Method: Uncertainty Propagation and Selective Deferral}
+\label{sec:method}
+
+Let $E$ denote the deterministic decision engine mapping a clinical case $x$ to a recommendation $r = E(x) \in \mathcal{R} = \{\texttt{tpa}, \texttt{evt}, \texttt{bridging}, \texttt{conservative}\}$. The engine's inputs include quantities that are individually uncertain in deployment. We model that uncertainty explicitly and study the induced distribution over $E$'s output.
+
+\subsection{Input Noise Models}
+\label{sec:method:noise}
+
+Four inputs receive parametric noise models chosen to reflect their error mechanisms:
+
+\begin{itemize}
+\item \textbf{LVO probability} (model output). Sampled from a Beta distribution centred on the reported $p_{\mathrm{lvo}}$ with variance scaled by the model's confidence: $\sigma^2 = (1-c)\,\kappa$ with $\kappa = 0.05$, capped at $0.9\,p_{\mathrm{lvo}}(1-p_{\mathrm{lvo}})$ for validity. Beta parameters follow by method of moments; where they fall below 1 the sampler falls back to a clipped Gaussian. A confident upstream model thus induces a narrow input distribution, an uncertain one a wide distribution.
+\item \textbf{Symptom-onset time.} Gaussian noise with $\sigma = 5$ minutes on the recorded onset (or last-known-well) timestamp, reflecting clinical recording imprecision.
+\item \textbf{ASPECTS} (10-point CT score). Discrete inter-rater model: the recorded score with probability 0.70, one point above or below with probability 0.15 each, clamped to $[0,10]$, consistent with documented inter-observer variability \cite{Pexman2001}.
+\item \textbf{NIHSS} (42-point severity scale). The same discrete inter-rater model, clamped to $[0,42]$ \cite{Goldstein1997}.
+\end{itemize}
+
+Inputs absent from a case (e.g.\ no ASPECTS without CT) are left absent: the propagation respects the case's actual data availability rather than imputing.
+
+Two caveats attach. These models are literature-informed but \emph{not fitted}: the inter-rater distributions are consistent with published ASPECTS and NIHSS reliability studies \cite{Pexman2001,Goldstein1997} without being their empirical distributions, and the 5-minute onset and blood-pressure deviations are plausible rather than measured; Section~\ref{sec:results:robustness} therefore tests sensitivity to magnitude. More fundamentally, mapping the upstream confidence $c$ to a spread presumes $c$ is calibrated. If the detector is overconfident---common without post-hoc calibration \cite{Gal2016}---the induced distribution is too narrow and $S$ correspondingly optimistic. Calibrating it, or replacing $c$ with a conformal interval, is a prerequisite for trusting absolute values of $S$; the boundary-\emph{location} results are unaffected, depending on where perturbations cross discontinuities rather than on exact spread.
+
+\subsection{Monte Carlo Propagation}
+\label{sec:method:mc}
+
+For a case $x$ we draw $N$ perturbed copies $\tilde{x}_1, \ldots, \tilde{x}_N$ ($N = 500$ throughout, seeded for reproducibility) and evaluate the \emph{full} engine on each: eligibility rules, benefit estimation, and recommendation selection. This yields per-treatment utility samples and a recommendation multiset $\{E(\tilde{x}_i)\}$. From these we compute mean utilities with percentile 95\% intervals per therapy, and the \textbf{recommendation stability}
+\begin{equation}
+S(x) \;=\; \frac{1}{N} \max_{r \in \mathcal{R}} \; \bigl|\{\, i : E(\tilde{x}_i) = r \,\}\bigr|,
+\label{eq:stability}
+\end{equation}
+the fraction of samples agreeing with the modal (dominant) recommendation. $S$ is a black-box functional of the engine: it requires no gradients, no internal scores, and no modification of the engine, so the same construction applies to any deterministic decision pipeline, learned or symbolic.
+
+Passing perturbed inputs through the eligibility rules is essential rather than incidental. Guideline rules are step functions; a case near a threshold (onset 4h20m; systolic pressure 182\,mmHg) sits on a discontinuity where infinitesimal input noise produces discrete recommendation changes. Propagation through the rules is what makes $S$ sensitive to exactly these clinically recognised grey zones.
+
+\subsection{From Stability to Routing}
+\label{sec:method:routing}
+
+We operationalise $S$ as a three-tier routing policy matched to telestroke workflow roles:
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Tier & Criterion & Workflow meaning \\
+\midrule
+Routine confirmation & $S \geq 0.95$ & Robust to input noise; treating clinician confirms \\
+Clinician review & $0.80 \leq S < 0.95$ & Explicit verification prompted before acting \\
+Specialist referral & $S < 0.80$ & Route to hub neurologist \\
+\bottomrule
+\end{tabular}
+\end{center}
+The highest tier is deliberately \emph{not} unsupervised automation. $S$ certifies only that the recommendation is insensitive to plausible input error; as Section~\ref{sec:results:correctness} shows empirically, a stable recommendation can still be wrong. The tiers therefore grade the \emph{level} of human scrutiny---and how far up the scarce-specialist hierarchy a case travels---rather than licensing the system to act alone.
+A complementary \emph{specialist flag} escalates independently of tier when the recommendation multiset shows qualitative disagreement: more than two distinct recommendations across samples, or a dominant conservative recommendation contradicted by ${>}20\%$ of samples favouring active treatment---the pattern in which automation failure would deny a patient reperfusion. On our evaluation suite this flag never fires independently (Section~\ref{sec:results:routing}); we retain it as a safety net for disagreement patterns the scalar stability score cannot express, while noting it is currently redundant.
+
+We additionally study a binary \emph{abstention} rule combining two criteria proposed in prior UQ practice: (i)~low stability ($S < 0.6$) and (ii)~overlap of the 95\% utility intervals of the two best therapies. Section~\ref{sec:results:abstention} shows these criteria behave very differently, and that the difference matters for deployment.
+
+\subsection{Scope and Assumptions}
+$S$ measures sensitivity only to the uncertainty it is given. An input with no noise model is silently treated as exact, so the method reports stability where it has simply not looked---the blood-pressure result of Section~\ref{sec:results:boundaries} is a demonstration of this failure mode caught by luck, and there is no internal signal that would reveal a second one. Enumerating the inputs that require noise models is a manual step whose omissions are invisible. Section~\ref{sec:results:robustness} relaxes the independence and magnitude assumptions; Section~\ref{sec:results:correctness} tests what $S$ fails to detect.
+
+
+\section{Experimental Setup}
+\label{sec:setup}
+
+\paragraph{Case set.}
+We evaluate on the engine's synthetic evaluation suite: 163 \texttt{StrokeCase} scenarios spanning 13 categories---time-window spectra, individual contraindications, DOAC anticoagulation pathways, wake-up/unknown onset, LVO and imaging variation, NIHSS severity spectrum, borderline threshold values, progressively missing data, demographic variation, target-outcome validation cases, renal/contrast safety, posterior circulation, and inter-facility transfer scenarios. Cases are generated deterministically from parameterised builders, making the entire evaluation exactly reproducible. Synthetic evaluation is a deliberate scope choice: it isolates the behaviour of the deferral mechanism under controlled, clinically interpretable variation, free of confounds from any particular patient population; the corresponding limitation (no external validity claim) is discussed in Section~\ref{sec:limitations}.
+
+\paragraph{Boundary sweeps.}
+To test where instability concentrates, we sweep single parameters through their clinical ranges holding a representative LVO-positive case fixed: onset time 0.5--30\,h (60 points), LVO probability 0--1 (21 points), and systolic blood pressure 120--230\,mmHg (23 points), computing $S$ at each point. The deterministic engine's known transition points (recommendation changes at 1.5\,h, 4.5\,h, 24.5\,h; LVO threshold 0.5; thrombolysis contraindicated above 185\,mmHg, first exceeded at the 190\,mmHg sample given the 5\,mmHg sweep resolution) serve as ground-truth decision boundaries against which the stability signal can be checked.
+
+\paragraph{Reference labels.}
+Twelve of the 163 cases were constructed a priori to elicit a named recommendation (three each for thrombolysis, thrombectomy, bridging and conservative care). These provide the only correctness reference available without clinician adjudication, and we use them in Section~\ref{sec:results:correctness}. They are a weak reference---authored by the same work as the engine, and small---but they are specified independently of the uncertainty machinery.
+
+\paragraph{Measures.}
+Per case: stability $S$, routing tier, specialist flag, binary abstention with per-criterion attribution, and agreement between the Monte Carlo dominant recommendation and the deterministic recommendation $E(x)$. Per category: means and tier compositions. The main analysis uses $N=500$ samples and seed 42; Section~\ref{sec:results:variability} reports variability across five seeds and convergence across $N \in \{100, \ldots, 2000\}$. Runtime is approximately 5 minutes on a laptop CPU, compatible with offline district-hospital deployment.
+
+\paragraph{What this design can and cannot show.}
+The suite supports claims about the \emph{mechanism}---whether propagation locates the engine's boundaries, how routing responds to noise assumptions, how deferral rules compare---but not about clinical safety. One circularity should be stated plainly: the same work defines the engine's thresholds, the scenario categories and the sweeps, so instability appearing at those thresholds is a consistency check, not evidence that the method independently finds cases a clinician would call difficult.
+
+
+\section{Results}
+\label{sec:results}
+
+\subsection{Instability Concentrates at Clinical Decision Boundaries}
+\label{sec:results:boundaries}
+
+Figure~\ref{fig:boundary} shows recommendation stability along the onset-time and LVO sweeps. The stability signal is near 1.0 across clinically unambiguous regions and drops sharply in narrow bands around exactly the engine's decision boundaries: $S = 0.60$ at the 1.5\,h thrombolysis-to-thrombectomy crossover, $S = 0.41$ at the 4.5\,h thrombolysis window edge, and $S = 0.58$ at the 24\,h thrombectomy limit. On the LVO axis, stability falls to 0.52 just above the 0.5 decision threshold and recovers monotonically as the probability moves away from it. The blood-pressure sweep initially appeared to contradict this pattern: it remained flat at $S = 0.946$ straight through the 185\,mmHg thrombolysis contraindication. The explanation is that blood pressure had no noise model, so perturbed samples never crossed the threshold and the method was structurally unable to detect instability there---an absent noise model is indistinguishable from a stable decision, which is a general hazard of this approach. Adding a cuff-measurement model ($\sigma = 5$\,mmHg) restores the expected behaviour: stability collapses to 0.49 at 186\,mmHg, the sharpest dip we observe anywhere, then recovers as the pressure moves clear of the threshold. We report the sweep with this model included, and note the diagnostic lesson: the set of inputs given noise models silently determines the set of boundaries the method can see.
+
+None of these boundary locations is supplied to the uncertainty machinery: the noise models know nothing of guideline thresholds. The dips emerge because input perturbations straddle rule discontinuities only near those discontinuities. The stability score thus recovers the engine's own decision boundaries from input noise alone, and quantifies how wide each transition zone is (roughly $\pm 20$ minutes around the 4.5\,h edge under a 5-minute onset error; roughly $\pm 0.1$ around the LVO threshold under upstream-model spread).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.97\textwidth]{figures/boundary_stability.pdf}
+\caption{Recommendation stability under Monte Carlo input perturbation along single-parameter sweeps. (a)~Onset time: stability collapses at the 1.5\,h treatment crossover, the 4.5\,h thrombolysis window edge, and the 24\,h thrombectomy limit, and is near 1.0 elsewhere. (b)~LVO probability: instability concentrates just above the 0.5 decision threshold. (c)~Systolic blood pressure: with no noise model on this input (grey dashed) the method is blind to the 185\,mmHg contraindication; adding a 5\,mmHg cuff-measurement model (black) reveals the sharpest dip we observe. Decision boundaries are annotated; the uncertainty machinery receives no knowledge of them.}
+\label{fig:boundary}
+\end{figure}
+
+\subsection{Case-Level Behaviour and Routing}
+\label{sec:results:routing}
+
+Across the 163 cases, mean stability is 0.945, and the Monte Carlo dominant recommendation matches the deterministic engine's recommendation in 96.3\% of cases: uncertainty handling adds a robustness signal without distorting the engine's central behaviour. Figure~\ref{fig:category} shows per-category stability. The ordering is clinically coherent: wake-up/unknown-onset cases (where the engine's conservative logic leaves little to perturb) and hard-contraindication cases are the most stable (mean 1.00 and 0.99); the least stable categories are time-window spectra (0.83) and borderline threshold values (0.86)---the categories constructed to sit near decision boundaries---followed by LVO-and-imaging variation (0.92).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.76\textwidth]{figures/category_stability.pdf}
+\caption{Per-case (open circles) and category-mean (diamonds) recommendation stability across the 13 scenario categories, with tier thresholds marked. Boundary-focused categories (time window, borderline values, LVO/imaging) account for the low-stability tail.}
+\label{fig:category}
+\end{figure}
+
+The routing policy assigns 11 cases (6.7\%) to specialist referral. The split between the two upper tiers is not robust and we do not report it as a headline: at seed 42 it is 92 (56.4\%) routine confirmation and 60 (36.8\%) clinician review, but averaging stability over five seeds moves 52 borderline cases across the cutoff, giving 143 (87.7\%) and 9 (5.5\%). Section~\ref{sec:results:variability} diagnoses why and what fixes it. The specialist tier is identical under both. All 11 specialist referrals are boundary cases: eight onset-time cases at the 4.0--4.5\,h or 24\,h edges, two at the LVO threshold, and one early-window LVO case at a primary-health-clinic facility where the transfer-versus-treat trade-off is genuinely unstable. A hub neurologist serving a spoke network would thus see roughly 7\% of cases, rather than either reviewing everything (infeasible at South African specialist ratios) or nothing. This proportion is a property of this synthetic case mix, which over-samples boundary scenarios by construction, and should not be read as a projected deployment workload; the referral tier is, however, the one boundary no case straddles across seeds (Section~\ref{sec:results:variability}). The qualitative specialist flag of Section~\ref{sec:method:routing} selects exactly these same 11 cases, contributing no independent escalation on this suite.
+
+\subsection{Abstention-Rule Design Matters}
+\label{sec:results:abstention}
+
+Decomposing the binary abstention rule exposes a large behavioural gap between its two criteria. The low-stability criterion ($S < 0.6$) fires on 3.1\% of cases---a selective signal aligned with the boundary analysis above. The confidence-interval-overlap criterion fires on 62.6\% of cases, including entire categories with near-perfect stability (demographics: mean $S = 0.95$, 100\% abstention). The overlap criterion conflates genuine input-driven ambiguity with the structural fact that thrombectomy and bridging utilities are intrinsically close whenever both are eligible, so their intervals overlap for essentially every dual-eligible case regardless of input noise. Deferring two-thirds of cases is useless where specialist attention is the binding constraint; the same Monte Carlo output read through the stability score defers 6.7\%.
+
+The overlap criterion is also simply the wrong test: comparing \emph{marginal} intervals ignores that both utilities come from the same perturbed samples and are strongly correlated, so the decision-relevant quantity is the paired difference. Recomputing from the same Monte Carlo output, we obtain the probability that the nominally best therapy is optimal within each sample, $P^\star = \frac{1}{N}\left|\{i : \arg\max_t u_t(\tilde{x}_i) = t^\star\}\right|$, and defer when $P^\star < 0.95$. This paired rule defers 42.3\% of cases against the marginal rule's 62.6\%: for 20.2\% of the suite the marginal intervals overlap while the paired analysis is confident, because the two utilities move together under perturbation and their difference is consistently signed. The paired rule is the better comparator, yet remains far more conservative than the stability criterion (3.1\%): the three rules answer different questions, and only stability asks whether the \emph{recommendation} changes.
+
+The methodological point generalises beyond stroke: uncertainty \emph{estimation} and abstention-\emph{rule design} are separable problems, and a defensible estimate combined with an ill-posed rule yields an unusable system. Selective-prediction evaluations in clinical AI should report the deferral policy's operating behaviour (deferral rate, and on \emph{which} cases), not only calibration or interval quality.
+
+\subsection{Stability Measures Robustness, Not Correctness}
+\label{sec:results:correctness}
+
+$S$ detects sensitivity to input noise; it does not establish that a stable recommendation is \emph{correct}. These are separable: a systematic error in the eligibility rules would be wrong identically across all perturbed samples, hence maximally stable.
+
+Twelve cases in the suite were constructed a priori to elicit a specific recommendation, giving a reference label that is independent of the Monte Carlo machinery (though not of the authors). The engine gets 10 of 12 right. Critically, \textbf{both errors occur at high stability}: the misclassified bridging case has $S = 1.00$ and the misclassified conservative case $S = 0.95$. No labelled case falls below the $S<0.80$ deferral threshold at all, so on this subset the routing policy defers none of the errors, and a risk--coverage curve is flat---restricting to the most stable cases does not reduce the error rate (16.7\% at full coverage and at every operating point).
+
+Propagating \emph{structural} rather than input uncertainty does not help either. Perturbing the treatment-effect odds ratios (log-normal, 15\% coefficient of variation, matching meta-analytic interval widths) and jittering mRS utilities ($\sigma = 0.05$, monotonicity preserved) over 200 draws leaves mean stability at 0.963 and still fails to flag the remaining error, which sits at 0.98---every sample runs the same faulty logic.
+
+The sample is small ($n=12$) and these are the engine's own construction errors rather than clinician-adjudicated disagreements, so the result should not be over-read. But its direction is unambiguous, and it is the sharpest constraint on the method: \emph{input-stability deferral is not a safety net for faulty decision logic.} It filters decisions that hinge on measurement precision the setting cannot deliver, and is blind to decisions that are confidently wrong. Deploying it as though it certified correctness would be a misuse.
+
+\subsection{Monte Carlo Variability and Threshold Sensitivity}
+\label{sec:results:variability}
+
+We repeated the full case-set analysis under five random seeds. The stability estimator itself is precise: the mean per-case standard deviation across seeds is 0.005 and the maximum 0.029, and a convergence check against an $N=2000$ reference gives a mean absolute deviation of 0.007 at $N=500$, so the reported values are accurate to roughly $\pm 0.01$.
+
+Routing, however, is markedly less stable than the score: \textbf{52 of 163 cases (31.9\%) change tier across seeds}. This is not estimator noise but threshold placement. Every one of the 52 lies between $S = 0.944$ and $S = 0.948$---a band 0.004 wide, immediately below the 0.95 cutoff---and none is near the 0.80 cutoff. A large cluster of structurally similar cases sits almost exactly on the boundary, so sampling variation of $\pm 0.005$ is enough to move them across it. The consequence is that the headline split (56.4\% / 36.8\% / 6.7\%) is stable in its \emph{referral} tier, which no case straddles, but the boundary between the two upper tiers is arbitrary at this resolution: those 52 cases could reasonably be assigned either way.
+
+Reporting a single-seed tier distribution therefore overstates the policy's precision. We evaluated two remedies rather than merely proposing them. A hysteresis band routing the ambiguous interval upward helps only if wider than the cluster: a 0.01 band is slightly \emph{worse} (34.4\% change tier) since its edge remains inside the dense region, while 0.02 halves instability to 16.0\%. Relocating the cutoff is far more effective---3 cases (1.8\%) change at 0.90 and none at 0.99---with the specialist tier unaffected throughout. Thresholds should therefore be sited by inspecting the stability distribution, available before deployment (Figure~\ref{fig:category}), rather than set at round numbers; which relocation to choose is a workload decision, since 0.90 and 0.99 assign 89\% and 52\% of cases to routine confirmation respectively, both seed-stably.
+
+\subsection{What the Monte Carlo Buys over Cheaper Signals}
+\label{sec:results:baselines}
+
+Five hundred engine evaluations per case is a substantial budget for a signal that might be obtainable more directly, so we compared four cheaper alternatives against the $N{=}500$ referral set (Table~\ref{tab:baselines}): two heuristics avoiding propagation entirely (normalised distance to the nearest guideline threshold; one-at-a-time $\pm 1\sigma$ perturbation), and two cheaper reuses of the propagation itself ($N{=}50$; recommendation entropy).
+
+The heuristics are genuinely weaker. Threshold distance recovers only 55\% of referrals ($\rho = 0.31$): proximity to a boundary is necessary but not sufficient, since whether a nearby boundary flips the recommendation depends on which therapies are eligible and how close their utilities are. One-at-a-time perturbation reaches 64\% but misses interactions where two inputs must move together. This justifies propagation over a proximity proxy. The cost, however, is far lower than we used: at $N{=}50$ the score recovers \emph{all} eleven referrals ($\rho = 0.88$), a tenfold saving with no loss here, and entropy from the same samples is an equivalent rather than better signal. A deployment could run at $N{=}50$.
+
+\begin{table}[t]
+\centering
+\caption{Cheaper alternatives to the $N{=}500$ stability score. Recall is against the eleven cases the full method routes to specialist referral; $\rho$ is Spearman correlation with the full stability estimate.}
+\label{tab:baselines}
+\begin{tabular}{lrrr}
+\toprule
+Signal & Engine evals/case & Recall of referrals & $\rho$ \\
+\midrule
+Distance to nearest threshold & 0 & 0.55 & $+0.31$ \\
+One-at-a-time $\pm 1\sigma$ & 10 & 0.64 & $+0.25$ \\
+Stability, $N{=}50$ & 50 & 1.00 & $+0.88$ \\
+Recommendation entropy & 500 & 1.00 & $-0.89$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Robustness to the Noise-Model Constants}
+\label{sec:results:robustness}
+
+Every stability value above is conditional on the noise magnitudes of Section~\ref{sec:method:noise}, which are literature-informed but not fitted to site-specific error data. We therefore repeated the analysis with all noise magnitudes scaled by a common factor (0.5$\times$, 1$\times$, 2$\times$; $N=500$ samples per case), scaling the LVO variance, the onset-time standard deviation, and the off-by-one inter-rater mass together.
+
+The qualitative finding is invariant. At every scale the least stable points of the onset-time sweep are the same guideline boundaries---4.5\,h, 24\,h, and 1.5\,h---so boundary concentration is a property of the rule geometry, not of the particular noise constants chosen. What the scale controls is the \emph{escalation budget}: mean stability falls from 0.969 to 0.945 to 0.921, and the specialist-referral rate rises from 5.5\% to 6.7\% to 9.2\% as assumed input error quadruples across the range. This is the expected and desirable direction---a site with noisier assessment escalates more---and it means the noise constants function as a calibration knob on workload rather than as a determinant of \emph{which} cases are hard.
+
+Relaxing the independence assumption changes little. Modelling correlated assessment error---a rushed examination degrading onset history, NIHSS and imaging together---via a shared per-sample quality factor (log-normal, $\sigma \in \{0.3, 0.6\}$) moves mean stability from 0.947 to 0.949 and 0.954, and the referral rate from 6.7\% to 6.7\% and 6.1\%. Correlation concentrates perturbation into a minority of badly-degraded samples while leaving the rest cleaner, so the modal recommendation is if anything reinforced. Independence is not load-bearing for the boundary result, though it would matter for calibrating absolute deferral rates to a site.
+
+\subsection{Perception Uncertainty Is the Binding Constraint}
+\label{sec:results:ablation}
+
+Returning to the ablation of Section~\ref{sec:system}: the LVO-probability noise model is the dominant contributor to the instability the stability score detects near the LVO threshold. In deployment terms: at district hospitals without CT angiography, where the LVO input is weakest, we would expect the routing policy to escalate more cases to human review rather than proceed on the weakest evidence, though we have not run a CTA-absent subgroup to confirm this.
+
+
+\section{Discussion: Deferral as Governance}
+\label{sec:discussion}
+
+The SACAIR 2026 theme asks how AI can be governed where regulatory capacity lags deployment. One concrete answer for clinical AI in the Global South is to build governance into the decision procedure, as a deferral mechanism whose escalation behaviour is measurable and auditable. Three properties bear on this. First, \emph{escalation at boundaries is structural rather than discretionary}: a case whose recommendation hinges on measurement precision is flagged as a mathematical consequence of propagating noise through rule discontinuities, not as a policy the operator can disable by ignoring a confidence readout. This governs sensitivity to input error only; it is not a correctness guarantee (Section~\ref{sec:results:correctness}). Second, \emph{the deferral budget is tunable to capacity}: the tier thresholds are explicit parameters, so a health department can set the referral rate against actual hub-neurologist availability---inspectably, unlike a black-box triage model's implicit threshold. Third, \emph{deferral is directed rather than uniform}: escalated cases sit near treatment-eligibility edges, where an unaided non-specialist decision is most consequential. We state this as a design property, not a demonstrated equity outcome; testing it would require stratifying referral rates by facility tier in a real deployment.
+
+Deferral is not a substitute for infrastructure. A 0\% thrombolysis rate reflects late presentation, absent scanners and absent transport \cite{Khalema2018}; no routing policy treats those causes. The claim is narrower: \emph{if} decision support is deployed where specialists are absent---which is happening, with or without safeguards---then graded escalation with measurable behaviour is a more governable design than point-recommendation output, at negligible computational cost.
+
+
+\section{Limitations and Future Work}
+\label{sec:limitations}
+
+This is a methods evaluation, not a clinical validation. The case suite is synthetic and authored by the same work as the engine, including the twelve reference labels: it establishes that the mechanism behaves coherently under controlled variation, but no claim of external validity is made or should be inferred, and the governance value of routing remains a hypothesis rather than a result. The noise models are literature-informed constants, not fitted to site-specific error data, so absolute routing rates are not deployment-ready; calibrating them against observed inter-rater and timing errors in a South African cohort is the natural next step. Perturbations are independent across inputs, ignoring correlated assessment errors. The boundary-concentration result should also be read with its circularity in mind: the same work defines both the engine's guideline thresholds and the scenario categories used to probe them, so the finding demonstrates that the method locates the boundaries \emph{of this engine}, not that it discovers boundaries a clinician would independently nominate; blind classification of cases by an external clinician would be required for the stronger claim. The stability score captures input-uncertainty sensitivity only, and Section~\ref{sec:results:correctness} shows empirically that this is a real limitation rather than a formality: the engine's errors were not flagged. Structural uncertainty in the utility parameters (odds ratios, mRS utilities) could be propagated by the same machinery and is planned, but even that would not detect an incorrect eligibility rule. The tier thresholds are face-valid but not derived from any clinical risk model or measured specialist capacity, and Section~\ref{sec:results:variability} shows the 0.95 cutoff falls inside a dense cluster of cases, making the upper-tier split unreliable at single-seed resolution. With real deployment data the thresholds could be learned against an explicit workload--safety trade-off, connecting this work back to the learning-to-defer literature \cite{Mozannar2020}. The engine encodes the 2019 AHA/ASA guideline \cite{Powers2019}; the 2026 revision \cite{AHA2026} changes recommended agents (tenecteplase alongside alteplase) but not the onset-time windows, blood-pressure ceiling or ASPECTS criteria that generate the discontinuities studied here, so the boundary structure is unaffected---though any deployment would need to track guideline revisions, and a threshold change would relocate the instability the method reports.
+
+Finally, prospective evaluation with clinicians remains the decisive test, and it is the specific study these results motivate: whether cases with low stability are more likely to contain treatment recommendations that a stroke physician judges incorrect or disputed. Establishing that link---not further synthetic analysis---is what would turn this from a robustness diagnostic into a safety mechanism. It would require ethics approval and a partner site.
+
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+We presented an uncertainty-aware selective decision-support method for stroke treatment in low-resource telestroke networks: parametric noise models for heterogeneous clinical inputs, Monte Carlo propagation through a hybrid rule-based/ML engine, a recommendation-stability score, and a three-tier routing policy. Instability concentrated at the engine's decision boundaries without those boundaries being supplied to the method, and abstention-rule design proved to determine deployability as much as uncertainty estimation does. Two findings bound the claim: the score did not flag the engine's own errors, which occurred at high stability, and a third of cases changed tier across seeds because they cluster at the upper threshold. The method is therefore a diagnostic for decisions hinging on measurement precision a setting cannot deliver---a common failure mode in low-resource stroke care---not a certificate of correctness. In settings where the specialist who could catch a confidently wrong recommendation does not exist, knowing which decisions are fragile is a useful part of deploying clinical AI responsibly; knowing which are wrong still requires validating the decision logic itself.
+
+\subsubsection{Acknowledgements.}
+Withheld for double-blind review.
+
+\subsubsection{Disclosure of Interests.}
+The authors have no competing interests to declare that are relevant to the content of this article.
+
+\bibliographystyle{splncs04}
+\bibliography{references_anon}
+
+\end{document}
