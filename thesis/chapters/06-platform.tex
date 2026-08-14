@@ -1,13 +1,262 @@
-\chapter{System Architecture and Deployment}
+\chapter{Platform Implementation and Deployment}
+\label{ch:platform}
+
+% ---- from 09-telestroke-platform.tex ----
+\section{The Telestroke Platform}
+\label{ch:telestroke}
+
+No telestroke network currently exists in South Africa \citep{Tunkl2025}. This chapter describes a telestroke platform that implements the hub-and-spoke consultation model introduced in Section~\ref{sec:8.5}, demonstrating how such a network could integrate algorithmic decision support with real-time clinical collaboration.
+
+\subsection{Platform Overview}
+\label{sec:9.1}
+
+The telestroke platform comprises two distinct web interfaces (spoke and hub) connected by WebSocket channels for real-time communication. The separation reflects the different workflows of the two user types: a district hospital medical officer initiating a consultation (spoke) and a tertiary centre neurologist providing remote specialist review (hub). Each interface is tailored to its user's role, clinical context, and information needs.
+
+The platform is built as a server-rendered web application using Jinja2 templates with vanilla JavaScript for client-side interactivity, avoiding heavy JavaScript framework dependencies (React, Vue) that would increase bundle size and degrade performance on mid-range Android devices. The server renders HTML pages with embedded data; JavaScript handles real-time updates, video, and the CT viewer. Figure~\ref{fig:telestroke-hubspoke} illustrates the hub-and-spoke architecture and session workflow.
+
+\input{figures/telestroke-hubspoke.tex}
+
+\subsubsection{Design Principles}
+\label{sec:9.1.1}
+
+Three principles guided the platform design. \textbf{Role-appropriate interfaces}: spoke and hub users see different dashboards, session layouts, and action sets. A spoke clinician enters clinical data and requests consultation; a hub specialist reviews data, views imaging, and issues recommendations. \textbf{Real-time awareness}: both parties see the same clinical data simultaneously, with updates propagated instantly via WebSockets. \textbf{Progressive enhancement}: core functionality (session creation, data entry, decision engine invocation) works without JavaScript-dependent features (video, CT viewer), ensuring the platform degrades gracefully on low-bandwidth connections.
+
+\subsection{Spoke Interface}
+\label{sec:9.2}
+
+The spoke interface serves district hospital clinicians (medical officers, registrars, and nursing staff) who initiate telestroke consultations. The interface uses a blue colour scheme to distinguish it from the hub interface.
+
+\subsubsection{Authentication and Dashboard}
+\label{sec:9.2.1}
+
+Spoke users authenticate via a dedicated login page (Figure~\ref{fig:9.1}). Upon authentication, the spoke dashboard (Figure~\ref{fig:9.2}) displays the clinician's active and recent telestroke sessions with status indicators (initiated, connected, assessing, decision made, completed). A prominent ``New Consultation'' button initiates a new telestroke session, capturing the patient's clinical data, the spoke facility information, and whether CT imaging is available.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.8\textwidth]{screenshots/spoke_login.pdf}
+\caption{Spoke login interface with username/password authentication.}
+\label{fig:9.1}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.8\textwidth]{screenshots/spoke_dashboard.pdf}
+\caption{Spoke dashboard displaying active and recent telestroke sessions with status indicators and ``New Consultation'' button.}
+\label{fig:9.2}
+\end{figure}
+
+\subsubsection{Session Workflow}
+\label{sec:9.2.2}
+
+The spoke session page (Figure~\ref{fig:9.3}) provides a structured workflow for the consultation. The clinician enters or updates clinical data (NIHSS, blood pressure, glucose, imaging findings, anticoagulation status) in a form layout optimised for mobile devices. As data is entered, it is transmitted to the hub in real time via WebSocket. The session page includes panels for video consultation, CT image viewing (when imaging is available), and the decision engine output. The spoke clinician can invoke the decision engine at any point during the session to generate an automated recommendation, which is then visible to both spoke and hub users.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.8\textwidth]{screenshots/spoke_session_form.pdf}
+\caption{Spoke session creation interface with clinical data entry form optimised for mobile devices.}
+\label{fig:9.3}
+\end{figure}
+
+The interface is designed for the mobile-first context of South African district hospitals, where clinicians may access the platform from smartphones or tablets rather than desktop computers. Form elements use large touch targets, and the layout adapts to narrow screens via responsive CSS.
+
+\subsection{Hub Interface}
+\label{sec:9.3}
+
+The hub interface serves specialist neurologists at tertiary academic centres who provide remote consultation to spoke sites. The interface uses a navy colour scheme to distinguish it from the spoke interface.
+
+\subsubsection{Urgency Queue Dashboard}
+\label{sec:9.3.1}
+
+The hub dashboard (Figure~\ref{fig:9.4}) presents an urgency-sorted queue of pending telestroke consultations. Sessions are colour-coded by urgency: \textbf{red} for emergent cases (suspected LVO within the treatment window), \textbf{amber} for urgent cases (stroke suspected, within the treatment window), and \textbf{green} for routine cases (outside the treatment window or observation). This display enables the specialist to prioritise cases by clinical urgency rather than chronological order, particularly when multiple spoke sites request consultation simultaneously.
+
+Each queue entry displays the patient's age, NIHSS (if available), time since onset, spoke facility name, and session status. The specialist joins a session by selecting it from the queue, transitioning the session status from INITIATED to CONNECTED.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.8\textwidth]{screenshots/hub_dashboard_queue.pdf}
+\caption{Hub dashboard showing urgency-sorted queue of pending consultations with colour-coded urgency indicators (red for emergent, amber for urgent, green for routine).}
+\label{fig:9.4}
+\end{figure}
+
+\subsubsection{Session Review Layout}
+\label{sec:9.3.2}
+
+The hub session page (Figure~\ref{fig:9.5}) uses a two-column layout: clinical data and decision engine output on the left, video and CT viewer on the right. This layout allows the specialist to review imaging while simultaneously examining clinical data, matching the dual-monitor workflow common in stroke centres. The specialist can update clinical data (e.g., after performing a remote NIHSS via video), invoke the decision engine, and submit their treatment recommendation.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.8\textwidth]{screenshots/hub_session_detail.pdf}
+\caption{Hub session interface with two-column layout showing clinical data and decision engine output (left) and CT image viewer with windowing controls (right).}
+\label{fig:9.5}
+\end{figure}
+
+When the specialist's recommendation differs from the engine's recommendation, the interface requires a mandatory rationale field before submission. This override mechanism (Section~\ref{sec:8.5.3}) documents disagreements for audit purposes.
+
+\subsection{Real-Time Communication}
+\label{sec:9.4}
+
+\subsubsection{WebSocket Architecture}
+\label{sec:9.4.1}
+
+Real-time communication between spoke and hub uses WebSocket connections managed by a \texttt{ConnectionManager} class in the telestroke API module. The manager maintains two types of channels:
+
+\begin{itemize}
+\item \textbf{Per-session channels}: Each telestroke session has a dedicated WebSocket room. When either the spoke clinician or hub specialist updates clinical data, invokes the decision engine, or submits a recommendation, the update is broadcast to all participants in the session room.
+\item \textbf{Hub-feed channel}: A broadcast channel that notifies the hub dashboard of new session creation, status changes, and urgency updates across all active sessions, enabling the urgency queue to update in real time without polling.
+\end{itemize}
+
+The WebSocket protocol uses JSON-formatted messages with a \texttt{type} field indicating the message category (clinical update, engine result, specialist decision, status change) and a \texttt{data} field containing the payload. Messages are authenticated using the same JWT token as the REST API.
+
+\subsubsection{Connection Resilience}
+\label{sec:9.4.2}
+
+Network interruptions are expected in the South African context, where mobile connectivity is intermittent. The client-side WebSocket handler implements automatic reconnection with exponential backoff (1, 2, 4, 8 seconds, capped at 30 seconds). On reconnection, the client requests the current session state from the server to resynchronise, ensuring that updates made during the disconnection are not lost. If the WebSocket connection cannot be established (e.g., the user's network only supports HTTP), the interface falls back to periodic polling (every 10 seconds) for session updates.
+
+\subsection{Video Consultation}
+\label{sec:9.5}
+
+Video consultation enables the hub specialist to perform a remote neurological examination, including visual assessment of facial droop, arm drift, and speech (components of the NIHSS that require direct observation). The platform integrates Jitsi Meet, an open-source video conferencing framework, via an embedded iframe.
+
+\subsubsection{Integration Approach}
+\label{sec:9.5.1}
+
+Each telestroke session generates a unique Jitsi room name derived from the session identifier. Both spoke and hub session pages include a video panel that loads the Jitsi iframe when the user activates the video consultation. The integration uses the Jitsi Meet external API (\texttt{JitsiMeetExternalAPI}), providing programmatic control over muting, camera toggling, and participant management.
+
+Jitsi was selected over proprietary alternatives (Zoom, Microsoft Teams) because it is open-source and self-hostable (eliminating dependency on third-party services and their data residency policies), operates in-browser without requiring application installation, and supports low-bandwidth optimisation through adaptive bitrate and audio-only fallback modes.
+
+\subsubsection{Bandwidth Considerations}
+\label{sec:9.5.2}
+
+Video consultation on South African mobile networks requires bandwidth adaptation. The Jitsi configuration sets a maximum resolution of 360p for the initial connection, upgrading to 720p only when bandwidth permits. Audio-only mode is available as a fallback when video bandwidth is insufficient. The video panel can be collapsed to reduce screen real estate on mobile devices, allowing the clinician to focus on clinical data entry while maintaining audio communication.
+
+\subsection{CT Image Viewer}
+\label{sec:9.6}
+
+The CT image viewer enables the hub specialist to review CT imaging directly within the telestroke session, eliminating separate PACS access or image file transfer.
+
+\subsubsection{Architecture}
+\label{sec:9.6.1}
+
+The viewer comprises a server-side imaging API (\texttt{api/routes/imaging.py}) that serves CT slice data, and a client-side canvas-based viewer (\texttt{dicom-viewer.js}) that renders slices with interactive windowing controls. The imaging API accepts DICOM or NIfTI uploads, extracts slices, applies windowing, and serves them as PNG images via REST endpoints. The client-side viewer renders slices on an HTML5 canvas element with controls for slice navigation, window preset selection, and zoom/pan.
+
+\subsubsection{Windowing Presets}
+\label{sec:9.6.2}
+
+The viewer provides three standard neuroradiology window presets (Section~\ref{sec:3.2}): brain (W80/L40), subdural (W200/L80), and bone (W2800/L600). The specialist can switch between presets via toolbar buttons, with the active preset applied server-side before rendering. This approach ensures consistent windowing regardless of client device display capabilities, at the cost of a server round-trip for each window change.
+
+\subsection{Offline Triage Capability}
+\label{sec:9.7}
+
+The progressive web application (PWA) in Section~\ref{sec:10.4} provides offline triage capability for prehospital and primary care settings where network connectivity is unavailable. The PWA operates independently of the spoke/hub session model but complements it by enabling triage assessment before the patient reaches a facility with connectivity.
+
+A paramedic or clinic nurse opens the PWA on their smartphone (Figure~\ref{fig:9.7}, after initial installation via a URL visit). They perform a RACE, LAMS, or FAST assessment and enter the results along with basic clinical data (age, onset time, blood pressure). The client-side JavaScript triage engine evaluates the case immediately, producing an urgency level, destination recommendation, and pre-notification message. The case and result are stored in IndexedDB. When the device regains connectivity, background synchronisation uploads the case to the server for re-evaluation and persistence.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.8\textwidth]{screenshots/offline_triage_pwa.pdf}
+\caption{Progressive web application (PWA) for offline prehospital triage with RACE/LAMS/FAST assessment and client-side decision engine.}
+\label{fig:9.7}
+\end{figure}
+
+The triage engine executes entirely in client-side JavaScript with zero network dependency. The clinical logic, LVO probability curves, and urgency thresholds are embedded in the JavaScript at build time from the same \texttt{clinical\_parameters.yaml} source used by the server-side Python engine, ensuring behavioural parity between online and offline evaluations.
+
+\subsection{Community Health Worker Mobile Tool}
+\label{sec:9.8}
+
+The CHW screening engine described in Section~\ref{sec:8.15} requires a dedicated mobile interface distinct from the spoke and hub interfaces. CHWs operate in community settings with intermittent connectivity, use budget Android devices, and have limited technical training. The CHW tool is implemented as a standalone progressive web application (PWA) accessible at \texttt{/chw/screen}, separate from the main telestroke platform templates.
+
+\subsubsection{Interface Design}
+\label{sec:9.8.1}
+
+The tool uses a green colour scheme (\texttt{\#047857}) to distinguish it visually from the blue spoke interface and navy hub interface. A six-step wizard guides the CHW through consent, demographics, FAST assessment, onset timing, vital signs, and medical history. Each step uses large touch targets, toggle buttons rather than free-text entry, and plain-language instructions suitable for users with secondary school education.
+
+Authentication uses a four-digit PIN with a 15-minute session timeout, balancing security against the constraint that CHWs conducting household visits cannot perform complex authentication workflows. The PIN is validated client-side against a stored hash; the 15-minute timeout requires re-authentication after periods of inactivity.
+
+\subsubsection{Multilingual Support}
+\label{sec:9.8.2}
+
+The tool supports four South African languages: English, Afrikaans, isiXhosa, and isiZulu, covering approximately 60\% of the South African population by first language (2022 national census). A lightweight internationalisation layer maps 68 translation keys per language to all user-facing strings. Language selection persists across sessions via \texttt{localStorage}. Translation completeness is enforced by 9 automated tests that parse the translation file and verify that all four languages contain identical key sets with no missing or extraneous entries.
+
+\subsubsection{Offline Capability and Synchronisation}
+\label{sec:9.8.3}
+
+The tool stores completed screenings in an IndexedDB database when the device is offline. Each record includes a timestamp, the full screening input, a client-side referral tier estimate, and a synchronisation flag. When connectivity is restored, the tool uploads pending cases to \texttt{POST /api/v1/chw/sync}, which accepts batches of up to 50 cases with partial failure handling (individual case errors do not block the batch). Successfully synchronised cases are marked in the local database to prevent duplicate submissions. The \texttt{online}/\texttt{offline} event listeners update a status badge in the top bar and trigger automatic synchronisation on reconnection.
+
+The client-side tier estimate uses a conservative algorithm that over-refers: any FAST-positive case is classified as IMMEDIATE or URGENT regardless of onset timing. This ensures that CHWs receive actionable referral guidance even when no server connection is available, at the cost of higher false-positive rates that are acceptable given the consequences of missing a stroke.
+
+\subsubsection{Regulatory Classification}
+\label{sec:9.8.4}
+
+Under the SAHPRA classification framework \citep{SAHPRA2025}, which follows the IMDRF risk-based classification \citep{IMDRF2014}, the CHW screening tool is a software-only medical device that provides screening recommendations based on clinical inputs. It does not directly control treatment, measure physiological parameters, or interface with imaging hardware. Under SAHPRA's Class A--D risk classification (SAHPGL-MD-04), the tool would likely classify as \textbf{Class C} (moderate-high risk): it provides clinical decision support that influences patient management without autonomously initiating treatment. This corresponds to IMDRF SaMD Category II (``drive clinical management'') and is broadly equivalent to EU MDR Class IIa or US FDA Class II. Deployment beyond research use would require SAHPRA registration, clinical validation, and post-market surveillance as specified in the IMDRF Software as a Medical Device guidance.
+
+\subsection{Platform Evaluation}
+\label{sec:9.9}
+
+This section evaluates the telestroke platform from multiple perspectives: software quality metrics from the test suite (Section~\ref{sec:9.9.1}), architectural properties (Section~\ref{sec:9.9.2}), security features (Section~\ref{sec:9.9.3}), and offline capability (Section~\ref{sec:9.9.4}). Production performance metrics (latency, synchronisation delay, door-to-decision time) have not been measured in a clinical deployment and are left as placeholders for future work.
+
+\subsubsection{Software Quality Metrics}
+\label{sec:9.9.1}
+
+The telestroke platform is supported by a test suite of 2{,}019 tests covering unit, integration, guideline-logic verification, and end-to-end workflows. The test suite exercises all platform components: decision engines, API endpoints, database operations, authentication, audit logging, WebSocket communication, and analytics. Code coverage is 90\% across the \texttt{src/stroke\_engine/} module, measured by pytest-cov.
+
+The test suite is organised into five categories: \textbf{Unit tests} (47 test modules) validate individual components in isolation, domain models, decision engines, database repositories, authentication logic, and audit middleware. \textbf{Integration tests} (7 test modules) exercise API flows across multiple components, including triage submission, telestroke session creation, CT image upload, and analytics queries. \textbf{Clinical tests} (3 test modules) verify guideline compliance for tPA/EVT eligibility, DOAC anticoagulation pathways, and wake-up stroke handling. \textbf{End-to-end tests} (2 test modules) simulate complete user workflows, including prehospital triage with offline sync and full telestroke consultation from spoke to hub. \textbf{Property-based tests} (3 test modules) verify invariants across engines, including cross-engine consistency (triage urgency must align with decision engine recommendation), cross-module integration (screening $\rightarrow$ acute $\rightarrow$ follow-up pipeline), and monotonicity (increasing stroke severity must not decrease treatment recommendations).
+
+All 2{,}019 tests pass without failures. The test suite runs in approximately 110 seconds on a 2021 MacBook Pro (M1 Pro, 16 GB RAM), enabling rapid iteration during development. The high test coverage and passing rate provide confidence in the correctness of the platform implementation, particularly for the decision engines, which implement complex clinical logic from AHA/ASA guidelines.
+
+\subsubsection{Architectural Properties}
+\label{sec:9.9.2}
+
+The platform architecture can be evaluated along several dimensions. \textbf{Component count and modularity:} The system comprises 70 Python modules across 11 packages (API, decision engines, database, authentication, audit, analytics, configuration, core models, machine learning, report generation, and UI), totalling approximately 19{,}200 lines of code. The separation of concerns enables independent development and testing of each module. \textbf{API surface:} The REST API exposes 55 endpoints across 13 route modules: health checks (2), authentication (3), case management (5), ML inference (5), decision engines (3), CHW screening (2), screening (4), triage (4), follow-up (3), telestroke sessions (12), analytics (7), imaging (3), and report generation (1). The API follows OpenAPI 3.0 specification with Pydantic schema validation, enabling automatic documentation and client code generation. \textbf{WebSocket scalability:} The WebSocket manager maintains two types of channels, per-session rooms and a hub-feed broadcast, using an in-memory connection registry. The current implementation supports concurrent connections limited only by server memory; a production deployment at scale would require a distributed message broker (Redis Pub/Sub or similar) to enable horizontal scaling across multiple server instances. The architecture does not implement conflict resolution for concurrent session updates: in a multi-user hub scenario where two specialists update the same case simultaneously, last-write-wins semantics apply. Operational locking or CRDT-based conflict resolution would be required for production deployment with multiple concurrent hub clinicians. \textbf{Database schema:} The PostgreSQL database comprises 6 tables (cases, decisions, telestroke\_sessions, triage\_cases, triage\_results, audit\_logs) with 6 applied Alembic migrations at head revision, supporting full ACID transactions and foreign key constraints.
+
+The architecture evaluation indicates that the platform is structured for maintainability and extensibility. The modular design allows for independent deployment of components (e.g., the decision engines can be deployed as standalone microservices), and the API-first design enables multiple client implementations (web, mobile, third-party integrations).
+
+\subsubsection{Security Features}
+\label{sec:9.9.3}
+
+The platform implements multiple security layers. \textbf{Authentication:} The system supports two authentication mechanisms, Supabase JWT tokens with role-based access control (RBAC) for three roles (paramedic, clinician, specialist), and API key authentication for programmatic access. JWT authentication is wired into the FastAPI dependency injection system via \texttt{get\_current\_user} dependency, enabling per-route access control. \textbf{Cross-site request forgery (CSRF) protection:} A CSRF middleware implements the double-submit cookie pattern, validating that state-modifying requests (POST, PUT, DELETE, PATCH) include a valid CSRF token matching the user's session cookie. The middleware is tested with 9 unit tests covering token generation, validation, exempt routes, and error handling. \textbf{Input validation:} All API endpoints use Pydantic v2 models with strict validation, rejecting malformed requests with 422 status codes before they reach business logic. Clinical parameters (NIHSS, blood pressure, time windows) are validated against configurable ranges defined in \texttt{clinical\_parameters.yaml}. \textbf{Audit logging:} An asynchronous audit middleware records all API requests with timestamps, user identity, endpoint, HTTP method, status code, and execution time. Audit logs are persisted to the database with indexed queries by user, timestamp, and endpoint.
+
+WebSocket connections are authenticated using the same JWT validation applied to REST endpoints: the client supplies a token as a query parameter during the WebSocket upgrade, and the server rejects connections with invalid or expired tokens (close code 1008). Jitsi video consultation rooms are protected by auto-generated 8-character alphanumeric passwords, created at session initiation and communicated to authorised participants. ML inference results (ICH detection, LVO prediction) are logged to the audit trail as background tasks, recording model name, version, confidence score, and processing time for each prediction.
+
+\subsubsection{Offline Capability}
+\label{sec:9.9.4}
+
+The offline triage capability is implemented as a progressive web application (PWA) using three browser APIs: \textbf{Service Worker} intercepts network requests and serves cached responses when offline; \textbf{IndexedDB} stores triage cases locally with structured queries; \textbf{Background Sync API} automatically uploads cached cases when connectivity is restored. The PWA passes all three core Progressive Web App criteria: HTTPS serving, service worker registration, and web app manifest.
+
+Offline capability is verified by 10 integration tests in \texttt{tests/integration/test\_pwa.py} covering service worker installation, cache population, offline case storage, background sync triggering, and conflict resolution. The triage engine is embedded in JavaScript with zero network dependency; all clinical logic, LVO probability curves, and urgency thresholds are compiled from the same \texttt{clinical\_parameters.yaml} source used by the server-side Python engine, ensuring behavioural parity between online and offline evaluations.
+
+The offline capability enables prehospital triage in areas with intermittent connectivity, a critical requirement for rural South Africa where mobile networks are unreliable. However, the current implementation does not support offline CT image upload or full decision engine execution, only the lightweight triage engine (RACE/LAMS/FAST scoring) operates offline. Extending offline capability to the full decision engine would require embedding the 28~MB DenseNet-121 ICH detection model in the browser, which is feasible using TensorFlow.js but was not implemented in this work.
+
+\subsubsection{Production Performance Metrics}
+\label{sec:9.9.5}
+
+The following performance metrics have not been measured in a production deployment and are left as placeholders for future evaluation:
+
+\begin{itemize}
+\item \textbf{WebSocket latency:} Round-trip time for clinical data updates between spoke and hub (target: $< 500$ ms on 3G mobile networks).
+\item \textbf{Offline sync delay:} Time from connectivity restoration to case upload completion (target: $< 10$ seconds for typical triage case).
+\item \textbf{Door-to-decision time:} Elapsed time from patient arrival to specialist recommendation submission in a full telestroke consultation (target: $< 30$ minutes, consistent with institutional benchmarks for telestroke consultation \citep{AHA2026}).
+\item \textbf{CT viewer responsiveness:} Time to load and render a 30-slice CT scan with windowing applied (target: $< 3$ seconds).
+\item \textbf{Video consultation quality:} Jitsi bandwidth usage, packet loss, and audio/video quality on South African mobile networks (qualitative assessment required).
+\end{itemize}
+
+These metrics require deployment to a test environment with spoke and hub sites connected via realistic network conditions (mobile 3G/4G with variable latency and packet loss). Measurement would involve instrumented logging of all API calls, WebSocket messages, and user interactions during simulated telestroke consultations. The absence of production performance data is a limitation of this work, as the platform has been evaluated only in a local development environment with negligible latency.
+
+\subsection{Summary}
+\label{sec:9.10}
+
+The telestroke platform provides role-specific interfaces for spoke clinicians and hub specialists, real-time WebSocket communication with automatic reconnection, Jitsi-based video consultation with bandwidth adaptation, and a canvas-based CT image viewer with standard neuroradiology windowing presets. The offline triage PWA enables prehospital assessment without connectivity. A dedicated CHW mobile tool extends the platform to community health workers with a standalone PWA supporting four-language internationalisation, offline IndexedDB storage with batch synchronisation, and PIN-based authentication suited to community screening workflows. Platform evaluation demonstrates high software quality (2{,}019 passing tests, 90\% coverage), modular architecture (70 modules, 55 API endpoints), implemented security features (JWT authentication, CSRF protection, audit logging), and offline capability verified through automated tests (23 tests), though not yet tested on physical devices under realistic network conditions. Production performance metrics remain unmeasured and require future deployment. Section~\ref{ch:architecture} describes the system architecture and deployment infrastructure.
+
+% ---- from 10-architecture-deployment.tex ----
+\section{System Architecture and Deployment}
 \label{ch:architecture}
 
 This chapter describes the architecture, infrastructure, and deployment of the stroke decision support system. The chapter covers the system requirements and layered architecture (Section~\ref{sec:10.1}), clinical configuration management (Section~\ref{sec:10.2}), machine learning integration (Section~\ref{sec:10.3}), the progressive web application for offline triage (Section~\ref{sec:10.4}), data persistence and audit trail (Section~\ref{sec:10.5}), risk mitigation and safety controls (Section~\ref{sec:10.6}), the technology stack (Section~\ref{sec:10.7}), database and cloud deployment (Section~\ref{sec:10.8}), and testing with continuous integration (Section~\ref{sec:10.9}).
 
 
-\section{System Architecture}
+\subsection{System Architecture}
 \label{sec:10.1}
 
-The literature review in Chapters~\ref{ch:stroke-sa} and~\ref{ch:related-work} identified several structural barriers to effective stroke care in South Africa. Thrombolysis rates remain at effectively zero percent in published studies \cite{Khalema2018, Bryer2011}. Approximately eighty percent of stroke patients present beyond the treatment window \cite{Khalema2018}. No telestroke network exists in the country \cite{Tunkl2025}. Inter-hospital transfers by road ambulance range from thirty minutes in urban settings to over eight hours in remote rural areas \cite{OMeara2024}. Connectivity is intermittent: while 99.5\% of the population has 3G coverage, network reliability in rural areas is inconsistent and electricity supply is erratic \cite{GSMA2024, DataReportal2025}.
+The literature review in Sections~\ref{ch:stroke-sa} and~\ref{ch:related-work} identified several structural barriers to effective stroke care in South Africa. Thrombolysis rates remain at effectively zero percent in published studies \cite{Khalema2018, Bryer2011}. Approximately eighty percent of stroke patients present beyond the treatment window \cite{Khalema2018}. No telestroke network exists in the country \cite{Tunkl2025}. Inter-hospital transfers by road ambulance range from thirty minutes in urban settings to over eight hours in remote rural areas \cite{OMeara2024}. Connectivity is intermittent: while 99.5\% of the population has 3G coverage, network reliability in rural areas is inconsistent and electricity supply is erratic \cite{GSMA2024, DataReportal2025}.
 These findings define five design requirements. First, the system supports three operating modes: standard hospital-based evaluation, prehospital triage, and telestroke consultation, each tailored to the personnel, equipment, and connectivity available at different tiers of the South African health system. Second, the prehospital triage mode functions fully offline, enabling use by emergency medical services and primary health clinic staff in areas without reliable connectivity. Third, all clinical thresholds are evidence-based, externally configurable, and traceable to published guidelines, particularly the AHA/ASA 2019 and 2026 guidelines \cite{Powers2019, AHA2026}. Fourth, every engine handles degraded inputs gracefully, producing useful output even when clinical data is incomplete, a common reality at South African district hospitals where laboratory services and advanced imaging may be unavailable. Fifth, the system maintains a complete audit trail of all decisions, including specialist overrides, to support regulatory traceability and clinical governance.
 Table~\ref{tab:operating-modes} summarises the three operating modes, their intended contexts, input requirements, outputs, and connectivity assumptions.
 \begin{table}[htbp]
@@ -27,7 +276,7 @@ Telestroke & District hospital + remote hub & Medical officers (spoke), neurolog
 \end{table}
 
 The requirements were formally documented in a Software Requirements Specification following IEC 62304 conventions, comprising 17 functional requirements and 10 non-functional requirements with full traceability to the codebase.
-\subsection{Layered Architecture}
+\subsubsection{Layered Architecture}
 \label{sec:10.1.1}
 
 The system follows a layered architecture with five layers: presentation, API, business logic, data, and configuration. This separation keeps clinical decision logic independent of interface concerns, allows the same engines to be invoked from multiple interfaces (REST API, web UI, progressive web application), and allows clinical parameters to be updated without modifying application code. Figure~\ref{fig:system-architecture} illustrates the layered architecture.
@@ -45,7 +294,7 @@ The \textbf{business logic layer} contains six decision engines serving the thre
 The \textbf{data layer} uses SQLAlchemy ORM models mapped to a SQLite database. A repository pattern provides the interface between domain models (Pydantic) and persistence models (SQLAlchemy), with bidirectional mapping via \texttt{to\_domain()} and \texttt{from\_domain()} methods. Five ORM models persist cases, decisions, telestroke sessions, triage cases, and triage results.
 The \textbf{configuration layer} externalises all clinical thresholds into a YAML file (\texttt{clinical\_parameters.yaml}) where every entry carries a mandatory evidence citation, an AHA/ASA evidence classification level, and optional clinical notes. Guideline updates, such as the 2026 AHA/ASA expansion of ASPECTS thresholds from 6 to 3 for EVT eligibility, are applied by modifying configuration rather than code.
 The technology stack comprises Python 3.11+, FastAPI for the API framework, Pydantic v2 for data validation, SQLAlchemy 2.0 for persistence, SQLite for the database, PyTorch for optional machine learning inference, Jinja2 for server-rendered templates, and vanilla JavaScript for the client-side triage engine and progressive web application. The codebase is organised into eleven packages: \texttt{core/} (domain models), \texttt{configs/} (clinical parameters), \texttt{decision/} (six engines), \texttt{api/} (routes, schemas, dependencies), \texttt{db/} (ORM models and repositories), \texttt{ml/} (LVO and ICH inference, domain adaptation, federated learning), \texttt{ui/} (templates and static assets), \texttt{analytics/} (KPIs, benchmarking, SPC), \texttt{audit/} (logging middleware), \texttt{auth/} (JWT and RBAC), and \texttt{report/} (PDF generation).
-\subsection{Domain Models}
+\subsubsection{Domain Models}
 \label{sec:10.1.2}
 
 The domain model layer defines the data structures that flow between system components. All models use Pydantic v2 for validation and serialization, with clinical parameters constrained to evidence-based ranges.
@@ -55,19 +304,19 @@ The \textbf{triage mode} uses \texttt{TriageCase}, a simplified input model for 
 The \textbf{telestroke mode} adds \texttt{TelestrokeSession}, which models the consultation lifecycle through six states: \texttt{INITIATED}, \texttt{CONNECTED}, \texttt{ASSESSING}, \texttt{DECISION\_MADE}, \texttt{COMPLETED}, and \texttt{ABANDONED}. The session captures spoke and hub facility information, clinical data (NIHSS, CT status, AI results), the engine's recommendation, the specialist's recommendation (which may differ), an override rationale field mandatory when the specialist disagrees, treatment actions taken, and session duration. A \texttt{was\_overridden} computed property supports audit trail analysis. \texttt{TransferDecision} captures the transfer engine output: recommendation (transfer for EVT, treat and transfer, treat in place, or not indicated), rationale, EVT benefit at origin versus after transfer, benefit reduction percentage, and a pre-transfer checklist.
 Enum types enforce controlled vocabularies throughout the system: \texttt{StrokeSeverity} (minor through severe, mapped to NIHSS ranges), \texttt{CenterType} (primary, thrombectomy-capable, comprehensive), \texttt{FacilityTier} (PHC, district, regional, tertiary, matching the South African four-tier public health system), \texttt{TreatmentRecommendation}, \texttt{TriageUrgency}, \texttt{TelestrokeSessionStatus}, and \texttt{TransferRecommendation}.
 
-\section{Clinical Configuration}
+\subsection{Clinical Configuration}
 \label{sec:10.2}
 
 All clinical thresholds, scale parameters, and transfer logic constants are externalised into a YAML configuration file (\texttt{clinical\_parameters.yaml}). This separates clinical knowledge from application code, enabling guideline updates without code modification, version-controlled tracking of threshold changes, and regulatory traceability from each threshold to its evidence source.
-\subsection{Configuration Structure}
+\subsubsection{Configuration Structure}
 \label{sec:10.2.1}
 
 The configuration file is organised into four sections corresponding to the major clinical domains. The \textbf{tPA eligibility} section defines time window, blood pressure limits, INR maximum, platelet minimum, glucose range, DOAC-specific parameters (safe hours, agent types, reversal agents), and surgery contraindication period. The \textbf{EVT eligibility} section defines standard and extended time windows, ASPECTS minimum, and NIHSS minimum. The \textbf{triage scales} section defines RACE and LAMS cutoffs, maximum scores, LVO probability curves, and FAST stroke probability. The \textbf{transfer logic} section defines EVT benefit decay rate, maximum useful transfer time, minimum benefit threshold for transfer, DIDO overhead, and South African transfer time estimates by route category.
-\subsection{Mandatory Evidence Fields}
+\subsubsection{Mandatory Evidence Fields}
 \label{sec:10.2.2}
 
 Every threshold entry in the configuration file carries three mandatory fields beyond the value itself: a \texttt{source} field citing the originating trial or guideline (e.g., "ECASS III Trial (Hacke et al. NEJM 2008); AHA/ASA 2019 Guidelines"), an \texttt{evidence\_level} field using the AHA/ASA classification system (e.g., "Class I, Level B-R"), and a \texttt{notes} field providing clinical context (e.g., "Extended from 3h based on ECASS III"). This structure satisfies the traceability requirements of IEC 62304 and requires that any future guideline update be accompanied by an explicit evidence citation.
-\subsection{2026 Guideline Updates}
+\subsubsection{2026 Guideline Updates}
 \label{sec:10.2.3}
 
 The configuration includes a dedicated section documenting the 2026 AHA/ASA guideline updates. The engine's decision logic uses the HERMES-derived ASPECTS threshold of 6 for EVT eligibility (Section~\ref{sec:8.1}), while the 2026 expansion to ASPECTS 3 is documented in the configuration for future integration. Tenecteplase is referenced as the preferred thrombolytic in the pre-transfer checklist (Section~\ref{sec:8.3.4}), reflecting the 2026 endorsement. Other 2026 updates are documented in the configuration for reference but not yet implemented in the decision logic: ASPECTS 3--5 eligibility in the standard 6-hour window, ASPECTS 3--5 in the 6--24-hour extended window with imaging selection, basilar artery EVT within 24 hours for NIHSS $\geq$ 10, and extended thrombolysis to 4.5--9 hours with DWI-FLAIR mismatch. These updates require additional imaging data inputs and clinical validation before integration.
@@ -92,38 +341,38 @@ Tenecteplase dose & 0.25 mg/kg bolus & AHA/ASA 2026; AcT \cite{Menon2022} &, \\
 \end{table}
 
 
-\section{Machine Learning Integration}
+\subsection{Machine Learning Integration}
 \label{sec:10.3}
 
 The system integrates two neural network architectures for CT-based stroke imaging analysis: an LVO detector for identifying large vessel occlusion from CT angiography and an ICH detector for identifying intracranial haemorrhage from non-contrast CT. Both models follow an inference-only design: no training code is included in the system, and all outputs are advisory, they inform the decision engine's reasoning but never override clinical criteria.
-\subsection{LVO Detection}
+\subsubsection{LVO Detection}
 \label{sec:10.3.1}
 
 The LVO detector uses a ResNet backbone \citep{He2016} (ResNet-18 or ResNet-50) initialised from ImageNet weights, with the final layer replaced by a binary classification head that outputs an LVO probability. Input is a single CT slice resized to $224 \times 224$ pixels. The output includes the probability, a binary detection flag at a configurable threshold (default 0.5), and a derived risk level (low, medium, high). A demo mode generates synthetic predictions when no trained weights are available, enabling end-to-end testing of the integration pipeline.
-\subsection{ICH Detection}
+\subsubsection{ICH Detection}
 \label{sec:10.3.2}
 
 The system implements a dual-model design for ICH detection. The first model is a 3D U-Net encoder inspired by DeepBleed \citep{Sharrock2020}, performing volumetric segmentation and haemorrhage volume estimation from the full CT stack. The second is a 2D DenseNet-121 classifier trained on the RSNA 2019 dataset and validated on CQ500 (Chapter~\ref{ch:haemorrhagic}), performing slice-level ICH classification with multi-window CT preprocessing (brain, subdural, and blood windows \citep{kuo2019expert} stacked as input channels). DenseNet-121 was selected as the best-performing architecture in the model comparison (AUROC 0.975 on RSNA). When trained weights are available, the system provides both slice-level ICH probability (from DenseNet-121) and volumetric segmentation with volume estimation (from the 3D U-Net). When weights are unavailable, both models fall back to demo mode with synthetic predictions. This dual-model architecture combines large-scale supervised 2D classification with volumetric 3D analysis for precise volume quantification.
-\subsection{Graceful Degradation and Limitations}
+\subsubsection{Graceful Degradation and Limitations}
 \label{sec:10.3.3}
 
 Both ML components are strictly optional. If model weights are not available, the system operates entirely on clinical data: LVO status is determined from CTA reports or clinical suspicion, and ICH status is determined from CT reports. The decision engine does not require ML outputs to produce a recommendation. When ML outputs are provided, they are incorporated as additional evidence alongside clinical data but do not override eligibility criteria.
 Neither model has been validated on South African patient populations, and this limitation is documented in the model card, flagged in all API responses, and noted in every clinical disclaimer. The models are included to demonstrate the architectural integration pattern for AI-assisted imaging analysis and to support future validation studies with local data.
 
-\section{Progressive Web Application}
+\subsection{Progressive Web Application}
 \label{sec:10.4}
 
-The progressive web application (PWA) provides the offline-capable interface for the prehospital triage mode, designed for the device landscape identified in Chapter~\ref{ch:related-work}: mid-range Android smartphones (Samsung A-series, 2--4~GB RAM) with 3G baseline connectivity \cite{DataReportal2025}. The PWA functions offline after an initial load, stores case data locally, and synchronises when connectivity returns. A formal Lighthouse audit was not performed; the implementation includes \texttt{manifest.json}, service worker with offline caching, and responsive design, but has not been benchmarked against Google's PWA criteria scores (Performance, Accessibility, Best Practices, PWA).
-\subsection{Service Worker}
+The progressive web application (PWA) provides the offline-capable interface for the prehospital triage mode, designed for the device landscape identified in Section~\ref{ch:related-work}: mid-range Android smartphones (Samsung A-series, 2--4~GB RAM) with 3G baseline connectivity \cite{DataReportal2025}. The PWA functions offline after an initial load, stores case data locally, and synchronises when connectivity returns. A formal Lighthouse audit was not performed; the implementation includes \texttt{manifest.json}, service worker with offline caching, and responsive design, but has not been benchmarked against Google's PWA criteria scores (Performance, Accessibility, Best Practices, PWA).
+\subsubsection{Service Worker}
 \label{sec:10.4.1}
 
 The service worker implements a dual caching strategy. For the app shell (HTML, CSS, JavaScript), a \textbf{cache-first} strategy serves from local cache and updates in the background via stale-while-revalidate. For API requests, a \textbf{network-first} strategy attempts the network and falls back to cached responses. POST triage evaluations are not intercepted because they are handled entirely by the client-side JavaScript engine.
 The app shell comprises four files pre-cached on installation: the triage page, the JavaScript triage engine, the IndexedDB wrapper, and the application controller (~2--3 MB total). Each triage case generates approximately 5--10 KB of data, enabling storage of thousands of cases within typical device storage limits. On activation, the service worker claims all clients immediately and deletes stale caches from previous versions. An offline fallback page is served when a resource is neither cached nor reachable.
-\subsection{Client-Side Triage Engine}
+\subsubsection{Client-Side Triage Engine}
 \label{sec:10.4.2}
 
 The JavaScript triage engine is a port of the Python \texttt{TriageEngine}, implemented as an immediately-invoked function expression (IIFE) module. It mirrors the Python implementation: the same configuration values (RACE cutoff 5, LAMS cutoff 4, LVO probability curves), the same scale priority logic (RACE > LAMS > FAST), the same urgency determination, destination routing, confidence calculation (base 0.80 with penalties for missing data and inferior scales), and pre-notification format. The engine operates with zero network dependency. A version string in every evaluation result enables auditing of which engine version produced a given recommendation.
-\subsection{IndexedDB Storage}
+\subsubsection{IndexedDB Storage}
 \label{sec:10.4.3}
 
 Offline case data is stored in IndexedDB, a transactional client-side database that persists across browser sessions and survives application restarts and power loss. The database (\texttt{StrokeTriageDB}, version 1) contains three object stores.
@@ -145,23 +394,23 @@ Object Store & Key & Indexed Fields & Purpose \\
 \end{table}
 
 Each triage case is saved with a UUID (generated via \texttt{crypto.randomUUID()}), a sync flag (initially false), a creation timestamp, and a flag indicating whether the case was created offline. Results are stored separately, keyed by the same case ID. When a case is evaluated offline, both the case and the result are saved to their respective stores, and an entry is added to the sync queue.
-\subsection{Background Synchronisation}
+\subsubsection{Background Synchronisation}
 \label{sec:10.4.4}
 
 When connectivity returns, the Background Sync API triggers a batch upload. The sync handler reads all \texttt{syncQueue} entries, constructs a batch payload, and POSTs it to \texttt{/api/v1/triage/sync} (accepting up to 50 cases per request). The server re-evaluates each case, persists both case and result, and returns per-case sync status. Successfully synced entries are removed from the queue and marked accordingly. If the batch endpoint fails, the handler falls back to individual POST requests to \texttt{/api/v1/triage/evaluate?persist=true}, maintaining eventual consistency. After sync completion, the service worker notifies open clients via \texttt{postMessage}, enabling the UI to update sync status indicators.
-\section{Data Persistence and Audit Trail}
+\subsection{Data Persistence and Audit Trail}
 \label{sec:10.5}
 
 All system interactions (standard engine decisions, triage evaluations, and telestroke sessions) are persisted to a SQLite database via SQLAlchemy ORM models. The persistence layer follows the repository pattern, decoupling the domain model layer (Pydantic) from the storage layer (SQLAlchemy) through explicit mapping functions.
-\subsection{ORM Models}
+\subsubsection{ORM Models}
 \label{sec:10.5.1}
 
 Five ORM models correspond to the five principal domain objects. \texttt{CaseORM} stores the full \texttt{StrokeCase} input data, including all timing, clinical, laboratory, imaging, and ML fields. \texttt{DecisionORM} stores the \texttt{DecisionResult} output, including the treatment recommendation, confidence level, uncertainty factors (as a JSON column), and processing metadata. \texttt{TelestrokeSessionORM} stores the telestroke session lifecycle, including state transitions, specialist decisions, override rationale, treatment actions, and session duration. \texttt{TriageCaseORM} stores triage case input data with JSON columns for the three assessment scales (RACE, LAMS, FAST) and location data. \texttt{TriageResultORM} stores the triage evaluation output with JSON columns for warnings, missing data, and immediate actions.
-\subsection{Repository Pattern}
+\subsubsection{Repository Pattern}
 \label{sec:10.5.2}
 
 Each ORM model has a corresponding repository class providing four standard operations (create, get by ID, list with pagination, count) plus a \texttt{to\_domain()} method reconstructing the Pydantic domain model from the ORM record. The \texttt{to\_domain()} methods handle the round-trip conversion of JSON columns back into their structured Pydantic types, for example converting a stored JSON array of scale components back into a \texttt{RACEAssessment} object with validated score ranges. A \texttt{from\_domain()} class method on each ORM model handles the reverse direction, converting a Pydantic model into an ORM record for persistence.
-\subsection{Audit Trail Fields}
+\subsubsection{Audit Trail Fields}
 \label{sec:10.5.3}
 
 Every ORM model includes audit-relevant fields: a unique identifier (UUID), creation timestamp, and update timestamp. Decision records additionally store the engine version, processing time, and confidence metrics. Telestroke sessions record the specialist's recommendation alongside the engine's recommendation, with the override rationale field providing a textual audit trail when the two diverge. Triage records include a flag indicating whether the evaluation was performed offline and whether it has been synchronised to the server. These fields support regulatory traceability requirements, enabling reconstruction of the clinical reasoning pathway for any case.
@@ -185,31 +434,31 @@ Table & Key Fields & Relationships & Purpose \\
 \end{table}
 
 
-\subsection{Repository Implementation}
+\subsubsection{Repository Implementation}
 \label{sec:10.5.4}
 
 The persistence layer uses the repository pattern to decouple decision logic from storage implementation. The \texttt{StrokeRepository} class in \texttt{db/repository.py} wraps a SQLAlchemy engine and provides CRUD methods over \texttt{DecisionRecord}, \texttt{CaseRecord}, and \texttt{TelestrokeSessionRecord} ORM objects. Each method opens a session, executes a query or insert, commits, and closes in a \texttt{try/finally} block. Additional methods support querying by patient ID, date range, and recommendation type for retrospective audit and performance monitoring. SQLite provides lightweight persistence suitable for single-server deployments typical of district hospitals; PostgreSQL is supported via the same SQLAlchemy interface for production deployments.
 
 
-\section{Risk Mitigation and Safety Controls}
+\subsection{Risk Mitigation and Safety Controls}
 \label{sec:10.6}
 
 The system incorporates risk mitigation strategies at clinical and technical levels. A formal risk analysis was conducted following IEC 62304 conventions, identifying foreseeable misuse scenarios and defining controls for each.
-\subsection{Clinical Risk Controls}
+\subsubsection{Clinical Risk Controls}
 \label{sec:10.6.1}
 
 The primary clinical risk is that a clinician might rely on the system's recommendation without exercising independent clinical judgement. Four controls address this risk. First, every engine output includes a \textbf{confidence score and uncertainty factors} communicating the system's assessment of its reliability. Cases with missing data or borderline values receive lower confidence and additional warnings. Second, every output includes \textbf{disclaimers} stating that the system is for research and education only and that all treatment decisions must be made by qualified clinicians. Third, the system produces \textbf{ordered clinical workflow steps} guiding the clinician through a structured evaluation rather than presenting a single take-it-or-leave-it recommendation. Fourth, in the telestroke mode, the \textbf{specialist override mechanism} gives a human expert final authority, and the system enforces documentation of override rationale.
 A secondary clinical risk is inappropriate thrombolysis or thrombectomy due to incorrect data entry. The system mitigates this through Pydantic validation (clinical ranges enforced: NIHSS 0--42, ASPECTS 0--10, SBP 0--400 mmHg, INR 0--20), mandatory field validation for critical inputs, and explicit flagging of missing data that would affect eligibility determination.
-\subsection{Technical Risk Controls}
+\subsubsection{Technical Risk Controls}
 \label{sec:10.6.2}
 
 Technical risks include system unavailability, data corruption, and unauthorised access. The API includes liveness and readiness health check endpoints, the liveness check confirms the application is running, while the readiness check verifies database connectivity and optionally ML model availability. All API responses follow a structured error format with consistent error codes, enabling downstream systems to handle failures programmatically. Optional API key authentication can be enabled via the \texttt{X-API-Key} header, protecting clinical endpoints from unauthorised access. Database operations use SQLAlchemy's transaction management, with automatic rollback on failure.
-\subsection{Ethical and Data Protection Considerations}
+\subsubsection{Ethical and Data Protection Considerations}
 \label{sec:10.6.3}
 
-The ethical dimensions of AI-assisted clinical decision support, discussed in Chapter~\ref{ch:related-work}, informed several design choices. The advisory-only positioning of ML outputs addresses the risk of algorithmic bias: because the pre-trained models were not validated on South African populations, they supplement but never override clinical criteria. The specialist override mechanism in the telestroke module gives a human clinician final authority, addressing transparency and accountability concerns when automated recommendations influence treatment. The confidence scoring system makes the system's uncertainty explicit, supporting informed reliance on algorithmic output.
+The ethical dimensions of AI-assisted clinical decision support, discussed in Section~\ref{ch:related-work}, informed several design choices. The advisory-only positioning of ML outputs addresses the risk of algorithmic bias: because the pre-trained models were not validated on South African populations, they supplement but never override clinical criteria. The specialist override mechanism in the telestroke module gives a human clinician final authority, addressing transparency and accountability concerns when automated recommendations influence treatment. The confidence scoring system makes the system's uncertainty explicit, supporting informed reliance on algorithmic output.
 Because the current deployment uses only synthetic data, the Protection of Personal Information Act (POPIA) requirements for processing special personal information (Section 26) are not directly triggered. The data persistence layer was designed with awareness that a clinical deployment would need to address consent, purpose limitation, and secure storage requirements. The repository pattern's centralised data access, the audit trail, and the API authentication layer provide the architectural foundation for POPIA compliance in a future clinical setting.
-\subsection{Regulatory Context}
+\subsubsection{Regulatory Context}
 \label{sec:10.6.4}
 
 The system was designed with awareness of regulatory frameworks applicable to clinical decision support software in South Africa: IEC 62304:2006+A1:2015 (medical device software lifecycle) \citep{IEC2015}, the IMDRF Software as a Medical Device framework \citep{IMDRF2014}, and the SAHPRA classification framework (Class A through D) \citep{SAHPRA2025}. The documentation set (Software Requirements Specification, risk analysis, architecture document, model card, and audit trail) was structured to align with IEC 62304 lifecycle documentation requirements. The system's "research and education only" designation positions it outside medical device regulations, but the documentation was prepared to the standard expected for regulatory clearance.
@@ -235,7 +484,7 @@ Guideline update not reflected in thresholds & Medium & Externalised YAML with m
 \end{table}
 
 
-\section{Technology Stack and Validation}
+\subsection{Technology Stack and Validation}
 \label{sec:10.7}
 
 The decision support system is implemented in Python~3.11, selected for its mature medical imaging libraries (PyDICOM, MONAI), scientific computing ecosystem (NumPy, SciPy), deep learning frameworks (PyTorch, TorchVision), and widespread use in clinical research software. The FastAPI web framework provides the REST API with automatic OpenAPI documentation and Pydantic integration for request validation. The SQLite database offers zero-configuration persistence suitable for small-to-medium health facilities without dedicated database administrators. The progressive web application (PWA) frontend uses vanilla JavaScript with the Service Worker API and IndexedDB for offline capability, avoiding large framework dependencies that increase bundle sizes and worsen performance on low-end devices common in resource-constrained settings.
@@ -260,7 +509,7 @@ Configuration files live in \texttt{configs/clinical\_parameters.yaml}, which ce
 
 The ML training pipeline resides in \texttt{experiments/ml\_training/} with separate modules for dataset loading (\texttt{datasets.py}), feature extraction (\texttt{features.py}), model architectures (\texttt{models.py}), training scripts (\texttt{train\_baselines.py}, \texttt{train\_deep.py}), evaluation utilities (\texttt{evaluate.py}), and visualisation (\texttt{visualization.py}). Configuration for training hyperparameters is centralised in \texttt{experiments/ml\_training/configs/default.yaml}.
 
-\subsection{Data Validation with Pydantic v2}
+\subsubsection{Data Validation with Pydantic v2}
 \label{sec:10.7.1}
 
 All input data passes through Pydantic v2 models enforcing type safety, value constraints, and domain invariants at the application boundary. This validation-first approach prevents invalid clinical data from reaching decision logic, ensuring recommendations are based on well-formed inputs.
@@ -275,10 +524,10 @@ Cross-field logic is enforced through \texttt{@model\_validator(mode='after')} m
 
 
 
-\section{Database and Cloud Deployment}
+\subsection{Database and Cloud Deployment}
 \label{sec:10.8}
 
-\subsection{PostgreSQL Migration}
+\subsubsection{PostgreSQL Migration}
 \label{sec:10.8.1}
 
 The initial implementation used SQLite for zero-configuration development. For production deployment, the database was migrated to PostgreSQL hosted on Supabase. The migration addressed three SQLite limitations: lack of concurrent write access (critical for multi-user telestroke sessions), absence of network-accessible connections (required for cloud deployment), and limited support for advanced query features (JSON operators, full-text search).
@@ -292,59 +541,59 @@ The database session layer (\texttt{db/session.py}) implements dual-mode operati
 \label{fig:10.2}
 \end{figure}
 
-\subsection{Authentication}
+\subsubsection{Authentication}
 \label{sec:10.8.2}
 
 Production authentication uses Supabase Auth with JWT tokens, replacing the development-mode API key authentication. The \texttt{get\_current\_user()} dependency implements dual-mode authentication: JWT verification via Supabase in production, with API key fallback for development and testing. JWT tokens are validated against the Supabase JWT secret, extracting user identity and role claims. This approach integrates with Supabase's built-in user management (registration, password reset, email verification) without requiring custom authentication infrastructure.
 
-\subsection{Docker Containerisation}
+\subsubsection{Docker Containerisation}
 \label{sec:10.8.3}
 
 The application is containerised using Docker for consistent deployment across environments. The \texttt{Dockerfile} uses a Python 3.11 slim base image, installs dependencies from \texttt{requirements.txt}, and runs the FastAPI application via Uvicorn. A \texttt{docker-compose.yml} file defines the development stack: the application container, a PostgreSQL 15 container (port 5433 to avoid conflicts with any host PostgreSQL), and shared networking. Environment variables for database credentials, Supabase configuration, and API keys are injected via a \texttt{.env} file.
 
-\subsection{Vercel Deployment}
+\subsubsection{Vercel Deployment}
 \label{sec:10.8.4}
 
 The application is deployed to Vercel's serverless platform via an entry point at \texttt{api/index.py} that wraps the FastAPI application. Serverless deployment required two adaptations: lazy importing of ML dependencies (NumPy, PyTorch, scikit-learn) to avoid exceeding Vercel's 50~MB deployment size limit, and conditional route registration that skips ML and report generation routes when heavy dependencies are unavailable. The \texttt{vercel.json} configuration routes all requests through the Python serverless function, and a slim \texttt{requirements.txt} (excluding ML packages) keeps the deployment within size constraints. This deployment model provides HTTPS, global CDN, and automatic scaling at zero cost on Vercel's free tier, suitable for the research demonstration context of this thesis.
 
-\section{Testing and Continuous Integration}
+\subsection{Testing and Continuous Integration}
 \label{sec:10.9}
 
 The test suite comprises 2{,}019 unit and integration tests covering decision logic, API endpoints, ML pipeline components, clinical accuracy, and the domain adaptation and federated learning modules. Tests use pytest with fixtures for common setup and parameterisation for exhaustive scenario coverage.
 
-\subsection{Decision Logic Testing}
+\subsubsection{Decision Logic Testing}
 \label{sec:10.9.1}
 
 Decision engine tests use pytest parameterisation to cover boundary conditions for every numeric threshold: values exactly at the threshold, one unit below, and one unit above. Representative cases include the tPA 4.5-hour time window (180, 270, 271, 360 minutes), the 185~mmHg systolic BP ceiling, and the EVT NIHSS minimum. The parametrised form keeps test code compact and ensures no inequality operator is off by one.
 
-\subsection{Clinical Scenario Testing}
+\subsubsection{Clinical Scenario Testing}
 \label{sec:10.9.2}
 
 Synthetic clinical vignettes validate end-to-end decision-making against standard-of-care expectations. A representative LVO scenario (age 68, onset 4~h, NIHSS 18, BP 165, LVO detected) asserts that the engine recommends bridging, declares both therapies eligible, and reports positive benefit estimates for both with EVT benefit exceeding tPA benefit. Other scenarios cover late-window wake-up stroke, mild stroke with contraindications, haemorrhage-detected presentations (which must return conservative management regardless of other features), and the four extended-window EVT pathways from DAWN and DEFUSE-3.
 
-\subsection{ML Pipeline Testing}
+\subsubsection{ML Pipeline Testing}
 \label{sec:10.9.3}
 
 ML tests operate on synthetic tensors to avoid dependency on the RSNA dataset during CI. They verify model architecture (correct input/output shapes, sigmoid range on final outputs), training-loop mechanics (loss decreases over epochs on synthetic data), evaluation metrics (AUROC calculation against known ground truth), and dataset loaders (correct windowing, normalisation, label formatting). Tests complete in under 10 seconds each and execute on every commit.
 
-\subsection{API Integration Testing}
+\subsubsection{API Integration Testing}
 \label{sec:10.9.4}
 
 Integration tests use FastAPI's \texttt{TestClient} to simulate HTTP requests end-to-end. They cover authentication (valid/invalid/expired JWTs), role-based authorisation (spoke clinician cannot invoke hub-only endpoints), request validation (malformed JSON, out-of-range clinical values), and response schemas (required fields, correct types, consistent recommendation values from the enumerated set). The test fixtures seed an in-memory SQLite database so no external state persists between tests.
 
-\subsection{Continuous Integration}
+\subsubsection{Continuous Integration}
 \label{sec:10.9.5}
 
 GitHub Actions runs the full test suite with coverage reporting, Ruff linting, Black formatting verification, and Mypy static type checking on every push and pull request. Coverage thresholds require $\geq 80\%$ line coverage for core modules (decision engines, ML pipeline) and $\geq 60\%$ for UI routes. Pre-commit hooks (Black, Ruff, trailing-whitespace, private-key detection) execute the same checks on staged files before commit, catching issues locally and reducing CI failures.
 
 
 
-\section{South African Deployment Considerations}
+\subsection{South African Deployment Considerations}
 \label{sec:10.10}
 
 The architecture and deployment strategy described in the preceding sections were designed with the South African healthcare context in mind. However, translating the system from a research prototype to an operational clinical tool in South Africa's public health sector requires addressing regulatory, infrastructural, workforce, and data governance constraints that extend beyond technical design alone. This section outlines these considerations.
 
-\subsection{Regulatory Framework}
+\subsubsection{Regulatory Framework}
 
 The South African Health Products Regulatory Authority (SAHPRA) is the statutory body responsible for regulating medical devices in South Africa, including software as a medical device (SaMD) \citep{SAHPRA2025}. The system described in this thesis falls under the International Medical Device Regulators Forum (IMDRF) definition of SaMD: software intended for medical purposes that performs these purposes without being part of a hardware medical device \citep{IMDRF2014}.
 
@@ -354,7 +603,7 @@ SAHPRA's approval pathway for SaMD follows a risk-based approach aligned with in
 
 Any deployment in the South African public sector would require SAHPRA registration prior to clinical use. The thesis system remains a research prototype: it has not undergone regulatory review, and no clinical validation study has been conducted. Regulatory approval is beyond the scope of this thesis but represents a necessary precondition for operational deployment.
 
-\subsection{National Health Insurance and Interoperability}
+\subsubsection{National Health Insurance and Interoperability}
 
 South Africa's National Health Insurance legislation establishes a framework for universal health coverage, with implications for digital health infrastructure. Although NHI implementation remains in progress at the time of writing, its core principle, a single-payer system integrating public and private care, will require digital health tools to interoperate with a national health information system. For a stroke decision support platform, this means that case data, referral requests, transfer decisions, and outcome records must eventually integrate with provincial health information systems and the NHI Fund's data architecture.
 
@@ -362,11 +611,11 @@ The system's REST API design (Section~\ref{sec:10.1}) and database schema (Secti
 
 However, full interoperability depends on standards adoption beyond the scope of a single system. The Fast Healthcare Interoperability Resources (FHIR) standard is increasingly becoming the international norm for clinical data exchange. A future production deployment would likely require mapping the system's domain models (Section~\ref{sec:10.1}) to FHIR resource profiles for conditions, observations, procedures, and care plans. This was not implemented in the thesis system but represents a clear path for future development.
 
-\subsection{Infrastructure Constraints}
+\subsubsection{Infrastructure Constraints}
 
 South Africa's infrastructure presents specific deployment challenges that shaped the system architecture.
 
-\subsubsection{Connectivity and Load Shedding}
+\paragraph{Connectivity and Load Shedding}
 
 Load shedding, scheduled rolling blackouts implemented to manage electricity demand, remains a recurring reality in South Africa's power grid. The progressive web application architecture (Section~\ref{sec:10.4}) addresses this constraint directly. The PWA's service worker enables offline functionality: spoke-site clinicians can perform triage, calculate NIHSS scores, and receive preliminary recommendations even when connectivity or power is unavailable. The IndexedDB storage layer retains patient data locally, and background synchronisation uploads cases to the server once connectivity is restored.
 
@@ -374,13 +623,13 @@ Mobile network coverage is extensive but variable. The GSMA Mobile Economy repor
 
 Future deployment could incorporate edge computing: deploying inference models on local servers at regional hospitals would reduce reliance on internet connectivity for ML-based ICH and ischaemic lesion detection. This approach was not implemented in the thesis prototype but would align with the graceful degradation design (Section~\ref{sec:10.3}).
 
-\subsubsection{Device and Computing Constraints}
+\paragraph{Device and Computing Constraints}
 
 District hospitals and primary healthcare facilities often rely on mid-range Android tablets or desktop computers with limited processing power and memory. The PWA architecture minimises client-side computational requirements: triage logic executes in JavaScript but avoids computationally intensive operations, and the decision engines run server-side in Python. The user interface is responsive and functions on screens from 5-inch mobile devices to desktop monitors, ensuring accessibility across the device landscape typical of South African health facilities.
 
 For future deployment, testing on representative device hardware, specifically mid-range Android devices with 2--4~GB RAM and Chrome or WebView browsers, would be necessary to validate real-world performance.
 
-\subsection{Data Governance and Privacy}
+\subsubsection{Data Governance and Privacy}
 
 The Protection of Personal Information Act (POPIA, Act 4 of 2013) regulates the processing of personal information in South Africa, including health data. POPIA establishes eight processing conditions, including lawfulness, purpose specification, data minimisation, accuracy, and security safeguards. For a clinical decision support system, POPIA compliance requires:
 
@@ -397,7 +646,7 @@ The system's architecture addresses several of these requirements. HTTPS encrypt
 
 Data sovereignty considerations may constrain deployment options. While the thesis prototype uses Supabase (a cloud-hosted PostgreSQL service with servers outside South Africa), operational deployment in the public sector may require data to remain within South African jurisdiction or be hosted in countries with equivalent data protection standards. POPIA permits cross-border data transfers only to countries with adequate legal protections or under specific contractual safeguards. Hosting options that satisfy data sovereignty requirements include South African cloud providers or on-premises deployment at regional or provincial data centres.
 
-\subsection{Workforce and Training}
+\subsubsection{Workforce and Training}
 
 South Africa has approximately 200 neurologists for a population of 62 million, and the majority practise in the private sector \citep{Bryer2011}. For the 84\% of the population dependent on the public sector, the effective public-sector ratio exceeds one neurologist per 400{,}000 people in the most underserved provinces (compared to the national average of approximately one per 310{,}000 \citep{WHO2024}), and entire provinces have no public-sector neurology presence. This workforce scarcity is the central motivation for the telestroke platform: a decision support system extends specialist knowledge to non-specialist clinicians at district and regional hospitals where neurologists are unavailable.
 
@@ -416,7 +665,7 @@ Deploying the system would require structured training for spoke-site users on:
 
 The system's risk mitigation controls (Section~\ref{sec:10.6}) reflect the reality that non-specialist users may lack the experience to detect subtle contraindications. The explicit confidence scoring, mandatory specialist review for borderline cases, and override mechanisms are designed to support, not replace, clinical judgement. Training programmes would need to emphasise that the system provides decision support, not autonomous decision-making, and that final treatment decisions remain with the responsible clinician.
 
-\subsection{Implementation Pathway}
+\subsubsection{Implementation Pathway}
 
 Operational deployment would likely follow a phased approach:
 
@@ -430,14 +679,15 @@ Operational deployment would likely follow a phased approach:
 
 Each phase would generate data for system refinement, including calibration of the machine learning components against South African imaging data, tuning of clinical thresholds to local population characteristics, and workflow adjustments to match facility-specific referral pathways.
 
-\subsection{Summary}
+\subsubsection{Summary}
 
 South African deployment of this stroke decision support system faces regulatory, infrastructural, workforce, and governance constraints that extend beyond technical architecture. The system requires SAHPRA regulatory approval as a Category III SaMD device before clinical use. Infrastructure challenges, load shedding and intermittent connectivity, are addressed through offline-capable PWA architecture and low-bandwidth design, though edge computing for ML inference would further improve robustness. POPIA compliance requires additional features for consent management, data retention, and patient rights. Workforce scarcity motivates the system but demands structured training for non-specialist spoke users. The phased implementation pathway from pilot study through regulatory approval to provincial and national rollout provides a realistic trajectory for translating the thesis prototype into an operational clinical tool within the South African public health sector.
 
 
-\section{Summary}
+\subsection{Summary}
 \label{sec:10.11}
 
 This chapter described the system architecture, infrastructure, and deployment of the stroke decision support system. The layered architecture separates clinical decision logic from presentation, persistence, and configuration concerns, allowing the same engines to serve REST API, web UI, and PWA interfaces. Clinical thresholds are externalised into evidence-cited YAML configuration, and machine learning integration follows an advisory-only pattern with graceful degradation. The progressive web application enables offline triage via a client-side JavaScript engine with IndexedDB storage and background synchronisation. Risk mitigation addresses clinical, technical, ethical, and regulatory concerns through confidence scoring, input validation, specialist override mechanisms, and audit trail logging.
 
 The cloud-hosted research demonstration uses PostgreSQL on Supabase for concurrent multi-user access, JWT authentication for role-based access control, Docker for consistent environments, and Vercel for serverless hosting. The test suite of 2{,}019 tests with 90\% coverage verifies clinical logic, ML components, API behaviour, and integration flows, with GitHub Actions enforcing quality on every commit. The preceding section discussed the specific considerations for deploying such a system in the South African healthcare environment, including regulatory requirements, infrastructure constraints, and workforce implications. Chapter~\ref{ch:conclusion} discusses broader implications of these design and deployment decisions and identifies directions for future work.
+

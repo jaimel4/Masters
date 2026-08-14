@@ -1,12 +1,564 @@
-\chapter{Related Work}
+\chapter{Fundamentals and Related Work}
+\label{ch:fundamentals}
+
+% ---- from 02-deep-learning.tex ----
+\section{Foundations of Deep Learning}
+\label{ch:deep-learning}
+
+This chapter introduces the deep-learning primitives used by the imaging models in Chapters~\ref{ch:haemorrhagic} and~\ref{ch:ischaemic}. The scope is restricted to methods that recur across both experimental chapters: convolutional neural networks and the specific architectures deployed (Sections~\ref{sec:2.1}--\ref{sec:2.2}); training, losses, optimisation, and regularisation (Section~\ref{sec:2.3}); evaluation metrics for medical image classification (Section~\ref{sec:2.4}); uncertainty quantification (Section~\ref{sec:2.5}); and Grad-CAM attribution (Section~\ref{sec:2.6}). Topics specific to a single experimental chapter (unsupervised domain adaptation and federated learning) are introduced in the background subsections of the chapters that use them. The related-work literature survey for stroke-imaging AI is deferred to Section~\ref{ch:related-work}. The methods presented here underpin the automated imaging components of a telestroke decision support system designed for the South African public healthcare context, where specialist scarcity motivates AI-assisted triage at district-level facilities.
+
+\subsection{Convolutional Neural Networks}
+\label{sec:2.1}
+
+Convolutional neural networks (CNNs) remain the predominant architecture for medical image classification, though vision transformers have gained ground in natural-image benchmarks since 2021. A CNN processes an input image through a sequence of layers that learn hierarchical spatial features, from low-level edge and texture detectors in early layers to semantic representations in deeper layers \citep{LeCun2015}.
+
+\subsubsection{Core Operations}
+\label{sec:2.1.1}
+
+The \textbf{convolutional layer} applies a set of learnable filters (kernels) to the input and computes element-wise dot products across spatial positions to produce feature maps. Each filter detects a local pattern regardless of position (translation equivariance). With $K$ filters of size $k \times k$ applied to an input with $C$ channels:
+\begin{equation}
+y_{i,j,k} = \sigma\!\left(\sum_{c=1}^{C} \sum_{m=0}^{k-1} \sum_{n=0}^{k-1} w_{m,n,c,k} \cdot x_{i+m,\, j+n,\, c} + b_k\right)
+\label{eq:conv}
+\end{equation}
+where $\sigma$ is a non-linear activation and $b_k$ a bias term.
+
+\textbf{Pooling layers} reduce spatial dimensions by summarising local regions, typically via max-pooling or average pooling. A $2 \times 2$ max-pool with stride 2 halves the spatial dimensions and introduces mild translation invariance. The \textbf{rectified linear unit} (ReLU), $\text{ReLU}(x) = \max(0, x)$, avoids the vanishing gradients that affect sigmoid and tanh activations in deep networks. \textbf{Batch normalisation} \citep{Ioffe2015} normalises layer inputs to zero mean and unit variance within each mini-batch and applies learnable scale and shift parameters, stabilising training and acting as a mild regulariser; small-batch medical-imaging settings produce noisy batch statistics, which interacts with transfer learning as discussed in Section~\ref{sec:2.3.1}. One or more \textbf{fully connected layers} then map the resulting feature vector to class probabilities; for binary classification the final layer applies a sigmoid activation to produce a probability in $[0, 1]$.
+
+\textbf{Residual connections} \citep{He2016} add the input of a block to its output, allowing the network to learn residual mappings $F(x) = H(x) - x$ rather than the full transformation $H(x)$. This removes the degradation problem that limits plain deep networks and provides gradient paths that allow unimpeded backward information flow. All three architectures used in this thesis incorporate residual or densely connected variants of this primitive.
+
+\subsection{Network Architectures}
+\label{sec:2.2}
+
+Three CNN architectures are evaluated in the experimental chapters, chosen for their complementary design principles.
+
+\subsubsection{ResNet-50}
+\label{sec:2.2.1}
+
+The Residual Network \citep{He2016} organises 48 convolutional layers into four stages of bottleneck blocks. Each bottleneck uses $1 \times 1$, $3 \times 3$, and $1 \times 1$ convolutions to reduce dimensionality, apply spatial filtering, and restore dimensionality. ResNet-50 contains approximately 25.6 million parameters and is among the most widely used CNN baselines in medical-image classification \citep{litjens2017survey}.
+
+\subsubsection{DenseNet-121}
+\label{sec:2.2.2}
+
+DenseNet \citep{huang2017densely} connects each layer to every subsequent layer within a dense block; for $L$ layers this yields $L(L+1)/2$ direct connections and maximum feature reuse. Each layer receives the concatenated feature maps of all preceding layers. DenseNet-121 has 121 layers across four dense blocks separated by transition layers that reduce spatial dimensions. With approximately 8 million parameters, roughly one-third of ResNet-50, DenseNet-121 is parameter-efficient and tends to overfit less on small medical datasets; the dense connectivity strengthens gradient flow because each layer has direct access to the loss gradient.
+
+\subsubsection{EfficientNet-B3}
+\label{sec:2.2.3}
+
+EfficientNet \citep{tan2019efficientnet} applies \textbf{compound scaling} to depth, width, and resolution simultaneously:
+\begin{equation}
+\text{depth}: d = \alpha^\phi, \quad \text{width}: w = \beta^\phi, \quad \text{resolution}: r = \gamma^\phi
+\label{eq:efficientnet}
+\end{equation}
+subject to $\alpha \cdot \beta^2 \cdot \gamma^2 \approx 2$, with $\phi$ a compound coefficient that controls overall model size. EfficientNet-B3 uses mobile inverted bottleneck convolution blocks with squeeze-and-excitation attention and achieves parameter efficiency through neural-architecture-search-derived block configurations.
+
+\subsection{Training Deep Networks}
+\label{sec:2.3}
+
+\subsubsection{Transfer Learning and Fine-Tuning}
+\label{sec:2.3.1}
+
+Medical-imaging datasets are small relative to the capacity of modern CNNs. Training from scratch on a few thousand images causes severe overfitting. Transfer learning initialises the network with weights pretrained on a large source dataset, typically ImageNet \citep{Russakovsky2015} (1.2 million images, 1{,}000 classes), and adapts them to the target task \citep{tajbakhsh2016convolutional}.
+
+\textbf{Feature extraction} freezes all pretrained layers and trains only a new classification head; it is effective when the target dataset is very small or when source and target domains are similar. \textbf{Fine-tuning} unfreezes some or all pretrained layers and trains them with a reduced learning rate, allowing adaptation of learned representations to the target domain. Fine-tuning generally outperforms feature extraction when sufficient target data is available \citep{raghu2019transfusion}. For CT imaging, \citet{raghu2019transfusion} showed that ImageNet pretraining yields faster convergence and modest accuracy improvements for datasets below 100{,}000 samples. The multi-window CT technique \citep{kuo2019expert}, mapping three clinically meaningful CT window settings to the RGB channels of a single image, produces three-channel inputs directly compatible with ImageNet-pretrained architectures.
+
+\subsubsection{Loss Functions for Imbalanced Data}
+\label{sec:2.3.2}
+
+Medical-imaging datasets are typically imbalanced: normal cases vastly outnumber pathological ones (85\% negative in the RSNA 2019 ICH dataset). Standard losses trained on such data produce majority-class-biased models.
+
+The standard loss for binary classification is binary cross-entropy (BCE):
+\begin{equation}
+\mathcal{L}_{\text{BCE}} = -\frac{1}{N}\sum_{i=1}^{N}\left[y_i \log(\hat{y}_i) + (1 - y_i)\log(1 - \hat{y}_i)\right]
+\label{eq:bce}
+\end{equation}
+where $y_i \in \{0, 1\}$ is the ground truth and $\hat{y}_i \in [0, 1]$ the predicted probability. \textbf{Weighted BCE} multiplies the positive-class term by $w_+ = N / N_+$ (or a manually chosen weight) to increase the gradient contribution of minority samples.
+
+\textbf{Focal loss} \citep{lin2017focal} down-weights well-classified examples and focuses training on hard, misclassified samples:
+\begin{equation}
+\mathcal{L}_{\text{FL}} = -\frac{1}{N}\sum_{i=1}^{N}\left[\alpha_t (1 - p_t)^\gamma \log(p_t)\right]
+\label{eq:focal}
+\end{equation}
+where $p_t = \hat{y}_i$ if $y_i = 1$ and $p_t = 1 - \hat{y}_i$ otherwise, $\alpha_t$ is a class-balancing weight, and $\gamma \geq 0$ is the focusing parameter. When $\gamma = 0$, focal loss reduces to weighted cross-entropy; as $\gamma$ increases, loss for well-classified examples is suppressed exponentially. The original paper reported $\gamma = 2$ and $\alpha = 0.25$ as optimal for object detection; in medical imaging, $\gamma = 2$ with $\alpha$ set to the inverse class frequency is a common starting point. Combining focal loss with \texttt{pos\_weight} in PyTorch's \texttt{BCEWithLogitsLoss} double-counts the imbalance correction and should be avoided, a lesson confirmed empirically in Chapter~\ref{ch:ischaemic}.
+
+\subsubsection{Optimisers}
+\label{sec:2.3.3}
+
+Stochastic gradient descent with momentum remains a strong baseline. Adaptive-learning-rate methods are more common in medical imaging. \textbf{Adam} \citep{Kingma2015} maintains per-parameter running averages of the first and second moments of the gradient, adapting the learning rate per parameter. \textbf{AdamW} \citep{loshchilov2019decoupled} decouples weight decay from the adaptive update, fixing a subtle interaction in Adam's weight-decay implementation that causes regularisation strength to vary with the adaptive learning rate. AdamW with weight decay $\lambda = 0.01$ is the default optimiser for the experiments in this thesis.
+
+\subsubsection{Learning-Rate Scheduling}
+\label{sec:2.3.4}
+
+The learning rate is among the most consequential hyperparameters in neural-network training. \textbf{Cosine annealing} decreases the learning rate from $\eta_{\max}$ to $\eta_{\min}$ along a cosine curve:
+\begin{equation}
+\eta_t = \eta_{\min} + \frac{1}{2}(\eta_{\max} - \eta_{\min})\left(1 + \cos\frac{t\pi}{T}\right)
+\label{eq:cosine}
+\end{equation}
+with $t$ the current epoch and $T$ the total number of epochs. \textbf{ReduceLROnPlateau} monitors a validation metric and reduces the learning rate by a fixed factor (typically $0.1$) after a fixed patience; this reactive schedule is useful when the optimal training duration is unknown.
+
+\subsubsection{Data Augmentation}
+\label{sec:2.3.5}
+
+Data augmentation expands the training set by applying random transformations during training: horizontal flipping, rotation ($\pm 15^\circ$), affine translation ($\pm 10\%$), and intensity scaling ($\pm 10\%$). Vertical flipping is avoided for brain CT because it produces anatomically implausible images (the brain is bilaterally symmetric about the midline but not vertically) \citep{litjens2017survey}.
+
+\textbf{MixUp} \citep{zhang2018mixup} creates convex combinations of training pairs:
+\begin{equation}
+\tilde{x} = \lambda x_i + (1 - \lambda) x_j, \quad \tilde{y} = \lambda y_i + (1 - \lambda) y_j
+\label{eq:mixup}
+\end{equation}
+with $\lambda \sim \text{Beta}(\alpha, \alpha)$, typically $\alpha = 0.2$. MixUp regularises by encouraging linear interpolation between examples and improves calibration; on small, highly imbalanced datasets it can obscure the minority-class signal (Chapter~\ref{ch:ischaemic}).
+
+\subsubsection{Regularisation and Early Stopping}
+\label{sec:2.3.6}
+
+\textbf{Dropout} randomly zeroes a fraction $p$ of activations during training; applied before the classification head with $p = 0.3$--$0.5$ it reduces overfitting. \textbf{Weight decay} ($L_2$ regularisation) adds $\lambda \|w\|^2$ to the loss. \textbf{Early stopping} terminates training when a validation metric fails to improve for a specified patience and retains the best checkpoint, preventing overfitting on small datasets.
+
+\subsection{Evaluation of Medical Image Classifiers}
+\label{sec:2.4}
+
+Evaluation of medical image classifiers requires metrics that handle class imbalance, quantify statistical uncertainty, support rigorous model comparison, and account for the slice-to-patient aggregation inherent to volumetric imaging.
+
+\subsubsection{Discrimination}
+\label{sec:2.4.1}
+
+The \textbf{area under the receiver operating characteristic curve} (AUROC) is the primary metric for binary classification. The ROC curve plots true-positive rate against false-positive rate across all thresholds; AUROC equals the probability that a randomly chosen positive example receives a higher predicted probability than a randomly chosen negative example \citep{Hanley1982}. AUROC is threshold-independent: $0.5$ is random and $1.0$ is perfect discrimination.
+
+For deployment, a specific operating threshold must be chosen. \textbf{Youden's $J$} ($J = \text{sensitivity} + \text{specificity} - 1$) selects the threshold maximising the sum of sensitivity and specificity \citep{Fluss2005}. At the selected threshold, \textbf{sensitivity}, \textbf{specificity}, \textbf{positive predictive value}, and \textbf{negative predictive value} are reported. Where class imbalance is severe and the positive class is the primary interest, the \textbf{area under the precision-recall curve} (AUPRC) is reported alongside AUROC.
+
+\subsubsection{Confidence Intervals and Statistical Tests}
+\label{sec:2.4.2}
+
+A single AUROC conveys no information about estimation uncertainty. Bootstrap resampling ($B$ samples with replacement from the test set) produces non-parametric confidence intervals without distributional assumptions; the experiments use $B = 1{,}000$ iterations for 95\% CIs on all metrics.
+
+The \textbf{DeLong test} \citep{DeLong1988} provides a non-parametric method for comparing two correlated AUROC values (two models evaluated on the same test set). It estimates the variance of the AUROC difference via generalised U-statistics and yields a $p$-value for the equality null.
+
+\textbf{McNemar's test} \citep{McNemar1947} compares two classifiers on the same dataset by examining discordant predictions:
+\begin{equation}
+\chi^2 = \frac{(b - c)^2}{b + c}
+\label{eq:mcnemar}
+\end{equation}
+where $b$ is the number of cases correctly classified by model~1 but not model~2 and $c$ is the converse. McNemar's test is threshold-dependent and assesses whether the pattern of errors differs between models, complementing the threshold-independent AUROC comparison.
+
+\subsubsection{Calibration}
+\label{sec:2.4.3}
+
+A model is \textbf{well-calibrated} if its predicted probabilities reflect true outcome frequencies: among predictions of $0.8$, approximately $80\%$ should be positive. Discrimination and calibration are independent properties.
+
+The \textbf{expected calibration error} (ECE) \citep{Guo2017} partitions predictions into $M$ equal-width bins and computes the weighted mean absolute difference between confidence and accuracy:
+\begin{equation}
+\text{ECE} = \sum_{m=1}^{M} \frac{|B_m|}{N} \left|\text{acc}(B_m) - \text{conf}(B_m)\right|
+\label{eq:ece}
+\end{equation}
+The \textbf{Brier score} (mean squared error between predicted probability and label) is a proper scoring rule that jointly penalises poor calibration and poor discrimination. A reliability diagram visualises calibration as a plot of empirical accuracy against mean predicted probability per bin.
+
+\subsubsection{Slice-Level and Patient-Level Evaluation}
+\label{sec:2.4.4}
+
+CT and MRI studies contain multiple slices per patient. Models classify individual slices, but the clinical decision is at the patient level. Patient-level aggregation assigns the study-level probability as the maximum slice-level probability across all slices \citep{Chilamkurthy2018}. A single high-probability slice therefore flags the study. Both slice-level and patient-level metrics are reported in the experimental chapters.
+
+\subsection{Uncertainty Quantification}
+\label{sec:2.5}
+
+A point estimate from a CNN is insufficient for clinical decision support: the engine must also know when to abstain, defer, or flag a case for specialist review. This section introduces the uncertainty-quantification methods applied in Chapters~\ref{ch:haemorrhagic} and~\ref{ch:ischaemic}.
+
+\subsubsection{Aleatoric and Epistemic Uncertainty}
+\label{sec:2.5.1}
+
+Predictive uncertainty decomposes into two components \citep{Kendall2017}. \textbf{Epistemic} (model) uncertainty arises from limited training data and can be reduced by collecting more examples; it is estimated from disagreement across model instances. \textbf{Aleatoric} (data) uncertainty captures inherent observation noise, label ambiguity, and measurement imprecision, and cannot be reduced with more data. Aleatoric uncertainty can be learned as a second output head predicting per-input variance $\sigma^2(x)$ trained with a heteroscedastic loss \citep{Kendall2017}. Total predictive variance is the sum of epistemic and aleatoric components.
+
+\subsubsection{Monte Carlo Dropout and Deep Ensembles}
+\label{sec:2.5.2}
+
+\textbf{MC-Dropout} \citep{Gal2016} treats dropout as a Bernoulli variational approximation to a Bayesian neural network and estimates epistemic uncertainty by performing $T$ stochastic forward passes with dropout enabled at test time. The predictive mean and variance are
+\begin{equation}
+\hat{\mu}(x) = \frac{1}{T}\sum_{t=1}^{T} f_{\theta_t}(x), \qquad \hat{\sigma}^2_{\text{epi}}(x) = \frac{1}{T}\sum_{t=1}^{T} \bigl(f_{\theta_t}(x) - \hat{\mu}(x)\bigr)^2
+\label{eq:mc-dropout}
+\end{equation}
+where each $\theta_t$ is a single dropout mask. \textbf{Deep ensembles} \citep{Lakshminarayanan2017} train $M$ independent models from different random seeds and aggregate their predictions. Ensembles are typically better-calibrated than MC-Dropout at the cost of $M\times$ training and inference compute.
+
+\subsubsection{Temperature Scaling}
+\label{sec:2.5.3}
+
+\textbf{Temperature scaling} \citep{Guo2017} is the simplest post-hoc calibration method: divide the pre-softmax logits by a scalar $T > 0$ learned on a validation set by minimising negative log-likelihood. Temperature scaling preserves the ranking of predictions (AUROC is unchanged) while producing softer or sharper probability distributions. It is applied in the experimental chapters when ECE on the validation set exceeds $0.05$.
+
+\subsubsection{Conformal Prediction}
+\label{sec:2.5.4}
+
+Conformal prediction \citep{Vovk2005,Angelopoulos2021} converts any point predictor into a set predictor with a finite-sample coverage guarantee. Given a held-out calibration set and a user-specified miscoverage level $\alpha \in (0,1)$, split conformal prediction produces prediction sets $C(x)$ satisfying
+\begin{equation}
+\Pr\!\left(y \in C(x)\right) \geq 1 - \alpha
+\label{eq:conformal-coverage}
+\end{equation}
+marginally over the test distribution. \textbf{Mondrian} (class-conditional) conformal prediction stratifies the calibration step by class, giving per-class coverage guarantees; this matters for imbalanced clinical data where marginal coverage can be driven entirely by the majority class. The method is distribution-free and model-agnostic, and integrates naturally with MC-Dropout or ensemble uncertainty estimates.
+
+\subsubsection{Selective Prediction}
+\label{sec:2.5.5}
+
+Given a prediction plus an uncertainty estimate, \textbf{selective prediction} abstains on inputs whose uncertainty exceeds a threshold and reports a coverage-risk curve: as the abstention threshold tightens, retained-subset error decreases. In a decision-support context, abstention corresponds to deferring the case to specialist review rather than issuing an automated recommendation.
+
+\subsection{Attribution: Grad-CAM}
+\label{sec:2.6}
+
+Gradient-weighted Class Activation Mapping (Grad-CAM; \citealp{Selvaraju2017}) localises the regions of an input that contribute to a given class score. For a class $c$ and a chosen convolutional feature map $A^k$, the class-discriminative weight is
+\begin{equation}
+\alpha^{c}_{k} = \frac{1}{Z}\sum_{i}\sum_{j} \frac{\partial y^c}{\partial A^k_{ij}}
+\label{eq:gradcam}
+\end{equation}
+and the saliency map is $L^c_{\text{Grad-CAM}} = \text{ReLU}\!\bigl(\sum_k \alpha^c_k A^k\bigr)$, upsampled to the input resolution. Grad-CAM produces coarse heat maps that localise the evidence for a prediction to an anatomical region; it is used in the experimental chapters to inspect failure modes and to sanity-check that models attend to clinically plausible structures rather than spurious correlates.
+
+\subsection{Summary}
+\label{sec:2.7}
+
+This chapter covered the deep-learning primitives applied across both experimental chapters: convolutional operations, residual and densely connected architectures (ResNet-50, DenseNet-121, EfficientNet-B3), transfer learning, losses for imbalanced data, optimisation and regularisation, evaluation metrics and statistical tests, uncertainty quantification via MC-Dropout, deep ensembles, temperature scaling, and conformal prediction, and Grad-CAM attribution. Primitives that are specific to a single experimental chapter are introduced where they are used: unsupervised domain adaptation (CORAL, DANN, SHOT, TENT, CoTTA) and federated learning (FedAvg, FedProx, FedBN, Opacus-backed DP-SGD, Top-$k$ compression with error feedback, pairwise-masking secure aggregation) are defined in the relevant background subsections of Chapter~\ref{ch:haemorrhagic}. Decision-theoretic primitives that underpin the decision engines, and the distributed-systems primitives underlying the telestroke platform, are deferred to Chapter~\ref{ch:decision-engines} and Section~\ref{ch:telestroke} respectively. Section~\ref{ch:brain-imaging} next introduces the neuroimaging modalities (CT and MRI) and brain anatomy that define the input domain for these deep learning methods.
+
+% ---- from 03-brain-imaging.tex ----
+\section{Brain Imaging and Preprocessing}
+\label{ch:brain-imaging}
+
+This chapter describes the medical imaging modalities and preprocessing techniques that transform raw scanner output into inputs suitable for the deep learning models introduced in Section~\ref{ch:deep-learning}. The chapter covers computed tomography physics and windowing (Sections~\ref{sec:3.1}--\ref{sec:3.2}), the multi-window preprocessing technique used for haemorrhagic stroke detection (Section~\ref{sec:3.3}), magnetic resonance imaging sequences for ischaemic stroke (Section~\ref{sec:3.4}), the DICOM and NIfTI data formats (Section~\ref{sec:3.5}), and the specific preprocessing pipelines applied to the RSNA and ISLES datasets in the experimental chapters (Section~\ref{sec:3.6}).
+
+\subsection{Computed Tomography for Stroke Imaging}
+\label{sec:3.1}
+
+Non-contrast computed tomography (NCCT) is the first imaging study performed for every suspected stroke patient. It is universally available, fast (seconds to acquire), and answers the critical binary question: is there intracranial haemorrhage? CT physics determines what the scanner captures and how the resulting images are preprocessed for machine learning.
+
+\subsubsection{X-Ray Attenuation and Hounsfield Units}
+\label{sec:3.1.1}
+
+A CT scanner rotates an X-ray source and detector array around the patient, measuring X-ray attenuation along hundreds of angles. Different tissues attenuate X-rays to different degrees depending on their density and atomic composition. The raw attenuation measurements are reconstructed into a cross-sectional image via filtered back-projection or iterative algorithms.
+
+Pixel values in CT images are expressed in \textbf{Hounsfield units} (HU), a linear scale defined relative to the attenuation of water:
+\begin{equation}
+\text{HU} = 1000 \times \frac{\mu_{\text{tissue}} - \mu_{\text{water}}}{\mu_{\text{water}} - \mu_{\text{air}}}
+\label{eq:hu}
+\end{equation}
+where $\mu$ denotes the linear attenuation coefficient. By definition, water measures 0~HU and air measures $-1000$~HU. Table~\ref{tab:hu-values} lists the HU ranges for tissues relevant to stroke imaging.
+
+\begin{table}[htbp]
+\centering
+\caption{Hounsfield unit ranges for tissues relevant to stroke CT imaging.}
+\label{tab:hu-values}
+\small
+\begin{tabular}{lrl}
+\toprule
+Tissue & HU Range & Clinical Significance \\
+\midrule
+Air & $-1000$ & Pneumocephalus \\
+Fat & $-100$ to $-50$ & Scalp, orbital fat \\
+Cerebrospinal fluid & $0$ to $+15$ & Ventricles, subarachnoid space \\
+White matter & $+20$ to $+30$ & Normal brain parenchyma \\
+Grey matter & $+30$ to $+40$ & Cortex, deep nuclei \\
+Acute blood & $+50$ to $+70$ & \textbf{Intracranial haemorrhage} \\
+Calcification & $+100$ to $+300$ & Choroid plexus, pineal \\
+Cortical bone & $+500$ to $+1000$ & Skull \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Acute blood ($+50$ to $+70$~HU) is denser than normal brain parenchyma ($+20$ to $+40$~HU) but less dense than bone. This density difference makes haemorrhage visible as a hyperdense (bright) region on NCCT. The HU difference between blood and grey matter is only 10--40 units, and small haemorrhages may be obscured by partial volume effects, beam hardening artefacts near the skull base, or atypical attenuation in anaemic patients (whose blood may attenuate at only $+40$--$+50$~HU).
+
+NCCT images are acquired as axial slices, typically $512 \times 512$ pixels with 5~mm slice thickness. The full Hounsfield range spans approximately $-1024$ to $+3071$ (12-bit signed integers), but the diagnostically relevant range for brain imaging is only $-10$ to $+80$~HU, less than 3\% of the full dynamic range. Displaying raw HU values without windowing wastes most of the pixel intensity resolution on clinically irrelevant tissue.
+
+\subsection{CT Window Settings}
+\label{sec:3.2}
+
+\textbf{Windowing} (also called window/level adjustment) maps a selected range of HU values to the display grey scale, enhancing contrast for specific tissue types while suppressing irrelevant anatomy. A window is defined by two parameters: the \textbf{window width} ($W$), which determines the HU range mapped to the display, and the \textbf{window level} ($L$, or centre), which sets the midpoint of that range. Pixels below $L - W/2$ are displayed as black; pixels above $L + W/2$ are displayed as white; values within the window are linearly mapped to grey levels:
+\begin{equation}
+\text{pixel}_{\text{display}} = \text{clamp}\!\left(\frac{\text{HU} - (L - W/2)}{W},\; 0,\; 1\right)
+\label{eq:windowing}
+\end{equation}
+
+Three window settings are standard in neuroradiology, each optimised for a different diagnostic task:
+
+\begin{enumerate}
+\item \textbf{Brain window} (W80/L40): Maps the range 0--80~HU to the display, maximising contrast between grey matter, white matter, and CSF. This is the default window for evaluating parenchymal haemorrhage, oedema, and mass effect. Intraparenchymal haemorrhage appears as a bright (hyperdense) region against the darker normal brain tissue.
+
+\item \textbf{Subdural window} (W200/L80): Maps $-20$ to $+180$~HU, providing a wider dynamic range that reveals extra-axial collections (subdural and epidural haematomas) against the inner table of the skull. The wider window sacrifices grey-white matter contrast but reveals pathology at the brain-skull interface that may be invisible on the brain window.
+
+\item \textbf{Bone window} (W2800/L600): Maps $-800$ to $+2000$~HU, displaying the full range of bony structures. This window reveals skull fractures, calcifications, and dense osseous pathology, but brain parenchyma appears uniformly grey because the entire brain HU range occupies a negligible fraction of the display.
+\end{enumerate}
+
+Each window reveals different pathology. A radiologist evaluating a head CT for haemorrhage routinely examines at least the brain and subdural windows. Subarachnoid haemorrhage in the basal cisterns may be visible only on the brain window; a thin subdural haematoma along the convexity may be visible only on the subdural window. The bone window is examined for fractures in trauma cases. This complementary information motivates the multi-window preprocessing technique described in the following section.
+
+\subsection{Multi-Window CT Preprocessing}
+\label{sec:3.3}
+
+\citet{kuo2019expert} proposed mapping three CT window settings to the three input channels of an RGB image, enabling ImageNet-pretrained CNNs to process CT data without architectural modification. The technique applies three windowing operations to the same raw HU image and stacks the results:
+
+\begin{enumerate}
+\item \textbf{Red channel}: Brain window (W80/L40), parenchymal detail
+\item \textbf{Green channel}: Subdural window (W200/L80), extra-axial collections
+\item \textbf{Blue channel}: Bone window (W2800/L600), osseous structures and dense calcifications
+\end{enumerate}
+
+Each channel is independently normalised to $[0, 1]$ after windowing. The resulting three-channel image is compatible with standard ImageNet-pretrained architectures (ResNet, EfficientNet, DenseNet), which expect three-channel input. Transfer learning from ImageNet then adapts the pretrained feature detectors, originally tuned for natural image patterns, to the CT-specific patterns encoded in each channel.
+
+Multiple top-performing solutions in the RSNA 2019 challenge adopted this approach, and it has become standard practice for CT classification. Different window settings provide complementary information analogous to different spectral bands in remote sensing: no single window captures all diagnostically relevant features, but the combination preserves the radiologist's multi-window viewing strategy in a format compatible with deep learning.
+
+The alternative, single-channel brain window input replicated across three channels, discards the extra-axial and osseous information visible in the subdural and bone windows. The multi-window ablation study in Chapter~\ref{ch:haemorrhagic} quantifies the performance difference between multi-window and single-window inputs.
+
+\subsection{MRI for Ischaemic Stroke}
+\label{sec:3.4}
+
+Magnetic resonance imaging (MRI) provides superior soft-tissue contrast compared with CT and is the reference standard for ischaemic stroke lesion delineation. CT is the first-line imaging modality due to speed and availability, but MRI, particularly diffusion-weighted imaging, is more sensitive for detecting acute ischaemic injury. The ISLES 2022 dataset used in Chapter~\ref{ch:ischaemic} comprises DWI and ADC sequences.
+
+\subsubsection{Key MRI Sequences}
+\label{sec:3.4.1}
+
+MRI generates contrast by exploiting differences in the magnetic relaxation properties of hydrogen nuclei in different tissues. The principal sequences relevant to stroke imaging are:
+
+\begin{itemize}
+\item \textbf{T1-weighted imaging} provides anatomical detail with high spatial resolution. Cerebrospinal fluid (CSF) appears dark, white matter appears bright, and grey matter is intermediate. T1 images are used for structural assessment but are insensitive to acute ischaemic changes.
+
+\item \textbf{T2-weighted imaging} is sensitive to water content: oedema, CSF, and inflammation appear bright. Acute ischaemic oedema becomes visible on T2 after approximately 6--12 hours, making T2 insensitive to hyperacute ischaemia but useful for subacute and chronic lesion assessment.
+
+\item \textbf{Fluid-attenuated inversion recovery} (FLAIR) is a T2-weighted sequence with CSF signal suppression. By nullifying the bright CSF signal, FLAIR reveals periventricular and cortical lesions that would otherwise be obscured. FLAIR signal change in ischaemic stroke indicates cytotoxic oedema and typically appears 4--6 hours after onset, making it a surrogate marker for lesion age.
+
+\item \textbf{Diffusion-weighted imaging} (DWI) is the most sensitive sequence for acute ischaemia. DWI measures the Brownian motion of water molecules: in acute ischaemic tissue, cytotoxic oedema restricts water diffusion, producing a bright (hyperintense) signal on DWI within minutes of onset. DWI sensitivity for acute ischaemic stroke exceeds 90\%, substantially outperforming NCCT in the first 6 hours \citep{Thomalla2018}.
+
+\item \textbf{Apparent diffusion coefficient} (ADC) maps are computed from DWI acquisitions at multiple diffusion gradient strengths ($b$-values). The ADC quantifies the magnitude of water diffusion at each voxel: restricted diffusion in acute ischaemia produces low ADC values (dark on ADC maps), while T2 shine-through effects (which cause bright DWI signal without true diffusion restriction) show normal or elevated ADC values. Examining both DWI and ADC together distinguishes true acute ischaemia from artefact.
+\end{itemize}
+
+\subsubsection{DWI--FLAIR Mismatch}
+\label{sec:3.4.2}
+
+The DWI--FLAIR mismatch concept exploits the different time courses of signal change on the two sequences. A lesion visible on DWI (acute restricted diffusion) but \emph{not yet visible} on FLAIR (oedema not yet sufficient) suggests onset within approximately 4.5 hours, placing the patient within the thrombolysis window even when the actual onset time is unknown. The WAKE-UP trial \citep{Thomalla2018} demonstrated that MRI-guided thrombolysis using DWI--FLAIR mismatch as a surrogate for onset timing produced significantly better outcomes than placebo in patients with unknown onset time (adjusted OR 1.61, 95\% CI 1.09--2.36). This extends thrombolysis eligibility to wake-up stroke patients and others with unwitnessed onset, a common scenario in South African district hospitals where patients may present late or with uncertain histories. The decision engine described in Chapter~\ref{ch:decision-engines} incorporates perfusion mismatch as a criterion for extended-window eligibility.
+
+\subsubsection{Clinical Relevance for South Africa}
+\label{sec:3.4.3}
+
+MRI availability in the South African public health system is limited. Most district hospitals lack MRI scanners; MRI is available primarily at regional and tertiary centres. The ischaemic stroke detection experiments in Chapter~\ref{ch:ischaemic} use MRI data (the ISLES 2022 DWI dataset) because it provides the reference standard for ischaemic lesion detection, but a production deployment in South Africa would rely primarily on NCCT for district-level imaging. NCCT is insensitive to hyperacute ischaemia: early infarcts are frequently invisible on CT for several hours after onset, so an NCCT-based ischaemic classifier is not clinically viable. The DWI-based classifier developed here is therefore applicable at MRI-equipped regional and tertiary centres, while district sites rely on NCCT primarily to exclude haemorrhage before treatment.
+
+\subsection{Medical Image Data Formats}
+\label{sec:3.5}
+
+\subsubsection{DICOM}
+\label{sec:3.5.1}
+
+The Digital Imaging and Communications in Medicine (DICOM) standard governs the storage, transmission, and display of medical images. A DICOM file pairs pixel data with structured metadata describing the patient, acquisition parameters, and display settings. The hierarchical data model organises images into studies (a single imaging session), series (a sequence of images from one acquisition protocol), and instances (individual images or slices).
+
+For CT imaging, each DICOM file contains a single axial slice. Relevant metadata fields include \texttt{RescaleIntercept} and \texttt{RescaleSlope} (for converting stored pixel values to Hounsfield units), \texttt{WindowCenter} and \texttt{WindowWidth} (the default display window), \texttt{SliceThickness} and \texttt{SliceLocation} (for ordering slices within a series), and \texttt{PatientID} (for patient-level data splitting). The RSNA 2019 dataset is distributed in DICOM format. The preprocessing pipeline reads raw pixel data via the \texttt{pydicom} library, applies the rescale transform to obtain HU values, and applies windowing (Section~\ref{sec:3.2}).
+
+\subsubsection{NIfTI}
+\label{sec:3.5.2}
+
+The Neuroimaging Informatics Technology Initiative (NIfTI) format is the standard for neuroimaging research. Unlike DICOM, which stores one slice per file, NIfTI stores a 3D or 4D volume in a single file (\texttt{.nii} or compressed \texttt{.nii.gz}), with a compact header containing spatial orientation, voxel dimensions, and data type. NIfTI files do not contain patient-identifying metadata, making them suitable for research data sharing.
+
+The ISLES 2022 dataset is distributed in NIfTI format, with separate volumes for DWI and ADC sequences. The preprocessing pipeline loads volumes via the \texttt{nibabel} library, extracts individual 2D slices along the axial plane, and normalises intensity values to $[0, 1]$.
+
+\subsection{Preprocessing Pipelines}
+\label{sec:3.6}
+
+This section summarises the preprocessing pipelines applied to the two experimental datasets. Implementation details and code are in Chapters~\ref{ch:haemorrhagic} and~\ref{ch:ischaemic}.
+
+\subsubsection{RSNA 2019 Pipeline}
+\label{sec:3.6.1}
+
+The RSNA preprocessing pipeline converts raw DICOM files into model-ready tensors:
+
+\begin{enumerate}
+\item \textbf{DICOM loading}: Read pixel data and apply rescale transform (\texttt{RescaleSlope} $\times$ pixel $+$ \texttt{RescaleIntercept}) to obtain HU values.
+\item \textbf{Windowing}: Apply three window settings (brain W80/L40, subdural W200/L80, bone W2800/L600) to produce three single-channel images.
+\item \textbf{Channel stacking}: Stack the three windowed images into a single three-channel image.
+\item \textbf{Normalisation}: Scale each channel independently to $[0, 1]$.
+\item \textbf{Resizing}: Resize from $512 \times 512$ to $224 \times 224$ (the input resolution for ImageNet-pretrained models).
+\item \textbf{Data augmentation}: Apply random horizontal flip, rotation ($\pm 15$\textdegree), and affine translation during training only.
+\end{enumerate}
+
+Patient-level splitting ensures that all slices from a patient appear in either the training set or the test set, never both. This prevents data leakage from within-patient slice similarity.
+
+\subsubsection{ISLES 2022 Pipeline}
+\label{sec:3.6.2}
+
+The ISLES preprocessing pipeline handles multi-sequence MRI volumes:
+
+\begin{enumerate}
+\item \textbf{NIfTI loading}: Load DWI and ADC volumes as 3D arrays.
+\item \textbf{Slice extraction}: Extract 2D axial slices from each volume, yielding paired DWI and ADC slices.
+\item \textbf{Intensity normalisation}: Normalise each slice to zero mean and unit variance, then clip to $[-5, 5]$ standard deviations to remove outlier intensities.
+\item \textbf{Channel construction}: Stack DWI and ADC slices as two channels, with a third channel set to the element-wise product (DWI $\times$ ADC), providing a complementary representation that highlights regions of true restricted diffusion.
+\item \textbf{Label generation}: For each slice, determine the binary label from the corresponding segmentation mask (positive if any voxel in the mask is non-zero).
+\item \textbf{Resizing}: Resize to $224 \times 224$ to match the pretrained model input.
+\end{enumerate}
+
+The ISLES dataset presents distinct preprocessing challenges compared with RSNA. The dataset is small (250 training cases), heavily imbalanced toward positive slices (83\% positive due to the clinical inclusion criterion of confirmed stroke), and exhibits substantial inter-scanner variability from multi-centre acquisition. These characteristics informed the training strategy described in Chapter~\ref{ch:ischaemic}.
+
+\subsection{Summary}
+\label{sec:3.7}
+
+This chapter covered the imaging physics, data formats, and preprocessing techniques underlying the experimental work. CT imaging with Hounsfield unit quantification provides the basis for haemorrhage detection, with multi-window preprocessing encoding complementary diagnostic information into three-channel CNN inputs. MRI with DWI and ADC sequences provides the reference standard for ischaemic lesion detection, with DWI--FLAIR mismatch extending treatment eligibility to patients with unknown onset time. The DICOM and NIfTI formats structure the raw data. The preprocessing pipelines transform raw data into normalised, augmented tensors for the models described in Section~\ref{ch:deep-learning}. Section~\ref{ch:stroke-sa} places these imaging techniques in the clinical context of acute stroke care and the South African health system.
+
+% ---- from 04-stroke-sa-context.tex ----
+\section{Stroke Pathophysiology and the South African Context}
+\label{ch:stroke-sa}
+
+This chapter presents the clinical and contextual foundations that motivate the system developed in this thesis. Section~\ref{sec:4.1} reviews the pathophysiology of acute stroke and the evidence base for reperfusion therapy, including the landmark clinical trials and guideline updates that define current treatment standards. Section~\ref{sec:4.2} examines the South African stroke care landscape: disease burden, treatment access, healthcare system structure, specialist distribution, and the absence of telestroke infrastructure. Together these factors create the specific constraints the system must address. Together, these sections establish the clinical problem and the environmental constraints from which the system requirements in subsequent chapters are derived.
+
+\subsection{Stroke Pathophysiology and Acute Treatment}
+\label{sec:4.1}
+
+\subsubsection{The Time-Sensitivity of Reperfusion}
+\label{sec:4.1.1}
+
+Stroke occurs in two forms with opposing treatments: ischaemic stroke, caused by arterial occlusion, and haemorrhagic stroke, caused by vessel rupture (the focus of the imaging work in Chapter~\ref{ch:haemorrhagic}). Acute ischaemic stroke results from the sudden occlusion of a cerebral artery. The occlusion produces a core of irreversibly damaged tissue surrounded by a penumbra of hypoperfused but potentially salvageable brain. \citet{Saver2006} estimated the rate of neuronal loss: approximately 1.9 million neurons, 14 billion synapses, and 12~km of myelinated fibres destroyed per minute of untreated large-vessel occlusion. The clinical imperative, ``time is brain'', follows directly, and it drives the design of every acute stroke pathway from prehospital triage through to endovascular reperfusion.
+
+\subsubsection{Intravenous Thrombolysis}
+\label{sec:4.1.2}
+
+Intravenous thrombolysis with alteplase (recombinant tissue plasminogen activator, rt-PA) became the standard of care following the NINDS rt-PA Stroke Study \citep{NINDS1995}, which showed improved 90-day functional outcomes when treatment was given within 3 hours. ECASS~III \citep{Hacke2008} pushed the window to 4.5 hours, though the benefit was modest (52.4\% favourable outcome vs.\ 45.2\% placebo; OR 1.34, 95\% CI 1.02--1.76). The standard dose is 0.9~mg/kg: 10\% as an intravenous bolus, the remainder infused over 60 minutes.
+
+The AHA/ASA 2019 guidelines \citep{Powers2019} codify the key contraindications: systolic blood pressure exceeding 185~mmHg or diastolic exceeding 110~mmHg, INR greater than 1.7, platelet count below 100,000/$\mu$L, blood glucose below 50~mg/dL, active internal bleeding, and history of intracranial haemorrhage. These criteria form the eligibility logic in any clinical decision support system for stroke.
+
+Many patients wake with symptoms already present or arrive with an unknown onset time. The WAKE-UP trial \citep{Thomalla2018} showed that thrombolysis can still benefit these patients, provided MRI reveals a mismatch between a visible lesion on diffusion-weighted imaging (DWI) and no corresponding signal change on fluid-attenuated inversion recovery (FLAIR), a pattern suggesting the stroke occurred within the preceding 4.5 hours.
+
+\subsubsection{Tenecteplase as an Alternative Thrombolytic}
+\label{sec:4.1.3}
+
+Tenecteplase (TNK) is a genetically modified alteplase variant with higher fibrin specificity and a longer half-life, administered as a single intravenous bolus rather than the 60-minute infusion required for alteplase. At 0.25~mg/kg, it requires no infusion pump, no titration, and no hour-long monitoring, properties that matter enormously in settings where nursing staff are stretched thin and the clinical priority is to treat and transfer. Three major trials have now established its non-inferiority to alteplase.
+
+The AcT trial \citep{Menon2022}, a large pragmatic RCT, found tenecteplase non-inferior to alteplase for 90-day functional outcome. Each 30-minute reduction in onset-to-needle time was associated with a 1.8\% increase in the probability of a favourable outcome (mRS 0--1), with no difference between the two agents in this time-dependency relationship. TASTE \citep{Parsons2024}, published in \textit{The Lancet Neurology} in August 2024, confirmed non-inferiority in a perfusion-imaging-selected population within 4.5 hours. ATTEST-2 \citep{Muir2024}, published in the same journal in October 2024, reached the same conclusion in an open-label design.
+
+For district-level care, the implications are direct: a nurse can administer tenecteplase as a bolus and begin the transfer process immediately. The AHA/ASA 2026 guidelines (discussed below) now formally endorse tenecteplase alongside alteplase.
+
+The optimal dose, however, remains contested. All three pivotal trials used 0.25~mg/kg, and that is the guideline-endorsed dose. But earlier phase~II trials (including EXTEND-IA TNK) used 0.40~mg/kg and reported trends toward higher recanalisation rates. No direct dose-comparison trial has resolved whether the lower dose sacrifices efficacy for safety. The decision support system in this thesis encodes 0.25~mg/kg as the default, but the dosing debate is relevant to the system's clinical configuration and should be revisited as evidence accumulates.
+
+\subsubsection{Endovascular Thrombectomy}
+\label{sec:4.1.4}
+
+Endovascular thrombectomy (EVT), the mechanical retrieval of an occluding thrombus from a large cerebral artery using a stent retriever or aspiration catheter, transformed acute stroke care in 2015. Five landmark randomised controlled trials, MR~CLEAN \citep{Berkhemer2015}, ESCAPE \citep{Goyal2015}, EXTEND-IA \citep{Campbell2015}, SWIFT~PRIME \citep{Saver2015}, and REVASCAT \citep{Jovin2015} (Table~\ref{tab:2.1}), collectively demonstrated the superiority of EVT plus standard medical care over standard care alone for anterior circulation large-vessel occlusion (LVO) within 6 hours of symptom onset.
+
+The HERMES collaboration \citep{Goyal2016} pooled individual patient data from all five trials ($n = 1{,}287$), demonstrating an NNT of 2.6 for reduced disability at 90 days and an NNT of 5 for functional independence (mRS 0--2), with no increase in symptomatic intracranial haemorrhage or mortality. A companion time-to-treatment analysis \citep{Saver2016} demonstrated progressively diminishing benefit with increasing delay, reinforcing the need for systems that minimise onset-to-reperfusion time. But the generalisability of this NNT to South Africa is doubtful. All five trials were conducted in high-income countries with highly organised stroke systems achieving median door-to-groin-puncture times of 60--90 minutes, times unlikely to be replicated at South African district hospitals where specialist, imaging, and transfer logistics introduce substantially longer delays. The effective NNT in settings with extended treatment times would be considerably higher than 2.6.
+
+\begin{table}[htbp]
+\centering
+\caption{Landmark EVT Randomised Controlled Trials}
+\label{tab:2.1}
+\small
+\begin{tabular}{llrlll}
+\toprule
+Trial & Year & $n$ & Window & Primary Outcome (mRS 0--2) & NNT \\
+\midrule
+MR CLEAN & 2015 & 500 & 0--6~h & 32.6\% vs 19.1\% & 7.4 \\
+ESCAPE & 2015 & 316 & 0--12~h & 53.0\% vs 29.3\% & 4.2 \\
+EXTEND-IA & 2015 & 70 & 0--6~h & 71.4\% vs 40.0\% & 3.2 \\
+SWIFT PRIME & 2015 & 196 & 0--6~h & 60.2\% vs 35.5\% & 4.0 \\
+REVASCAT & 2015 & 206 & 0--8~h & 43.7\% vs 28.2\% & 6.5 \\
+HERMES (pooled) & 2016 & 1,287 & 0--12~h & 46.0\% vs 26.5\% & 5.1 \\
+DAWN & 2018 & 206 & 6--24~h & 49.0\% vs 13.0\% & 2.8 \\
+DEFUSE-3 & 2018 & 182 & 6--16~h & 45.0\% vs 17.0\% & 3.6 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Extended-Window Thrombectomy}
+\label{sec:4.1.5}
+
+Treatment eligibility did not end at 6 hours. DAWN \citep{Nogueira2018} enrolled patients between 6 and 24 hours using clinical-imaging mismatch criteria and found 49\% vs.\ 13\% functional independence (NNT 2.8). DEFUSE-3 \citep{Albers2018} enrolled between 6 and 16 hours using perfusion mismatch, finding 45\% vs.\ 17\% functional independence with lower 90-day mortality (14\% vs.\ 26\%). Both relied on RAPID AI software (iSchemaView) for automated perfusion analysis and patient selection, an early and influential precedent for AI-assisted decision-making in acute stroke (Table~\ref{tab:2.1}).
+
+A related debate concerns ASPECTS as a patient selection tool. The Alberta Stroke Program Early CT Score (ASPECTS) is a 10-point semiquantitative scale for estimating the extent of early ischaemic change on non-contrast CT. While it is widely used and now embedded in guideline recommendations \citep{AHA2026}, its limitations are well-documented: inter-rater reliability is moderate (kappa values of 0.5--0.7 in most studies \citep{Gupta2012}), it is insensitive to early ischaemic changes in the posterior circulation, and its dichotomisation into ``favourable'' and ``unfavourable'' categories (historically ASPECTS $\geq$ 6) imposes an artificial threshold on what is a continuous spectrum of tissue injury. The 2026 guidelines partially address this by expanding EVT eligibility to ASPECTS 3--10 within 6 hours, effectively reducing the exclusionary power of low ASPECTS scores. For a decision support system, the implication is that ASPECTS should be treated as a continuous variable contributing to benefit estimation rather than a binary gate, and its inherent measurement uncertainty should be reflected in the system's confidence output.
+
+\subsubsection{The 2026 AHA/ASA Guideline Update}
+\label{sec:4.1.6}
+
+The AHA/ASA published a comprehensive guideline update in January 2026 \citep{AHA2026}. Several changes bear directly on how a decision support system should be configured.
+
+On the thrombolysis side, tenecteplase now sits alongside alteplase as a formally endorsed option within 4.5 hours, the culmination of the AcT, TASTE, and ATTEST-2 evidence. Extended-window intravenous thrombolysis (4.5--9 hours) is introduced for patients demonstrating DWI-FLAIR mismatch or perfusion mismatch on advanced imaging. A notable shift in practice: for non-disabling stroke symptoms within 4.5 hours, dual antiplatelet therapy is now preferred over thrombolysis.
+
+The EVT changes are more sweeping. ASPECTS eligibility has expanded from 6--10 to 3--10 within 6 hours (Class~I), and the guidelines deem EVT reasonable even for ASPECTS 0--2 if there is no significant mass effect. In the 6--24 hour window, patients with ASPECTS 3--5 are now eligible under imaging-guided criteria. Basilar artery occlusion carries a strong EVT recommendation within 24 hours for NIHSS $\geq$ 10. Mobile stroke units receive formal guideline recognition for the first time.
+
+\subsubsection{Haemorrhagic Stroke}
+\label{sec:4.1.7}
+
+Intracerebral haemorrhage (ICH) accounts for 10--15\% of all strokes globally and 30--40\% in sub-Saharan African series, where uncontrolled hypertension is the dominant driver and mean age at onset is approximately a decade earlier than in high-income settings \citep{vanAsch2010, Connor2007, Akinyemi2021}. The 30-day case fatality remains approximately 40\%, with few survivors achieving functional independence \citep{vanAsch2010}. No disease-modifying reperfusion therapy comparable to tPA or EVT exists for ICH; intravenous thrombolysis is absolutely contraindicated \citep{Greenberg2022}.
+
+The pathophysiological sequence is rupture of a small perforating artery, followed by primary haematoma formation, expansion over the first 24 hours in roughly one-fifth of patients, perihaematomal oedema peaking at 48--72 hours, and raised intracranial pressure that drives transtentorial herniation in severe cases \citep{Greenberg2022}. Haematoma expansion greater than 33\% at 24 hours is independently associated with poor outcome and motivates early imaging and aggressive medical management.
+
+Four aetiological categories dominate clinical practice. Hypertensive small-vessel disease produces deep bleeds in the basal ganglia, thalamus, pons, and cerebellum. Cerebral amyloid angiopathy (CAA) causes lobar haemorrhages in elderly patients. Arteriovenous malformations and saccular aneurysms predominate in younger patients. Anticoagulant-related ICH is increasing with expanded use of oral anticoagulants \citep{Hemphill2015, Greenberg2022}. The RSNA 2019 Intracranial Hemorrhage Detection Challenge operationalises this taxonomy into five binary subtypes (intraparenchymal, intraventricular, subarachnoid, subdural, epidural) plus a composite any-haemorrhage label \citep{flanders2020construction}; this labelling schema is used directly by the detection models in Chapter~\ref{ch:haemorrhagic}.
+
+Prognosis is quantified by the ICH score \citep{Hemphill2001}, which assigns points for admission Glasgow Coma Scale, age $\geq 80$, haematoma volume $\geq 30$~mL (by the ABC/2 method), infratentorial location, and intraventricular extension. Score 0 carries near-zero 30-day mortality; scores 5--6 approach 100\%.
+
+Acute management centres on blood pressure control, anticoagulation reversal, and selective neurosurgical intervention. INTERACT2 demonstrated that intensive lowering to systolic $<$140~mmHg is safe and improves functional outcome \citep{Anderson2013INTERACT2}. ATACH-2 found that more aggressive targets (110--139~mmHg) produced no additional benefit and increased renal adverse events \citep{Qureshi2016ATACH2}. The 2022 AHA/ASA guideline recommends a target of 130--150~mmHg in most patients with moderate severity \citep{Greenberg2022}. Neither STICH \citep{Mendelow2005STICH} nor STICH II \citep{Mendelow2013STICHII} demonstrated a benefit of early surgery over conservative management for the majority of spontaneous supratentorial ICH. For any decision support system, the clinical implication is binary: ICH must be detected before thrombolysis or thrombectomy is recommended, and the detection must be reliable under the imaging conditions of a South African district hospital.
+
+\subsubsection{International and South African Guideline Context}
+\label{sec:4.1.8}
+
+The European Stroke Organisation (ESO) 2021 guidelines broadly align with the AHA/ASA 2019 recommendations but are more conservative on extended-window thrombolysis and place greater emphasis on CT perfusion for patient selection \citep{Berge2021}.
+
+South Africa's most recent ischaemic stroke guideline dates from 2010 \citep{Bryer2011}. It predates the entire EVT evidence base, the extended-window trials, the tenecteplase trials, and imaging-guided patient selection. It says nothing about thrombectomy, extended-window thrombolysis, or tenecteplase. Fifteen years without a guideline update means that South African clinicians at district hospitals are navigating modern stroke care without a national clinical framework, a gap that a decision support system encoding current evidence could partially address.
+
+\subsection{Stroke Care in South Africa}
+\label{sec:4.2}
+
+\subsubsection{Disease Burden}
+\label{sec:4.2.1}
+
+Approximately 75,000 South Africans experience a stroke each year \citep{vanNiekerk2021}. Globally, stroke remains the second leading cause of death and the third leading cause of disability, with 12.2 million incident strokes and 6.6 million deaths in 2019; low- and middle-income countries bear 86\% of the global stroke burden \citep{feigin2021global}. In South Africa specifically, cerebrovascular disease ranks among the ten leading natural causes of death in every province \citep[Table~4.10]{StatsSA2025} and is the third leading killer of South African adults, behind tuberculosis and HIV/AIDS-related conditions \citep{Maredza2015,StatsSA2025}.
+
+The most detailed epidemiological data comes from the Agincourt Health and Socio-Demographic Surveillance System (HDSS) in rural Mpumalanga, where \citet{Maredza2015} reported a crude incidence of 244 per 100,000 person-years, mortality of 114 per 100,000, and 564,000 disability-adjusted life years (DALYs) attributable to stroke nationally. An estimated 33,500 strokes occur annually in rural populations alone. Years of life lost account for 91\% of the rural burden, a pattern of premature death, not chronic disability.
+
+\subsubsection{Provincial Variation and Data Gaps}
+\label{sec:4.2.2}
+
+What we know about stroke in South Africa is shaped by where the research has been done, and that is overwhelmingly the Western Cape. \citet{vanNiekerk2021} analysed 80 South African stroke studies and found 52.5\% originated from a single province; 69.4\% were urban. Mpumalanga, North West, Northern Cape, and Limpopo are almost entirely unrepresented, apart from the Agincourt HDSS surveillance data. The Free State appears primarily through a single clinical audit at National District Hospital in Bloemfontein \citep{Smit2023}, which documented limited thrombolysis access and delayed presentations consistent with national patterns. There is no national stroke registry. Population-level treatment rates, outcomes, and temporal trends cannot be reliably tracked \citep{vanNiekerk2021}.
+
+\subsubsection{Treatment Access and Delays}
+\label{sec:4.2.3}
+
+In a retrospective analysis of 232 consecutive stroke patients at a Johannesburg tertiary hospital, not a single patient received intravenous thrombolysis (0\% alteplase rate) \citep{Khalema2018}. The reason was largely temporal: 81.3\% presented beyond the 4.5-hour window, with a median onset-to-arrival time of 33 hours, and only 3.9\% received a CT scan within one hour of arrival.
+
+The pattern is not confined to Gauteng. At Mitchells Plain Hospital in the Western Cape, \citet{OMeara2024} found that only 13\% of ischaemic stroke patients arrived within 4.5 hours; the median onset-to-arrival time was 24 hours (IQR 12--72). Eighty percent presented late. The primary bottleneck was prehospital delay, low community awareness of stroke symptoms, lack of emergency transport, and complex referral pathways that consume hours before the patient reaches a facility capable of intervention.
+
+\subsubsection{Healthcare System Structure}
+\label{sec:4.2.4}
+
+South Africa's public health system is organised in four tiers, each with progressively more capability and progressively fewer facilities. Primary health clinics, the first point of contact for most communities, have no imaging and no thrombolysis capability. District hospitals provide basic inpatient care but most lack CT scanners; they are staffed by medical officers, not specialists. Regional hospitals may have CT and limited specialist access. The full stroke diagnostic chain (CT, CTA, MRI, specialist neurology, and, at a small number of sites, endovascular thrombectomy) exists only at tertiary and academic hospitals: Groote Schuur and Tygerberg in Cape Town, Charlotte Maxeke in Johannesburg, Inkosi Albert Luthuli in Durban, and a handful of others.
+
+\subsubsection{Diagnostic Imaging Disparities}
+\label{sec:4.2.5}
+
+Imaging equipment distribution reflects and reinforces the urban-rural divide. In the Western Cape, metropolitan CT utilisation runs at 21 studies per 1,000 population; in rural areas, 6 per 1,000, a three-fold gap \citep{vanZyl2021}. A paradox complicates the picture: rural areas actually have more imaging facilities per capita (19--20 per million vs.\ 11 per million in metro areas), but less than half the personnel (53 vs.\ 112 per million). Scanners without staff to operate them are scanners that sit idle after hours. This personnel-equipment mismatch means that even where CT exists, after-hours imaging for stroke patients may not be available.
+
+\subsubsection{Specialist Distribution}
+\label{sec:4.2.6}
+
+Neurologists cluster in the Western Cape, Gauteng, KwaZulu-Natal, and parts of the Eastern Cape. The specialist-to-population ratio for neurology remains critically low by international standards, particularly in the public sector, where the vast majority of the population receives care \citep{Bryer2011}. South Africa has approximately 200 registered neurologists for a population of 62 million (approximately one per 310{,}000 people), compared with approximately one per 25{,}000 in the United States and one per 18{,}000 in Germany \citep{Bryer2011,WHO2024}. The majority practise in the private sector, serving the 16\% of the population with medical insurance. For the 84\% who depend on the public sector, the effective ratio is far worse. In Limpopo (population 5.9 million), the Eastern Cape (6.7 million), and Mpumalanga (4.7 million), a public-sector neurologist may serve over a million people. For most district hospitals, the nearest neurologist is several hours away by road.
+
+\subsubsection{Absence of Telestroke Infrastructure}
+\label{sec:4.2.7}
+
+Globally, 254 telestroke networks operate across 67 countries, with high-income nations accounting for 69\% \citep{Tunkl2025}. South Africa has none. No national or provincial telestroke programme exists, despite a combination of conditions, vast distances, specialists concentrated in a handful of cities, and thousands of stroke patients presenting each year at facilities unequipped to manage them. These are the conditions that telestroke networks are designed to address. Why it does not exist is a question with multiple answers (funding, political will, workforce, connectivity), but the absence itself is the starting point for this thesis.
+
+\subsubsection{The Late Presentation Problem}
+\label{sec:4.2.8}
+
+An obvious objection arises: if 81\% of patients present beyond the thrombolysis window \citep{Khalema2018} and the median onset-to-arrival time is 24--33 hours, does building a decision support system address the real problem? The bottleneck appears to be prehospital: community awareness, ambulance availability, and referral pathways, rather than the absence of clinical tools at the receiving facility.
+
+The objection is partly valid. No decision support system will help a patient who never reaches a hospital in time. Public health campaigns to improve stroke symptom recognition, investment in emergency medical services, and streamlining of referral pathways are essential and complementary interventions. But several arguments justify pursuing decision support in parallel. First, even at current presentation rates, 13--19\% of patients arrive within the treatment window \citep{Khalema2018,OMeara2024}. For 75,000 strokes per year, that is 10,000--14,000 patients annually who could benefit from reperfusion therapy but do not receive it because the receiving facility lacks the specialist expertise to evaluate eligibility. Second, the treatment window is expanding: the 2026 AHA/ASA guidelines endorse EVT up to 24 hours with imaging selection \citep{AHA2026}, and DAWN and DEFUSE-3 demonstrated benefit in the 6--24-hour range \citep{Nogueira2018,Albers2018}, a window that captures a substantially larger proportion of South African presentations. Third, decision support reduces harm from mis-triage: a patient incorrectly triaged away from an EVT-capable centre loses hours that cannot be recovered. Fourth, the system infrastructure, telestroke networks, prehospital triage tools, transfer protocols, must exist before public awareness campaigns can translate into improved outcomes. Building the clinical tools now prepares the health system for the patients who will present earlier as awareness improves.
+
+
+\subsubsection{Community Health Workers and Digital Health}
+\label{sec:4.2.9}
+
+South Africa's Ward-Based PHC Outreach Team (WBOT) strategy deploys CHWs as the household-level link to the formal health system. Each WBOT comprises a team leader and a complement of CHWs assigned to approximately 1{,}000 households within a defined ward, with three to six months of training in health promotion, screening, and referral \citep{Schneider2017}. Cross-provincial implementation review identifies governance fragmentation as the principal barrier to scale, but confirms WBOTs as the dominant community-contact cadre across the provinces studied.
+
+The clinical relevance to stroke is direct. Stroke incidence across sub-Saharan Africa reaches up to 316 per 100{,}000 person-years \citep{Akinyemi2021}, yet pre-hospital emergency services are limited outside the metropoles, with median onset-to-arrival times of 24--33 hours in South African cohorts \citep{Khalema2018, OMeara2024}. Where no formal EMS exists, the CHW is the first health-system contact. A CHW-administered screening instrument that flags probable stroke and initiates emergency referral therefore compresses the segment of the treatment chain that accounts for most of the current delay.
+
+The mobile infrastructure to support CHW-facing digital tools is in place. South Africa had 78.9\% internet penetration and 124~million active mobile connections in early 2025, with 97.5\% of connections classified as broadband \citep{DataReportal2025}. MomConnect, the NDoH's WhatsApp and SMS-based maternal health programme, enrolled over 1.6 million pregnant women by 2018 and established government-endorsed CHW-mediated mHealth at national scale \citep{Barron2018}. Systematic review of mHealth screening in low- and middle-income countries confirms feasibility and acceptance by CHW cadres \citep{Osei2021}. These conditions, a deployed CHW workforce, adequate mobile penetration, and precedent for large-scale government deployment, motivate the offline-first progressive web application developed in Section~\ref{ch:telestroke}; the technical architecture is discussed at that point and is not repeated here.
+
+\subsection{Summary}
+\label{sec:4.3}
+
+The clinical evidence for acute stroke reperfusion therapy is unambiguous: thrombolysis and EVT are among the most effective acute treatments in medicine, with treatment windows continuing to expand through imaging-guided patient selection. South Africa, however, faces a stark gap between what evidence-based stroke care requires and what the health system can deliver. Near-zero thrombolysis rates, 80\% late presentation, no telestroke infrastructure, a 15-year guideline gap, and vast distances between patients and specialist centres define the operational environment. The system developed in this thesis must function within these constraints. The following chapter reviews the related technical and clinical literature that informs the system design.
+
+% ---- from 05-related-work.tex ----
+\section{Related Work}
 \label{ch:related-work}
 
 This chapter surveys the technical and clinical literature that informs the design of the telestroke decision support system. The review covers six domains: telestroke network architectures and their evidence base (Section~\ref{sec:5.1}); prehospital stroke assessment scales for field triage (Section~\ref{sec:5.2}); transfer decision-making models for stroke networks (Section~\ref{sec:5.3}); mobile health and offline-first technology for resource-constrained settings (Section~\ref{sec:5.4}); machine learning approaches for stroke imaging, spanning classical methods through deep learning (Section~\ref{sec:5.5}); and the regulatory landscape governing clinical decision support software (Section~\ref{sec:5.6}). The chapter concludes with a synthesis of the evidence base, identification of critical gaps, and a statement of how this thesis addresses them (Section~\ref{sec:5.7}).
 
-\section{Telestroke Systems and Remote Consultation}
+\subsection{Telestroke Systems and Remote Consultation}
 \label{sec:5.1}
 
-\subsection{Hub-and-Spoke Network Architecture}
+\subsubsection{Hub-and-Spoke Network Architecture}
 \label{sec:5.1.1}
 
 Telestroke networks extend specialist expertise to underserved facilities through telemedicine. The predominant architecture is hub-and-spoke: one or more comprehensive stroke centres (hubs) provide remote consultation to community or district hospitals (spokes) via video, CT image sharing, and structured clinical assessment \citep{Schwamm2009}.
@@ -65,21 +617,21 @@ Three operational models exist. In drip-and-ship, patients present at a spoke, r
 \label{fig:telestroke-architecture}
 \end{figure}
 
-\subsection{Evidence on Transport Model Comparison}
+\subsubsection{Evidence on Transport Model Comparison}
 \label{sec:5.1.2}
 
 Transport model choice depends on geography, infrastructure, and stroke type. A transport modelling study \citep{Milne2017} found no clear advantage for either strategy across settings; the optimal model depends on local geography, transfer distances, and available infrastructure.
 
 RACECAT \citep{PerezdelaOssa2022}, the first RCT directly comparing direct-to-thrombectomy-centre versus local-stroke-centre transport in nonurban Catalonia, found both strategies acceptable, with the optimal choice depending on local distances and transfer logistics. \citet{Lieschke2025}, examining a German cohort, reported that direct-to-centre admission achieved flow restoration 88 minutes faster than drip-and-ship (213 vs.\ 301 minutes), yet 90-day clinical outcomes were indistinguishable, except for patients living within 10~km of the comprehensive centre, where direct admission conferred a measurable advantage.
 
-\subsection{Telestroke Evidence Quality}
+\subsubsection{Telestroke Evidence Quality}
 \label{sec:5.1.3}
 
 Remote review of brain CT scans and National Institutes of Health Stroke Scale (NIHSS) assessments via telemedicine carries Class~I, Level~A evidence for reliability, the highest tier \citep{Powers2019}. Telestroke specialist assessment is, for practical purposes, as reliable as bedside evaluation.
 
 This evidence comes almost entirely from well-resourced networks in the United States, Germany, and Western Europe, where spoke sites have dedicated stroke-trained nurses, high-resolution video links, and PACS-integrated CT image sharing. Whether the same reliability holds when the spoke clinician is a medical officer performing NIHSS for the first time, CT images are transmitted as photographs taken on a mobile phone (a practice documented in informal SA referral networks), and video quality is constrained by 3G bandwidth, remains untested. The evidence base establishes the ceiling of what telestroke can achieve; the floor in resource-limited settings is unknown.
 
-\subsection{Artificial Intelligence Integration in Telestroke}
+\subsubsection{Artificial Intelligence Integration in Telestroke}
 \label{sec:5.1.4}
 
 AI-powered decision support is now part of routine telestroke workflows. Three commercial systems illustrate the current state, each targeting a different part of the imaging pipeline.
@@ -90,27 +642,27 @@ Viz.ai takes a different approach: its FDA-cleared Viz LVO platform analyses CTA
 
 RAPID AI (iSchemaView) occupies a unique position: it was the automated perfusion analysis tool used for patient selection in both DAWN \citep{Nogueira2018} and DEFUSE-3 \citep{Albers2018}, meaning its outputs directly shaped the evidence base for extended-window thrombectomy. RAPID maps ischaemic core (CBF $<$ 30\%) and penumbra (Tmax $>$ 6~s), generating quantitative volume estimates that clinicians compare against trial eligibility thresholds.
 
-\subsection{The Telestroke Consultation Workflow}
+\subsubsection{The Telestroke Consultation Workflow}
 \label{sec:5.1.5}
 
 A telestroke consultation follows a predictable sequence: the spoke clinician identifies a suspected stroke, initiates a session, and transmits onset time, vital signs, and examination findings. The hub neurologist joins by video, reviews or performs a remote NIHSS assessment, and examines electronically transmitted CT imaging. From this, a treatment recommendation emerges: thrombolysis eligibility, EVT candidacy, transfer decision. Where AI-assisted imaging is available, automated ASPECTS, LVO detection, and perfusion analyses supplement the clinician's reading. The hub specialist may approve, modify, or override the initial assessment, and the session record forms part of the audit trail.
 
-\subsection{Relevance to South Africa}
+\subsubsection{Relevance to South Africa}
 \label{sec:5.1.6}
 
 The case for telestroke in South Africa follows directly from the barriers documented in Section~\ref{sec:4.2}: no existing network, neurologists concentrated in a handful of cities, vast distances, and a mobile connectivity infrastructure that could in principle support telemedicine (Section~\ref{sec:5.4}). A telestroke system designed for this context faces constraints absent from the European and North American literature. Many spoke facilities have no CT scanner at all. Transfer times may reach 2--4 hours or more. The clinical workforce at district hospitals may have had no stroke-specific training beyond undergraduate curricula.
 
 The clinical literature alone cannot answer whether clinicians will adopt such a system. The Technology Acceptance Model (TAM) identifies perceived usefulness and perceived ease of use as the two primary determinants of adoption \citep{Davis1989}. Its successor, the Unified Theory of Acceptance and Use of Technology (UTAUT), adds social influence, facilitating conditions, and moderating factors including age and experience \citep{Venkatesh2003}. For evaluating complex health interventions, the RE-AIM framework \citep{Glasgow1999} examines Reach, Effectiveness, Adoption, Implementation, and Maintenance. The system design reflects TAM's core insight: if the tool is not both useful and usable in a busy emergency department, no amount of clinical evidence will drive adoption. The evaluation in Chapter~\ref{ch:haemorrhagic} addresses Effectiveness and Implementation fidelity through synthetic case evaluation; a pilot deployment study applying RE-AIM remains future work.
 
-\section{Prehospital Stroke Scales}
+\subsection{Prehospital Stroke Scales}
 \label{sec:5.2}
 
-\subsection{Purpose and Context}
+\subsubsection{Purpose and Context}
 \label{sec:5.2.1}
 
 When a patient with hemiplegia arrives at a rural clinic, the clinician needs to answer one question quickly: is this a large-vessel occlusion? Prehospital stroke scales are the field-deployable tools designed for this purpose: simplified assessments that EMS personnel, primary care nurses, or any non-specialist can administer in minutes. The scales aim to identify probable LVO patients who should go directly to an EVT-capable centre rather than the nearest facility. In South Africa, where EMS personnel range from basic life support practitioners to advanced paramedics, simplicity and speed of administration are non-negotiable.
 
-\subsection{Scale Performance for LVO Detection}
+\subsubsection{Scale Performance for LVO Detection}
 \label{sec:5.2.2}
 
 The PRESTO study \citep{Duvekot2021} compared eight prehospital scales head-to-head in 1,818 patients with suspected stroke. RACE (Rapid Arterial oCclusion Evaluation) came out on top for anterior-circulation LVO detection: AUROC 0.83 (95\% CI 0.79--0.86). LAMS (Los Angeles Motor Scale) achieved 0.79 (95\% CI 0.75--0.83), ranking fourth. A subsequent seven-scale comparison \citep{Dekker2025} confirmed the general finding: scale-based triage has moderate, not excellent, discriminative ability for LVO.
@@ -138,42 +690,42 @@ FAST & 0--3 & $\geq$ 1 & High (any stroke) & Low (LVO) & N/A \\
 \end{tabular}
 \end{table}
 
-\subsection{FAST and Population-Level Stroke Identification}
+\subsubsection{FAST and Population-Level Stroke Identification}
 \label{sec:5.2.3}
 
 FAST (Face Arm Speech Time) serves a different purpose. It was designed for stroke recognition at the population level, not for LVO discrimination. Sensitivity for any stroke is high; ability to distinguish LVO from non-LVO is poor. Its value lies in settings where the clinical workforce has minimal training (community health workers in rural South Africa, for instance) as a first-line tool to identify patients needing urgent referral, before a more discriminating scale like RACE or LAMS can be applied at the receiving facility.
 
-\subsection{Performance Variation by Stroke Severity}
+\subsubsection{Performance Variation by Stroke Severity}
 \label{sec:5.2.4}
 
 All prehospital scales share a fundamental limitation: their performance varies with stroke severity. \citet{Duvekot2023} showed that sensitivity drops for mild-to-intermediate deficits while specificity deteriorates for moderate-to-severe ones. No single scale performs well across the full spectrum. In practice, this means that scale scores cannot be used in isolation; clinical context (particularly the trajectory of symptoms and the patient's baseline status) must inform the triage decision.
 
-\subsection{Validation Gap in African and LMIC Settings}
+\subsubsection{Validation Gap in African and LMIC Settings}
 \label{sec:5.2.5}
 
 No prehospital stroke scale has been prospectively validated in an African or LMIC setting. Every major validation study originates from the United States, Spain, or the Netherlands: countries with structured EMS systems, short prehospital response times, and standardised clinical training. Whether RACE or LAMS achieves comparable sensitivity and specificity when administered by South African EMS personnel, under South African conditions, is simply unknown. This gap does not preclude using these scales, but it must be acknowledged as a limitation, and addressing it through a prospective South African validation study is a priority for future work.
 
-\section{Transfer Decision-Making in Stroke Networks}
+\subsection{Transfer Decision-Making in Stroke Networks}
 \label{sec:5.3}
 
-\subsection{The Core Decision Problem}
+\subsubsection{The Core Decision Problem}
 \label{sec:5.3.1}
 
 At a district hospital unable to perform thrombectomy, the clinician managing a suspected LVO patient faces three options: (a) give thrombolysis and transfer to an EVT-capable centre (drip-and-ship); (b) give thrombolysis only, if the transfer time is so long that EVT benefit would be negligible; or (c) transfer without thrombolysis, if thrombolysis is contraindicated but EVT remains indicated. The decision hinges on a single trade-off: the time-dependent benefit of EVT against the delay incurred by transfer.
 
-\subsection{Time-Benefit Modelling}
+\subsubsection{Time-Benefit Modelling}
 \label{sec:5.3.2}
 
 \citet{Holodinsky2018} modelled optimal patient routing for suspected LVO, incorporating onset-to-treatment intervals, thrombolysis efficacy, EVT efficacy, and transfer logistics. The central finding: the optimal strategy depends on local geography. When the primary stroke centre is close but the comprehensive centre is distant, drip-and-ship is preferred. When both are distant, drip-and-ship still wins, but the expected EVT benefit shrinks. Their decision-analytic model estimated drip-and-ship utility at 0.591 QALYs versus 0.586 for mothership when the primary centre is about 30 minutes away. As distances beyond 1.5 hours grow, the drip-and-ship advantage increases because earlier thrombolysis dominates the calculation.
 
 Subsequent workflow optimisation studies have shown that improvements such as fast-track emergency department routing, pre-notification systems, reduced handover times, and direct angiography suite access can reduce onset-to-groin-puncture time by 59--61 minutes and increase functional independence rates by 3.7--7.4\% \citep{Maas2022}.
 
-\subsection{Transfer Time Thresholds}
+\subsubsection{Transfer Time Thresholds}
 \label{sec:5.3.3}
 
 EVT benefit declines continuously with time. The HERMES time-to-treatment analysis \citep{Saver2016} found no sharp cut-off within 7.3 hours; earlier is always better. But ``declining benefit'' eventually crosses ``clinically meaningful benefit,'' and for moderate-severity strokes at transfer times exceeding roughly 3 hours, the expected absolute gain from EVT may no longer justify the transfer. At that point, the correct recommendation becomes ``thrombolysis only.''
 
-\subsection{The South African Transfer Context}
+\subsubsection{The South African Transfer Context}
 \label{sec:5.3.4}
 
 Transfer times in South Africa are among the longest of any country with a functional health system. Road ambulance transport from rural Limpopo province to the nearest tertiary centre in Johannesburg may take an estimated 3--5 hours; from rural Eastern Cape to Cape Town, transport may exceed 8 hours. These figures are approximate, derived from road distances (frequently exceeding 200~km) and typical ambulance speeds rather than a systematic inter-facility transfer-time audit, which does not exist for South Africa. Ambulance services operate under severe resource constraints, competing with trauma, obstetric, and other medical emergencies \citep{OMeara2024}. Road infrastructure in rural areas is variable, and transport delays due to road conditions, traffic, and vehicle availability are common.
@@ -182,31 +734,31 @@ A related but underexplored dimension is the cost-effectiveness of transfer deci
 
 A transfer decision model for South Africa cannot adopt European assumptions about transport times. The system must model realistic durations and apply a time-penalty curve that adjusts the expected EVT benefit accordingly. For many rural patients, the model will correctly recommend against transfer. This recommendation represents an evidence-based application of the HERMES time-benefit data to the reality of South African distances.
 
-\section{Mobile Health and Offline-First Technology}
+\subsection{Mobile Health and Offline-First Technology}
 \label{sec:5.4}
 
-\subsection{The Case for Mobile Health in Resource-Constrained Settings}
+\subsubsection{The Case for Mobile Health in Resource-Constrained Settings}
 \label{sec:5.4.1}
 
 In sub-Saharan Africa, fixed-line penetration is low but mobile network coverage is extensive. Mobile health (mHealth) exploits this asymmetry, using the near-ubiquity of mobile devices to deliver clinical tools, health information systems, and decision support where traditional IT infrastructure cannot reach \citep{GSMA2024}.
 
-\subsection{Progressive Web Application Architecture}
+\subsubsection{Progressive Web Application Architecture}
 \label{sec:5.4.2}
 
 Progressive Web Applications (PWAs) use modern browser capabilities to deliver app-like experiences (offline functionality, push notifications, home-screen installation) without native app stores \citep{MDN2025}. For healthcare delivery where infrastructure is scarce, the architecture avoids iOS/Android fragmentation, eliminates app store gatekeeping, and enables automatic updates through standard web deployment.
 
-The offline capability rests on three browser APIs. \textbf{Service workers} intercept network requests and serve responses from local cache when the network is unavailable \citep{MDN2025}. \textbf{IndexedDB} provides persistent structured storage on the device: a client-side NoSQL database for storing triage cases offline and synchronising when connectivity returns \citep{MDN2025,Google2025}. The \textbf{Background Sync API} defers network-dependent actions until connectivity is available. Together, these components enable an application that loads instantly, runs without a network, and reconciles local data with a server when the connection is restored. The implementation details of caching strategies, storage schemas, and sync logic are described in Chapter~\ref{ch:architecture}.
+The offline capability rests on three browser APIs. \textbf{Service workers} intercept network requests and serve responses from local cache when the network is unavailable \citep{MDN2025}. \textbf{IndexedDB} provides persistent structured storage on the device: a client-side NoSQL database for storing triage cases offline and synchronising when connectivity returns \citep{MDN2025,Google2025}. The \textbf{Background Sync API} defers network-dependent actions until connectivity is available. Together, these components enable an application that loads instantly, runs without a network, and reconciles local data with a server when the connection is restored. The implementation details of caching strategies, storage schemas, and sync logic are described in Section~\ref{ch:architecture}.
 
 PWAs lack NFC and advanced Bluetooth access. For a triage tool that needs only screen input, local storage, and network access, these limitations are irrelevant. The decisive advantage is deployment: a PWA requires no app store submission, no device provisioning, and no IT department; a clinician visits a URL, and the application installs itself. In a health system where central IT support for district hospitals is minimal and device management is ad hoc, this zero-friction deployment model is not a convenience but a prerequisite for adoption.
 
-\subsection{Precedent Applications in African Healthcare}
+\subsubsection{Precedent Applications in African Healthcare}
 \label{sec:5.4.3}
 
 Offline-first clinical tools already operate in sub-Saharan Africa. The Community Health Toolkit (CHT) is the most mature platform for community health workers in LMICs. It uses service workers and CouchDB for offline synchronisation, with progressive disclosure interfaces for users of varying digital literacy \citep{CHT2025}, and supports maternal and newborn health, contact tracing, and pharmacovigilance across multiple African countries.
 
 \citet{Mohammed2022} migrated a neural-network-based pneumonia mortality predictor to a PWA for paediatric triage in The Gambia. After initial download, the ML model runs entirely in-browser, with no network dependency for inference. This deployment establishes that offline clinical decision support powered by machine learning on mobile devices is not hypothetical; it is already operational in African healthcare settings. Neither the CHT nor the Mohammed system, however, addresses time-critical acute care. Community health tools operate on timescales of days to weeks; the stroke triage problem demands a decision in minutes, with no opportunity for a follow-up visit if the tool fails. The engineering requirements (instant load, zero-latency inference, no tolerance for data loss) are correspondingly more demanding.
 
-\subsection{The South African Mobile Landscape}
+\subsubsection{The South African Mobile Landscape}
 \label{sec:5.4.4}
 
 Smartphone penetration in South Africa reached 82.5\%, dominated by Samsung (48\%) and Huawei (22\%), both Android-based, both PWA-compatible \citep{DataReportal2025,GSMA2024}. Internet penetration stood at 78.9\% in early 2025, with 124 million active cellular connections. 3G covers 99.5\% of the population; 4G reaches 78\% \citep{ITU2024}. National averages, however, obscure rural reality: coverage in Limpopo, the Eastern Cape, and the Northern Cape is substantially patchier.
@@ -217,12 +769,12 @@ Interoperability with existing health information systems is a practical concern
 
 The design requirements follow directly: the triage PWA must run on mid-range Android devices (Galaxy A-series, Huawei Y-series), cache all assets locally and synchronise only compact structured data (JSON, not images), handle offline-to-online transitions without data loss, and present an interface simple enough for a clinician encountering it for the first time during a shift.
 
-\section{Machine Learning for Stroke Imaging}
+\subsection{Machine Learning for Stroke Imaging}
 \label{sec:5.5}
 
 Machine learning enters stroke imaging on two tracks. The practical track: can pre-trained models developed on large international datasets be integrated into clinical decision support systems to provide AI-assisted imaging analysis without the years-long data acquisition effort of de novo development (Sections~\ref{sec:5.5.6}--\ref{sec:5.5.11})? The research track: how do classical ML approaches compare with deep learning for tasks such as ICH detection, and what performance gain justifies the additional computational cost (Sections~\ref{sec:5.5.1}--\ref{sec:5.5.5})? This section covers the clinical imaging pathway that motivates the ML tasks, the literature on haemorrhagic and ischaemic stroke imaging, and the specific tools, datasets, and frameworks adopted in this thesis.
 
-\subsection{The Acute Stroke Imaging Pathway and the Role of AI}
+\subsubsection{The Acute Stroke Imaging Pathway and the Role of AI}
 \label{sec:5.5.1}
 
 Every suspected stroke patient gets a non-contrast CT (NCCT). The first question is binary: is there intracranial haemorrhage? Until that question is answered, no reperfusion therapy can be considered. Thrombolysis in the presence of haemorrhage is catastrophic (Section~\ref{sec:4.1.2}; \citealp{Powers2019}; \citealp{AHA2026}). ICH detection is the critical first gate in the imaging pathway.
@@ -233,7 +785,7 @@ AI can assist at each step. Automated ICH detection provides rapid NCCT screenin
 
 A missed haemorrhage leading to inappropriate thrombolysis has catastrophic consequences. I therefore focus the ML experiments on ICH detection (the critical safety gate) because the decision to treat ischaemic stroke depends on excluding haemorrhage first. Chapter~\ref{ch:haemorrhagic} compares classical and deep learning approaches on this task using the RSNA 2019 dataset (Section~\ref{sec:5.5.3}), establishing the performance gap and justifying the model architecture integrated into the decision support system. LVO detection and ASPECTS scoring are reviewed below (Section~\ref{sec:5.5.4}) as context for the broader AI-in-stroke landscape, though they are not the subject of the experimental work.
 
-\subsection{ICH Detection: From Classical ML to Deep Learning}
+\subsubsection{ICH Detection: From Classical ML to Deep Learning}
 \label{sec:5.5.2}
 
 ICH detection from NCCT has been studied for over a decade, with approaches spanning handcrafted feature engineering through to modern deep learning.
@@ -248,7 +800,7 @@ How robust is the evidence base overall? A meta-analysis of 10 studies \citep{Ag
 
 \paragraph{The performance gap.} Classical ML: 0.75--0.85 AUROC. Deep learning: 0.92--0.96. The gap reflects the advantage of learned spatial hierarchies over manually engineered features: CNNs discover discriminative patterns (subtle density gradients, periventricular distributions, layering) that handcrafted descriptors struggle to capture. But classical models are not without value: they train in minutes, need no GPU, produce interpretable feature rankings, and establish a performance floor. The comparison matters because it grounds model selection empirically rather than assuming deep learning is always worth the computational cost. \citet{Westwood2024}, in a health technology assessment of AI software for stroke CT, concluded that evidence was insufficient to determine clinical effectiveness in routine practice, reinforcing the need for systematic benchmarking on the same dataset with the same evaluation protocol, which is what Chapter~\ref{ch:haemorrhagic} provides.
 
-\subsection{The RSNA 2019 Intracranial Haemorrhage Detection Challenge}
+\subsubsection{The RSNA 2019 Intracranial Haemorrhage Detection Challenge}
 \label{sec:5.5.3}
 
 The RSNA 2019 Intracranial Hemorrhage Detection Challenge \citep{RSNA2019} assembled over 25,000 annotated cranial CT examinations from four institutions, annotated by 60+ expert neuroradiologists via md.ai software. Images are DICOM, $512 \times 512$ pixels, 5~mm axial slices. Six classes: five haemorrhage subtypes (subarachnoid, subdural, epidural, intraparenchymal, intraventricular) plus a binary ``any haemorrhage'' label. Training data received single annotations; test sets were triple-annotated with majority-rule adjudication. The challenge drew 1,345 teams. \citet{flanders2020construction} documented the construction process, annotation protocol, and class distribution.
@@ -259,7 +811,7 @@ The dataset is heavily imbalanced: 85\% of slices are normal, and epidural haemo
 
 Chapter~\ref{ch:haemorrhagic} adopts RSNA 2019 as the primary ML benchmark, uses the multi-window technique of \citet{kuo2019expert} for deep learning, and addresses class imbalance with weighted binary cross-entropy loss.
 
-\subsection{AI for Ischaemic Stroke Imaging}
+\subsubsection{AI for Ischaemic Stroke Imaging}
 \label{sec:5.5.4}
 
 ICH detection is the primary ML task in this thesis, but the AI landscape for ischaemic stroke imaging provides context for the system design and motivates future extensions.
@@ -272,7 +824,7 @@ ICH detection is the primary ML task in this thesis, but the AI landscape for is
 
 \paragraph{Ischaemic stroke lesion detection from MRI.} The ISLES 2022 challenge \citep{hernandez2022isles} provides a multi-centre dataset of 400 acute and sub-acute ischaemic stroke cases with expert-delineated lesion masks on diffusion-weighted MRI, acquired across institutions with varying scanner hardware and protocols. The task requires pixel-level segmentation on MRI, distinct from the slice-level CT classification of ICH detection. Infarct volume estimation informs extended-window treatment decisions, where the ratio of salvageable penumbra to established core determines reperfusion benefit. Top submissions used U-Net variants and transformer architectures, achieving Dice scores of 0.50--0.65 on the held-out test set, substantially below the 0.84 DSC reported for ICH segmentation by DeepBleed. The lower scores reflect the greater difficulty of delineating diffuse ischaemic change relative to hyperdense haemorrhage. Chapter~\ref{ch:ischaemic} reports an ischaemic stroke detection study on ISLES 2022.
 
-\subsection{Evaluation Methodology for Medical Image Classification}
+\subsubsection{Evaluation Methodology for Medical Image Classification}
 \label{sec:5.5.5}
 
 A missed haemorrhage is far more dangerous than a false alarm. This asymmetry, combined with heavy class imbalance, demands careful evaluation methodology.
@@ -287,7 +839,7 @@ A missed haemorrhage is far more dangerous than a false alarm. This asymmetry, c
 
 \paragraph{External validation and domain shift.} A model's performance on data from the same source as its training data overestimates its real-world generalisability. External validation on a geographically and institutionally distinct dataset provides a more realistic estimate of deployment performance. The CQ500 dataset (Section~\ref{sec:5.5.8}) serves this role for ICH detection models trained on RSNA 2019: a significant performance drop on CQ500 quantifies the domain shift attributable to differences in scanner hardware, imaging protocols, and patient demographics, a measurement that quantifies the expected performance loss under cross-site deployment.
 
-\subsection{Volumetric Segmentation: DeepBleed}
+\subsubsection{Volumetric Segmentation: DeepBleed}
 \label{sec:5.5.6}
 
 DeepBleed \citep{Sharrock2020} is the first publicly available open-source model for automated ICH and intraventricular haemorrhage segmentation from NCCT. It uses a 3D U-Net encoder-decoder \citep{Ronneberger2015,Cicek2016}, the dominant architecture for volumetric medical image segmentation.
@@ -296,7 +848,7 @@ The architecture pairs a contracting encoder (3D convolutions + pooling, capturi
 
 \citet{Cao2023} published an external validation and retraining study using a multicentre retrospective cohort of 1,040 patients. The original model achieved a median Dice Similarity Coefficient (DSC) of 0.84, sensitivity of 0.79, and positive predictive value (PPV) of 0.93. Volumetric measurements showed excellent agreement with manual segmentation (Pearson correlation $r > 0.90$; intraclass correlation coefficient ICC $\geq 0.9$, $p < 0.001$). After retraining on the external data, performance remained consistent (DSC 0.83, sensitivity 0.80, PPV 0.91). A significant finding was that performance for infratentorial (posterior fossa) ICH was initially lower than for supratentorial ICH, but improved substantially after retraining ($p < 0.001$). ICH volume and location were identified as the primary factors affecting model accuracy. A DSC of 0.84 means that approximately 16\% of the haemorrhage region is either missed or incorrectly included. In the clinical context, the consequence of a missed haemorrhage is potentially catastrophic, administering thrombolysis to a patient with an undetected ICH. The sensitivity of 0.79 indicates that roughly one in five haemorrhagic voxels is not detected, and while this may represent small peripheral regions in most cases, the clinical safety implications require that any system integrating DeepBleed outputs must treat them as assistive rather than definitive, with mandatory clinician review of the underlying imaging.
 
-\subsection{Residual Networks and Transfer Learning}
+\subsubsection{Residual Networks and Transfer Learning}
 \label{sec:5.5.7}
 
 The ResNet (Residual Network) architecture \citep{He2016} solved the vanishing gradient problem that had limited CNN depth. Each residual block learns $F(x) = H(x) - x$ rather than $H(x)$ directly, adding the input back through a shortcut connection. This enabled effective training of 50-, 101-, and 152-layer networks. ResNet-50, the ILSVRC 2015 winner, is now one of the most widely used architectures in medical imaging.
@@ -305,29 +857,29 @@ For ICH detection, ResNet classifiers operate at the slice level, classifying ea
 
 Transfer learning makes these deep architectures practical for medical datasets. \citet{raghu2019transfusion} showed that ImageNet pretraining yields faster convergence and modest accuracy gains, particularly below 100K samples. \citet{tajbakhsh2016convolutional} found consistent advantages for pretrain-plus-finetune over training from scratch across medical imaging tasks. The multi-window CT technique \citep{kuo2019expert} (mapping three clinical windows to RGB channels) enables direct use of ImageNet weights without changing the architecture. Multiple RSNA 2019 winners adopted this approach.
 
-\subsection{External Validation: The CQ500 Dataset}
+\subsubsection{External Validation: The CQ500 Dataset}
 \label{sec:5.5.8}
 
 CQ500 \citep{Chilamkurthy2018}, freely available at \texttt{headctstudy.qure.ai}, contains 491 CT scans annotated by three radiologists at both study and slice level. Qure.ai achieved 0.94 AUROC using Inception-ResNet-v2. The dataset's value lies in its provenance: scans from an Indian institution, with different scanners, protocols, and patient demographics from the RSNA training data. A performance drop on CQ500 quantifies domain shift, providing an empirical proxy for what might be expected when deploying an RSNA-trained model in South Africa.
 
-\subsection{The MONAI Framework}
+\subsubsection{The MONAI Framework}
 \label{sec:5.5.9}
 
 MONAI (Medical Open Network for Artificial Intelligence) is a PyTorch-based open-source framework for healthcare imaging \citep{MONAI2025}. It provides medical-specific data transforms for 2D--4D imaging (with smart caching for up to $10\times$ faster loading), native DICOM and NIfTI support, segmentation architectures including UNETR and VISTA-3D, and a Model Zoo with 30+ pre-trained models. Released under Apache 2.0 with over 4 million downloads, MONAI provides the inference framework used in this thesis for running pre-trained ICH models on CT data.
 
-\subsection{Commercial AI Systems as Comparators}
+\subsubsection{Commercial AI Systems as Comparators}
 \label{sec:5.5.10}
 
 Open-source models should be contextualised against commercial systems. Viz.ai achieves 83--85\% sensitivity and 89--91\% specificity for CTA-based LVO detection \citep{Hassan2023}. Brainomix e-CTA reaches 91.5\% LVO accuracy \citep{Mallon2024}. RAPID AI is FDA-cleared and was the perfusion analysis tool in DAWN and DEFUSE-3. These systems benefit from proprietary data, dedicated engineering, and regulatory clearance. Open-source models trade those advantages for transparency, zero licensing cost, and deployability where commercial licensing is impractical.
 
-\subsection{Generalisability and Domain Adaptation}
+\subsubsection{Generalisability and Domain Adaptation}
 \label{sec:5.5.11}
 
 Every pre-trained model identified for this thesis was developed on data from high-income countries. None has been validated on South African patients. Three factors threaten generalisability: demographics (South Africa's stroke population is younger, with higher HIV co-infection rates); scanner hardware (many public hospitals use older equipment with different noise profiles); and aetiology (hypertensive ICH patterns may differ between populations). All model outputs are therefore treated as advisory, accompanied by confidence indicators, with mandatory human verification of AI-derived findings. CQ500 \citep{Chilamkurthy2018} provides a partial proxy: evaluating an RSNA-trained model on Indian data without fine-tuning quantifies the performance drop from scanner and population differences, providing a single-corpus reference value for the domain shift that may be expected in South Africa.
 
 Domain adaptation techniques could narrow this gap. Section~\ref{sec:5.5.13} reviews the full spectrum of methods, from source-dependent approaches that require access to both training and target data, through source-free methods that adapt using only the pre-trained model and unlabelled target scans, to test-time adaptation that adjusts on the fly at inference. Source-free methods are the most practical option: the RSNA training data cannot be redistributed, but hospitals accumulate unlabelled CT scans through normal clinical operations.
 
-\subsection{RSNA 2019 Challenge Results and This Work's Approach}
+\subsubsection{RSNA 2019 Challenge Results and This Work's Approach}
 \label{sec:5.5.12}
 
 The RSNA 2019 Intracranial Hemorrhage Detection Challenge attracted 1,345 participating teams. The top five teams achieved log-loss scores between 0.0386 and 0.0443 on the withheld test set, corresponding to weighted AUROCs exceeding 0.97 for multi-class ICH subtype detection \citep{RSNA2019Challenge}. Common architectural patterns across these solutions included: multi-window CT preprocessing mapping clinical window settings to RGB channels for transfer learning from ImageNet-pretrained networks \citep{kuo2019expert}, extensive data augmentation (rotation, cropping, windowing variations), model ensembles combining 5--10 architectures (typically ResNet, DenseNet, EfficientNet, and SE-ResNeXt variants), and sequence modelling via LSTMs or transformers to exploit inter-slice spatial context, haemorrhages span contiguous slices, and models that condition predictions on neighbouring slices achieve higher patient-level accuracy than those classifying each slice independently.
@@ -338,7 +890,7 @@ Training models from scratch rather than adopting an existing competition-winnin
 
 The 0.143 AUROC drop from RSNA to CQ500 for DenseNet-121 quantifies the domain shift challenge for South African deployment. CQ500 scans originate from an Indian tertiary centre, with different scanner models, reconstruction kernels, and slice thicknesses from the RSNA training data, and a patient population with different age distribution and stroke risk profiles. South African CT data would introduce additional shift: many district hospitals operate older Siemens or Philips scanners with lower spatial resolution and higher noise than modern equipment, and the patient population has distinct epidemiological characteristics including younger age at first stroke, higher HIV prevalence, and different hypertensive ICH patterns. The CQ500 result provides a single-corpus reference value for the expected performance degradation; actual South African performance may be better or worse depending on the specific scanner hardware, patient demographics, and imaging protocols. Domain adaptation via fine-tuning on 50--100 annotated South African scans is discussed in Section~\ref{sec:11.9}.
 
-\subsection{Domain Adaptation in Medical Imaging}
+\subsubsection{Domain Adaptation in Medical Imaging}
 \label{sec:5.5.13}
 
 Domain shift, the degradation of model performance on data drawn from a different distribution than the training set, is a central obstacle to cross-site deployment of medical AI \citep{Wang2022}. Sources of shift in medical imaging include scanner manufacturer and model, acquisition protocol (slice thickness, reconstruction kernel, contrast timing), patient demographics, and site-specific quality control procedures. \citet{BenDavid2010} formalised the problem: target-domain error is bounded by source-domain error plus a divergence term between distributions, so performance degradation under shift is theoretically expected, not merely an empirical observation. \citet{Stacke2021} proposed the Fr\'{e}chet Inception Distance and Maximum Mean Discrepancy as quantitative shift metrics for histopathology; in CT imaging the analogous measure is the AUROC gap between in-domain and external validation. The 0.143 drop from RSNA to CQ500 observed in this thesis (Section~\ref{sec:5.5.12}) quantifies this gap. The $\mathcal{A}$-distance \citep{BenDavid2010}, twice the accuracy of a source-vs-target domain classifier minus one, provides a scalar proxy for distributional divergence.
@@ -359,7 +911,7 @@ Domain adaptation methods divide into three categories by data requirements. \te
 
 \paragraph{Deployment implications.} Source-free methods (SHOT, AdaContrast) require only the pre-trained model and locally accumulated unlabelled scans. TTA methods (TENT, CoTTA) require nothing beyond the model itself. A two-stage pipeline, initial source-free adaptation on local scans followed by continual TTA for ongoing calibration, represents the most practical deployment model for settings where source data is unavailable and scanner characteristics vary across sites.
 
-\subsection{Federated Learning for Medical Imaging}
+\subsubsection{Federated Learning for Medical Imaging}
 \label{sec:5.5.fl}
 
 Federated learning (FL) trains models across institutions without centralising data: each site trains locally and shares only model parameter updates with a central aggregator \citep{McMahan2017}. For medical imaging, federation addresses both regulatory constraints on data sharing and the domain diversity needed for generalisable models \citep{Rieke2020}. \citet{Kairouz2021} provide a comprehensive survey of the field, identifying non-IID data distributions, communication efficiency, and privacy guarantees as the three principal open challenges.
@@ -372,7 +924,7 @@ Federated learning (FL) trains models across institutions without centralising d
 
 \paragraph{Research gap: FL for intracranial haemorrhage.} No published study applies federated learning to ICH detection. Existing FL work in neuroimaging focuses exclusively on tumour segmentation \citep{Li2019, Sheller2020, Pati2022FeTS}. ICH detection differs from segmentation in several respects that affect federation: it is a classification task (binary per subtype rather than dense pixel labelling), label imbalance is more severe (epidural haemorrhage prevalence $<$1\% in RSNA), and the clinical workflow demands fast inference for acute treatment decisions. For the South African context, federation across hospitals (Groote Schuur, Chris Hani Baragwanath, Inkosi Albert Luthuli) would address both POPIA compliance and domain diversity arising from different scanner manufacturers and protocols, but introduces communication overhead in bandwidth-constrained settings and institutional coordination challenges that do not arise in single-site deployment.
 
-\subsection{Calibration and Uncertainty Quantification}
+\subsubsection{Calibration and Uncertainty Quantification}
 \label{sec:5.5.14}
 
 A deep learning model that outputs a probability of 0.90 for ICH should be correct 90\% of the time. Modern neural networks are poorly calibrated: they produce overconfident predictions, particularly for incorrect classifications \citep{Guo2017}. For clinical decision support, calibration is as important as discrimination (AUROC): a miscalibrated model may achieve high AUROC but produce probabilities that cannot be trusted for risk-based decision-making. If a model assigns 0.95 probability to ICH but is correct only 70\% of the time at that threshold, a clinician relying on that probability may make inappropriate treatment decisions.
@@ -393,7 +945,7 @@ A deep learning model that outputs a probability of 0.90 for ICH should be corre
 
 \paragraph{Clinical implications.} For the stroke decision support system in this thesis, uncertainty quantification serves three functions. First, calibrated probabilities allow clinicians to interpret model outputs as meaningful risk estimates: a 0.85 ICH probability means roughly 85\% chance of haemorrhage. Second, epistemic uncertainty flags out-of-distribution cases, CT scans from scanners or patient populations unlike the training data, for mandatory human review, implementing the referral strategy demonstrated by \citet{Leibig2017}. Third, conformal prediction sets provide distribution-free guarantees that the true diagnosis is contained in the output set, offering a stronger form of safety than point predictions. The combination of deep ensembles for uncertainty quantification, temperature scaling for calibration, and conformal prediction for coverage guarantees provides clinically robust output: each prediction accompanied by a calibrated probability, an uncertainty score, and a guaranteed prediction set.
 
-\subsection{Algorithmic Bias and Equity in Medical AI}
+\subsubsection{Algorithmic Bias and Equity in Medical AI}
 \label{sec:5.5.15}
 
 The deployment of machine learning models in clinical decision-making raises concerns about bias, fairness, and health equity. If training data over-represent certain demographic groups and under-represent others, models may achieve high average performance while producing worse predictions for minority populations, a failure mode termed \textit{algorithmic bias} \citep{Obermeyer2019}. Models trained on predominantly North American and European datasets may not perform equitably across the South African population, particularly for Black South African patients who constitute the majority of public healthcare users but are under-represented in global medical imaging datasets.
@@ -408,7 +960,7 @@ Bias can arise even when race is not an explicit input variable: if training lab
 
 \paragraph{Implications for South African deployment.} The DenseNet-121 ICH detection model trained in this thesis on RSNA 2019 data (predominantly North American, European, and East Asian patients) has not been validated on Black South African patients. The CQ500 external validation (AUROC 0.832) establishes performance on South Asian patients, demonstrating some degree of cross-population generalisability, but provides no direct evidence for performance equity within South Africa's racial demographics. A prospective validation study collecting CT scans from Groote Schuur Hospital (Cape Town), Chris Hani Baragwanath Academic Hospital (Johannesburg), and Inkosi Albert Luthuli Central Hospital (Durban), institutions serving predominantly Black patient populations, is the only way to empirically assess whether the model performs equitably. Until such validation is conducted, the system is designated for research and educational use only, and all AI-derived findings require mandatory human review. The system architecture includes audit trail logging of all AI predictions, enabling retrospective subgroup analysis once demographic metadata and ground truth labels become available.
 
-\subsection{Machine Learning for Stroke Outcome Prediction}
+\subsubsection{Machine Learning for Stroke Outcome Prediction}
 \label{sec:5.5.16}
 
 Functional outcome at 90 days, measured on the modified Rankin Scale, is the standard primary endpoint in acute stroke trials \citep{vanSwieten1988, IST3_2012}. Bedside prediction of that outcome supports triage (whether transfer for EVT is warranted given baseline prognosis), rehabilitation planning, and patient communication. The literature divides into integer-based clinical scores and machine learning models. Table~\ref{tab:5.5.16.scores} summarises the representative scores.
@@ -438,22 +990,22 @@ Two limitations apply across this literature. First, every cohort above was draw
 
 The International Stroke Trial (IST) dataset \citep{IST1997} provides a large multi-country source of structured admission variables and 90-day outcomes on 19{,}435 patients, including conscious level, limb deficits, atrial fibrillation, blood pressure, and antiplatelet treatment. Its heterogeneous recruitment and documented outcomes make it well-suited to developing bedside-only predictors oriented toward resource-constrained deployment. The model developed in Section~\ref{sec:8.8} targets a logistic regression predictor on IST variables alone, on the premise that the practical gap in low-resource settings is feature availability, not model complexity.
 
-\section{Clinical Decision Support Software Regulation}
+\subsection{Clinical Decision Support Software Regulation}
 \label{sec:5.6}
 
-\subsection{International Standards}
+\subsubsection{International Standards}
 \label{sec:5.6.1}
 
 IEC 62304:2006+A1:2015 \citep{IEC2015} specifies lifecycle requirements for medical device software across three safety classes: A (no injury possible), B (non-serious injury possible), and C (death or serious injury possible). Each class demands progressively more rigorous planning, design, testing, and maintenance. A stroke triage system influencing treatment decisions would likely be Class~B or~C, depending on the risk analysis.
 
 The IMDRF's Software as a Medical Device (SaMD) framework \citep{IMDRF2014} classifies along two dimensions: the significance of the information provided (treat/diagnose, drive management, or inform management) and the seriousness of the clinical situation (critical, serious, non-serious). A stroke triage tool informing management in a critical situation would fall into Category~II or~III.
 
-\subsection{FDA Clinical Decision Support Guidance}
+\subsubsection{FDA Clinical Decision Support Guidance}
 \label{sec:5.6.2}
 
 The FDA's January 2026 final guidance on Clinical Decision Support Software \citep{FDA2026} clarified which CDS functions fall outside the medical device definition under the 21st Century Cures Act. Exclusion requires meeting all four criteria: not intended to process medical images or signals; intended for display to a healthcare professional; the professional can independently review the basis for the recommendation; and not intended to replace clinical judgement. The system in this thesis fails the first criterion, it integrates imaging models for CT analysis, and would therefore remain within the scope of regulated CDS software.
 
-\subsection{SAHPRA and South African Regulation}
+\subsubsection{SAHPRA and South African Regulation}
 \label{sec:5.6.3}
 
 SAHPRA classifies medical devices into four risk categories (A through D) under the Medicines and Related Substances Act. The most recent classification guideline (SAHPGL-MD-04, Version~5, February 2025) determines class based on intended use, invasiveness, duration, and measuring function \citep{SAHPRA2025}. Class~B through D devices require licensing before marketing in South Africa.
@@ -462,12 +1014,12 @@ For SaMD specifically, SAHPRA's guidance lags the FDA and EU MDR. No SAHPRA-spec
 
 Any clinical decision support system processing patient data in South Africa must also comply with the Protection of Personal Information Act (POPIA), which came into full effect on 1 July 2021. POPIA establishes conditions for lawful processing of personal information, including health data, which is classified as special personal information under Section~26 and may only be processed with explicit consent, for purposes of law, or where processing is necessary for the provision of medical treatment by a health service provider. For a telestroke system that transmits clinical data between spoke and hub facilities, POPIA compliance requires appropriate security safeguards, data minimisation, purpose limitation, and accountability measures. The system described in this thesis does not process real patient data and is therefore not subject to POPIA enforcement, but the architecture incorporates audit trail and access control mechanisms that would support compliance in a production deployment.
 
-\subsection{Regulatory Posture of This Thesis}
+\subsubsection{Regulatory Posture of This Thesis}
 \label{sec:5.6.4}
 
 The system in this thesis is for research and education only, not registered, not intended for clinical use, not to be used for real treatment decisions. The architecture nonetheless demonstrates regulatory readiness by following IEC 62304 principles: an SRS tracing functional requirements, a risk analysis with mitigations, architecture documentation, a model card for the pre-trained imaging model, a full audit trail of decision inputs and outputs, and traceability from requirements through implementation to tests. The engineering practices for eventual regulatory submission are embedded in the design, even though submission itself is out of scope.
 
-\subsection{Evaluation Methodology for Clinical Decision Support Systems}
+\subsubsection{Evaluation Methodology for Clinical Decision Support Systems}
 \label{sec:5.6.5}
 
 The evaluation of clinical decision support (CDS) systems poses methodological challenges that differ from those of conventional clinical trials. A systematic review by \citet{Kawamoto2005}, published in the \textit{BMJ}, analysed 70 randomised controlled trials of CDS systems and identified four features independently associated with improved clinical practice: automatic provision of decision support as part of clinician workflow, provision of recommendations rather than assessments alone, delivery at the time and location of decision-making, and computer-based generation of advice. However, the review also found that most CDS evaluations relied on process measures (whether clinicians followed recommendations) rather than patient outcome measures, reflecting the difficulty of conducting large-scale randomised trials of decision support software.
@@ -480,7 +1032,7 @@ Sensitivity analysis, the systematic variation of input parameters to characteri
 
 The evaluation methodology adopted in this thesis (Chapter~\ref{ch:haemorrhagic}) draws on all three approaches: synthetic case generation for reproducible laboratory evaluation, ablation studies for component attribution, and sensitivity analysis for threshold verification and behavioural characterisation.
 
-\subsection{Ethical Considerations for AI-Assisted Clinical Decision Support}
+\subsubsection{Ethical Considerations for AI-Assisted Clinical Decision Support}
 \label{sec:5.6.6}
 
 Deploying AI-assisted decision support in South African healthcare raises ethical questions that the technology literature tends to gloss over. The most concrete is algorithmic bias: models trained on Western populations may perform differently on South African patients, whose demographic profiles, comorbidity patterns (notably HIV co-infection), and imaging characteristics differ from the training data. An ICH detection model that under-detects haemorrhage in a specific subpopulation would create systematic inequity in treatment recommendations.
@@ -489,10 +1041,10 @@ Automated triage creates its own ethical tension. Routing a patient to a distant
 
 Informed consent, liability for adverse outcomes influenced by AI recommendations, and transparency of reasoning are further concerns. The system addresses transparency through a full audit trail and confidence scoring, but these technical safeguards do not resolve the broader governance questions, which require engagement with ethics review boards and patient advocacy groups before any clinical deployment.
 
-\section{Summary of Findings and Research Gaps}
+\subsection{Summary of Findings and Research Gaps}
 \label{sec:5.7}
 
-\subsection{Synthesis of the Evidence Base}
+\subsubsection{Synthesis of the Evidence Base}
 \label{sec:5.7.1}
 
 The clinical evidence is clear: thrombolysis and EVT are among the most effective acute treatments in all of medicine (NNT 2.6 for EVT; Table~\ref{tab:2.1}), eligibility windows continue to expand \citep{AHA2026}, and tenecteplase eliminates the infusion-pump dependency that made thrombolysis impractical at many district hospitals.
@@ -501,7 +1053,7 @@ The technical tools to deliver this treatment access are available, at least in 
 
 The third line is the South African context, which simultaneously motivates and constrains. Seventy-five thousand strokes per year, 244 per 100,000 in rural areas, treatment access effectively zero (Section~\ref{sec:4.2}), imaging concentrated in metropolitan areas (Section~\ref{sec:4.2.5}), neurologists in four cities (Section~\ref{sec:4.2.6}), transfer distances that routinely exceed the windows within which reperfusion retains benefit (Section~\ref{sec:5.3}). The tension is stark: clinical evidence demands imaging-guided selection and rapid specialist assessment; South African reality offers limited imaging, no specialist access, and multi-hour transport times. A system designed for this environment must encode current evidence in a form that degrades gracefully when ideal inputs are unavailable.
 
-\subsection{Critical Gaps}
+\subsubsection{Critical Gaps}
 \label{sec:5.7.2}
 
 The evidence base is substantial. The gaps are equally substantial. They fall into three categories.
@@ -512,12 +1064,13 @@ The evidence base is substantial. The gaps are equally substantial. They fall in
 
 \textbf{System integration deficits.} No existing system addresses the full South African stroke care pathway. Commercial platforms such as e-Stroke and Viz.ai are designed for well-resourced hospital environments with reliable connectivity and CT angiography. No tool currently provides offline-capable triage for prehospital settings, integrates with a telestroke workflow for district hospitals, and incorporates transfer decision logic appropriate for South African distances. This gap is compounded by the geographic bias in South African stroke care research itself: over half of studies originate from the Western Cape, and nearly 70\% are urban-focused \citep{vanNiekerk2021}. Entire provinces are unrepresented, and no national stroke registry exists. The evaluation methodology in this thesis uses synthetic cases based on published epidemiological data rather than real patient data, which is both a practical necessity given these data limitations and a limitation that must be acknowledged.
 
-\subsection{How This Thesis Addresses the Gaps}
+\subsubsection{How This Thesis Addresses the Gaps}
 \label{sec:5.7.3}
 
 This thesis presents a multi-modal decision support system for the South African stroke care continuum, accompanied by a systematic ML benchmarking study. The system provides: (a) a telestroke architecture for hub-and-spoke consultation; (b) an offline-capable PWA for prehospital triage; (c) transfer decision logic calibrated to South African distances; (d) integration of open-source ICH detection models; and (e) IEC 62304-aligned documentation. The ML contribution is (f) a head-to-head comparison of classical baselines (SVM, random forest, logistic regression on handcrafted features) against deep learning (ResNet-50, DenseNet-121, EfficientNet-B3 with multi-window CT) on RSNA 2019, with CQ500 external validation and bootstrap CIs, directly addressing the evidence gap identified by \citet{Westwood2024}. Both the system design and the model selection are grounded in the evidence reviewed in this chapter.
 
-\section{Summary}
+\subsection{Summary}
 \label{sec:5.8}
 
-The literature reviewed in this chapter establishes both the technical feasibility and the critical gaps that motivate this thesis. Telestroke networks provide the organisational model; prehospital scales enable field triage; transfer models quantify time-dependent treatment benefit; PWA technology supports offline-capable clinical tools; and deep learning achieves state-of-the-art performance for stroke imaging. No existing system integrates these components into a platform designed for the South African healthcare context. The following chapters present the technical contributions of this thesis: haemorrhagic stroke detection (Chapter~\ref{ch:haemorrhagic}), ischaemic stroke detection (Chapter~\ref{ch:ischaemic}), clinical decision support engines (Chapter~\ref{ch:decision-engines}), the telestroke platform (Chapter~\ref{ch:telestroke}), and the system architecture (Chapter~\ref{ch:architecture}).
+The literature reviewed in this chapter establishes both the technical feasibility and the critical gaps that motivate this thesis. Telestroke networks provide the organisational model; prehospital scales enable field triage; transfer models quantify time-dependent treatment benefit; PWA technology supports offline-capable clinical tools; and deep learning achieves state-of-the-art performance for stroke imaging. No existing system integrates these components into a platform designed for the South African healthcare context. The following chapters present the technical contributions of this thesis: haemorrhagic stroke detection (Chapter~\ref{ch:haemorrhagic}), ischaemic stroke detection (Chapter~\ref{ch:ischaemic}), clinical decision support engines (Chapter~\ref{ch:decision-engines}), the telestroke platform (Section~\ref{ch:telestroke}), and the system architecture (Section~\ref{ch:architecture}).
+

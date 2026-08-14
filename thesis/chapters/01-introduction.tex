@@ -80,19 +80,15 @@ This thesis makes the following contributions. These ten contributions span the 
 \section{Thesis Structure}
 \label{sec:1.7}
 
-The foundational chapters (Chapters~2--5) establish the technical, clinical, and contextual background. Three contribution streams are developed in parallel: the machine-learning stack (Chapters~6--7), the clinical decision engines (Chapter~8), and the telestroke platform (Chapter~9). These are integrated and deployed (Chapter~10) and evaluated end to end (Chapter~11).
+Chapter~\ref{ch:fundamentals} establishes the technical, clinical, and contextual background. Three contribution streams then follow: the machine-learning stack (Chapters~\ref{ch:haemorrhagic}--\ref{ch:ischaemic}), the clinical decision engines (Chapter~\ref{ch:decision-engines}), and the telestroke platform and its deployment (Chapter~\ref{ch:platform}). Chapter~\ref{ch:conclusion} evaluates the work end to end.
 
 \begin{itemize}
-\item Chapter~2 (\emph{Foundations of Deep Learning}) covers the CNN architectures, transfer-learning, and evaluation methodology used in the imaging models.
-\item Chapter~3 (\emph{Brain Imaging and Preprocessing}) covers CT/MRI modalities, windowing, DICOM handling, and the RSNA 2019, CQ500, and ISLES 2022 datasets.
-\item Chapter~4 (\emph{Stroke Pathophysiology and the South African Context}) covers stroke pathophysiology, acute treatment evidence, guideline updates, and the South African disease burden, access, and infrastructure constraints.
-\item Chapter~5 (\emph{Related Work}) surveys stroke decision-support systems, telestroke architectures, prehospital stroke scales, PWA health deployments, commercial stroke-imaging AI, and medical-device regulatory frameworks.
-\item Chapter~6 (\emph{Haemorrhagic Stroke Detection}) develops the intracranial-haemorrhage detection pipeline, benchmarks classical and deep-learning baselines, reports external validation on CQ500, and presents the domain-adaptation and uncertainty-quantification studies.
-\item Chapter~7 (\emph{Ischaemic Stroke Detection}) develops the ischaemic-lesion classifier on ISLES 2022 and the IST-based outcome-prediction model.
-\item Chapter~8 (\emph{Clinical Decision Support Engines}) describes the tPA/EVT, triage, transfer, community-health-worker-screening, and follow-up engines and the integration of the imaging models.
-\item Chapter~9 (\emph{The Telestroke Platform}) describes the hub-and-spoke workflow, the PWA spoke interface, the hub dashboard, and the real-time WebSocket protocol.
-\item Chapter~10 (\emph{System Architecture and Deployment}) covers the FastAPI layer, the Supabase/PostgreSQL data layer, the offline-first PWA architecture, authentication, deployment, and the test strategy.
-\item Chapter~11 (\emph{Conclusion}) reports the evaluation results, revisits each research question against the findings, discusses limitations, and identifies future work.
+\item Chapter~\ref{ch:fundamentals} (\emph{Fundamentals and Related Work}) covers the CNN architectures, transfer-learning and evaluation methodology used in the imaging models (Section~\ref{ch:deep-learning}); CT/MRI modalities, windowing, DICOM handling and the RSNA 2019, CQ500 and ISLES 2022 datasets (Section~\ref{ch:brain-imaging}); stroke pathophysiology, acute treatment evidence and the South African disease burden, access and infrastructure constraints (Section~\ref{ch:stroke-sa}); and a survey of stroke decision-support systems, telestroke architectures, prehospital stroke scales, PWA health deployments, commercial stroke-imaging AI and medical-device regulatory frameworks (Section~\ref{ch:related-work}).
+\item Chapter~\ref{ch:haemorrhagic} (\emph{Haemorrhagic Stroke Detection}) develops the intracranial-haemorrhage detection pipeline, benchmarks classical and deep-learning baselines, reports external validation on CQ500, and presents the domain-adaptation and uncertainty-quantification studies.
+\item Chapter~\ref{ch:ischaemic} (\emph{Ischaemic Stroke Detection}) develops the ischaemic-lesion classifier on ISLES 2022 and the IST-based outcome-prediction model.
+\item Chapter~\ref{ch:decision-engines} (\emph{Clinical Decision Engines and System Design}) describes the tPA/EVT, triage, transfer, community-health-worker-screening and follow-up engines, the formal decision-theoretic framework, and the integration of the imaging models.
+\item Chapter~\ref{ch:platform} (\emph{Platform Implementation and Deployment}) describes the hub-and-spoke workflow, the PWA spoke interface, the hub dashboard and the real-time WebSocket protocol (Section~\ref{ch:telestroke}); and the FastAPI layer, the Supabase/PostgreSQL data layer, the offline-first PWA architecture, authentication, deployment and the test strategy (Section~\ref{ch:architecture}).
+\item Chapter~\ref{ch:conclusion} (\emph{Conclusion}) reports the evaluation results, revisits each research question against the findings, discusses limitations, and identifies future work.
 \end{itemize}
 
 \section{Code and Data Availability}
