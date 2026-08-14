@@ -52,33 +52,38 @@ Stellenbosch University
 
 ---
 
-## EMAIL — follow-up to AFRICAI (`africai.org@gmail.com`)
+## EMAIL — to AFRICAI (`africai.org@gmail.com`)
 
-Reply on the existing camera-ready thread rather than starting a new one.
-
-> **Subject:** Re: AFRICAI 2026 camera-ready — submission 13 — Kruger
+> **Subject:** Submission 13 — request regarding publication
 
 Dear AFRICAI organisers,
 
-Following up on my camera-ready submission for "Towards Privacy-Preserving Multi-Site ICH Detection
-for South African Telestroke Networks" (submission 13) — the paper, source files and signed Licence
-to Publish are all with you.
+Thank you again for accepting my paper, "Towards Privacy-Preserving Multi-Site ICH Detection for
+South African Telestroke Networks" (submission 13). It means a great deal — this work is part of my
+MSc at Stellenbosch University, on improving stroke care in South Africa, where access to specialist
+treatment is extremely limited. The camera-ready paper, source files and signed Licence to Publish
+are all with you.
 
-I am writing because I have had to accept that I will not be able to travel to Strasbourg. The
-funding I was pursuing for the trip did not come through, and I am also supporting my partner through
-a medical situation at present. As a self-funded student in South Africa, the cost of the flights and
-registration is beyond my means this year, which I am genuinely sorry about — presenting this work at
-AFRICAI would have meant a great deal.
+I am writing with a difficult request. I had very much hoped to attend in Strasbourg, but I am not
+going to be able to. The funding I was pursuing to cover travel from South Africa did not come
+through, and I am at the same time supporting my partner through a medical situation that makes being
+out of the country for a week impossible at present. I am a self-funded student, and the cost of
+international travel and registration is simply beyond what I can manage this year.
 
-I would be very grateful if the paper could still appear in the proceedings. Everything required from
-my side has been submitted, and I am happy to provide anything further, or to prepare a poster or
-recording that could be shown without me.
+I would be enormously grateful if the paper could still be included in the workshop proceedings. The
+research represents two years of work, and publication matters a great deal both to my degree and to
+the small community working on stroke care in South Africa — where, in one Johannesburg audit of 232
+consecutive stroke patients, not one received clot-dissolving treatment.
 
-I hope you will understand. The barriers this workshop exists to address are, in a small way, the
-same ones keeping me from attending it — and having the work published would still allow it to reach
-the people it was written for.
+I will gladly do anything that helps from a distance: prepare a poster for display, record a
+presentation, or provide any material you need.
 
-With thanks and kind regards,
+I understand you may have constraints of your own, and I am grateful for any consideration you can
+give this. The barriers this workshop exists to address are, in a small way, the same ones keeping me
+from attending it, and having the work published would still allow it to reach the people it was
+written for.
+
+With sincere thanks,
 Jaime Leigh Kruger
 Stellenbosch University
 24814415@sun.ac.za
