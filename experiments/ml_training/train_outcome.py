@@ -8,7 +8,7 @@ prediction: poor outcome (death or dependence) vs good outcome (recovered).
 Models:
     1. Logistic Regression (L2 penalty)
     2. Random Forest
-    3. Gradient Boosting (XGBoost via sklearn)
+    3. Gradient Boosting (sklearn GradientBoostingClassifier)
     4. SVM (RBF kernel)
 
 Protocol:
