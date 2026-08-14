@@ -4,6 +4,11 @@ You are not asking to present remotely. You are asking one administrative questi
 papers stay in the proceedings if no author attends, and if registration is required for inclusion,
 what is the minimum?**
 
+You have **two accepted papers at two different MICCAI 2026 workshops** — AFRICAI (submission 13) and
+SWITCH+ (submission 3). So there is a second question that matters just as much: **does one
+registration cover both papers, or is a separate registration or workshop fee needed for each?** That
+is the difference between roughly EUR750 and potentially double it.
+
 Keep it to that. A short, plain query gets a fast answer; a long explanation invites a negotiation you
 don't want.
 
@@ -43,8 +48,9 @@ Tabular Models to Clinical Scores on IST" (submission #3).
 Unfortunately I won't be able to travel to Strasbourg this year. I wanted to check what that means for
 the paper: does it remain in the workshop proceedings if no author attends in person?
 
-If inclusion requires at least one author to be registered, could you let me know, and I'll make
-arrangements accordingly.
+If inclusion requires at least one author to be registered, could you let me know? I also have a
+paper accepted at the AFRICAI workshop, so I'd be grateful to know whether a single registration
+would cover both, or whether each workshop requires its own.
 
 I'd be glad to send anything further that's needed for the camera-ready — I don't think I've received
 those instructions yet, so please do point me to them.
@@ -69,8 +75,11 @@ Strasbourg.
 
 Could you confirm that the paper remains in the proceedings regardless? The camera-ready and signed
 Licence to Publish are both submitted, so I believe everything required is in place, but I'd rather
-check than assume. If inclusion requires an author to be registered, please let me know and I'll
-arrange it.
+check than assume.
+
+If inclusion does require an author to be registered, please let me know. I also have a paper accepted
+at the SWITCH+ workshop, so it would help to know whether a single registration would cover both
+papers or whether each workshop is charged separately.
 
 Kind regards,
 Jaime Leigh Kruger
