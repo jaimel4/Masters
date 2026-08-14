@@ -1,61 +1,51 @@
-# MICCAI 2026 — confirming publication without attending
+# MICCAI 2026 — asking that both papers be published without attending
 
-You are not asking to present remotely. You are asking one administrative question: **do the accepted
-papers stay in the proceedings if no author attends, and if registration is required for inclusion,
-what is the minimum?**
+The goal is not to ask whether registration is compulsory — that question invites the answer "yes".
+The goal is to explain the situation honestly and ask them to help, which gives them room to
+accommodate you.
 
-You have **two accepted papers at two different MICCAI 2026 workshops** — AFRICAI (submission 13) and
-SWITCH+ (submission 3). So there is a second question that matters just as much: **does one
-registration cover both papers, or is a separate registration or workshop fee needed for each?** That
-is the difference between roughly EUR750 and potentially double it.
+Two papers are involved: **AFRICAI** (submission 13, camera-ready and signed licence already
+submitted) and **SWITCH+** (submission 3, camera-ready instructions not yet received).
 
-Keep it to that. A short, plain query gets a fast answer; a long explanation invites a negotiation you
-don't want.
+**Keep it understated.** Organisers read many of these. Honest and brief carries further than
+elaborate — the facts here are strong enough on their own, and overstating invites scepticism.
 
-## What's known
-
-- For AFRICAI, MICCAI's [guidance](https://conferences.miccai.org/2026/en/PAPER-SUBMISSION-GUIDELINES.html)
-  ties inclusion to the **camera-ready and a valid signature**, not to attendance: *"if camera-ready
-  documents are missing, incomplete, delayed, with errors, or lacking valid signatures, the paper may
-  not be included in the official proceedings."* Yours is submitted and the licence is signed.
-- **But** many conferences separately require at least one author to be registered for a paper to
-  appear. MICCAI's registration page doesn't state this either way, which is exactly why it's worth
-  asking rather than assuming.
-- If registration *is* required, that's a real decision: €750 plus the workshop fee, purely to secure
-  publication.
-
-## Who to ask
-
-| Contact | For |
-|---|---|
-| `africai.org@gmail.com` | AFRICAI — reply on the camera-ready thread |
-| `miccai.switch@gmail.com` | SWITCH+ |
-| `registration@miccai2026.org` | Only if a workshop says registration is required and you need the details |
-
-Ask the workshops first — they know their own proceedings arrangements.
+One point genuinely in your favour with AFRICAI: the workshop exists to broaden African participation
+in medical imaging AI. An African author unable to afford the trip is precisely the barrier it was
+created to address, and saying so is fair rather than opportunistic.
 
 ---
 
 ## EMAIL — to SWITCH+ (`miccai.switch@gmail.com`)
 
-> **Subject:** Publication and attendance for submission #3 — Kruger
+> **Subject:** Submission #3 — request regarding publication
 
 Dear SWITCH+ organisers,
 
 Thank you again for accepting my paper, "Machine Learning for Stroke Outcome Prediction: Comparing
-Tabular Models to Clinical Scores on IST" (submission #3).
+Tabular Models to Clinical Scores on IST" (submission #3). It means a great deal — this work is part
+of my MSc at Stellenbosch University, on improving stroke care in South Africa, where access to
+specialist treatment is extremely limited.
 
-Unfortunately I won't be able to travel to Strasbourg this year. I wanted to check what that means for
-the paper: does it remain in the workshop proceedings if no author attends in person?
+I am writing with a difficult request. I had very much hoped to attend in Strasbourg, but I am not
+going to be able to. The funding I was pursuing to cover travel from South Africa did not come
+through, and I am at the same time supporting my partner through a medical situation that makes being
+out of the country for a week impossible at present. I am a self-funded student, and the cost of
+international travel and registration is simply beyond what I can manage this year.
 
-If inclusion requires at least one author to be registered, could you let me know? I also have a
-paper accepted at the AFRICAI workshop, so I'd be grateful to know whether a single registration
-would cover both, or whether each workshop requires its own.
+I would be enormously grateful if the paper could still be included in the workshop proceedings. The
+research represents two years of work, and publication matters a great deal both to my degree and to
+the small community working on stroke care in South Africa — where, in one Johannesburg audit of 232
+consecutive stroke patients, not one received clot-dissolving treatment.
 
-I'd be glad to send anything further that's needed for the camera-ready — I don't think I've received
-those instructions yet, so please do point me to them.
+I will gladly do anything that helps from a distance: prepare a poster for display, record a
+presentation, or provide any material you need. I am also still to receive the camera-ready
+instructions, and will turn those around immediately once I have them.
 
-Kind regards,
+I understand you may have constraints of your own, and I am grateful for any consideration you can
+give this.
+
+With sincere thanks,
 Jaime Leigh Kruger
 Stellenbosch University
 24814415@sun.ac.za
@@ -64,24 +54,31 @@ Stellenbosch University
 
 ## EMAIL — follow-up to AFRICAI (`africai.org@gmail.com`)
 
-Reply on the existing camera-ready thread; don't start a new one.
+Reply on the existing camera-ready thread rather than starting a new one.
 
 > **Subject:** Re: AFRICAI 2026 camera-ready — submission 13 — Kruger
 
 Dear AFRICAI organisers,
 
-Following up on my camera-ready submission — I've since confirmed that I won't be able to travel to
-Strasbourg.
+Following up on my camera-ready submission for "Towards Privacy-Preserving Multi-Site ICH Detection
+for South African Telestroke Networks" (submission 13) — the paper, source files and signed Licence
+to Publish are all with you.
 
-Could you confirm that the paper remains in the proceedings regardless? The camera-ready and signed
-Licence to Publish are both submitted, so I believe everything required is in place, but I'd rather
-check than assume.
+I am writing because I have had to accept that I will not be able to travel to Strasbourg. The
+funding I was pursuing for the trip did not come through, and I am also supporting my partner through
+a medical situation at present. As a self-funded student in South Africa, the cost of the flights and
+registration is beyond my means this year, which I am genuinely sorry about — presenting this work at
+AFRICAI would have meant a great deal.
 
-If inclusion does require an author to be registered, please let me know. I also have a paper accepted
-at the SWITCH+ workshop, so it would help to know whether a single registration would cover both
-papers or whether each workshop is charged separately.
+I would be very grateful if the paper could still appear in the proceedings. Everything required from
+my side has been submitted, and I am happy to provide anything further, or to prepare a poster or
+recording that could be shown without me.
 
-Kind regards,
+I hope you will understand. The barriers this workshop exists to address are, in a small way, the
+same ones keeping me from attending it — and having the work published would still allow it to reach
+the people it was written for.
+
+With thanks and kind regards,
 Jaime Leigh Kruger
 Stellenbosch University
 24814415@sun.ac.za
@@ -90,12 +87,15 @@ Stellenbosch University
 
 ## Notes
 
-- **No reason given, deliberately.** "I won't be able to travel" is complete and needs no
-  justification. Explaining invites a conversation about presentation formats and exceptions, which
-  isn't what you want — and your circumstances are nobody's business.
-- **The SWITCH+ email doubles as a camera-ready chase**, since those instructions still haven't
-  arrived. One email, two purposes.
-- **If registration turns out to be required**, that becomes a cost decision worth thinking about
-  properly: roughly €750 + workshop fee to secure two publications. Worth reviving the GoTyme ask on
-  those terms — a registration fee to publish is a much smaller and more concrete request than a full
-  conference trip, and considerably easier for an employer to approve.
+- **Everything stated is true and specific.** The strength here is the detail — self-funded, two
+  years of work, a real medical situation, a concrete South African statistic. None of it is
+  embellished, which is what makes it credible.
+- **"My partner" rather than "my boyfriend"** — professional register, and one clause is enough. No
+  details are owed.
+- **Offering to send a poster or recording** matters: it shows you want to contribute, not just
+  collect a publication. It is also the practical thing that lets them say yes.
+- **No question about whether registration is compulsory.** If they need it, they will say so — and
+  then you can decide. Asking first only prompts a policy answer.
+- If a reply does come back asking for a registration fee, that is the moment to revive the GoTyme
+  request: a fee to publish two peer-reviewed papers is a far smaller and more concrete ask than a
+  trip to France.
