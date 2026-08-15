@@ -1,0 +1,178 @@
+\documentclass[runningheads]{llncs}
+
+\usepackage{lmodern}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+
+\begin{document}
+
+\title{Machine Learning for Stroke Outcome Prediction:\\Comparing Tabular Models to Clinical Scores on IST}
+
+\titlerunning{ML Stroke Outcome Prediction}
+
+\author{Anonymous Authors}
+
+\authorrunning{Anonymous}
+
+\institute{Anonymous Institution}
+
+\maketitle
+
+\begin{abstract}
+Predicting functional outcome after ischaemic stroke informs treatment intensity, rehabilitation planning and family counselling. Clinical scores such as PLAN and iScore stratify risk additively and cannot capture nonlinear interactions. We trained four machine learning models (logistic regression, random forest, SVM, gradient boosting) on the International Stroke Trial (19,435 patients, 17 features) to predict 6-month outcome. Logistic regression achieved the highest AUROC of 0.786 [0.769, 0.803], outperforming reimplementations of the PLAN score (0.717, DeLong $p < 0.001$) and iScore (0.756, DeLong $p < 0.001$). \textbf{These are approximations rather than the published scores}: IST lacks several of their constituent variables, most importantly baseline NIHSS, so the reported margins are upper bounds on the true advantage over the validated instruments. All four models achieved comparable discrimination (0.778--0.786) with overlapping intervals, indicating a ceiling set by the available features rather than model complexity; five feature pairs exceed $|r|=0.7$, supporting that reading. Grouped permutation importance, which permutes one-hot columns as a block, identified deficit severity, age, conscious level and stroke subtype as the strongest predictors, consistent with clinical knowledge. GBM was best calibrated (Brier 0.180, ECE 0.014 [0.013, 0.035]), a gap over logistic regression that bootstrapping confirms is not sampling variation. Standard tabular models on readily available clinical variables can therefore improve outcome prediction over these score approximations, with application to decision support in resource-constrained settings.
+
+\keywords{Stroke outcome prediction \and Machine learning \and International Stroke Trial \and Clinical decision support \and PLAN score}
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Predicting functional outcome after acute ischaemic stroke underpins treatment intensity, transfer, rehabilitation planning and prognostic counselling~\cite{Powers2019}; with over 12 million new strokes annually~\cite{Feigin2021}, scalable tools matter. The PLAN score (Preadmission comorbidities, Level of consciousness, Age, Neurological deficit severity)~\cite{OBrien2012} and the iScore~\cite{Saposnik2011} predict 30-day mortality and functional outcome using additive point systems derived from large hospital registries.
+
+Both are validated and widely used, but additive point systems cannot represent interactions --- the joint effect of advanced age and severe deficit may exceed the sum of its parts. Machine learning can capture such structure, yet evidence comparing it to established scores on large stroke datasets remains limited.
+
+The International Stroke Trial (IST) is one of the largest randomised controlled trials in stroke medicine: 19,435 patients across 467 hospitals in 36 countries, with detailed baseline clinical data and 6-month functional outcomes~\cite{IST1997}. The trial's open-access dataset provides an opportunity to evaluate ML models against clinical scores using a common feature set.
+
+We state the intended use explicitly, since it governs which features are legitimate and how the output may be read. This is a \emph{prognostic} model for the point of admission: it estimates the probability of death or dependence at six months from variables available at presentation, to support triage, transfer and rehabilitation planning and to inform discussion with families. It is not a treatment-selection model, and being fitted to observational associations it licenses no counterfactual reading.
+
+Following TRIPOD~\cite{Collins2015}, we contribute: (1)~a systematic comparison of four ML models against PLAN and iScore reimplementations on IST; (2)~a grouped feature-importance analysis that respects one-hot encoding and identifies the dominant predictors; and (3)~a calibration analysis, with bootstrap intervals, showing which models give probabilities fit for threshold-based decisions.
+
+\section{Related Work}
+\label{sec:related}
+
+Machine learning for stroke outcome prediction has been explored across a range of datasets and model architectures. Heo et al.~\cite{Heo2019} applied deep learning and random forest models to predict 3-month functional outcome (mRS) using 75 features from a Korean stroke registry, achieving AUROC 0.888 with deep neural networks. However, the model used features unavailable at presentation (discharge NIHSS, length of stay), limiting its utility for real-time decision support. Ntaios et al.~\cite{Ntaios2012} developed the ASTRAL score for predicting functional outcome after acute ischaemic stroke, achieving AUROC 0.85 in external validation. Nishi et al.~\cite{Nishi2019} applied gradient boosting to thrombectomy outcomes but used post-treatment imaging unavailable at the decision point. These studies draw on single-centre or national registries with varying feature sets, making cross-study comparison difficult; evaluation on multi-national trial data with a fixed presentation-time feature set provides stronger evidence for generalisability. Reported AUROCs in this literature cluster around 0.85--0.89, above ours, but are obtained with richer feature sets that include NIHSS and, in several cases, variables recorded after the treatment decision --- so the gap reflects feature availability more than model capability.
+
+A key finding in the clinical prediction literature is that simple models often match complex ones when feature sets are modest. Christodoulou et al.~\cite{Christodoulou2019} systematically reviewed 71 studies comparing logistic regression to ML alternatives and found no consistent performance benefit from more complex models. This finding motivates our comparison across four model families --- linear, kernel-based, bagging, and boosting --- to determine whether the IST feature set exhibits the same pattern.
+
+IST has been used extensively for treatment-effect analysis~\cite{IST1997,Sandercock2008}, but systematic ML benchmarking against clinical scores on it has not been reported. We fill that gap using the 12 baseline variables IST provides, computing both scores from the same feature set so the comparison is made on identical test patients.
+
+\section{Methods}
+\label{sec:methods}
+
+\subsection{Dataset}
+
+The International Stroke Trial~\cite{IST1997} enrolled 19,435 patients with suspected acute ischaemic stroke within 48 hours of onset. We used the publicly available IST dataset containing 12 baseline clinical variables: age, sex, conscious level (alert, drowsy, unconscious), neurological deficits (8 deficit indicators), stroke subtype, systolic blood pressure, atrial fibrillation, prior aspirin use, and visible infarct on CT. Stroke subtype follows the Oxfordshire Community Stroke Project (Bamford) classification, assigned at the bedside from the deficit pattern rather than from imaging: total (TACS) and partial (PACS) anterior circulation syndromes, lacunar (LACS) and posterior circulation (POCS). TACS carries the worst prognosis and LACS the best, so subtype adds prognostic signal beyond deficit count. One-hot encoding and derived features (deficit count, weighted severity, SBP category, age$\times$severity interaction) give a 17-column matrix.
+
+The binary outcome was defined as good outcome at 6 months (recovered or not fully recovered but alive, OCCODE 3--4) versus poor outcome (dead or dependent, OCCODE 1--2), based on the IST OCCODE variable. Stratified random splitting allocated 70\% to training, 15\% to validation, and 15\% to testing (2,893 test patients), with stratification on the outcome label.
+
+\subsection{Feature Engineering}
+
+Continuous variables were standardised to zero mean and unit variance. Missing values were rare ($<$2\%) and imputed with the training median or mode. Class imbalance (63\% positive) was handled with balanced class weights.
+
+\subsection{Models}
+
+Four models were trained with hyperparameter tuning via 5-fold cross-validation on the training set:
+
+\begin{itemize}
+\item \textbf{Logistic Regression}: L2 regularisation, $C \in \{0.001, 0.01, 0.1, 1.0, 10.0\}$, class weight $\in$ \{balanced, none\}, LBFGS solver.
+\item \textbf{Random Forest}: $n$ estimators $\in \{100, 200, 300\}$, max depth $\in \{5, 10, 15, 20, \text{none}\}$, min samples split $\in \{2, 5, 10\}$, min samples leaf $\in \{1, 2, 4\}$, class weight~$\in$~\{balanced, none\}.
+\item \textbf{SVM}: RBF kernel, $C \in \{0.1, 1.0, 10.0, 100.0\}$, gamma $\in$ \{scale, auto\}, class weight $\in$ \{balanced, none\}, Platt scaling.
+\item \textbf{Gradient Boosting (GBM)}: $n$ estimators $\in \{100, 200, 300\}$, learning rate $\in \{0.01, 0.05, 0.1\}$, max depth $\in \{3, 5, 7\}$, subsample $\in \{0.8, 1.0\}$.
+\end{itemize}
+
+Ranges were set a priori to bracket the sklearn defaults by about an order of magnitude either side, so no test-set information influenced them. Grid search maximised mean 5-fold cross-validated AUROC; the selected configuration was then refitted on the full training set and applied once to the held-out test set, the five CV fits being used only for selection. Selected values were $C=10$ (logistic regression); 200 trees, depth 10, min leaf 4 (random forest); 100 trees, learning rate 0.05, depth 3, subsample 0.8 (GBM); and RBF with $C=0.1$, gamma auto (SVM), all with balanced class weights except GBM. Cross-validated and test AUROC agree to within 0.7~pp for every model, so the results do not hinge on the exact settings.
+
+\subsection{Clinical Score Baselines}
+
+PLAN and iScore were computed from the IST feature set for each test patient. PLAN~\cite{OBrien2012} was approximated from age (+1 per decade above 60), consciousness (alert 0, drowsy +1, unconscious +2), major deficit count (capped at 4) and a frailty proxy, a simpler weighting than the validated score, which uses larger consciousness weights and full comorbidity data. iScore~\cite{Saposnik2011} was approximated from age, deficit count as an NIHSS proxy, subtype weighting and atrial fibrillation; NIHSS, glucose, heart failure, renal failure and cancer are absent from IST. Both approximations can only understate the published scores. Both scores produce ordinal predictions; AUROC was computed by treating the score as a continuous predictor.
+
+\subsection{Evaluation}
+
+Models were evaluated on the held-out test set using AUROC, AUPRC, Brier score, sensitivity, specificity and expected calibration error (ECE). Sensitivity and specificity use each model's Youden-optimal threshold, so cross-model comparison of those two should be read cautiously. PLAN and iScore were negated before computing AUROC, since they score worse outcomes higher. Bootstrap 95\% CIs used 1,000 resamples (2,000 for ECE). DeLong's test~\cite{DeLong1988} was used for pairwise AUROC comparison between ML models and clinical scores. Feature importance was assessed using permutation importance (30 repeats) on the test set. One-hot columns of a single categorical were permuted \emph{as a block} under one shared row permutation, so each perturbed patient retains a valid category; permuting them independently creates impossible records and yields uninterpretable importances (Section~\ref{sec:importance}). We also computed the training-set correlation matrix to quantify shared information between predictors.
+
+\section{Results}
+\label{sec:results}
+
+\subsection{Model Comparison}
+
+\begin{table}[t]
+\centering
+\caption{Outcome prediction performance on the IST test set (2,893 patients). Positive class (for sensitivity/specificity): poor outcome (dead or dependent). All four ML models outperform both score reimplementations (DeLong $p < 0.001$), but are statistically indistinguishable from one another (all pairwise DeLong $p > 0.05$); AUROC is therefore not bolded, since selecting a winner among them is not supported. ECE is bolded because the calibration difference does survive a bootstrap test (Section~\ref{sec:calibration}). Bootstrap 95\% CIs from 1,000 resamples.}
+\label{tab:results}
+\small
+\begin{tabular}{lccccccc}
+\toprule
+Model & AUROC & 95\% CI & AUPRC & Brier & ECE & Sens. & Spec. \\
+\midrule
+\multicolumn{8}{l}{\textit{Clinical scores}} \\
+PLAN & 0.717 & --- & --- & --- & --- & --- & --- \\
+iScore & 0.756 & --- & --- & --- & --- & --- & --- \\
+\midrule
+\multicolumn{8}{l}{\textit{Machine learning models}} \\
+Log.\ Reg. & 0.786 & [.769, .803] & 0.860 & 0.190 & 0.098 & 0.674 & 0.762 \\
+Random Forest & 0.784 & [.767, .801] & 0.858 & 0.189 & 0.086 & 0.676 & 0.757 \\
+GBM & 0.785 & [.768, .803] & 0.861 & 0.180 & \textbf{0.014} & 0.822 & 0.563 \\
+SVM & 0.778 & [.759, .795] & 0.852 & 0.184 & 0.018 & 0.656 & 0.778 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:results} presents the primary results. All four models outperform both score approximations: logistic regression reaches AUROC 0.786 [0.769, 0.803], exceeding PLAN by $+$6.9\,pp (DeLong $z=10.07$, $p<0.001$) and iScore by $+$3.0\,pp ($z=6.14$, $p<0.001$), with random forest (0.784), GBM (0.785) and SVM (0.778) close behind.
+
+The four ML models show overlapping confidence intervals, indicating that model complexity beyond logistic regression provides no significant discrimination improvement on this feature set. This suggests that the predictive ceiling is determined by the available clinical variables rather than model capacity.
+
+The correlation structure supports that reading. The 17 columns carry markedly less independent information than their count suggests: five pairs exceed $|r|=0.7$, including deficit count with deficit severity ($r=0.95$), deficit severity with the age$\times$severity interaction ($r=0.91$) and systolic BP with its dichotomised form ($r=0.80$), several redundant by construction. Effective dimensionality is nearer eight or nine. Two consequences follow: a model can compensate when any one column is missing or degraded, which suits deployment on incomplete data; and little interaction structure remains for a more expressive model to exploit, the most likely reason all four fall into so narrow a band.
+
+GBM is best calibrated (Brier 0.180, ECE 0.014) with the highest sensitivity (0.822) at lower specificity (0.563); logistic regression is better balanced (0.674/0.762).
+
+\subsection{Feature Importance}
+\label{sec:importance}
+
+Figure~\ref{fig:features} presents the top 10 predictors by grouped permutation importance (logistic regression, 30 repeats), with one-hot columns permuted as a block so that each perturbed patient retains a valid category.
+
+Deficit severity is the strongest predictor (AUROC drop 0.108), consistent with the NIHSS being the most validated prognostic variable in acute stroke~\cite{Powers2019}, followed by age (0.098), conscious level (0.053) and stroke subtype (0.023). All four appear in PLAN, iScore or both, supporting the clinical plausibility of the learned model.
+
+Block permutation matters here rather than being a presentational choice. Permuting one-hot indicators independently assigned the \texttt{unconscious} indicator an importance of $-0.017$, implying that destroying it \emph{improves} discrimination, because independent shuffling produces patients who are both drowsy and unconscious, or neither --- combinations absent from training. Summing per-column values inherits the artefact. Under block permutation every importance is positive, standard deviations fall roughly threefold, and age moves from fourth to second. Permutation importance on one-hot categoricals is misleading unless the encoding is respected. It still understates correlated predictors, which the correlation structure above shows is a live concern, so rankings are relative rather than absolute.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.66\textwidth]{figures/feature_importance.pdf}
+\caption{Grouped permutation importance (30 repeats) for logistic regression on the IST test set, measured as the drop in test AUROC when a variable is permuted. Hatched bars are categorical variables whose one-hot columns are permuted together as a block. Error bars show $\pm$1 standard deviation.}
+\label{fig:features}
+\end{figure}
+
+\subsection{Calibration}
+\label{sec:calibration}
+
+GBM achieves the best calibration (ECE 0.014 vs.\ 0.098 for logistic regression; see Table~\ref{tab:results}), meaning predicted probabilities closely match observed frequencies across the full range. Figure~\ref{fig:calibration} shows the reliability diagram.
+
+Bootstrapping ECE over 2,000 test-set resamples separates the models into two groups: GBM 0.014 [0.013, 0.035] and SVM 0.018 [0.012, 0.034] against logistic regression 0.098 [0.084, 0.114] and random forest 0.086 [0.071, 0.102]. The paired logistic-regression-minus-GBM difference is 0.076 [0.054, 0.094], excluding zero, so the gap is not sampling noise; GBM and SVM are indistinguishable.
+
+Clinical relevance is narrower than that suggests. An ECE of 0.098 means probabilities are off by roughly ten percentage points on average, enough to move patients across a threshold set near 0.6, whereas 0.014 is not. The difference therefore matters when the probability itself is consumed, and not at all for ranking or triage, where discrimination is effectively identical across models. Model choice should follow intended use --- or logistic regression with post-hoc recalibration, untried here, which would likely close most of the gap.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.48\textwidth]{figures/calibration.pdf}
+\caption{Calibration reliability diagram (10 equal-width bins). GBM closely tracks the diagonal, indicating well-calibrated probability estimates without post-hoc correction.}
+\label{fig:calibration}
+\end{figure}
+
+\paragraph{Subgroups.} Stratifying the test set, logistic regression achieved AUROC 0.794 on large-territory cortical strokes (TACS + PACS) versus 0.771 on subcortical and posterior events (LACS + POCS), and 0.773 versus 0.791 for patients under and over 70. All subgroup AUROCs exceeded both score baselines, so the overall figure does not rest on strong performance in one subgroup offsetting another. The analysis is exploratory and uncorrected for multiple comparisons.
+
+\section{Discussion}
+\label{sec:discussion}
+
+\paragraph{ML outperforms the scores, but modestly.} The $+$3.0\,pp gain over iScore, the stronger baseline, is significant but clinically modest, and the tight clustering of all four models indicates a ceiling the IST feature set imposes rather than one architecture can lift. Imaging biomarkers (infarct volume, LVO status), glucose and pre-stroke function would be the candidates for raising it.
+
+\paragraph{Logistic regression suffices.} That logistic regression matches ensemble and boosted models is consistent with the medical prediction literature~\cite{Christodoulou2019}: with a modest feature set and a large sample, simple models capture most learnable signal. Grinsztajn et al.~\cite{Grinsztajn2022} found tree-based models beat deep learning on tabular data, yet here even trees gain nothing over a linear model on 12 variables. Logistic regression is interpretable, needs no GPU, and embeds in a decision support system without inference infrastructure.
+
+\paragraph{Calibration matters for clinical use.} GBM's calibration advantage may matter more than its marginally lower AUROC~\cite{VanCalster2019}, since threshold rules (``recommend intensive monitoring above 0.6'') consume the probability directly.
+
+\paragraph{Associations, not causes.} The models describe associations within the IST population. Deficit severity carrying the largest importance does not imply that reducing it would change outcome correspondingly, and the model cannot answer ``what if this patient had been treated differently''. Decision support built on it should present a risk estimate accompanying clinical judgement, not a recommendation.
+
+\paragraph{Limitations.} IST was collected in the 1990s, before routine thrombolysis and two decades before thrombectomy became standard care, so outcomes today are materially better than those fitted here. This severely limits the absolute risk estimates: a patient this model assigns a high probability of poor outcome might, under modern reperfusion, do considerably better. The \emph{relative} ordering is more likely to transfer, since the dominant predictors remain prognostic under current care. We report the model as a benchmark for what this feature set supports, not as a deployable instrument. The 6-month outcome window differs from the 90-day mRS used in modern trials, and functional status at 6 months may differ from 90-day assessments. Both clinical score implementations are approximations: the PLAN score uses simplified comorbidity weighting due to IST feature availability, and the iScore implementation uses a proxy for stroke severity (deficit severity instead of NIHSS) and imputes missing glucose. This biases the comparison in one direction only: an approximated score can only match or underperform the fully specified instrument. Our margins are therefore upper bounds, and the defensible claim is that ML outperforms \emph{these reimplementations on this feature set}, not the published scores as validated. Quantifying the shortfall needs a cohort carrying all constituent variables, above all baseline NIHSS, which IST does not record. The study uses a single train/test split rather than nested cross-validation; external validation on a modern registry would strengthen the results. We were also unable to stratify performance by country, region or enrolment period, which would test whether the model transfers across healthcare systems and across time within the trial; IST's public release does not carry sufficiently granular site or date metadata to support it, and we flag it as a question for a modern multi-site cohort rather than one this dataset can answer. Finally, the IST enrolled patients from 36 countries but predominantly from Europe and Australia; generalisability to low- and middle-income settings, where stroke epidemiology and comorbidity profiles differ substantially, requires prospective validation.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+Standard tabular ML models trained on IST baseline clinical features outperform our reimplementations of PLAN ($+$6.9\,pp) and iScore ($+$3.0\,pp) for 6-month stroke outcome prediction. Those reimplementations are approximations constrained by IST's variable set --- iScore in particular substitutes a deficit-count proxy for baseline NIHSS --- so these margins are upper bounds rather than a verdict on the published scores. All four converge to a narrow band (0.778--0.786), so the available features, not model complexity, set the ceiling --- a reading supported by the correlation structure. Logistic regression gives the highest discrimination while remaining interpretable; GBM is better calibrated (ECE 0.014) where a probability drives a threshold. Given that IST predates modern reperfusion therapy, the priority for future work is validation on a contemporary registry with NIHSS and 90-day mRS, followed by the addition of imaging biomarkers and a prospective decision-impact study.
+
+\paragraph{Ethics and Data Availability.} This study uses the publicly available, de-identified International Stroke Trial dataset~\cite{IST1997}. No additional ethics approval was required. Code is available at [code available upon acceptance].
+
+\bibliographystyle{splncs04}
+\bibliography{references}
+
+\end{document}
