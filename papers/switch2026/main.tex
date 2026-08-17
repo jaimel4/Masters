@@ -13,12 +13,12 @@
 
 \titlerunning{ML Stroke Outcome Prediction}
 
-\author{Jaime L.\ Kruger\inst{1} \and Mkhuseli Ngxande\inst{1}}
+\author{Jaime Leigh Kruger}
 
-\authorrunning{Kruger and Ngxande}
+\authorrunning{J. L. Kruger}
 
-\institute{Department of Computer Science, Stellenbosch University, South Africa\\
-\email{\{24814415,mngxande\}@sun.ac.za}}
+\institute{Stellenbosch University, Stellenbosch, South Africa\\
+\email{24814415@sun.ac.za}}
 
 \maketitle
 
@@ -170,6 +170,8 @@ Clinical relevance is narrower. An ECE of 0.098 means probabilities are off by r
 \label{sec:conclusion}
 
 Standard tabular ML models on IST baseline features outperform our reimplementations of PLAN ($+$6.9\,pp) and iScore ($+$3.0\,pp) for 6-month outcome prediction. Those reimplementations are constrained by IST's variables --- iScore substitutes a deficit-count proxy for baseline NIHSS --- so the margins are upper bounds, not a verdict on the published scores. All four models converge to a narrow band (0.778--0.786), so the available features rather than model complexity set the ceiling, a reading the correlation structure supports. Logistic regression discriminates best while remaining interpretable; GBM is better calibrated where a probability drives a threshold. Since IST predates modern reperfusion therapy, the priority is validation on a contemporary registry with NIHSS and 90-day mRS, then imaging biomarkers and a prospective decision-impact study.
+
+\paragraph{Acknowledgements.} The author thanks Dr Mkhuseli Ngxande for supervision of this work.
 
 \paragraph{Ethics and Data Availability.} This study uses the publicly available, de-identified International Stroke Trial dataset~\cite{IST1997}; no further ethics approval was required. Code: \url{https://github.com/jaimel4/switch2026-outcome-prediction}.
 
