@@ -23,7 +23,7 @@
 \maketitle
 
 \begin{abstract}
-Predicting functional outcome after ischaemic stroke informs treatment intensity, rehabilitation planning and family counselling. Clinical scores such as PLAN and iScore stratify risk additively and cannot capture nonlinear interactions. We trained four machine learning models (logistic regression, random forest, SVM, gradient boosting) on the International Stroke Trial (19,435 patients, 17 features) to predict 6-month outcome. Logistic regression achieved the highest AUROC of 0.786 [0.769, 0.803], outperforming reimplementations of the PLAN score (0.717, DeLong $p < 0.001$) and iScore (0.756, DeLong $p < 0.001$). \textbf{These are approximations rather than the published scores}: IST lacks several of their constituent variables, most importantly baseline NIHSS, so the reported margins are upper bounds on the true advantage over the validated instruments. All four models achieved comparable discrimination (0.778--0.786) with overlapping intervals, indicating a ceiling set by the available features rather than model complexity; five feature pairs exceed $|r|=0.7$, supporting that reading. Grouped permutation importance, which permutes one-hot columns as a block, identified deficit severity, age, conscious level and stroke subtype as the strongest predictors, consistent with clinical knowledge. GBM was best calibrated (Brier 0.180, ECE 0.014 [0.013, 0.035]), a gap over logistic regression that bootstrapping confirms is not sampling variation. Standard tabular models on readily available clinical variables can therefore improve outcome prediction over these score approximations, with application to decision support in resource-constrained settings.
+Predicting functional outcome after ischaemic stroke informs treatment intensity, rehabilitation planning and family counselling. Clinical scores such as PLAN and iScore stratify risk additively and cannot capture nonlinear interactions. We trained four machine learning models (logistic regression, random forest, SVM, gradient boosting) on the International Stroke Trial (19,435 patients, 17 features) to predict 6-month outcome. Logistic regression achieved the highest AUROC of 0.786 [0.769, 0.803], outperforming reimplementations of the PLAN score (0.717, DeLong $p < 0.001$) and iScore (0.756, DeLong $p < 0.001$). These are approximations rather than the published scores: IST lacks several of their constituent variables, most importantly baseline NIHSS, so the reported margins are upper bounds on the true advantage over the validated instruments. All four models achieved comparable discrimination (0.778--0.786) with overlapping intervals, indicating a ceiling set by the available features rather than model complexity; five feature pairs exceed $|r|=0.7$, supporting that reading. Grouped permutation importance, which permutes one-hot columns as a block, identified deficit severity, age, conscious level and stroke subtype as the strongest predictors, consistent with clinical knowledge. GBM was best calibrated (Brier 0.180, ECE 0.014 [0.013, 0.035]), a gap over logistic regression that bootstrapping confirms is not sampling variation. Standard tabular models on readily available clinical variables can therefore improve outcome prediction over these score approximations, with application to decision support in resource-constrained settings.
 
 \keywords{Stroke outcome prediction \and Machine learning \and International Stroke Trial \and Clinical decision support \and PLAN score}
 \end{abstract}
@@ -68,10 +68,10 @@ Continuous variables were standardised to zero mean and unit variance. Missing v
 Four models were trained with hyperparameter tuning via 5-fold cross-validation on the training set:
 
 \begin{itemize}
-\item \textbf{Logistic Regression}: L2 regularisation, $C \in \{0.001, 0.01, 0.1, 1.0, 10.0\}$, class weight $\in$ \{balanced, none\}, LBFGS solver.
-\item \textbf{Random Forest}: $n$ estimators $\in \{100, 200, 300\}$, max depth $\in \{5, 10, 15, 20, \text{none}\}$, min samples split $\in \{2, 5, 10\}$, min samples leaf $\in \{1, 2, 4\}$, class weight~$\in$~\{balanced, none\}.
-\item \textbf{SVM}: RBF kernel, $C \in \{0.1, 1.0, 10.0, 100.0\}$, gamma $\in$ \{scale, auto\}, class weight $\in$ \{balanced, none\}, Platt scaling.
-\item \textbf{Gradient Boosting (GBM)}: $n$ estimators $\in \{100, 200, 300\}$, learning rate $\in \{0.01, 0.05, 0.1\}$, max depth $\in \{3, 5, 7\}$, subsample $\in \{0.8, 1.0\}$.
+\item \emph{Logistic Regression}: L2 regularisation, $C \in \{0.001, 0.01, 0.1, 1.0, 10.0\}$, class weight $\in$ \{balanced, none\}, LBFGS solver.
+\item \emph{Random Forest}: $n$ estimators $\in \{100, 200, 300\}$, max depth $\in \{5, 10, 15, 20, \text{none}\}$, min samples split $\in \{2, 5, 10\}$, min samples leaf $\in \{1, 2, 4\}$, class weight~$\in$~\{balanced, none\}.
+\item \emph{SVM}: RBF kernel, $C \in \{0.1, 1.0, 10.0, 100.0\}$, gamma $\in$ \{scale, auto\}, class weight $\in$ \{balanced, none\}, Platt scaling.
+\item \emph{Gradient Boosting (GBM)}: $n$ estimators $\in \{100, 200, 300\}$, learning rate $\in \{0.01, 0.05, 0.1\}$, max depth $\in \{3, 5, 7\}$, subsample $\in \{0.8, 1.0\}$.
 \end{itemize}
 
 Ranges were set a priori to bracket the sklearn defaults by about an order of magnitude either side, so no test-set information influenced them. Grid search maximised mean 5-fold cross-validated AUROC; the selected configuration was then refitted on the full training set and applied once to the held-out test set, the five CV fits being used only for selection. Selected values were $C=10$ (logistic regression); 200 trees, depth 10, min leaf 4 (random forest); 100 trees, learning rate 0.05, depth 3, subsample 0.8 (GBM); and RBF with $C=0.1$, gamma auto (SVM), all with balanced class weights except GBM. Cross-validated and test AUROC agree to within 0.7~pp for every model, so the results do not hinge on the exact settings.
@@ -91,7 +91,7 @@ Models were evaluated on the held-out test set using AUROC, AUPRC, Brier score, 
 
 \begin{table}[t]
 \centering
-\caption{Outcome prediction performance on the IST test set (2,893 patients). Positive class (for sensitivity/specificity): poor outcome (dead or dependent). All four ML models outperform both score reimplementations (DeLong $p < 0.001$), but are statistically indistinguishable from one another (all pairwise DeLong $p > 0.05$); AUROC is therefore not bolded, since selecting a winner among them is not supported. ECE is bolded because the calibration difference does survive a bootstrap test (Section~\ref{sec:calibration}). Bootstrap 95\% CIs from 1,000 resamples.}
+\caption{Outcome prediction performance on the IST test set (2,893 patients). Positive class (for sensitivity/specificity): poor outcome (dead or dependent). All four ML models outperform both score reimplementations (DeLong $p < 0.001$), but are statistically indistinguishable from one another (all pairwise DeLong $p > 0.05$); No value is highlighted, since selecting a winner on AUROC is not supported; the calibration difference, by contrast, does survive a bootstrap test (Section~\ref{sec:calibration}). Bootstrap 95\% CIs from 1,000 resamples.}
 \label{tab:results}
 \small
 \begin{tabular}{lccccccc}
@@ -105,7 +105,7 @@ iScore & 0.756 & --- & --- & --- & --- & --- & --- \\
 \multicolumn{8}{l}{\textit{Machine learning models}} \\
 Log.\ Reg. & 0.786 & [.769, .803] & 0.860 & 0.190 & 0.098 & 0.674 & 0.762 \\
 Random Forest & 0.784 & [.767, .801] & 0.858 & 0.189 & 0.086 & 0.676 & 0.757 \\
-GBM & 0.785 & [.768, .803] & 0.861 & 0.180 & \textbf{0.014} & 0.822 & 0.563 \\
+GBM & 0.785 & [.768, .803] & 0.861 & 0.180 & 0.014 & 0.822 & 0.563 \\
 SVM & 0.778 & [.759, .795] & 0.852 & 0.184 & 0.018 & 0.656 & 0.778 \\
 \bottomrule
 \end{tabular}

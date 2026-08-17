@@ -1,0 +1,12 @@
+SWITCH+ 2026 — author information for the Table of Contents
+Paper ID: 3
+Title: Machine Learning for Stroke Outcome Prediction: Comparing Tabular Models
+       to Clinical Scores on IST
+
+3.1 Full author list (order exactly as in the paper, separated by semicolons):
+Kruger, Jaime L.; Ngxande, Mkhuseli
+
+3.2 Corresponding author:
+Kruger, Jaime L.
+
+Note: the corresponding author signs the License to Publish form.
