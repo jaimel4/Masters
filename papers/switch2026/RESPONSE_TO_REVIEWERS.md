@@ -103,3 +103,20 @@ framing rather than defended the original claim.
 No model was retrained and no result was altered other than by correcting the importance computation;
 the refit performed for the corrected analysis reproduces the published test AUROC to four decimal
 places.
+
+## Corrections found while preparing the camera-ready
+
+Auditing the bibliography and the related-work claims surfaced three errors, all now fixed:
+
+- **The PLAN score reference carried the wrong author list.** The DOI was correct but the entry named
+  a different paper's authors; the PLAN score is by O'Donnell et al., and the issue number was also
+  wrong (19, should be 20).
+- **The Sandercock 2008 reference** had a wrong title, one fabricated co-author, one missing author
+  and a misspelled given name.
+- **ASTRAL's reported validation figure was mislabelled.** The paper stated AUROC 0.85 "in external
+  validation"; 0.85 is the *internal* figure, with external validation ranging 0.77--0.94 across
+  cohorts. The corrected text uses that spread to make a point about case-mix dependence.
+
+Code is now public at <https://github.com/jaimel4/switch2026-outcome-prediction>, including the
+grouped-importance implementation and a reproduction check that asserts the published test AUROC
+before computing anything.

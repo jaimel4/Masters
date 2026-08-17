@@ -13,11 +13,12 @@
 
 \titlerunning{ML Stroke Outcome Prediction}
 
-\author{Anonymous Authors}
+\author{Jaime Leigh Kruger}
 
-\authorrunning{Anonymous}
+\authorrunning{J. L. Kruger}
 
-\institute{Anonymous Institution}
+\institute{Stellenbosch University, Stellenbosch, South Africa\\
+\email{24814415@sun.ac.za}}
 
 \maketitle
 
@@ -43,9 +44,9 @@ Following TRIPOD~\cite{Collins2015}, we contribute: (1)~a systematic comparison 
 \section{Related Work}
 \label{sec:related}
 
-Machine learning for stroke outcome prediction has been explored across a range of datasets and model architectures. Heo et al.~\cite{Heo2019} applied deep learning and random forest models to predict 3-month functional outcome (mRS) using 75 features from a Korean stroke registry, achieving AUROC 0.888 with deep neural networks. However, the model used features unavailable at presentation (discharge NIHSS, length of stay), limiting its utility for real-time decision support. Ntaios et al.~\cite{Ntaios2012} developed the ASTRAL score for predicting functional outcome after acute ischaemic stroke, achieving AUROC 0.85 in external validation. Nishi et al.~\cite{Nishi2019} applied gradient boosting to thrombectomy outcomes but used post-treatment imaging unavailable at the decision point. These studies draw on single-centre or national registries with varying feature sets, making cross-study comparison difficult; evaluation on multi-national trial data with a fixed presentation-time feature set provides stronger evidence for generalisability. Reported AUROCs in this literature cluster around 0.85--0.89, above ours, but are obtained with richer feature sets that include NIHSS and, in several cases, variables recorded after the treatment decision --- so the gap reflects feature availability more than model capability.
+Machine learning for stroke outcome prediction has been explored across a range of datasets and model architectures. Heo et al.~\cite{Heo2019} applied deep learning and random forest models to predict 3-month functional outcome (mRS) using 75 features from a Korean stroke registry, achieving AUROC 0.888 with deep neural networks. However, the model used features unavailable at presentation (discharge NIHSS, length of stay), limiting its utility for real-time decision support. Ntaios et al.~\cite{Ntaios2012} developed the ASTRAL score, reaching AUROC 0.85 in internal validation but 0.77--0.94 across external cohorts, a spread that illustrates how strongly such scores depend on case mix. Nishi et al.~\cite{Nishi2019} applied gradient boosting to thrombectomy outcomes but used post-treatment imaging unavailable at the decision point. These draw on single-centre or national registries with varying feature sets, so cross-study comparison is difficult; multi-national trial data with a fixed presentation-time feature set gives stronger evidence for generalisability. Reported AUROCs in this literature fall around 0.84--0.89, above ours, but rest on richer feature sets including NIHSS and, in several cases, variables recorded after the treatment decision, so the gap reflects feature availability more than model capability. The external-validation spread for ASTRAL is a caution against reading any single figure, ours included, as transferable.
 
-A key finding in the clinical prediction literature is that simple models often match complex ones when feature sets are modest. Christodoulou et al.~\cite{Christodoulou2019} systematically reviewed 71 studies comparing logistic regression to ML alternatives and found no consistent performance benefit from more complex models. This finding motivates our comparison across four model families --- linear, kernel-based, bagging, and boosting --- to determine whether the IST feature set exhibits the same pattern.
+Simple models often match complex ones when feature sets are modest: Christodoulou et al.~\cite{Christodoulou2019} reviewed 71 studies comparing logistic regression to ML alternatives and found no consistent benefit from added complexity. We therefore compare four model families --- linear, kernel-based, bagging and boosting --- to test whether IST shows the same pattern.
 
 IST has been used extensively for treatment-effect analysis~\cite{IST1997,Sandercock2008}, but systematic ML benchmarking against clinical scores on it has not been reported. We fill that gap using the 12 baseline variables IST provides, computing both scores from the same feature set so the comparison is made on identical test patients.
 
@@ -170,7 +171,7 @@ Clinical relevance is narrower than that suggests. An ECE of 0.098 means probabi
 
 Standard tabular ML models trained on IST baseline clinical features outperform our reimplementations of PLAN ($+$6.9\,pp) and iScore ($+$3.0\,pp) for 6-month stroke outcome prediction. Those reimplementations are approximations constrained by IST's variable set --- iScore in particular substitutes a deficit-count proxy for baseline NIHSS --- so these margins are upper bounds rather than a verdict on the published scores. All four converge to a narrow band (0.778--0.786), so the available features, not model complexity, set the ceiling --- a reading supported by the correlation structure. Logistic regression gives the highest discrimination while remaining interpretable; GBM is better calibrated (ECE 0.014) where a probability drives a threshold. Given that IST predates modern reperfusion therapy, the priority for future work is validation on a contemporary registry with NIHSS and 90-day mRS, followed by the addition of imaging biomarkers and a prospective decision-impact study.
 
-\paragraph{Ethics and Data Availability.} This study uses the publicly available, de-identified International Stroke Trial dataset~\cite{IST1997}. No additional ethics approval was required. Code is available at [code available upon acceptance].
+\paragraph{Ethics and Data Availability.} This study uses the publicly available, de-identified International Stroke Trial dataset~\cite{IST1997}. No additional ethics approval was required. Code is available at \url{https://github.com/jaimel4/switch2026-outcome-prediction}.
 
 \bibliographystyle{splncs04}
 \bibliography{references}
