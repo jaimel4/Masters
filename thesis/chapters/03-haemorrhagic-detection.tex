@@ -4,9 +4,9 @@
 
 \section*{Clinical motivation}
 
-The differentiation of haemorrhagic from ischaemic stroke is the first binary decision in acute management. ICH carries a 30-day case fatality of approximately 40\% with no disease-modifying reperfusion therapy, and tPA is absolutely contraindicated \citep{vanAsch2010, Greenberg2022}. The pathophysiology, aetiologies, and management priorities are reviewed in Section~\ref{sec:4.1.7}. In the sub-Saharan African context, haemorrhagic stroke represents a higher proportion of presentations than in high-income settings and strikes at a younger age, driven by uncontrolled hypertension \citep{Connor2007}. The classifier developed in this chapter operates against the five-subtype RSNA 2019 taxonomy (intraparenchymal, intraventricular, subarachnoid, subdural, epidural) with a composite any-haemorrhage label \citep{flanders2020construction}: its purpose is to gate the decision engine away from thrombolysis and thrombectomy pathways before any reperfusion recommendation is issued, and to supply a calibrated probability that can be propagated through the uncertainty framework in Chapter~\ref{ch:decision-engines}.
+Excluding haemorrhage is the first binary decision in acute stroke management: intracerebral haemorrhage carries a 30-day case fatality of about 40\%, has no reperfusion therapy, and absolutely contraindicates thrombolysis \citep{vanAsch2010,Greenberg2022}; in sub-Saharan Africa it is also a larger share of presentations and strikes younger \citep{Connor2007} (Section~\ref{sec:4.1.7}). The classifier developed here operates on the five-subtype RSNA 2019 taxonomy with a composite any-haemorrhage label \citep{flanders2020construction}. Its purpose is to gate the decision engine away from thrombolysis and thrombectomy before any reperfusion recommendation is issued, and to supply a calibrated probability that propagates through the uncertainty framework of Chapter~\ref{ch:decision-engines}.
 
-This chapter presents the machine learning pipeline for automated intracranial haemorrhage (ICH) detection from non-contrast CT, from dataset preparation through model training to evaluation. Section~\ref{sec:6.1} describes the ML training pipeline, including dataset loading, preprocessing, feature extraction, model architectures, and training procedures. Section~\ref{sec:6.5} presents the evaluation results on the RSNA 2019 test set and the CQ500 external validation set, including classical baseline comparison, patient-level aggregation, domain shift analysis, and interpretability. Sections~\ref{sec:6.8}--\ref{sec:6.11} cover feature importance, calibration, statistical significance, and multi-window ablation analyses. Section~\ref{sec:6.15} evaluates domain adaptation methods for closing the cross-scanner performance gap without labelled target data, and Section~\ref{sec:6.16} presents federated learning experiments for privacy-preserving multi-site training. The chapter concludes with a summary.
+This chapter presents the pipeline for automated ICH detection from non-contrast CT, from data preparation through training to evaluation. Section~\ref{sec:6.1} describes the training pipeline; Section~\ref{sec:6.5} the results on the RSNA 2019 test set and the CQ500 external set, including the classical baseline comparison, patient-level aggregation, domain-shift analysis and interpretability; Sections~\ref{sec:6.8}--\ref{sec:6.11} feature importance, calibration, statistical significance and the multi-window ablation; Section~\ref{sec:6.15} domain adaptation without target labels; and Section~\ref{sec:6.16} federated learning for privacy-preserving multi-site training.
 
 \section{ML Training Pipeline}
 \label{sec:6.1}
@@ -173,7 +173,7 @@ Figure~\ref{fig:cq500-roc} presents ROC curves for all six models on CQ500. The 
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.9\textwidth]{figures/cq500_roc_comparison.pdf}
+\includegraphics[width=0.62\textwidth]{figures/cq500_roc_comparison.pdf}
 \caption{ROC curves for all six models on CQ500 external validation (322 studies, study-level). ResNet-50 achieves the highest AUROC (0.856) among deep learning models, despite lower RSNA performance. Classical ML models fail categorically (SVM/LR) or achieve near-chance performance (RF).}
 \label{fig:cq500-roc}
 \end{figure}
@@ -220,13 +220,7 @@ Figure~\ref{fig:domain-shift} visualises the domain shift across all models. The
 \subsection{Classical ML Failure Analysis}
 \label{sec:6.5.7}
 
-The degenerate performance of SVM and logistic regression on CQ500 (AUROC = 0.500, sensitivity = 0.000) warrants analysis because the failure is categorical rather than merely degraded. Both models classified all 322 CQ500 studies as ICH-negative at the RSNA-derived Youden's J thresholds. Inspection of raw predicted probabilities confirms that every CQ500 study received a score below these thresholds; the AUROC of 0.500 further indicates that the rank ordering of predictions was entirely uninformative, the models cannot distinguish ICH-positive from ICH-negative studies at any threshold.
-
-Three mechanisms account for this failure. First, Hounsfield unit distributions are scanner-specific: HU values on non-contrast CT depend on tube voltage, reconstruction kernel, and slice thickness. Indian scanners commonly use acquisition protocols differing from the RSNA North American data, shifting the population HU distribution sufficiently to misalign the learned intensity thresholds. Second, the GLCM texture descriptors in the handcrafted feature vector are computed at fixed spatial scales that do not account for different pixel spacings across CT protocols, producing out-of-range feature values at inference. Third, the approximately 14\% ICH prevalence in the RSNA training slice subset biased SVM and logistic regression toward conservative thresholds valid only within the training distribution.
-
-The random forest showed partial robustness (AUROC 0.553), plausibly because decision tree ensembles learn threshold-invariant rank orderings that partially transfer across distributions. However, a confidence interval of [0.477, 0.631] overlaps chance, and a sensitivity of 0.354, missing 64.6\% of ICH-positive cases, is clinically unacceptable for a triage role.
-
-CT hardware across South African facilities varies considerably, spanning older domestic equipment, refurbished imported scanners, and newer digital systems with different acquisition protocols. Handcrafted feature classifiers trained on any single dataset will not generalise across this heterogeneous scanner landscape. Only models that learn scanner-agnostic representations, as demonstrated by the deep learning models' CQ500 AUROCs of 0.832--0.856, are viable candidates for cross-facility deployment.
+The SVM and logistic regression did not merely degrade on CQ500; they failed categorically, classifying all 322 studies as negative at the RSNA-derived Youden thresholds, with an AUROC of 0.500 showing that even their rank ordering was uninformative. Three mechanisms account for this. Hounsfield-unit distributions are scanner-specific, depending on tube voltage, reconstruction kernel and slice thickness, so the Indian acquisition protocols shifted the intensity distribution away from the learned thresholds; the GLCM texture descriptors are computed at fixed pixel scales that do not adjust for differing pixel spacing, producing out-of-range values at inference; and the roughly 14\% ICH prevalence in the training subset biased both models towards conservative thresholds valid only in-distribution. The random forest retained partial rank information (AUROC 0.553), as tree ensembles learn threshold-invariant orderings, but its interval [0.477, 0.631] overlaps chance and a sensitivity of 0.354 is unusable for triage. South African CT hardware ranges from older domestic and refurbished imported scanners to new digital systems, so handcrafted-feature classifiers trained on any one dataset will not generalise across it; only models that learn scanner-agnostic representations, as the deep models' CQ500 AUROCs of 0.832--0.856 show, are candidates for cross-facility deployment.
 
 \subsection{Unified Model Comparison}
 \label{sec:6.5.8}
@@ -304,7 +298,7 @@ Figure~\ref{fig:6.gcam} presents representative Grad-CAM visualisations across t
 \label{fig:6.gcam}
 \end{figure}
 
-Figure~\ref{fig:5.8} shows the RSNA 2019 full dataset label distribution across six subtypes and three splits. Figure~\ref{fig:5.9} presents ROC curves for all six models on the RSNA test set (any-ICH, slice-level). Figure~\ref{fig:5.10} shows ROC curves for all six models on CQ500.
+Figure~\ref{fig:5.8} shows the RSNA 2019 full dataset label distribution across six subtypes and three splits. Figure~\ref{fig:5.9} presents ROC curves for all six models on the RSNA test set (any-ICH, slice-level). The corresponding CQ500 curves are in Figure~\ref{fig:cq500-roc}.
 
 \begin{figure}[htbp]
 \centering
@@ -318,13 +312,6 @@ Figure~\ref{fig:5.8} shows the RSNA 2019 full dataset label distribution across 
 \includegraphics[width=0.9\textwidth]{figures/roc_any_ich.pdf}
 \caption{ROC curves for all six models on the RSNA 2019 test set (any-ICH, slice-level). DenseNet-121 achieves AUROC 0.975, followed by EfficientNet-B3 (0.974) and ResNet-50 (0.900), all substantially outperforming classical baselines (SVM 0.772, LR 0.763, RF 0.805).}
 \label{fig:5.9}
-\end{figure}
-
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=0.9\textwidth]{figures/roc_cq500.pdf}
-\caption{ROC curves for all six models on CQ500 external validation (322 studies, study-level). ResNet-50 achieves the highest CQ500 AUROC (0.856), followed by EfficientNet-B3 (0.833) and DenseNet-121 (0.832); classical ML models fail categorically (SVM/LR AUROC 0.500, RF AUROC 0.553).}
-\label{fig:5.10}
 \end{figure}
 
 The integration of the ICH detection model into the decision support system is evaluated in Chapter~\ref{ch:decision-engines} via ablation studies. The ICH model serves as an input to the contraindication-checking logic: a positive ICH detection excludes the patient from thrombolytic therapy, redirecting the recommendation toward conservative management or neurosurgical referral.
@@ -408,7 +395,7 @@ Intraventricular & 0.974 [0.972, 0.976] & 0.942 [0.939, 0.945] & \textbf{0.993} 
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=\textwidth]{figures/ablation_window_roc.pdf}
+\includegraphics[width=\textwidth,height=0.88\textheight,keepaspectratio]{figures/ablation_window_roc_3x2.pdf}
 \caption{ROC curves for the DenseNet-121 window ablation study. Adding subdural and bone windows progressively improves detection across all ICH subtypes, with the largest gains for epidural and subdural haemorrhages.}
 \label{fig:ablation-window-roc}
 \end{figure}
@@ -445,7 +432,7 @@ Intraventricular & 0.942 [0.938, 0.947] & \textbf{0.993} [0.992, 0.994] & 0.991 
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=\textwidth]{figures/architecture_comparison_3way_roc.pdf}
+\includegraphics[width=\textwidth,height=0.88\textheight,keepaspectratio]{figures/architecture_comparison_3way_roc_3x2.pdf}
 \caption{ROC curves comparing ResNet-50, DenseNet-121, and EfficientNet-B3 on the RSNA 2019 test set across all six ICH subtypes. DenseNet-121 and EfficientNet-B3 achieve near-identical performance, both substantially outperforming ResNet-50.}
 \label{fig:architecture-roc}
 \end{figure}
@@ -537,7 +524,7 @@ Figure~\ref{fig:reliability-diagram} shows the calibration improvement achieved 
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.85\textwidth]{figures/reliability_diagram.pdf}
+\includegraphics[width=0.6\textwidth]{figures/reliability_diagram.pdf}
 \caption{Reliability diagrams for DenseNet-121 on the RSNA test set (any-ICH binary classification, $n \approx 113{,}000$ slices). Each bin spans 0.1 of predicted probability; the histogram shows slice counts per bin. Before temperature scaling, the model is mildly overconfident at high predicted probabilities (ECE = 0.031). After temperature scaling, predictions align closely with the diagonal (ECE = 0.012).}
 \label{fig:reliability-diagram}
 \end{figure}
@@ -581,10 +568,11 @@ A supervised fine-tuning baseline was included at four labelled sample sizes ($N
 
 All experiments used the DenseNet-121 multi-window architecture with the RSNA-trained checkpoint as initialisation. Training ran on CHPC Lengau V100 GPUs with batch size 32 and image size $224 \times 224$. All method-specific hyperparameters follow their respective original papers' recommended defaults without task-specific tuning: CORAL $\lambda = 1.0$ \citep{Sun2016}, DANN $\gamma = 10$ \citep{Ganin2016}, SHOT and TENT learning rates from their published code. No hyperparameter selection was performed on CQ500 evaluation data. Source-dependent methods (CORAL, DANN) trained for 7 epochs on RSNA with CQ500 as the unlabelled target; model selection used a held-out 15\% of RSNA (source-domain validation AUROC) to avoid target-label leakage. Source-free and test-time methods (SHOT, TENT, CoTTA) used learning rate $1 \times 10^{-5}$; higher learning rates ($1 \times 10^{-3}$) caused catastrophic forgetting in preliminary experiments (SHOT dropped to 0.478 AUROC, TENT to 0.591). CQ500 evaluation followed the study-level protocol from Section~\ref{sec:6.5.5}: per-slice predictions were aggregated via max-pooling within each study before computing AUROC across 322 studies (134 positive, 188 negative).
 
-\subsection{Results}
+\subsection{Results and Analysis}
 \label{sec:6.15.3}
+\label{sec:6.15.4}
 
-Table~\ref{tab:da-results} presents the complete domain adaptation comparison.
+Table~\ref{tab:da-results} presents the complete domain adaptation comparison; the paragraphs that follow interpret each family of methods in turn.
 
 \begin{table}[htbp]
 \centering
@@ -610,9 +598,6 @@ Fine-tune $N=322$ (all) & Supervised & 1.000 & -- & -- \\
 \bottomrule
 \end{tabular}
 \end{table}
-
-\subsection{Analysis}
-\label{sec:6.15.4}
 
 \paragraph{CORAL succeeds where other methods fail.} Deep CORAL is the only method that improves over the unadapted baseline (+1.0 percentage points, from 0.832 to 0.842 on $n = 322$ studies). By aligning the second-order feature statistics of RSNA and CQ500 distributions in the penultimate layer, CORAL reduces scanner-induced covariate shift without discarding discriminative information from the classification head. The improvement is directionally positive and consistent across evaluation epochs (epochs 4 through 6 all exceeded baseline), but at this sample size it is not statistically distinguishable from the baseline. Given the baseline CI width of 0.099 (322 studies), detecting a 1~pp improvement with 95\% power would require approximately $N \geq 50$ independent runs per method; the single-run results reported here should be interpreted as pilot findings indicating feasibility, not as conclusive evidence of CORAL's superiority. Figure~\ref{fig:tsne-da} visualises the feature-space effect of CORAL alignment.
 
@@ -641,20 +626,12 @@ The 14.7\% relative domain shift from RSNA to CQ500 (Section~\ref{sec:6.5.6}) re
 \section{Federated Learning}
 \label{sec:6.16}
 
-Domain adaptation addresses cross-scanner generalisation by aligning feature distributions at deployment time. Federated learning addresses a complementary constraint: training on multi-site data without centralising patient images. In the South African context, district hospitals cannot share DICOM data with a central server due to POPIA (Protection of Personal Information Act) restrictions and bandwidth limitations. Federated learning enables collaborative model improvement while keeping data at each site \citep{Rieke2020, Kairouz2021}. Recent work has begun combining FL with uncertainty quantification for medical imaging \citep{Koutsoubis2025}, demonstrating that privacy-preserving training and calibrated confidence estimates can coexist within the same framework.
+Domain adaptation aligns feature distributions at deployment time; federated learning addresses the complementary constraint of training on multi-site data without centralising patient images, which South African district hospitals cannot do under POPIA and over limited bandwidth \citep{Rieke2020,Kairouz2021}, and recent work shows that privacy-preserving training and calibrated confidence can coexist in one framework \citep{Koutsoubis2025}.
 
 \subsection{Methods}
 \label{sec:6.16.1}
 
-Three aggregation strategies were evaluated:
-
-\begin{enumerate}
-\item \textbf{FedAvg} \citep{McMahan2017}: the canonical federated algorithm. Each client trains locally for one epoch, then model weights are averaged at a central server proportional to dataset size.
-\item \textbf{FedProx} \citep{Li2020FedProx}: adds a proximal regularisation term ($\mu \|w - w^t\|^2$) to each client's local objective, penalising divergence from the global model. This stabilises training under heterogeneous data distributions.
-\item \textbf{FedBN} \citep{Li2021FedBN}: excludes batch normalisation parameters from aggregation, allowing each client to maintain local BN statistics that capture site-specific intensity distributions.
-\end{enumerate}
-
-Two additional axes were explored: \emph{data heterogeneity} (Dirichlet $\alpha \in \{0.1, 0.5, 10.0\}$) controlling how non-IID the client partitions are, and \emph{differential privacy} via Opacus DP-SGD \citep{Abadi2016} with per-sample gradient clipping (max norm 1.0) and Gaussian noise injection.
+Three aggregation strategies were compared. FedAvg \citep{McMahan2017}, the canonical algorithm, has each client train locally for one epoch and averages the resulting weights at the server in proportion to dataset size. FedProx \citep{Li2020FedProx} adds a proximal term $\mu \|w - w^t\|^2$ to each client's local objective so that local models are penalised for diverging from the global one, which stabilises training under heterogeneous data. FedBN \citep{Li2021FedBN} excludes batch-normalisation parameters from aggregation so that each client keeps local statistics that capture site-specific intensity distributions. Two further axes were explored: data heterogeneity, controlled by the Dirichlet concentration $\alpha \in \{0.1, 0.5, 10.0\}$ of the client partitions, and differential privacy through Opacus DP-SGD \citep{Abadi2016} with per-sample gradient clipping (maximum norm 1.0) and Gaussian noise.
 
 \subsection{Experimental Setup}
 \label{sec:6.16.2}

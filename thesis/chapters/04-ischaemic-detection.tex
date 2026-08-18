@@ -3,27 +3,14 @@
 
 \section*{Clinical motivation}
 
-Acute ischaemic stroke is a time-dependent loss of brain tissue in which an infarct core of irreversibly damaged parenchyma is surrounded by an ischaemic penumbra, hypoperfused but still viable. The cerebral blood flow thresholds that separate electrical failure from membrane failure in the penumbra define the treatment window; reperfusion before the penumbra collapses into infarct is the objective of thrombolysis and thrombectomy \citep{Astrup1981}. Diffusion-weighted MRI detects cytotoxic oedema within minutes of onset, making it the most sensitive modality for delineating the hyperacute infarct core \citep{CampbellKhatri2020}.
+Acute ischaemic stroke is a time-dependent loss of brain tissue: an infarct core of irreversibly damaged parenchyma is surrounded by a hypoperfused but viable penumbra, and reperfusion before the penumbra collapses is the objective of thrombolysis and thrombectomy \citep{Astrup1981}. Diffusion-weighted MRI detects the cytotoxic oedema of the core within minutes of onset, making it the most sensitive modality for delineating hyperacute infarct \citep{CampbellKhatri2020}, and late-window and unknown-onset treatment decisions rest on imaging selection \citep{Nogueira2018,Albers2018,Thomalla2018}. South African district hospitals frequently lack on-site expertise to interpret DWI, yet transfer and thrombolysis decisions depend on that interpretation. An automated patient-level DWI classifier does not replace the neuroradiologist; it provides a first-pass flag that a hub specialist can verify, compressing the door-to-decision interval.
 
-The clinical consequence of accurate core delineation is direct. Late-window endovascular thrombectomy (6--24 hours from onset) is conditional on imaging: DAWN selects patients by clinical-imaging mismatch \citep{Nogueira2018}, DEFUSE-3 by perfusion-core mismatch \citep{Albers2018}. WAKE-UP extends imaging selection to unknown-onset stroke by the DWI-FLAIR mismatch pattern \citep{Thomalla2018}. Eligibility thresholds rest on automated estimates of DWI or CT-perfusion lesion volume, typically produced by vendor software (RAPID, e-Stroke).
-
-South African district hospitals frequently lack on-site neuroradiology expertise to interpret DWI, yet the decisions downstream (transfer for thrombectomy, thrombolysis under mismatch criteria) depend on that interpretation. An automated patient-level DWI classifier does not replace the neuroradiologist; it provides a first-pass flag that a hub specialist can verify, compressing the door-to-decision interval that trial evidence links directly to functional outcome.
-
-This chapter presents ischaemic stroke detection experiments on the ISLES 2022 dataset, complementing the haemorrhagic stroke detection pipeline in Chapter~\ref{ch:haemorrhagic}. The RSNA experiments addressed the safety gate (excluding haemorrhage before thrombolysis); the ISLES experiments address a different question: can a slice-level binary classifier detect ischaemic lesions on diffusion-weighted MRI, and what performance is achievable with a small, imbalanced, multi-centre dataset?
+This chapter presents ischaemic stroke detection experiments on the ISLES 2022 dataset, complementing the haemorrhagic pipeline of Chapter~\ref{ch:haemorrhagic}. The RSNA experiments addressed the safety gate of excluding haemorrhage before thrombolysis; the ISLES experiments ask whether a slice-level binary classifier can detect ischaemic lesions on diffusion-weighted MRI, and what performance is achievable with a small, imbalanced, multi-centre dataset.
 
 \section{The ISLES 2022 Dataset}
 \label{sec:7.1}
 
-The Ischaemic Stroke Lesion Segmentation (ISLES) 2022 challenge \citep{hernandez2022isles} assembled a multi-centre MRI collection of acute and sub-acute ischaemic stroke cases from four clinical institutions. Of the 400 total cases, 250 contained both DWI (diffusion-weighted imaging) and ADC (apparent diffusion coefficient) sequences required for the three-channel input representation. Binary classification labels were derived from expert lesion segmentation masks: cases with total lesion volume exceeding 100 voxels were classified as ischaemic-positive. This yielded 208 ischaemic-positive and 42 normal cases, a class ratio of approximately 5:1 (83\% positive prevalence).
-
-The dataset differs from the RSNA ICH dataset in several respects that affect model training:
-
-\begin{itemize}
-\item \textbf{Small sample size}: 250 patients versus 18{,}938 in RSNA. With only 175 patients in the training split, the effective training set is roughly 50$\times$ smaller than RSNA.
-\item \textbf{Inverted class imbalance}: The minority class is normal tissue (17\%), whereas in RSNA the minority class is pathology (15\%). The model must learn to identify the \emph{absence} of pathology rather than its presence.
-\item \textbf{Multi-centre variability}: Four institutions with different MRI scanners and acquisition protocols contribute to substantial inter-site variation in image appearance, contrast, and noise characteristics.
-\item \textbf{MRI versus CT}: The imaging modality is fundamentally different. DWI contrast arises from water diffusion restriction rather than X-ray attenuation, requiring different preprocessing and different learned features.
-\end{itemize}
+The Ischaemic Stroke Lesion Segmentation (ISLES) 2022 challenge \citep{hernandez2022isles} assembled a multi-centre MRI collection of acute and sub-acute ischaemic stroke cases from four institutions; of its 400 cases, the 250 with both DWI and ADC sequences are used here. Binary labels were derived from the expert lesion masks, a case counting as ischaemic-positive when its total lesion volume exceeds 100 voxels, giving 208 positive and 42 normal cases (83\% positive). Four properties set it apart from RSNA and shape the training strategy of Section~\ref{sec:7.3}: it is small (250 patients, 175 in the training split, roughly 50$\times$ fewer than RSNA); the imbalance is inverted, so the minority class is normal tissue and the model must learn the absence of pathology; four scanners and protocols introduce substantial inter-site variation in contrast and noise; and DWI contrast arises from restricted water diffusion rather than X-ray attenuation, so the preprocessing and the learned features differ from CT.
 
 \section{Preprocessing and Data Pipeline}
 \label{sec:7.2}
@@ -200,14 +187,14 @@ Figure~\ref{fig:7.1} shows the ROC curve for both slice-level and patient-level 
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.8\textwidth]{isles_roc.pdf}
+\includegraphics[width=0.62\textwidth]{isles_roc.pdf}
 \caption{ROC curves for ischaemic stroke detection on ISLES 2022. Slice-level AUROC = 0.776 [0.736, 0.819]; patient-level AUROC = 0.811 [0.632, 0.949]. The patient-level curve shows greater variability due to the small test set (38 patients).}
 \label{fig:7.1}
 \end{figure}
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.7\textwidth]{isles_confusion.pdf}
+\includegraphics[width=0.55\textwidth]{isles_confusion.pdf}
 \caption{Confusion matrix heatmap for slice-level ischaemic stroke detection at the optimal threshold (0.724). The 182 false negatives reflect slices with small or peripheral lesions below the detection threshold.}
 \label{fig:7.2}
 \end{figure}
@@ -221,7 +208,7 @@ Figure~\ref{fig:7.1} shows the ROC curve for both slice-level and patient-level 
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.7\textwidth]{isles_calibration.pdf}
+\includegraphics[width=0.55\textwidth]{isles_calibration.pdf}
 \caption{Calibration reliability diagram for ischaemic stroke detection. The model shows moderate calibration, with predicted probabilities broadly tracking observed frequencies but with systematic overconfidence in high-probability bins.}
 \label{fig:7.4}
 \end{figure}

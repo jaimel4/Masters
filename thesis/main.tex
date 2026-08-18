@@ -37,7 +37,7 @@
 % Hyperref setup (load last)
 \hypersetup{
   colorlinks=true,
-  linkcolor=black,
+  linkcolor=blue!50!black,
   citecolor=black,
   urlcolor=blue,
   pdfauthor={Jaime Kruger},
@@ -70,10 +70,13 @@
 \include{front/abstract}
 \include{front/opsomming}
 
-% --- Table of contents, lists ---
+% --- Table of contents, lists (black links; body links are dark blue) ---
+\begingroup
+\hypersetup{linkcolor=black}
 \tableofcontents
 \listoffigures
 \listoftables
+\endgroup
 \include{front/abbreviations}
 
 % --- Main matter ---

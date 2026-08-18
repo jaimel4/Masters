@@ -29,20 +29,13 @@ The spoke interface serves district hospital clinicians (medical officers, regis
 \subsubsection{Authentication and Dashboard}
 \label{sec:9.2.1}
 
-Spoke users authenticate via a dedicated login page (Figure~\ref{fig:9.1}). Upon authentication, the spoke dashboard (Figure~\ref{fig:9.2}) displays the clinician's active and recent telestroke sessions with status indicators (initiated, connected, assessing, decision made, completed). A prominent ``New Consultation'' button initiates a new telestroke session, capturing the patient's clinical data, the spoke facility information, and whether CT imaging is available.
+Spoke users authenticate via a dedicated login page (Figure~\ref{fig:9.1}, left). Upon authentication, the spoke dashboard (Figure~\ref{fig:9.1}, right) displays the clinician's active and recent telestroke sessions with status indicators (initiated, connected, assessing, decision made, completed). A prominent ``Start New Consultation'' button initiates a new telestroke session, capturing the patient's clinical data, the spoke facility information, and whether CT imaging is available.
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.8\textwidth]{screenshots/spoke_login.pdf}
-\caption{Spoke login interface with username/password authentication.}
+\includegraphics[width=0.78\textwidth]{screenshots/spoke_login.pdf}
+\caption{Spoke interface on a mobile viewport: login page with demo-account shortcuts (left) and the clinician dashboard listing active telestroke sessions with status indicators (right). Account names are anonymised role labels.}
 \label{fig:9.1}
-\end{figure}
-
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=0.8\textwidth]{screenshots/spoke_dashboard.pdf}
-\caption{Spoke dashboard displaying active and recent telestroke sessions with status indicators and ``New Consultation'' button.}
-\label{fig:9.2}
 \end{figure}
 
 \subsubsection{Session Workflow}
@@ -52,7 +45,7 @@ The spoke session page (Figure~\ref{fig:9.3}) provides a structured workflow for
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.8\textwidth]{screenshots/spoke_session_form.pdf}
+\includegraphics[width=0.38\textwidth]{screenshots/spoke_session_form.pdf}
 \caption{Spoke session creation interface with clinical data entry form optimised for mobile devices.}
 \label{fig:9.3}
 \end{figure}
@@ -73,7 +66,7 @@ Each queue entry displays the patient's age, NIHSS (if available), time since on
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.8\textwidth]{screenshots/hub_dashboard_queue.pdf}
+\includegraphics[width=0.95\textwidth]{screenshots/hub_dashboard_queue.pdf}
 \caption{Hub dashboard showing urgency-sorted queue of pending consultations with colour-coded urgency indicators (red for emergent, amber for urgent, green for routine).}
 \label{fig:9.4}
 \end{figure}
@@ -85,8 +78,8 @@ The hub session page (Figure~\ref{fig:9.5}) uses a two-column layout: clinical d
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.8\textwidth]{screenshots/hub_session_detail.pdf}
-\caption{Hub session interface with two-column layout showing clinical data and decision engine output (left) and CT image viewer with windowing controls (right).}
+\includegraphics[width=0.95\textwidth]{screenshots/hub_session_detail.pdf}
+\caption{Hub session interface: clinical assessment, vitals and the CT viewer with neuroradiology windowing presets (left) and the specialist decision form with agree/override controls (right); the decision engine output and session timeline follow below the fold.}
 \label{fig:9.5}
 \end{figure}
 
@@ -153,8 +146,8 @@ A paramedic or clinic nurse opens the PWA on their smartphone (Figure~\ref{fig:9
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.8\textwidth]{screenshots/offline_triage_pwa.pdf}
-\caption{Progressive web application (PWA) for offline prehospital triage with RACE/LAMS/FAST assessment and client-side decision engine.}
+\includegraphics[width=0.78\textwidth]{screenshots/offline_triage_pwa.pdf}
+\caption{Progressive web application for offline prehospital triage: FAST and RACE inputs with large touch targets (left) and the client-side engine's disposition, LVO probability, recommendation and immediate actions (right). The case is queued locally (``1 case pending sync'') until connectivity returns.}
 \label{fig:9.7}
 \end{figure}
 
@@ -286,7 +279,7 @@ The \textbf{presentation layer} comprises three interfaces. A REST API built wit
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.8\textwidth]{screenshots/swagger_ui.pdf}
+\includegraphics[width=0.9\textwidth]{screenshots/swagger_ui.pdf}
 \caption{FastAPI automatic OpenAPI documentation showing available endpoints for case management, decision evaluation, triage, telestroke sessions, and machine learning inference.}
 \label{fig:10.1}
 \end{figure}

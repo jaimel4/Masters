@@ -23,70 +23,70 @@ templates = Jinja2Templates(directory=str(templates_dir))
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 # Demo accounts — replace with Supabase Auth in production
-# Hospitals and names are fictional but representative of SA public health system.
+# Hospitals are real public-sector facilities; account names are anonymised role labels.
 DEMO_ACCOUNTS = {
     # Spoke clinicians (district/regional hospitals)
     "molefe@khayelitsha.demo": {
         "password": "demo",
         "role": "clinician",
-        "name": "Dr. Thabo Molefe",
+        "name": "Spoke Clinician A",
         "facility": "Khayelitsha District Hospital",
     },
     "davids@mitchells.demo": {
         "password": "demo",
         "role": "clinician",
-        "name": "Dr. Fatima Davids",
+        "name": "Spoke Clinician B",
         "facility": "Mitchells Plain District Hospital",
     },
     "mkhize@george.demo": {
         "password": "demo",
         "role": "clinician",
-        "name": "Dr. Nompumelelo Mkhize",
+        "name": "Spoke Clinician C",
         "facility": "George Hospital",
     },
     "botha@paarl.demo": {
         "password": "demo",
         "role": "clinician",
-        "name": "Dr. Johan Botha",
+        "name": "Spoke Clinician D",
         "facility": "Paarl Hospital",
     },
     # Paramedic
     "nkosi@wc-ems.demo": {
         "password": "demo",
         "role": "paramedic",
-        "name": "Sipho Nkosi",
+        "name": "Paramedic A",
         "facility": "Western Cape EMS",
     },
     # Hub specialists (academic/tertiary hospitals)
     "ndaba@tygerberg.demo": {
         "password": "demo",
         "role": "specialist",
-        "name": "Prof. Lerato Ndaba",
+        "name": "Hub Specialist A",
         "facility": "Tygerberg Hospital",
     },
     "roux@grooteschuur.demo": {
         "password": "demo",
         "role": "specialist",
-        "name": "Dr. Pieter le Roux",
+        "name": "Hub Specialist B",
         "facility": "Groote Schuur Hospital",
     },
     # Legacy accounts (kept for backward compat)
     "spoke@demo.com": {
         "password": "demo",
         "role": "clinician",
-        "name": "Dr. Thabo Molefe",
+        "name": "Spoke Clinician A",
         "facility": "Khayelitsha District Hospital",
     },
     "paramedic@demo.com": {
         "password": "demo",
         "role": "paramedic",
-        "name": "Sipho Nkosi",
+        "name": "Paramedic A",
         "facility": "Western Cape EMS",
     },
     "hub@demo.com": {
         "password": "demo",
         "role": "specialist",
-        "name": "Prof. Lerato Ndaba",
+        "name": "Hub Specialist A",
         "facility": "Tygerberg Hospital",
     },
 }

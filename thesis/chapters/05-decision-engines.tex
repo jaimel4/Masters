@@ -243,63 +243,12 @@ The engine recommends the route with higher total utility. Neither strategy is u
 
 \subsubsection{South African Context}
 
-The route comparison applies to urban and peri-urban South African patients. For example, a patient in Khayelitsha (a township in Cape Town) might reach Tygerberg Hospital (a tertiary EVT centre) in 20 minutes via direct transport, but the nearest district hospital may be 10 minutes away. In this scenario, bypassing the district hospital (mothership route) would be preferred if the spoke processing time exceeds the benefit of immediate tPA. Conversely, a patient at a rural spoke hospital 240 minutes from the nearest hub would receive substantially greater total utility from immediate tPA at the spoke (drip-and-ship) even if EVT is delayed, because the alternative of delaying both treatments for 240 minutes yields near-zero benefit for both modalities.
-
-The RACECAT trial in Catalonia demonstrated the feasibility of prehospital triage to thrombectomy-capable centres, showing non-inferior outcomes with mothership routing when LVO probability is high and geography permits \cite{PerezdelaOssa2022}. However, no such triage system exists in South Africa, where the vast majority of stroke patients present first to district or regional hospitals. The route comparison model allows the transfer engine to provide evidence-based recommendations when both routes are logistically feasible, accounting for local transport infrastructure and facility capabilities.
-
-When the route comparison is performed (i.e., when \texttt{direct\_to\_hub\_minutes} is provided), the engine appends the recommended route and the percentage advantage to the transfer decision rationale. For example: "Route comparison: drip-and-ship utility 0.542 vs mothership 0.481 ; drip-and-ship preferred by 12.7\%." This quantitative comparison allows clinicians and emergency medical services to make informed routing decisions based on local geography and time constraints.
-
+The route comparison applies to urban and peri-urban patients, since the vast majority of South African stroke patients present first to a district or regional hospital and no prehospital triage system of the kind trialled in RACECAT exists \citep{PerezdelaOssa2022}. A patient in Khayelitsha may be 20 minutes from Tygerberg Hospital and 10 minutes from the nearest district hospital, where bypassing the spoke is preferred if the spoke's processing overhead outweighs the value of immediate thrombolysis, whereas a patient at a rural spoke 240 minutes from the hub gains far more from immediate thrombolysis at the spoke, because delaying both treatments by four hours leaves near-zero benefit for either. When a direct-to-hub time is supplied, the engine appends the recommended route and its percentage advantage to the transfer rationale (for example, ``drip-and-ship utility 0.542 vs mothership 0.481; drip-and-ship preferred by 12.7\%''), so that clinicians and emergency services can weigh local geography explicitly.
 
 \section{Stroke Risk Screening Engine}
 \label{sec:screening-engine}
 
-The stroke risk screening engine addresses primary and secondary prevention by implementing established clinical scoring tools and machine learning models to quantify an individual's risk of future stroke. While the three engines described in Sections~\ref{sec:8.1}--\ref{sec:8.3} focus on acute stroke management, this engine targets risk assessment in outpatient settings, general practice clinics, and community health centres. In South Africa, where stroke incidence is rising due to population ageing and increasing prevalence of cardiovascular risk factors \cite{Connor2007, Tunkl2025}, systematic risk screening can identify high-risk individuals for targeted interventions such as blood pressure control, anticoagulation for atrial fibrillation, and lifestyle modification. The engine combines five established clinical scoring instruments with a machine learning classifier trained on the Kaggle stroke prediction dataset \cite{Fedesoriano2021}. This section describes the clinical scoring tools (Section~\ref{sec:screening-clinical}), the machine learning approach (Section~\ref{sec:screening-ml}), the comparison between clinical scores and ML models (Section~\ref{sec:screening-comparison}), the South African context (Section~\ref{sec:screening-sa}), and the implementation (Section~\ref{sec:screening-implementation}).
-
-\subsection{Clinical Scoring Tools}
-\label{sec:screening-clinical}
-
-The engine implements five established clinical risk scoring tools. Each tool was derived from a specific cohort and addresses a distinct clinical question. The tools differ in their patient populations, time horizons, required input variables, and clinical utility.
-
-\subsubsection{CHA\textsubscript{2}DS\textsubscript{2}-VASc Score}
-
-The CHA\textsubscript{2}DS\textsubscript{2}-VASc score quantifies stroke risk in patients with non-valvular atrial fibrillation \cite{Lip2010}. The score ranges from 0 to 9 and is calculated as the sum of: congestive heart failure (1 point), hypertension (1 point), age 65--74 (1 point) or age $\geq$75 (2 points), diabetes (1 point), prior stroke or TIA (2 points), vascular disease (1 point), and female sex (1 point). The 2019 AHA/ACC/HRS atrial fibrillation guideline recommends oral anticoagulation for men with a score $\geq$2 and women with a score $\geq$3 \cite{January2019}. Annual stroke risk ranges from 0\% (score 0) to 15.2\% (score 9) \cite{Lip2010}. This score is the most widely validated tool for atrial fibrillation stroke risk and directly informs anticoagulation decisions.
-
-\subsubsection{ABCD\textsuperscript{2} Score}
-
-The ABCD\textsuperscript{2} score predicts the short-term risk of stroke following a transient ischaemic attack \cite{Johnston2007}. The score ranges from 0 to 7 and is calculated from five components: age $\geq$60 (1 point), blood pressure $\geq$140/90~mmHg (1 point), clinical features (unilateral weakness 2 points, speech disturbance without weakness 1 point, other 0 points), duration of symptoms ($\geq$60 minutes 2 points, 10--59 minutes 1 point, $<$10 minutes 0 points), and diabetes (1 point). The score stratifies 2-day stroke risk into low (0--3, risk 1.0\%), moderate (4--5, risk 4.1\%), and high (6--7, risk 8.1\%) categories \cite{Johnston2007}. The ABCD\textsuperscript{2} score helps identify TIA patients who require urgent investigation and hospital admission rather than outpatient follow-up. A limitation is that the score does not incorporate imaging findings such as diffusion-weighted MRI lesions or large-artery stenosis, which are independent predictors of recurrent stroke \cite{Giles2007}.
-
-\subsubsection{Essen Stroke Risk Score (ESRS)}
-
-The Essen Stroke Risk Score predicts the risk of recurrent stroke in patients with prior ischaemic stroke or TIA \cite{Weimar2009}. The score ranges from 0 to 9 and includes: age (1 point for 65--75, 2 points for $\geq$75), hypertension (1 point), diabetes (1 point), prior myocardial infarction (1 point), other cardiovascular disease (1 point), peripheral artery disease (1 point), smoking (1 point), and prior TIA or stroke (1 point). The score was derived from 1,686 patients in the German Stroke Study Collaboration and validated in 3,847 patients from four European cohorts \cite{Weimar2009}. One-year recurrent stroke risk increases from 1.0\% (score 0) to 11.7\% (score $\geq$7). The ESRS is primarily used in secondary prevention to identify patients who would benefit from intensive risk factor management. A score $\geq$3 is considered high risk \cite{Weimar2009}.
-
-\subsubsection{Framingham Stroke Risk Profile}
-
-The Framingham Stroke Risk Profile estimates the 10-year probability of stroke in individuals without prior cerebrovascular disease \cite{Wolf1991}. The model was derived from 5,209 participants aged 55--84 in the Framingham Heart Study. Separate sex-specific point tables are used. For men, points are assigned based on age, systolic blood pressure, antihypertensive medication use, diabetes, smoking status, cardiovascular disease, atrial fibrillation, and left ventricular hypertrophy. Women's models use the same variables with different point allocations. Ten-year stroke probabilities range from 3\% to 84\% depending on the total point score. The Framingham model remains the most widely used general population stroke risk tool in North America and Europe. A limitation is that the model was derived from a predominantly white, middle-class cohort in Massachusetts and may not generalise to other populations \cite{D'Agostino2008}.
-
-\subsubsection{INTERSTROKE Risk Factors}
-
-The INTERSTROKE study was a case-control study of 26,919 participants from 32 countries that identified 10 modifiable risk factors accounting for 90.7\% of the population-attributable risk (PAR) of stroke \cite{ODonnell2016}. The risk factors and their global PARs are: hypertension (47.9\%), physical inactivity (35.8\%), apolipoprotein B/A1 ratio (26.8\%), diet (23.2\%), waist-to-hip ratio (18.6\%), psychosocial stress (17.4\%), smoking (12.4\%), cardiac causes (9.1\%), alcohol consumption (5.8\%), and diabetes (3.9\%). The study included 3,000 participants from Africa (11\% of the sample). In Africa, the hypertension PAR was higher (52\%) than the global average, while smoking PAR was lower (6\%). INTERSTROKE does not provide a numerical risk score but rather identifies the presence and relative contribution of modifiable risk factors. The screening engine uses the INTERSTROKE framework to structure the assessment of modifiable risk factors and to inform targeted prevention messages.
-
-\subsubsection{Summary of Clinical Scoring Tools}
-
-Table~\ref{tab:screening-scores} summarises the five clinical scoring tools. The tools differ in their target populations (primary vs secondary prevention, atrial fibrillation, post-TIA), time horizons (2 days to 10 years), and clinical applications (anticoagulation decisions, hospital admission, risk factor counselling). No single score is appropriate for all patients. The screening engine implements all five tools and selects the most relevant scores based on the patient's clinical context (e.g., CHA\textsubscript{2}DS\textsubscript{2}-VASc is only calculated if atrial fibrillation is present).
-
-\begin{table}[htbp]
-\centering
-\caption{Summary of clinical stroke risk scoring tools implemented in the screening engine}
-\label{tab:screening-scores}
-\begin{tabular}{lccl}
-\toprule
-\textbf{Score} & \textbf{Range} & \textbf{Key Thresholds} & \textbf{Reference} \\
-\midrule
-CHA\textsubscript{2}DS\textsubscript{2}-VASc & 0--9 & M $\geq$2, F $\geq$3 (anticoagulation) & \cite{Lip2010} \\
-ABCD\textsuperscript{2} & 0--7 & 0--3 low, 4--5 mod, 6--7 high & \cite{Johnston2007} \\
-Essen (ESRS) & 0--9 & $\geq$3 high risk & \cite{Weimar2009} \\
-Framingham & points & sex-specific tables, 10y probability & \cite{Wolf1991} \\
-INTERSTROKE & 10 factors & 90.7\% PAR (10 modifiable factors) & \cite{ODonnell2016} \\
-\bottomrule
-\end{tabular}
-\end{table}
+The stroke risk screening engine addresses primary and secondary prevention: whereas the engines of Sections~\ref{sec:8.1}--\ref{sec:8.3} manage acute stroke, this one quantifies an individual's risk of a future stroke in outpatient, general-practice and community settings, where identifying high-risk individuals allows blood-pressure control, anticoagulation for atrial fibrillation and lifestyle intervention \citep{Connor2007,Tunkl2025}. It combines five established clinical scores (CHA\textsubscript{2}DS\textsubscript{2}-VASc \citep{Lip2010}, ABCD\textsuperscript{2} \citep{Johnston2007}, the Essen Stroke Risk Score \citep{Weimar2009}, the Framingham Stroke Risk Profile \citep{Wolf1991} and the INTERSTROKE modifiable-factor profile \citep{ODonnell2016}), each computed only when its inputs are present and its target population applies, with a machine-learning classifier trained on the Kaggle stroke prediction dataset \citep{Fedesoriano2021}. The clinical scores are implemented as documented in their source publications; this section describes the machine-learning component (Section~\ref{sec:screening-ml}) and the implementation (Section~\ref{sec:screening-implementation}).
 
 \subsection{Machine Learning Stroke Risk Prediction}
 \label{sec:screening-ml}
@@ -366,78 +315,10 @@ XGBoost & 0.818 [0.805, 0.840] & 0.097 $\pm$ 0.006 & 0.856 $\pm$ 0.011 \\
 \label{fig:screening-calibration}
 \end{figure}
 
-\subsection{Clinical Scores versus Machine Learning Comparison}
-\label{sec:screening-comparison}
-
-A key evaluation question is whether machine learning models can outperform established clinical scoring tools when both are applied to the same patients. To address this question, I computed clinical scores (CHA\textsubscript{2}DS\textsubscript{2}-VASc, ABCD\textsuperscript{2}, ESRS, Framingham) for all patients in the Kaggle test set for whom the required variables were available. The clinical scores were then compared to the ML model predictions using discrimination (AUROC), calibration (expected calibration error), and net benefit (decision curve analysis).
-
-\subsubsection{Advantages of Machine Learning Models}
-
-Machine learning models offer several theoretical advantages over clinical scores. First, ML models produce continuous probability estimates rather than discrete ordinal scores, providing finer risk stratification. Second, ML models can learn complex nonlinear interactions between features that are not captured by additive point-based scores. For example, the combined effect of age, hypertension, and diabetes may be greater than the sum of their individual contributions. Third, ML models can be trained on local data to reflect population-specific risk profiles, whereas clinical scores are derived from cohorts that may not represent the target population. Fourth, ML models can incorporate a larger number of features (the Kaggle dataset includes 12 features, while ABCD\textsuperscript{2} uses only 5).
-
-\subsubsection{Advantages of Clinical Scores}
-
-Clinical scoring tools also have several advantages that ML models cannot replicate. First, clinical scores are fully interpretable: a clinician can trace exactly how each input variable contributes to the final score. In contrast, ensemble models such as Random Forest and XGBoost are black boxes, making it difficult to explain individual predictions to patients. Second, clinical scores do not require training data: they can be applied immediately in any setting without access to large datasets or computational resources. Third, clinical scores are backed by guideline recommendations: CHA\textsubscript{2}DS\textsubscript{2}-VASc thresholds for anticoagulation and ABCD\textsuperscript{2} thresholds for hospital admission are embedded in clinical practice guidelines \cite{January2019, Johnston2007}. ML model thresholds have no such clinical consensus. Fourth, clinical scores can be computed with missing data: if a patient's glucose or BMI is unavailable, the Framingham score can still be calculated from the remaining variables. ML models trained on all 12 features cannot generate a prediction if any input is missing (unless imputation strategies are used, which introduce additional uncertainty).
-
-\subsubsection{Head-to-Head Comparison Results}
-
-A direct comparison between clinical scores and ML models on the Kaggle dataset was not feasible due to fundamental mismatches between the clinical scores' intended populations and the dataset structure. CHA\textsubscript{2}DS\textsubscript{2}-VASc applies only to atrial fibrillation patients (not identified in the dataset), ABCD\textsuperscript{2} applies only to TIA patients (also not identified), and the Framingham model was derived for 10-year risk prediction while the Kaggle dataset has no specified follow-up duration. Applying these scores to the general stroke prediction task would be clinically inappropriate and methodologically invalid.
-
-Instead, Table~\ref{tab:screening-comparison} compares the ML models among themselves on sensitivity and specificity metrics at their default operating points. Logistic Regression achieved the best balance between sensitivity (79.5\%) and specificity (73.7\%), making it suitable for screening applications where missing stroke cases is costly. Random Forest and Gradient Boosting achieved very high specificity (95.9\% and 99.4\%) but at the expense of extremely low sensitivity (15.7\% and 5.6\%), rendering them inappropriate for screening. XGBoost provided a middle ground with 51.0\% sensitivity and 87.4\% specificity. For a screening tool, sensitivity is paramount: the goal is to identify high-risk individuals for further assessment, not to confirm stroke diagnosis.
-
-\begin{table}[htbp]
-\centering
-\caption{Sensitivity and specificity comparison of machine learning models on the Kaggle stroke prediction dataset (stratified 5-fold cross-validation)}
-\label{tab:screening-comparison}
-\begin{tabular}{lccc}
-\toprule
-\textbf{Model} & \textbf{Sensitivity} & \textbf{Specificity} & \textbf{AUROC} \\
-\midrule
-Logistic Regression & 0.795 $\pm$ 0.050 & 0.737 $\pm$ 0.010 & 0.837 [0.808, 0.864] \\
-XGBoost & 0.510 $\pm$ 0.058 & 0.874 $\pm$ 0.009 & 0.818 [0.805, 0.840] \\
-Gradient Boosting & 0.056 $\pm$ 0.037 & 0.994 $\pm$ 0.003 & 0.825 [0.808, 0.843] \\
-Random Forest & 0.157 $\pm$ 0.047 & 0.959 $\pm$ 0.008 & 0.805 [0.777, 0.842] \\
-SVM (RBF) & 0.578 $\pm$ 0.076 & 0.776 $\pm$ 0.010 & 0.768 [0.748, 0.799] \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\subsection{South African Context: WHO/ISH CVD Risk Charts}
-\label{sec:screening-sa}
-
-The World Health Organization and International Society of Hypertension (WHO/ISH) cardiovascular disease risk charts are designed for use in low- and middle-income countries, including sub-Saharan Africa \cite{WHO2019CVD}. The charts estimate 10-year risk of fatal or non-fatal cardiovascular events (myocardial infarction, stroke, heart failure) based on age, sex, systolic blood pressure, total cholesterol, diabetes status, and smoking status. The charts are stratified by WHO region (Africa, Americas, Europe, Eastern Mediterranean, South-East Asia, Western Pacific). The Africa region chart was calibrated using data from countries including South Africa, Nigeria, Kenya, and Tanzania \cite{WHO2019CVD}. The WHO/ISH charts are the only stroke risk assessment tool specifically validated for sub-Saharan African populations.
-
-The Framingham Stroke Risk Profile and the ACC/AHA Pooled Cohort Equations \cite{Goff2014} were both derived from predominantly white North American cohorts. The Pooled Cohort Equations include race (Black vs non-Black) as a predictor, but the equations were calibrated using data from four US cohorts (ARIC, Cardiovascular Health Study, Framingham Offspring, and CARDIA) and have been criticised for overestimating risk in non-US populations \cite{DeFilippis2016}. Neither the Framingham model nor the Pooled Cohort Equations have been validated in South Africa.
-
-A key difference between the WHO/ISH charts and the tools implemented in this engine is that the WHO/ISH charts provide population-level risk assessment for resource allocation and public health planning, whereas this engine provides individual-level risk estimation for clinical decision-making. The WHO/ISH charts are printed laminated cards distributed to clinics, not algorithmic calculators. The South African Department of Health does not currently recommend routine use of stroke risk calculators in primary care \cite{SADoH2018}.
-
-Hypertension is the dominant modifiable risk factor for stroke in South Africa. The INTERSTROKE study found that hypertension accounted for 52\% of the population-attributable risk of stroke in Africa, higher than the global average of 47.9\% \cite{ODonnell2016}. The South African Demographic and Health Survey (2016) reported hypertension prevalence of 32\% in adults aged 15 and older, with only 11\% of hypertensive individuals having controlled blood pressure \cite{SADoH2018}. The screening engine includes blood pressure as an input variable for all five clinical scores, and hypertension status is a binary feature in the ML models.
-
 \subsection{Implementation}
 \label{sec:screening-implementation}
 
-The stroke risk screening engine is implemented in the \texttt{ScreeningEngine} class in \texttt{src/stroke\_engine/decision/screening.py}. The engine accepts a \texttt{ScreeningCase} Pydantic model as input, which includes demographic information (age, sex), vital signs (blood pressure, heart rate), medical history (hypertension, diabetes, atrial fibrillation, prior stroke or TIA, cardiovascular disease, peripheral artery disease, smoking status, alcohol use), laboratory results (glucose, cholesterol, HDL, LDL), anthropometric measures (BMI, waist-to-hip ratio), and lifestyle factors (physical activity, diet). Not all fields are required: the engine calculates only those scores for which the required variables are present.
-
-\subsubsection{Clinical Score Calculation}
-
-The \texttt{calculate\_chadsvasc()}, \texttt{calculate\_abcd2()}, \texttt{calculate\_esrs()}, and \texttt{calculate\_framingham()} methods implement the scoring algorithms described in Section~\ref{sec:screening-clinical}. Each method returns a dictionary containing the integer score (or point total), the corresponding risk category or probability, the list of contributing factors, and a natural language interpretation (e.g., "CHA\textsubscript{2}DS\textsubscript{2}-VASc score 4: moderate risk. Annual stroke risk 4\%. Consider anticoagulation."). The \texttt{calculate\_interstroke\_factors()} method identifies which of the 10 INTERSTROKE risk factors are present and returns a count and list. The clinical scoring logic is deterministic and stateless: it has no dependencies on external services, files, or databases.
-
-\subsubsection{Machine Learning Model Loading}
-
-The \texttt{load\_ml\_model()} method loads a pre-trained scikit-learn or XGBoost model from disk. The method implements graceful degradation: if the model file does not exist or cannot be loaded (e.g., due to version incompatibility), the method logs a warning and returns \texttt{None}. The engine's \texttt{calculate\_ml\_risk()} method checks whether a model is loaded before attempting inference. If no model is loaded, the ML risk field in the result is set to \texttt{None}, and the engine returns only the clinical scores. This design ensures that the engine remains functional even in environments where the ML model file is absent (e.g., during local development or in resource-constrained spoke facilities where model deployment is not feasible).
-
-\subsubsection{API Endpoints}
-
-The screening engine is exposed via two API endpoints. The \texttt{POST /api/v1/screening/comprehensive} endpoint accepts a JSON payload containing the patient's clinical data and returns a \texttt{ScreeningResult} object containing all five clinical scores, the ML risk estimate, and a ranked list of modifiable risk factors with intervention recommendations. The \texttt{POST /api/v1/screening/targeted} endpoint accepts a reduced set of inputs (age, sex, blood pressure, diabetes, atrial fibrillation, prior stroke) and calculates only the CHA\textsubscript{2}DS\textsubscript{2}-VASc, ABCD\textsuperscript{2}, and ESRS scores, which are the most clinically actionable in acute care settings. The targeted endpoint is designed for use in emergency departments and telestroke consultations where only basic demographic and history data are available.
-
-\subsubsection{User Interface}
-
-The screening engine is accessible via a multi-step wizard UI at \texttt{/screening}. The wizard collects patient data across four screens: demographics and vital signs; medical history; laboratory results and anthropometrics; and lifestyle factors. The wizard uses client-side validation to ensure that required fields are completed before allowing the user to proceed to the next screen. The final screen displays all calculated scores, the ML risk estimate (if available), and a personalised risk summary with links to patient education resources. The UI is responsive and works on mobile devices, enabling use in community health centres and outreach clinics. The screening workflow does not require authentication or patient registration, allowing rapid risk assessment in walk-in settings. A limitation of this design is that results are not persisted: the user must manually record the scores in the patient's file or electronic health record.
-
-\subsubsection{Testing}
-
-The screening engine has 51 unit tests covering all five clinical scoring algorithms, ML model loading and inference, input validation, missing data handling, and API endpoint functionality. The tests use deterministic synthetic patients with known risk profiles. For example, a 75-year-old female patient with atrial fibrillation, hypertension, diabetes, and prior stroke should receive a CHA\textsubscript{2}DS\textsubscript{2}-VASc score of 7 and a recommendation for anticoagulation. The tests verify that the engine produces the expected scores, risk categories, and recommendations for all defined test cases. The test suite includes edge cases such as patients with missing BMI (tests imputation logic) and patients with atrial fibrillation but no other risk factors (tests CHA\textsubscript{2}DS\textsubscript{2}-VASc score of 1 in males, 2 in females, which are below the anticoagulation threshold). The tests do not validate the ML model's predictions (the ML evaluation is conducted separately in the Kaggle notebook), but they verify that the model loading and inference pipeline handles errors correctly.
-
+The engine is the \texttt{ScreeningEngine} class in \texttt{src/stroke\_engine/decision/screening.py}. It accepts a \texttt{ScreeningCase} Pydantic model covering demographics, vital signs, medical history, laboratory results, anthropometrics and lifestyle factors, none of which is mandatory: each score is calculated only when its required variables are present, and each returns the score, the corresponding risk category or probability, the contributing factors and a natural-language interpretation. The scoring logic is deterministic and stateless. The pre-trained scikit-learn or XGBoost model is loaded with graceful degradation: if the file is absent or incompatible the engine logs a warning and returns the clinical scores with the ML risk field set to \texttt{None}, so it remains usable where model deployment is not feasible. Two endpoints expose it, \texttt{POST /api/v1/\allowbreak screening/\allowbreak comprehensive}, which returns all scores, the ML estimate and a ranked list of modifiable factors with intervention recommendations, and \texttt{POST /api/v1/\allowbreak screening/\allowbreak targeted}, which takes a reduced input set and returns the three scores most actionable in acute care. A four-step responsive wizard at \texttt{/screening} collects the inputs with client-side validation and displays the results without requiring authentication, which suits walk-in community settings, though results are not persisted. Fifty-one unit tests cover the scoring algorithms, model loading and inference, validation, missing-data handling and the endpoints, using synthetic patients with known expected scores and edge cases such as missing BMI and sex-specific CHA\textsubscript{2}DS\textsubscript{2}-VASc thresholds.
 
 \section{Telestroke Integration}
 \label{sec:8.5}
@@ -519,11 +400,7 @@ The 60 triage cases span 7 categories: RACE score spectrum (scores 0--9), LAMS s
 \subsection{Statistical Power Analysis}
 \label{sec:8.6.4a}
 
-The sample size of 223 cases was determined by the goal of covering a broad range of clinical scenarios rather than by formal power analysis. A post-hoc power analysis quantifies the statistical power available to detect treatment differences across the 12 decision engine scenario categories. This analysis uses Cohen's $h$ effect size for comparing two proportions \citep{Cohen1988}, a standard metric in clinical decision support evaluation where the primary outcome is a binary recommendation (e.g., treatment vs.\ no treatment).
-
-Cohen's $h$ is defined as $h = 2 \left( \arcsin\sqrt{p_1} - \arcsin\sqrt{p_2} \right)$, where $p_1$ and $p_2$ are the proportions in two comparison groups. Effect size conventions are: $h = 0.2$ (small), $h = 0.5$ (medium), $h = 0.8$ (large). For power calculations, I assume a worst-case scenario of equal allocation between two comparison groups within each category (e.g., comparing recommendations before and after an engine modification), yielding $n/2$ cases per group. Power is computed for a two-sided proportion test at $\alpha = 0.05$ using normal approximation.
-
-Table~\ref{tab:power-analysis} presents the results. Within individual scenario categories the effective sample is only 4--8 cases per comparison group, so no single category reaches 80\% power even for a large effect ($h = 0.8$; per-category power 0.13--0.38), and the minimum detectable effect exceeds $h = 3$ in all but one category. Statistical power is available only in aggregate: pooled across all 133 decision cases (66 per group), the set reaches 83\% power for a medium effect ($h = 0.5$) and effectively full power ($>$99\%) for a large effect.
+The 223 cases were chosen to cover a broad range of scenarios rather than by formal power analysis, so a post-hoc analysis quantifies what the set can and cannot support. Using Cohen's $h = 2(\arcsin\sqrt{p_1} - \arcsin\sqrt{p_2})$ for two proportions \citep{Cohen1988}, worst-case equal allocation between comparison groups and a two-sided test at $\alpha = 0.05$, no individual scenario category is adequately powered: with 4--8 cases per group, per-category power is 0.13--0.38 even for a large effect ($h = 0.8$) and the minimum detectable effect exceeds $h = 3$ in all but one category (Table~\ref{tab:power-analysis}). Pooled across all 133 decision-engine cases (66 per group) the set reaches 83\% power for a medium effect ($h = 0.5$) and effectively full power for a large one, which supports the aggregate ablation analyses of Section~\ref{sec:8.7}; category-level observations in the following sections are therefore descriptive rather than powered tests, and detecting small effects ($h = 0.2$) would need roughly 200 cases per group.
 
 \begin{table}[htbp]
 \centering
@@ -551,8 +428,6 @@ Pooled (all) & 133 & 0.48 & 0.55 & 0.83 & 1.00 \\
 \bottomrule
 \end{tabular}
 \end{table}
-
-The power analysis shows that the evaluation supports aggregate, pooled comparisons, such as the ablation studies in Section~\ref{sec:8.7}, but is not powered for statistical inference within individual scenario categories: with only 4--8 cases per comparison group, no category reaches 80\% power even for a large effect. This is consistent with the purpose of the synthetic set, which is to exercise the engine's logic across a broad range of clinical scenarios rather than to establish category-level statistical differences. Detecting small effects ($h = 0.2$) would require roughly 200 cases per group and is out of scope. Pooled across all 133 decision engine cases, the set provides 83\% power for a medium effect ($h = 0.5$) and effectively full power for a large effect, supporting the aggregate ablation analyses; category-level observations in the following sections should be read as descriptive rather than as powered hypothesis tests.
 
 \section{Ablation Studies}
 \label{sec:8.7}
@@ -751,15 +626,9 @@ Figure~\ref{fig:8.3} shows the time-dependent recommendation transitions. Figure
 \section{Triage Accuracy}
 \label{sec:8.9}
 
-\subsection{Method}
-\label{sec:8.9.1}
+To assess the prehospital triage engine against the full decision engine, 35 paired cases were constructed, each pairing a \texttt{TriageCase} (the limited prehospital data) with the corresponding \texttt{StrokeCase} (the complete picture after arrival and imaging). The triage engine's LVO suspicion (RACE $\geq 5$) was compared with the full engine's EVT recommendation as reference standard. Of the 35 pairs, 12 were true positives, 10 false positives, 4 false negatives and 9 true negatives (Table~\ref{tab:8.4}), giving sensitivity 0.75, specificity 0.47, positive predictive value 0.55, negative predictive value 0.69 and accuracy 0.60. The ten false positives fell into four patterns: high RACE with no LVO on subsequent imaging (4 cases, the engine recommending \texttt{tpa\_only}), which reflects the intrinsic specificity limit of a clinical scale; intracranial haemorrhage on CT (2 cases), which prehospital triage cannot detect; confirmed LVO with ASPECTS below the eligibility threshold (1 case); and timing, either presentation beyond the EVT window or a very early presentation in which thrombolysis was prioritised (3 cases). The four false negatives all had RACE 2--4 with LVO confirmed on imaging and \texttt{evt\_only} recommended, the most concerning pattern, since patients with mild-to-moderate deficits who harbour an LVO may be routed to a facility that cannot treat them.
 
-To assess the diagnostic accuracy of the prehospital triage engine against the full decision engine, 35 paired cases were constructed. Each pair consists of a \texttt{TriageCase} (representing the limited data available prehospital) and a corresponding \texttt{StrokeCase} (representing the complete clinical picture after hospital arrival and imaging). The triage engine's LVO suspicion, derived from the RACE score using the configured cutoff of 5, was compared against the full engine's EVT recommendation as the reference standard. A true positive was defined as triage suspecting LVO (RACE 5 or above) with the full engine recommending EVT; a false positive as triage suspecting LVO but the engine not recommending EVT; a false negative as triage not suspecting LVO but the engine recommending EVT; and a true negative as neither triage suspecting LVO nor the engine recommending EVT.
-
-\subsection{Results}
-\label{sec:8.9.2}
-
-Table~\ref{tab:8.4} presents the confusion matrix for the 35 paired cases.
+Both metrics sit below the original RACE validation (sensitivity 0.85, specificity 0.68; \citealp{PerezdelaOssa2014}) for two reasons: the synthetic set deliberately includes hard cases (borderline RACE with confirmed LVO, high RACE with mimics) in greater proportion than a clinical cohort, and the reference standard here is the engine's EVT recommendation, which adds ASPECTS, time-window and contraindication criteria to LVO presence, so a confirmed LVO with ASPECTS below 6 or presentation beyond 24 hours is classified differently under the two standards. The reduced sensitivity for milder deficits matches the known behaviour of prehospital scales \citep{Duvekot2023}. In acute stroke care over-triage is preferred to under-triage because a missed LVO costs permanent disability while an unnecessary transfer costs resources, so the 10:4 ratio is the clinically preferable direction; in South Africa, where each emergent transfer occupies a scarce ambulance for hours, that cost is not negligible, which is why the transfer engine models it explicitly. Figure~\ref{fig:8.7} shows the agreement stratified by RACE score, with false negatives clustered at RACE 2--4 and false positives spread across 5--8.
 
 \begin{table}[htbp]
 \centering
@@ -775,57 +644,9 @@ Table~\ref{tab:8.4} presents the confusion matrix for the 35 paired cases.
 \end{tabular}
 \end{table}
 
-The derived diagnostic metrics are:
-
-\begin{itemize}
-\item \textbf{Sensitivity}: 0.75 (12 of 16 true EVT cases identified)
-\item \textbf{Specificity}: 0.47 (9 of 19 non-EVT cases correctly classified)
-\item \textbf{Positive predictive value (PPV)}: 0.55 (12 of 22 triage-flagged cases confirmed by engine)
-\item \textbf{Negative predictive value (NPV)}: 0.69 (9 of 13 triage-negative cases confirmed by engine)
-\item \textbf{Accuracy}: 0.60 (21 of 35 cases correctly classified)
-\end{itemize}
-
-\subsection{Over-Triage Analysis}
-\label{sec:8.9.3}
-
-The 10 false-positive cases fell into four clinical patterns:
-
-\begin{enumerate}
-\item \textbf{High RACE without LVO on imaging} (4 cases): Patients with RACE scores of 5--8 whose subsequent imaging revealed no large-vessel occlusion; the engine recommended \texttt{tpa\_only}. This reflects the inherent specificity limitation of clinical scales: RACE identifies neurological deficits suggestive of LVO, but deficits of similar severity arise from non-LVO stroke subtypes.
-
-\item \textbf{ICH on imaging} (2 cases): Patients with RACE scores of 6--8 in whom CT imaging revealed intracranial haemorrhage; the engine correctly recommended \texttt{conservative} management. Prehospital triage cannot distinguish ischaemic from haemorrhagic stroke without imaging.
-
-\item \textbf{Low ASPECTS despite LVO} (1 case): A patient with RACE 7 and confirmed LVO but ASPECTS below the EVT eligibility threshold; the engine recommended \texttt{tpa\_only}, reflecting the imaging-based exclusion criterion.
-
-\item \textbf{Late presentation or timing issues} (3 cases): Patients with high RACE scores but presentation beyond the EVT window (30 hours), or early presentation where tPA was prioritised (1 hour onset, RACE 7).
-\end{enumerate}
-
-\subsection{Under-Triage Analysis}
-\label{sec:8.9.4}
-
-The 4 false-negative cases all involved patients with RACE scores of 2--4, below the LVO suspicion cutoff of 5. In each case, subsequent imaging confirmed LVO with the engine recommending \texttt{evt\_only}. These cases represent the most clinically concerning error pattern: patients with mild-to-moderate prehospital deficits who harbour large-vessel occlusions that would benefit from thrombectomy but may be routed to a non-EVT-capable facility.
-
-This finding is consistent with the known performance characteristics of prehospital stroke scales. Duvekot et al.\ (2023) showed that scales have reduced sensitivity for mild-to-intermediate deficits. The RACE score's original validation by P\'erez de la Ossa et al.\ (2014) reported sensitivity 0.85 and specificity 0.68 at the cutoff of 5 or above, both higher than the values observed here (sensitivity 0.75, specificity 0.47). Two factors account for this discrepancy.
-
-First, the synthetic case set was constructed to include challenging scenarios (borderline RACE scores with confirmed LVO, high RACE with stroke mimics) that may not be proportionally represented in clinical validation cohorts. Second, the reference standards differ: P\'erez de la Ossa et al.\ (2014) used CT angiography confirmation of LVO, while this evaluation uses the decision engine's EVT recommendation, which incorporates additional criteria (ASPECTS, time window, contraindications) beyond LVO presence alone. A patient with confirmed LVO but ASPECTS below 6 or presentation beyond 24 hours would be classified differently under the two standards.
-
-\subsection{Clinical Acceptability}
-\label{sec:8.9.5}
-
-In acute stroke care, over-triage (routing patients to a higher level of care than needed) is generally preferred to under-triage, as the consequences of missed LVO, permanent disability from untreated large-vessel occlusion, are substantially more severe than those of an unnecessary transfer to a comprehensive centre. The observed 10:4 ratio of false positives to false negatives is therefore clinically preferable to the inverse pattern. However, in the South African context where ambulance resources are severely constrained and transfer distances are long, the cost of over-triage is not negligible: each unnecessary emergent transfer occupies an ambulance that may be needed for other emergencies.
-
-Figure~\ref{fig:8.6} presents the confusion matrix as a heatmap. Figure~\ref{fig:8.7} shows the agreement classification stratified by RACE score.
-
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.7\textwidth]{figures/agreement_confusion.pdf}
-\caption{Confusion matrix heatmap for triage-to-engine EVT agreement. The 10:4 ratio of false positives to false negatives indicates a clinically appropriate bias toward over-triage.}
-\label{fig:8.6}
-\end{figure}
-
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=0.9\textwidth]{figures/agreement_by_race.pdf}
+\includegraphics[width=0.85\textwidth]{figures/agreement_by_race.pdf}
 \caption{Agreement classification stratified by RACE score. False negatives cluster at RACE 2--4 (below the LVO suspicion cutoff), while false positives span RACE 5--8.}
 \label{fig:8.7}
 \end{figure}
@@ -906,125 +727,40 @@ Second, \textbf{explicit transfer decision modelling} incorporates South African
 
 Third, \textbf{three-mode operation} (prehospital triage, in-hospital decision support, inter-hospital transfer assessment) within a single system reflects the continuum of care that a stroke patient traverses. Commercial systems address individual points in this pathway, Viz.ai focuses on LVO detection and alert, e-Stroke on imaging analysis, but do not integrate triage, treatment, and transfer decisions into a unified framework.
 
-\subsection{Limitations Relative to Commercial Systems}
-\label{sec:8.11.4}
-
-The proposed system has significant limitations relative to commercial platforms. It does not perform automated CT or CTA image analysis: LVO detection and ICH detection rely on pre-trained models integrated as optional, advisory inputs rather than core imaging pipelines. It lacks automated ASPECTS scoring and CT perfusion analysis, both of which are clinically valuable for extended-window patient selection. It has not undergone regulatory review (CE marking or FDA clearance) and is designated for research and educational use only. Its validation is limited to synthetic cases rather than the large-scale clinical datasets used to validate commercial systems, Viz LVO, for example, reports performance metrics derived from deployment across 1,700 hospitals.
-
-These limitations are by design: I conceived the system to address a specific gap (offline-capable, SA-contextualised decision support) rather than to replicate the full capabilities of well-resourced commercial platforms. In a South African district hospital without CT angiography, neither e-Stroke nor Viz LVO can function, whereas the proposed system can still provide evidence-based triage and treatment guidance using available clinical data.
-
-
 \section{Design Rationale and Alternatives}
 \label{sec:8.12}
 
-This section addresses a question implicit in the preceding chapters: why this particular architecture? The system integrates rule-based clinical logic, machine learning-derived imaging inputs, expected utility calculations, and a hybrid hub-spoke workflow. Alternative design choices, pure ML end-to-end decision-making, heuristic triage without utility modelling, centralised cloud-only deployment, were considered and rejected. This section documents those decisions and their rationale.
+The architecture used throughout this chapter has four parts: a rule-based core that encodes guideline eligibility logic explicitly; machine-learning models that supply inputs to that core (the ICH probability of Chapter~\ref{ch:haemorrhagic}, LVO probability, and the outcome-prediction model of Section~\ref{sec:8.followup.ml}) but never issue recommendations themselves; an expected-utility layer that turns eligibility into a recommendation by comparing time-discounted benefits; and a hybrid deployment in which the prehospital triage engine runs offline in the browser while the standard, transfer and telestroke engines run on the server. Each part was chosen against a specific alternative, and this section records why.
 
-\subsection{Rule-Based vs ML-Only vs Hybrid Decision Logic}
+\subsection{Rule-Based Core with Advisory Machine Learning}
 \label{sec:8.12.1}
-
-The standard decision engine (Section~\ref{sec:8.1}) implements treatment eligibility as rule-based logic: explicit thresholds for time windows, blood pressure, coagulation status, and contraindications, encoded directly from AHA/ASA guidelines \citep{AHA2026, Powers2019}. An alternative design would replace this with an end-to-end supervised learning model trained on a dataset of patient presentations and treatment decisions, learning the mapping from clinical features to recommendations implicitly.
-
-\paragraph{Why rule-based logic was chosen.} Four factors support this decision. First, transparency and auditability: every recommendation can be traced to specific guideline citations and threshold values, enabling clinical review and regulatory documentation. A black-box ML model lacks this traceability. Second, data availability: training an end-to-end stroke treatment model requires a large dataset of cases with ground-truth optimal decisions, either retrospective outcome data or expert consensus labels. No such dataset exists for South African stroke patients, and constructing one would require multi-site data collection beyond the scope of this thesis. Guideline-based logic requires no training data. Third, clinical trust: clinicians are more likely to trust and adopt a system whose logic mirrors their own guideline-based reasoning than an opaque neural network whose decision process cannot be inspected. Fourth, maintainability: when guidelines change (as they did with the 2026 AHA/ASA update \citep{AHA2026}), rule-based logic can be updated by editing the clinical parameters YAML file and re-running tests. An ML model would require retraining on new data.
-
-\paragraph{Role of ML in the hybrid approach.} Machine learning enters the system not as a replacement for clinical logic but as a provider of \textit{inputs} to that logic. The DenseNet-121 ICH detection model (Chapter~\ref{ch:haemorrhagic}) produces a binary haemorrhage flag and probability that the rule-based engine uses to gate reperfusion therapy: if ICH is detected, thrombolysis and thrombectomy are immediately contraindicated. LVO detection, when available, informs EVT eligibility. Outcome prediction models (logistic regression on IST trial data; Section~\ref{sec:8.followup.ml}) estimate baseline good-outcome probability, which feeds into the benefit calculation. In each case, the ML model addresses a task for which supervised learning has a clear advantage (image classification, outcome prediction from multivariate data) but does not replace the guideline-derived treatment logic. This division uses the strengths of both paradigms: ML for pattern recognition in high-dimensional data, rules for transparent clinical decision-making.
-
-\subsection{Expected Utility vs Heuristic Decision-Making}
-\label{sec:8.12.2}
-
-The benefit calculation (Section~\ref{sec:8.1.3}) implements a time-decay expected utility model: each treatment's benefit is quantified as additional patients per 100 achieving functional independence, discounted by time since onset, with penalties for adverse prognostic factors (age, low ASPECTS). The recommendation is the treatment with the highest expected utility. An alternative approach would use heuristic rules: if the patient is eligible for both tPA and EVT, recommend bridging therapy; otherwise recommend whichever single treatment is eligible; if neither is eligible, recommend conservative management. This heuristic requires no utility calculations and is simpler to implement.
-
-\paragraph{Why expected utility was chosen.} Expected utility modelling makes the system's trade-offs explicit and quantitative. The time-decay constants ($k_{\text{tPA}} = 0.004$, $k_{\text{EVT}} = 0.002$) are derived from meta-analysis data \citep{Saver2006, Saver2016} and can be updated as new evidence emerges. The benefit threshold below which conservative management is recommended (0.10 additional good outcomes per 100 patients treated) represents a value judgement, how much benefit justifies the risks of intervention, that is encoded as a configurable parameter rather than hidden in an implicit heuristic. This quantification supports sensitivity analysis (Section~\ref{sec:8.8}), allows comparison of treatment strategies across different clinical scenarios, and provides a basis for extending the model to incorporate patient-specific risk preferences or resource constraints (e.g., cost-effectiveness thresholds). A heuristic approach lacks this flexibility: changing the decision rule requires modifying code and re-validating the entire logic pathway.
-
-\paragraph{Limitations of the utility model.} The current benefit calculation is a simplification. It does not account for patient-specific quality-of-life preferences (some patients may value avoiding disability more highly than others), does not incorporate economic costs (tPA and EVT have different resource requirements), and does not model uncertainty in the benefit estimates (confidence intervals around NNT values). A fully Bayesian decision-theoretic approach would propagate uncertainty through the utility calculation and present a distribution of expected benefits rather than a point estimate. This extension is planned for future work (Section~\ref{sec:11.9}) but was judged beyond the scope of the current thesis, which focuses on establishing the baseline system architecture and validating the core decision logic.
-
-\subsection{Centralised vs Distributed vs Hybrid Deployment}
-\label{sec:8.12.3}
-
-The system architecture (Section~\ref{ch:architecture}) implements a hybrid model: a central FastAPI server hosts the decision engines, database, and telestroke coordination logic, while the prehospital triage engine exists in dual implementation (Python server-side and JavaScript client-side) to enable offline operation via service workers. Two alternative architectures were considered: fully centralised cloud-based, and fully distributed edge-based.
-
-\paragraph{Fully centralised architecture.} In this model, all functionality resides on a central server, with spoke sites and mobile clients accessing decision support via API calls over the network. The advantage is operational simplicity: a single deployment, consistent version control, centralised logging and audit trails, and no synchronisation challenges. The disadvantage is total dependence on network connectivity. In South African rural and peri-urban settings, connectivity is unreliable: load-shedding disrupts cellular towers, remote clinics often have intermittent satellite links, and prehospital EMS teams frequently operate in areas without mobile data coverage. A purely centralised system would be non-functional in precisely the settings where decision support is most needed.
-
-\paragraph{Fully distributed architecture.} In this model, each client (spoke hospital workstation, paramedic smartphone) runs a complete copy of the decision engines locally, with periodic synchronisation to the central server for data aggregation and model updates. The advantage is resilience: decision support remains available during network outages. The disadvantage is version fragmentation: ensuring that all clients run the same version of the clinical logic is difficult when updates must be pushed to distributed endpoints with intermittent connectivity. Maintaining database consistency across distributed nodes requires complex conflict resolution logic.
-
-\paragraph{Hybrid architecture rationale.} The implemented hybrid approach partitions functionality by connectivity requirement. The prehospital triage engine, used by paramedics in the field where connectivity cannot be assumed, operates offline, using a progressive web application with service worker caching of the JavaScript engine and clinical configuration. The triage decision requires only clinical scale scores and onset time, no imaging, no database access, and no consultation workflow; it can function entirely client-side. The standard decision engine, transfer engine, and telestroke workflow remain server-side: they require access to imaging models, outcome prediction models, session state coordination, and audit logging, all of which benefit from centralisation. Spoke hospitals are assumed to have at least intermittent connectivity sufficient for API calls during patient evaluation, though the UI is designed to cache clinical parameters locally to reduce latency.
-
-This partitioning balances operational resilience with system maintainability. The prehospital engine, being simpler, can be safely replicated; the server-side engines, being more complex and data-dependent, remain centralised. Dual implementation of the triage logic (Python and JavaScript) introduces a maintenance burden, every logic change must be mirrored in both languages, but this cost is justified by the operational requirement for offline triage in the South African EMS context.
-
-\subsection{AI as Core vs AI as Advisory}
 \label{sec:8.12.4}
-
-Commercial stroke AI platforms such as Viz.ai and Brainomix e-Stroke position AI-derived imaging analysis as the core functionality: LVO detection, ASPECTS scoring, and perfusion analysis are the primary outputs, with clinical decision logic downstream. The system architecture in this thesis inverts this: the rule-based decision engine is the core, and AI-derived inputs (ICH detection, LVO probability) are optional, advisory, and always accompanied by confidence indicators and warnings that human review is mandatory.
-
-\paragraph{Rationale for advisory positioning.} Three factors support this design. First, regulatory and safety posture: the system is designated for research and educational use, not clinical deployment. Treating AI outputs as advisory rather than definitive reduces the safety risk of model errors propagating unchecked through the decision pipeline. If the ICH detection model produces a false negative, the system does not automatically recommend thrombolysis, it flags missing data and reduces confidence, prompting the clinician to verify imaging interpretation. Second, generalisability concerns: all pre-trained models integrated into the system were trained on data from high-income countries (RSNA 2019, ISLES 2022, IST trial) and have not been validated on South African patients (Section~\ref{sec:5.5.11}). Domain shift is likely, and quantified performance degradation on CQ500 external validation (0.143 AUROC drop for DenseNet-121) shows that models do not generalise perfectly. Advisory positioning acknowledges this limitation. Third, clinical workflow integration: South African district hospitals have radiologists and emergency physicians who interpret CT scans as part of routine care. The system's role is to provide decision support and risk stratification, not to replace clinical judgement. AI outputs serve as a second opinion or triage signal, not as a substitute for imaging review.
-
-\paragraph{Contrast with commercial systems.} Viz.ai's LVO detection algorithm is FDA-cleared as a Computer-Aided Triage and Notification device, designed to autonomously detect LVOs on CTA and send alerts to the stroke team, bypassing the radiology workflow for time-critical cases. Brainomix e-Stroke integrates directly into the radiology PACS and produces quantitative ASPECTS scores and perfusion maps as part of the official imaging report. Both systems position AI as a core clinical tool rather than an advisory signal. This reflects their regulatory clearance, extensive validation on large clinical datasets, and integration into established stroke network workflows. The system in this thesis lacks these prerequisites and therefore adopts the more conservative advisory posture. A future production deployment, following prospective South African validation and regulatory review, could re-position AI outputs as more central to the workflow, but that transition would require evidence that the advisory constraints currently in place are no longer necessary.
-
-\subsection{Why Not End-to-End Deep Learning?}
 \label{sec:8.12.5}
 
-A conceptually simpler alternative to the hybrid architecture would be an end-to-end deep learning system: a multimodal neural network that accepts CT imaging, clinical features (age, NIHSS, blood pressure, onset time, contraindications), and laboratory results as input, and directly outputs a treatment recommendation (tPA only, EVT only, bridging, conservative). Such models have been proposed in the literature for other clinical decision tasks, including sepsis prediction, ICU mortality, and cancer treatment selection.
+The alternative to the rule-based core is an end-to-end learned model, a multimodal network taking imaging, clinical features and laboratory results and emitting a treatment class directly, as has been proposed for sepsis, ICU mortality and oncology. Four barriers rule it out here. No training set exists: RSNA has imaging without decisions or outcomes, IST has clinical features and outcomes without imaging, and no dataset links all the modalities, so building one would mean multi-site South African collection over years. A learned model offers no trace from a recommendation back to the threshold that produced it, which is a barrier to clinical trust and to the transparency that SAHPRA and the FDA require of AI-based devices, whereas every recommendation of the rule-based engine cites a guideline and a threshold value. A learned model can absorb patterns that deviate from guidelines, whether real insight or bias in the data, and without a gold standard those cannot be separated, so guideline adherence is the safer default. And when guidelines change, as with the ASPECTS threshold and tenecteplase in 2026 \citep{AHA2026}, the rule-based logic is updated by editing the clinical-parameter file and re-running the tests, whereas a learned model needs new training data that may not yet exist. Machine learning therefore enters where supervised learning has a clear advantage, image classification and multivariate outcome prediction, and its outputs are inputs to the rules: a detected haemorrhage gates reperfusion off, LVO probability informs EVT eligibility, and predicted baseline outcome feeds the benefit calculation.
 
-\paragraph{Why this was not pursued.} Four barriers preclude this approach for stroke treatment in the South African context. First, no training dataset exists: building an end-to-end model requires thousands of cases with complete imaging, clinical, and outcome data, paired with ground-truth optimal decisions. The RSNA dataset has imaging but no treatment decisions or outcomes; the IST trial has clinical features and outcomes but no imaging; no single dataset links all required modalities. Assembling such a dataset would require multi-site South African data collection over multiple years. Second, interpretability: an end-to-end black-box model provides no mechanism for clinicians to understand \textit{why} a recommendation was made, no way to trace which guideline threshold was violated or which clinical feature dominated the decision. This opacity is a barrier to clinical trust and adoption, and a barrier to regulatory approval, SAHPRA and FDA both require that AI-based medical devices provide adequate transparency for clinical review. Third, guideline alignment: the 2026 AHA/ASA guidelines \citep{AHA2026} underwent extensive evidence review and expert consensus processes to establish treatment thresholds. An end-to-end learned model might discover patterns in the training data that deviate from guidelines, patterns that could reflect either genuine clinical insights or biases in the data (e.g., under-treatment of certain demographic groups). Disentangling these would require additional validation, and in the absence of a gold-standard dataset, guideline adherence is the safer default. Fourth, maintenance and updating: when guidelines change (as they did with ASPECTS threshold reduction from 6 to 3, and tenecteplase endorsement), a rule-based system can be updated by editing configuration files. An end-to-end model would require retraining on new data reflecting the updated guidelines, which may not be immediately available.
+Those inputs are advisory rather than core, the inverse of commercial platforms such as Viz.ai and Brainomix e-Stroke, in which FDA-cleared imaging analysis is the primary output and clinical logic sits downstream. Three reasons justify the inversion. The system is designated for research use, and advisory positioning stops a model error from propagating unchecked: a false negative from the ICH detector does not trigger a thrombolysis recommendation but flags missing data, lowers confidence and prompts verification of the imaging. Every integrated model was trained on high-income-country data and none has been validated on South African patients (Section~\ref{sec:5.5.11}); the 0.143 AUROC drop on CQ500 shows that domain shift is real. And district hospitals have clinicians who read CT as part of routine care, so the model's role is a second opinion or triage signal, not a substitute for imaging review. After prospective local validation and regulatory review, AI outputs could move closer to the centre of the workflow, but that would require evidence that the present constraints are no longer needed.
 
-The hybrid architecture adopted in this thesis, rule-based decision logic for transparency and guideline adherence, ML-derived inputs for tasks where supervised learning excels, represents a middle ground. It uses the strengths of both paradigms while avoiding their weaknesses, and it remains maintainable and auditable in a resource-constrained academic research context.
+\subsection{Expected Utility Rather than Heuristics}
+\label{sec:8.12.2}
 
+The benefit calculation (Section~\ref{sec:8.1.3}) quantifies each treatment's benefit as additional patients per hundred achieving functional independence, discounted by time since onset and penalised for adverse prognostic factors, and recommends the treatment with the highest expected utility. The simpler alternative is a heuristic: recommend bridging if eligible for both, whichever single treatment is eligible otherwise, and conservative management if neither. Expected utility was chosen because it makes the trade-offs explicit and quantitative. The decay constants ($k_{\text{tPA}} = 0.004$, $k_{\text{EVT}} = 0.002$) come from meta-analysis data \citep{Saver2006,Saver2016} and can be updated as evidence changes; the benefit threshold below which conservative management is recommended (0.10 additional good outcomes per 100 patients) is a value judgement exposed as a configurable parameter rather than buried in a rule; and the quantification supports the sensitivity analysis of Section~\ref{sec:8.8}, comparison of strategies across scenarios, and later extension to patient-specific preferences or resource constraints. The model is a simplification: it does not carry patient-specific quality-of-life weights, economic cost or uncertainty around the NNT estimates, and a fully Bayesian treatment that propagates that uncertainty is future work (Section~\ref{sec:11.9}); the formal framework of Section~\ref{sec:8.16} takes the first steps.
+
+\subsection{Hybrid Deployment}
+\label{sec:8.12.3}
+
+A fully centralised architecture, with every function on a server reached by API, is operationally simplest (one deployment, one version, central audit) but fails exactly where decision support is most needed: rural and peri-urban connectivity is unreliable, load shedding takes cellular towers down, and paramedics often work outside coverage. A fully distributed architecture, with complete engines on every workstation and phone, is resilient but fragments versions and demands conflict resolution across nodes that synchronise intermittently. The hybrid partitions by connectivity requirement. Prehospital triage needs only scale scores and onset time, no imaging, database or session state, so it runs entirely client-side as a progressive web application whose JavaScript engine and clinical configuration are cached by a service worker; the standard, transfer and telestroke engines need imaging models, outcome models, session coordination and audit logging, all of which benefit from centralisation, and spoke hospitals are assumed to have at least intermittent connectivity during patient evaluation. The cost is dual implementation of the triage logic in Python and JavaScript, every change mirrored in both and verified by the parity tests of Section~\ref{sec:8.2}; the benefit is offline triage in the setting that requires it.
 
 \section{Post-Stroke Follow-up Engine}
 \label{sec:8.followup}
 
-The fifth decision support component addresses the post-acute phase of stroke care. While the standard, triage, and transfer engines focus on the first hours after symptom onset, and the screening engine targets primary prevention, the follow-up engine tracks functional recovery over weeks to months and monitors secondary prevention compliance.
-
-\subsection{Clinical Foundation}
-\label{sec:8.followup.clinical}
-
-Post-stroke follow-up relies on serial assessment at standardised timepoints, 30, 90, and 365 days post-stroke, using validated instruments. The modified Rankin Scale (mRS, 0--6) provides the primary outcome measure, consistent with its use as the primary endpoint in major stroke trials including NINDS, ECASS~III, and HERMES. The NIHSS (0--42) quantifies neurological deficit severity, while the Barthel Index (0--100) measures independence in activities of daily living.
-
-Complication screening addresses the three most common post-stroke sequelae. Post-stroke depression affects approximately 33\% of patients within the first year~\cite{Hackett2005}; the PHQ-9~\cite{Kroenke2001} (0--27) screens efficiently with a treatment threshold of $\geq$10. The Montreal Cognitive Assessment~\cite{Nasreddine2005} (MoCA, 0--30) detects vascular cognitive impairment, which MMSE frequently misses, at a threshold of $<$26. The Berg Balance Scale (0--56) quantifies falls risk, with scores below 45 indicating increased risk requiring physiotherapy referral.
-
-Secondary prevention follows established evidence: dual antiplatelet therapy (aspirin plus clopidogrel for 21 days, then monotherapy) for non-AF ischaemic stroke based on the CHANCE trial~\cite{Wang2013}; direct oral anticoagulants for AF-related stroke following the 1-3-6-12 day rule; high-dose atorvastatin targeting LDL $<$1.8~mmol/L based on SPARCL~\cite{SPARCL2006}; and blood pressure control below 130/80~mmHg.
+The fifth engine addresses the post-acute phase. Where the standard, triage and transfer engines act in the first hours after onset and the screening engine targets prevention, the follow-up engine tracks functional recovery over weeks to months and monitors secondary-prevention compliance, at the standard 30-, 90- and 365-day timepoints and with the modified Rankin Scale (mRS) as primary measure, consistent with its use as the endpoint of the major stroke trials.
 
 \subsection{Engine Design}
 \label{sec:8.followup.design}
+\label{sec:8.followup.clinical}
 
-The follow-up engine accepts a \texttt{FollowUpAssessment} containing mRS (required), NIHSS, Barthel Index, PHQ-9, MoCA, Berg Balance, water swallow test result, current medications, blood pressure, and self-reported adherence. When provided with prior assessments, the engine detects the mRS trajectory (improving, stable, or worsening) by comparing the current score to the most recent previous assessment.
-
-The engine generates typed alerts across six categories: trajectory (mRS worsening), depression (PHQ-9 thresholds at 10, 15, and 20), cognitive impairment (MoCA $<$26 and $<$18), falls risk (Berg $<$45 and $<$21), dysphagia (failed water swallow), and medication gaps (missing antithrombotic, statin, or antihypertensive therapy; subtherapeutic blood pressure; poor adherence). Each alert carries a severity level (moderate, high, or critical), a clinical message, the threshold that triggered it, and an evidence citation.
-
-Medication compliance is classified as full (all three drug classes prescribed with good adherence), partial ($\geq$2 classes without poor adherence), or non-compliant. The engine also recommends the next scheduled follow-up timepoint (30, 90, or 365 days) with appropriate assessments for that timepoint.
-
-\subsection{Clinical Outcome Prediction Scores}
-\label{sec:8.followup.scores}
-
-Post-stroke outcome prediction has historically relied on clinical scoring systems that combine baseline patient characteristics with acute stroke severity to estimate functional outcome or mortality. Four validated scores have demonstrated consistent performance across multiple cohorts.
-
-The \textbf{ASTRAL} score~\cite{Ntaios2012} stratifies acute ischaemic stroke patients by their probability of poor outcome (mRS 3--6 at 90 days). The score allocates points across six variables: age (0--14 points), NIHSS severity (0--24), time from onset to hospital admission in hours (0--3), range of visual field defect (0--2), acute blood glucose in mmol/L (0--3), and level of consciousness (0--3). The total score ranges from 0 to 49. Ntaios et al. reported an area under the ROC curve of 0.89 in the derivation cohort (n=1,645) and 0.93 in external validation across five European registries (n=3,024). ASTRAL demonstrated superior discrimination compared to earlier scores such as iScore and SEDAN.
-
-The \textbf{DRAGON} score~\cite{Strbian2012} predicts the likelihood of miserable outcome (mRS 5--6 at 90 days) in patients receiving intravenous thrombolysis. The acronym corresponds to seven binary or categorical variables: hyperdense cerebral artery sign on admission CT (2 points), pre-stroke modified Rankin (1 point if mRS $>$ 1), age stratified into brackets (0, 1, or 2 points), glucose on admission $>$8 mmol/L (1 point), onset-to-treatment time $\leq$90 minutes (1 point if false), and NIHSS (3 points if 5--9, 5 points if $\geq$10). The score ranges from 0 (miserable outcome probability 0\%) to 10 (96\% probability). The Helsinki-Basel validation study reported an AUROC of 0.84 and demonstrated that DRAGON improved on baseline NIHSS alone (AUROC 0.79).
-
-The \textbf{THRIVE} (Totaled Health Risks in Vascular Events) score~\cite{Flint2010} was derived for the endovascular therapy population. THRIVE incorporates five baseline factors: age in years (1 point if 60--79, 2 points if $\geq$80), NIHSS (0 points if 0--10, 2 points if 11--20, 4 points if $\geq$21), hypertension history (1 point), diabetes mellitus (1 point), and atrial fibrillation (1 point). The score ranges from 0 to 9. Flint et al. reported that patients with THRIVE $\geq$6 had a 15\% probability of good outcome (mRS 0--2 at 90 days), compared to 62\% for THRIVE $\leq$2. In the TREVO~2 trial reanalysis, THRIVE had an AUROC of 0.76 for predicting favourable outcome after thrombectomy.
-
-The \textbf{PLAN} score~\cite{ODonnell2012PLAN} predicts one-year mortality following acute ischaemic stroke. Four variables contribute to the score: pre-stroke modified Rankin (0 points if 0, 1 point if 1--2, 2 points if 3--5), level of consciousness on admission measured via Glasgow Coma Scale (0 points if alert, 1 point if drowsy, 2 points if stupor/coma), age in years (0 if $<$65, 1 if 65--75, 2 if 76--85, 3 if $>$85), and NIHSS in categories (0 if 0--6, 1 if 7--13, 2 if 14--21, 4 if $\geq$22). The total score ranges from 0 to 11. O'Donnell et al. reported a C-statistic of 0.83 in the derivation cohort (n=12,262) and validated the score externally in the INTERSTROKE dataset. The one-year mortality probability ranged from 2\% (score 0) to 83\% (score $\geq$9).
-
-Table~\ref{tab:outcome-scores} compares the four scores. These scores share three features: (1) age contributes in all four; (2) stroke severity, typically via NIHSS, dominates the score range; and (3) pre-stroke functional status improves predictive accuracy. The scores differ in their target outcome (ASTRAL and DRAGON predict disability, PLAN predicts death), time horizon (90 days versus one year), and treatment context (DRAGON is specific to tPA, THRIVE to EVT, ASTRAL applies broadly).
-
-\begin{table}[h]
-\centering
-\caption{Comparison of four clinical outcome prediction scores.}
-\label{tab:outcome-scores}
-\begin{tabular}{lccccl}
-\toprule
-\textbf{Score} & \textbf{Variables} & \textbf{Range} & \textbf{Outcome} & \textbf{AUROC/C} & \textbf{Reference} \\
-\midrule
-ASTRAL & 6 & 0--49 & mRS 3--6 at 90d & 0.89--0.93 & Ntaios 2012 \\
-DRAGON & 7 & 0--10 & mRS 5--6 at 90d & 0.84 & Strbian 2012 \\
-THRIVE & 5 & 0--9 & mRS 0--2 at 90d & 0.71--0.76 & Flint 2010 \\
-PLAN & 4 & 0--11 & Death at 1yr & 0.83 & O'Donnell 2012 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-These scores have two clinical applications. First, they stratify patients for rehabilitation intensity: a patient with ASTRAL $\geq$30 (predicted poor outcome probability $>$75\%) may require early palliative care discussion, whereas a patient with THRIVE $\leq$2 warrants aggressive therapy. Second, they serve as prognostic communication tools for families. The primary limitation is that none of the scores incorporates imaging-based variables beyond the hyperdense artery sign (DRAGON) or final infarct volume, both of which improve prediction~\cite{Heo2019}.
-
+The engine accepts a \texttt{FollowUpAssessment} containing the mRS (required) and, optionally, NIHSS, Barthel Index, PHQ-9, MoCA, Berg Balance, water-swallow result, current medications, blood pressure and self-reported adherence. Given prior assessments it classifies the mRS trajectory as improving, stable or worsening against the most recent one, and flags a patient who has not improved by at least one mRS level at 30 days despite a baseline NIHSS below 15. It emits typed alerts in six categories, trajectory, depression (PHQ-9 at 10, 15 and 20; \citealp{Kroenke2001}), cognitive impairment (MoCA below 26 and 18; \citealp{Nasreddine2005}), falls risk (Berg below 45 and 21), dysphagia (failed swallow) and medication gaps (missing antithrombotic, statin or antihypertensive therapy, uncontrolled blood pressure, poor adherence), each with a severity level, a clinical message, the triggering threshold and an evidence citation. Medication compliance is classified as full, partial or non-compliant, and the engine schedules the next timepoint with its assessments. The secondary-prevention rules follow the published evidence for antiplatelet therapy \citep{Wang2013}, anticoagulation for AF-related stroke, high-intensity statins \citep{SPARCL2006} and blood-pressure control, and are held in the clinical-parameter configuration.
 
 \subsection{ML-Based Outcome Prediction}
 \label{sec:8.followup.ml}
@@ -1109,102 +845,45 @@ SVM & 0.778 & 0.007 \\
 \end{figure}
 
 
-\subsection{Recovery Trajectory Modeling}
-\label{sec:8.followup.trajectory}
-
-Post-stroke recovery follows predictable temporal patterns that can be modelled to set rehabilitation expectations and detect deviations requiring clinical review. Two complementary approaches, continuous trajectory fitting and discrete trajectory class prediction, have been validated in longitudinal cohort studies.
-
-The \textbf{exponential recovery model}~\cite{Winters2015} fits an exponential decay curve to serial mRS measurements:
-\begin{equation}
-\text{mRS}_{\text{predicted}}(t) = \text{mRS}_{\text{final}} + (\text{mRS}_{\text{baseline}} - \text{mRS}_{\text{final}}) \times e^{-t/\tau}
-\end{equation}
-where $t$ is time in days since stroke onset, $\text{mRS}_{\text{baseline}}$ is the mRS at hospital discharge or day 7, $\text{mRS}_{\text{final}}$ is the asymptotic mRS (typically estimated from population data), and $\tau$ is the time constant in days. Winters et al. fitted this model to upper-extremity Fugl-Meyer scores (a continuous motor outcome measure) in 232 stroke patients with serial assessments from 2 weeks to 6 months. The model achieved an R$^2$ of 0.93 and accurately predicted which patients would achieve proportional recovery (70\% of lost function regained). The time constant $\tau$ was estimated at approximately 35 days, with faster recovery in patients with milder initial deficits (NIHSS $<$10).
-
-This exponential model has a practical interpretation: most recovery occurs in the first 12 weeks ($\approx 3.5\tau$), after which further gains plateau. A patient with baseline mRS 4 and predicted final mRS 2 should traverse through mRS 3 by approximately 24 days (one $\tau$). If the patient remains at mRS 4 at day 30, this deviation from the expected trajectory may indicate complications (recurrent stroke, depression, poor rehabilitation access) warranting clinical review.
-
-The \textbf{trajectory class approach}~\cite{Lee2021} assigns patients to discrete recovery patterns rather than fitting continuous curves. Lee et al. analysed 1,394 ischaemic stroke patients with mRS measured at discharge, 3 months, and 12 months. Latent class trajectory analysis identified four distinct groups:
-\begin{itemize}
-    \item \textbf{Fast recovery with full independence} (40\% of patients): mRS decreases from 2--3 at discharge to 0--1 by 3 months and remains stable. This group had median NIHSS 5 at admission.
-    \item \textbf{Moderate recovery with plateau} (35\%): mRS improves from 3--4 at discharge to 2--3 by 3 months, then plateaus. Median admission NIHSS was 10.
-    \item \textbf{Minimal improvement} (15\%): mRS remains at 4--5 throughout the year. These patients were older (median age 78) with higher baseline NIHSS (median 16) and more comorbidities.
-    \item \textbf{Decline or death} (10\%): mRS worsens after discharge or patient dies within 12 months. This group had the highest rate of recurrent stroke (18\%) and pneumonia (22\%).
-\end{itemize}
-
-Baseline predictors of trajectory class included age (each 10-year increase reduced the odds of fast recovery by 30\%), NIHSS (each 5-point increase halved the odds of full independence), and pre-stroke mRS $>$0 (threefold reduction in odds of fast recovery). Trajectory class at 3 months strongly predicted one-year employment status and caregiver burden, with patients in the minimal-improvement group requiring a median of 42 hours per week of caregiver support.
-
-The follow-up engine implements trajectory detection by comparing the current mRS to the most recent prior assessment and classifying the change as improving, stable, or worsening. This discrete classification is supplemented by flagging deviations from expected recovery: if a patient at 30 days post-stroke has not improved by at least one mRS level and had baseline NIHSS $<$15, the engine generates a trajectory alert. Future development could fit the exponential model or predict trajectory class using baseline features, but current implementation focuses on detecting worsening rather than predicting the full trajectory.
-
-
 \subsection{Evaluation}
 \label{sec:8.followup.eval}
+\label{sec:8.followup.trajectory}
 
-The follow-up engine was verified by 81 unit tests covering all classification functions, trajectory detection, complication screening thresholds, secondary prevention logic, medication compliance classification, and scheduling. Key test categories include:
-
-\begin{itemize}
-    \item \textbf{mRS classification}: All seven mRS levels (0--6) mapped to four functional categories, verified against the van Swieten classification.
-    \item \textbf{Trajectory detection}: Improving, stable, worsening, and baseline trajectories detected correctly from prior assessment histories, including verification that the most recent assessment is used when multiple priors exist.
-    \item \textbf{Depression screening}: PHQ-9 thresholds at 10 (moderate), 15 (moderately severe), and 20 (severe/critical) generate appropriately graded alerts.
-    \item \textbf{Cognitive screening}: MoCA thresholds at 26 (impairment) and 18 (severe impairment) generate graded alerts.
-    \item \textbf{Secondary prevention}: Missing antithrombotics, statins, and uncontrolled blood pressure generate alerts with evidence citations; good adherence on all medications generates zero alerts.
-    \item \textbf{Clinical outcome scores}: ASTRAL, DRAGON, THRIVE, and PLAN scores computed correctly across their full ranges with edge cases (missing variables, out-of-range inputs) handled appropriately.
-    \item \textbf{Recovery trajectory}: Exponential model fitting tested on synthetic mRS sequences with known time constants; trajectory class prediction tested against the four Lee et al. categories.
-\end{itemize}
+The engine is verified by 81 unit tests covering mRS classification into the four functional categories, trajectory detection from assessment histories (including selection of the most recent prior when several exist), the graded PHQ-9 and MoCA thresholds, the secondary-prevention rules (missing antithrombotics, statins and uncontrolled blood pressure raise cited alerts, full adherence raises none), medication-compliance classification, scheduling, and the outcome-prediction models across their input ranges with missing and out-of-range inputs.
 
 \subsection{South African Context}
 \label{sec:8.followup.sa}
 
-Post-stroke follow-up is particularly challenging in the South African public health system, where rehabilitation access is limited and patients are frequently discharged home with minimal follow-up infrastructure. The engine's structured assessment schedule and alert-driven approach is designed to support community health worker follow-up visits, where a CHW can administer the mRS and medication adherence questions at 30 days and route flagged patients back to clinical review. The PHQ-9 depression screen is validated in South African populations and freely available, unlike many proprietary assessment tools.
-
-Outcome prediction scores have differential applicability across facility tiers. ASTRAL requires six variables including visual field assessment and level of consciousness, which may be difficult to capture reliably at district hospitals without subspecialist stroke teams. THRIVE and PLAN are simpler (5 and 4 variables respectively) and rely on routinely captured data: age, NIHSS, comorbidity history, and pre-stroke function. These simpler scores may be more appropriate for district-level prognostication. ML-based prediction requires consistent feature availability: infarct volume and ASPECTS scores are unavailable at facilities without CT, limiting model generalisability. Recovery trajectory prediction could enable more efficient CHW-guided follow-up scheduling, patients predicted to follow a minimal-improvement trajectory (as per Lee et al.~\cite{Lee2021}) may benefit from weekly rather than monthly visits during the critical first 12 weeks, whereas fast-recovery patients may require only 90-day and 365-day assessments.
-
+Rehabilitation access in the public system is limited and patients are frequently discharged with little follow-up, so the engine's structured schedule and alert-driven design are aimed at community health worker visits: a CHW can administer the mRS and adherence questions at 30 days and route flagged patients back to clinical review, and the PHQ-9 is validated in South African populations and free to use. The IST-based outcome model needs only bedside variables, which suits district facilities without CT; predicted trajectory could in future set visit frequency, with slow-recovering patients seen weekly during the first twelve weeks and fast-recovering patients only at 90 and 365 days.
 
 \section{Community Health Worker Screening Engine}
 \label{sec:8.15}
 
-The five engines described above target clinicians with formal medical training: medical officers, neurologists, and EMS paramedics. However, 80\% of South Africans access healthcare through the public primary health clinic system, where community health workers (CHWs) within ward-based outreach teams (WBOTs) conduct household visits and community screenings. No published CHW-specific stroke screening protocol exists in the literature; existing community stroke tools such as the WHO STEPS Stroke Manual \citep{WHO2006STEPS} target epidemiological surveillance rather than acute triage. This section describes a sixth engine designed for CHW-level users with limited clinical training.
+The five engines above target users with formal clinical training. Eighty percent of South Africans, however, enter the health system through primary clinics and the ward-based outreach teams whose community health workers (CHWs) conduct household visits, and no published CHW-specific stroke screening protocol exists; community stroke tools such as the WHO STEPS manual \citep{WHO2006STEPS} serve surveillance rather than triage. The sixth engine is designed for that user, who has no equipment beyond a blood-pressure cuff and a glucometer.
 
-\subsection{Design Rationale}
+\subsection{Design and Referral Logic}
 \label{sec:8.15.1}
-
-The screening engine implements a three-item FAST assessment (Face drooping, Arm weakness, Speech difficulty) rather than the five-item BEFAST scale used in the prehospital triage engine (Section~\ref{sec:8.2}). This choice reflects the evidence base: FAST has been validated for use by non-clinician referrers including primary care receptionists and ambulance dispatchers, with sensitivity of 0.79 and specificity of 0.83 for anterior circulation stroke \citep{Harbison2003}. The Balance and Eyes components of BEFAST require gait assessment and visual field testing that lack validation for lay health workers. For a CHW conducting a household visit with no clinical equipment beyond a blood pressure cuff, the simpler FAST instrument provides a defensible evidence base.
-
-\subsection{Referral Tier Logic}
 \label{sec:8.15.2}
-
-The engine classifies each screening into one of four referral tiers:
-
-\begin{enumerate}
-    \item \textbf{IMMEDIATE}: FAST-positive with symptom onset within 6 hours. Action: call emergency services, do not transport independently. This tier targets the thrombolysis treatment window.
-    \item \textbf{URGENT}: FAST-positive with onset 6--24 hours or unknown; FAST-negative with hypertensive crisis (SBP $\geq$ 180 or DBP $\geq$ 120 mmHg); or FAST-positive with concurrent hypoglycaemia (blood glucose $<$ 3.0 mmol/L), where the engine downgrades from IMMEDIATE to URGENT and instructs the CHW to treat hypoglycaemia before reassessing, since hypoglycaemia is a common stroke mimic.
-    \item \textbf{ROUTINE}: FAST-negative with recurrent similar episodes ($\geq$ 2 in the past month), suggesting possible transient ischaemic attacks requiring outpatient neurology referral.
-    \item \textbf{SAFETY\_NET}: FAST-negative without hypertensive crisis or recurrence pattern. Action: advise the patient to present to the nearest clinic if symptoms recur within 7 days.
-\end{enumerate}
-
-\subsection{Stroke Mimic Detection}
 \label{sec:8.15.3}
-
-The engine screens four common stroke mimics: hypoglycaemia (blood glucose $<$ 3.0 mmol/L), active seizure, Bell's palsy (isolated facial weakness without arm or speech involvement), and migraine with aura. When a mimic is detected alongside FAST-positive findings, the handover summary flags the mimic to the receiving clinician to prevent unnecessary thrombolysis workup.
-
-\subsection{Consent and Data Protection}
 \label{sec:8.15.4}
 
-Each screening records whether verbal patient consent was obtained, as required by the National Health Act (Act 61 of 2003). Screening proceeds regardless of consent status, withholding emergency triage from a potentially time-critical stroke patient on consent grounds is not clinically appropriate, but the engine generates a warning when consent is absent.
+The engine uses the three-item FAST assessment (face, arm, speech) rather than the five-item BEFAST of the prehospital triage engine (Section~\ref{sec:8.2}), because FAST is validated for non-clinician referrers with sensitivity 0.79 and specificity 0.83 for anterior-circulation stroke \citep{Harbison2003}, whereas the balance and eye components require examinations that lack validation for lay workers. Each screening is mapped to one of four referral tiers: \emph{immediate} for FAST-positive findings with onset within six hours (call emergency services, do not transport independently); \emph{urgent} for FAST-positive findings with onset beyond six hours or unknown, for hypertensive crisis without FAST findings, and for FAST-positive findings with concurrent hypoglycaemia, where the CHW is instructed to treat the glucose and reassess because hypoglycaemia is a common mimic; \emph{routine} for recurrent FAST-negative episodes suggesting transient ischaemic attacks; and \emph{safety-net} otherwise, with advice to present if symptoms recur within seven days. Four common mimics (hypoglycaemia, active seizure, isolated facial weakness, migraine with aura) are flagged in the handover summary so that the receiving clinician is not sent an unnecessary thrombolysis workup. Verbal consent is recorded as the National Health Act requires; screening proceeds without it, since withholding triage from a possible stroke on consent grounds is not appropriate, but the record carries a warning.
 
 \subsection{Evaluation}
 \label{sec:8.15.5}
 
-The CHW screening engine was verified by 71 unit tests and 16 integration tests covering all four referral tiers, mimic detection logic, vital sign classification, consent handling, handover summary generation, edge cases (boundary onset times, extreme ages, missing fields), and configurable thresholds. Integration tests verify the full HTTP flow through \texttt{POST /api/v1/chw/screen} and the batch synchronisation endpoint \texttt{POST /api/v1/chw/sync}.
-
+The engine is verified by 71 unit tests and 16 integration tests covering all four tiers, mimic detection, vital-sign classification, consent handling, handover generation, boundary cases (onset times, extreme ages, missing fields) and configurable thresholds; the integration tests exercise the full HTTP flow through \texttt{POST /api/v1/\allowbreak chw/screen} and the batch synchronisation endpoint \texttt{POST /api/v1/\allowbreak chw/sync}.
 
 \section{Formal Decision-Theoretic Framework}
 \label{sec:8.16}
 
-The decision engines presented in preceding sections use threshold-based eligibility rules calibrated to guideline evidence. This section presents a formal decision-theoretic framework that replaces heuristics with expected utility maximisation, evidence-based transition probabilities, and principled uncertainty analysis. The framework is implemented in \texttt{decision/decision\_theory.py} and verified by 47 unit tests; however, it operates as a parallel advisory layer rather than the primary recommendation path, which remains the guideline-based engine for transparency and auditability reasons discussed in Section~\ref{sec:8.12}.
+The engines above use threshold-based eligibility rules calibrated to guideline evidence. This section presents a formal layer, implemented in \texttt{decision/decision\_theory.py} and verified by 47 unit tests, that replaces heuristics with expected-utility maximisation over evidence-based outcome distributions, and adds value-of-information, cost-effectiveness, sequential-decision and decision-curve analyses. It runs as a parallel advisory layer; the primary recommendation path remains the guideline engine, for the transparency and auditability reasons of Section~\ref{sec:8.12}.
 
-\subsection{Utility Model}
+\subsection{Utility Model and Outcome Distributions}
 \label{sec:8.16.1}
+\label{sec:8.16.2}
 
-The modified Rankin Scale (mRS) is the standard outcome measure for stroke clinical trials, ranging from 0 (no symptoms) to 6 (death) \citep{Rankin1957}. \citet{HongSaver2009} mapped WHO Global Burden of Disease disability weights to each mRS level, producing a 7-level utility scale. Table~\ref{tab:mrs-utilities} lists these values. The utility weights provide a principled method for comparing treatments that shift outcome distributions, avoiding the arbitrary binary classifications (``good outcome'' = mRS 0--2) used in threshold-based systems.
+Outcomes are expressed on the modified Rankin Scale, from 0 (no symptoms) to 6 (death) \citep{Rankin1957}, and each level carries a utility from the mapping of WHO Global Burden of Disease disability weights by \citet{HongSaver2009} (Table~\ref{tab:mrs-utilities}). A seven-level utility scale lets treatments that shift the whole outcome distribution be compared without collapsing outcomes into a binary ``good'' (mRS 0--2) versus ``poor''.
 
 \begin{table}[htbp]
 \centering
@@ -1221,200 +900,72 @@ mRS & Description & Utility \\
 6 & Dead & 0.00 \\
 \bottomrule
 \end{tabular}
-\caption{mRS utility weights from \citet{HongSaver2009}, mapping WHO GBD disability weights to stroke outcomes. The 7-level scale captures clinically meaningful distinctions that binary good/poor classifications obscure.}
+\caption{mRS utility weights from \citet{HongSaver2009}, mapping WHO GBD disability weights to stroke outcomes.}
 \label{tab:mrs-utilities}
 \end{table}
 
-\subsection{Transition Probabilities}
-\label{sec:8.16.2}
-
-Expected utility calculations require probability distributions over outcomes for each treatment action. The framework uses four outcome distributions: conservative management (no reperfusion), tPA, EVT, and bridging (tPA + EVT). Each distribution represents $P(\text{mRS} = k \mid \text{treatment}, x)$ where $x$ denotes patient features (time, NIHSS, age, LVO probability, ASPECTS).
-
-\textbf{Conservative baseline.} The no-treatment distribution is derived from the NINDS 1995 placebo arm \citep{NINDS1995} and the IST control cohort \citep{Sandercock2004}, adjusted for stroke severity and age. For a moderate-severe stroke (NIHSS 10--20), the distribution assigns: mRS 0 (5\%), mRS 1 (9\%), mRS 2 (12\%), mRS 3 (18\%), mRS 4 (22\%), mRS 5 (14\%), mRS 6 (20\%). Higher NIHSS scores shift probability mass toward worse outcomes; age above 80 increases mortality by approximately 5 percentage points.
-
-\textbf{tPA treatment effect.} \citet{Emberson2014} pooled individual patient data from nine thrombolysis trials (6,756 patients) and reported odds ratios for good outcome (mRS 0--1) stratified by time from onset. Table~\ref{tab:tpa-time-or} reproduces these time-dependent odds ratios. The framework applies the OR to shift the baseline distribution toward better outcomes, then applies a symptomatic ICH (SICH) risk of 6.2\% \citep{NINDS1995}, which transfers probability mass from moderate outcomes to death or severe disability.
-
-\begin{table}[htbp]
-\centering
-\begin{tabular}{lrr}
-\toprule
-Time Window & Midpoint (min) & OR (95\% CI) \\
-\midrule
-0--90 min & 45 & 2.81 (1.75--4.50) \\
-91--180 min & 135 & 1.55 (1.12--2.15) \\
-181--270 min & 225 & 1.40 (1.05--1.85) \\
-271--360 min & 315 & 1.15 (0.90--1.47) \\
-\bottomrule
-\end{tabular}
-\caption{Time-dependent treatment effect of tPA from \citet{Emberson2014}. Odds ratios for good outcome (mRS 0--1) decrease with delay. The 271--360 min estimate is extrapolated.}
-\label{tab:tpa-time-or}
-\end{table}
-
-\textbf{EVT treatment effect.} The HERMES meta-analysis \citep{Goyal2016} pooled five RCTs (1,287 patients) and reported an adjusted common odds ratio of 2.49 (95\% CI 1.76--3.53) for functional improvement (shift in mRS distribution). The framework applies this OR with time-dependent decay. \citet{Saver2016} showed EVT benefit declines substantially with time; the decision-theoretic layer models this as exponential decay with a 120-minute half-life (an independent calibration close to, but distinct from, the transfer engine's 139-minute half-life at $k=0.005$). At 6 hours, approximately 12.5\% of initial benefit remains; at 24 hours, benefit approaches zero. Low ASPECTS (< 6) reduces the effective OR by 40\%, reflecting reduced salvageable tissue. SICH risk is 5\%.
-
-\textbf{Bridging therapy.} Meta-analyses of bridging (tPA followed by EVT) versus direct EVT show a modest advantage for bridging \citep{Goyal2016}. The framework models this as a 15\% multiplicative increase in the EVT odds ratio when both treatments are delivered. Combined SICH risk is 7\%, reflecting overlapping but not fully additive risks.
+Each of four actions, conservative management, tPA, EVT and bridging, has an outcome distribution $P(\text{mRS}=k \mid a, x)$ over patient features $x$ (time, NIHSS, age, LVO probability, ASPECTS). The conservative baseline comes from the NINDS placebo arm \citep{NINDS1995} and the IST control cohort \citep{Sandercock2004}, adjusted for severity and age (for NIHSS 10--20: 5, 9, 12, 18, 22, 14 and 20\% across mRS 0--6, with higher NIHSS shifting mass towards worse outcomes and age above 80 adding about five points of mortality). The tPA effect applies the time-stratified odds ratios for good outcome pooled from nine trials by \citet{Emberson2014} (2.81 at 0--90 minutes, 1.55 at 91--180, 1.40 at 181--270, extrapolated to 1.15 at 271--360) and then a symptomatic ICH risk of 6.2\% \citep{NINDS1995} that moves mass to death or severe disability. The EVT effect applies the HERMES common odds ratio of 2.49 \citep{Goyal2016} with exponential decay at a 120-minute half-life \citep{Saver2016}, an independent calibration close to the transfer engine's 139-minute half-life, so that about 12.5\% of the initial benefit remains at six hours; ASPECTS below 6 reduces the effective odds ratio by 40\% and the SICH risk is 5\%. Bridging multiplies the EVT odds ratio by 1.15 with a combined SICH risk of 7\%.
 
 \subsection{Expected Utility Maximisation}
 \label{sec:8.16.3}
 
-For a patient with features $x$ and a set of feasible actions $\mathcal{A}$, expected utility for action $a$ is:
+For features $x$ and feasible actions $\mathcal{A}$,
 \begin{equation}
-\text{EU}(a \mid x) = \sum_{k=0}^{6} P(\text{mRS} = k \mid a, x) \cdot U(\text{mRS} = k)
+\text{EU}(a \mid x) = \sum_{k=0}^{6} P(\text{mRS} = k \mid a, x)\, U(\text{mRS} = k), \qquad a^* = \argmax_{a \in \mathcal{A}} \text{EU}(a \mid x),
 \label{eq:eu}
 \end{equation}
-The optimal action maximises expected utility:
-\begin{equation}
-a^* = \argmax_{a \in \mathcal{A}} \text{EU}(a \mid x)
-\label{eq:optimal-action}
-\end{equation}
-This formulation is a direct application of von Neumann-Morgenstern expected utility theory \citep{vonNeumann1944} to clinical decision-making. Unlike threshold-based rules, EU maximisation is invariant to monotonic transformations of utility, satisfies transitivity, and provides a natural metric for comparing treatment options.
-
-The framework computes EU for all eligible treatments and selects the action with the highest value. For a patient with both tPA and EVT eligibility, the comparison becomes:
-\begin{equation}
-a^* = \argmax \{\text{EU}(\text{conservative}), \text{EU}(\text{tPA}), \text{EU}(\text{EVT}), \text{EU}(\text{bridging})\}
-\label{eq:four-way}
-\end{equation}
-The margin $\Delta = \text{EU}(a^*) - \max_{a \neq a^*} \text{EU}(a)$ quantifies decision strength. Small margins indicate near-equivalent options, warranting additional information gathering. Figure~\ref{fig:tornado-sensitivity} illustrates the one-way sensitivity of net expected utility to each input parameter, varied across its clinically plausible range. ICH probability and time to treatment dominate, with ICH probability being the only parameter capable of reversing the treatment decision (crossing the EU = 0 threshold).
+a direct application of von Neumann--Morgenstern theory \citep{vonNeumann1944}. The margin $\Delta = \text{EU}(a^*) - \max_{a \neq a^*}\text{EU}(a)$ measures decision strength, and small margins signal near-equivalent options that warrant more information. The framework also checks first-order stochastic dominance, whether the cumulative distribution of $a^*$ lies everywhere above every alternative's, which is sufficient for optimality under any utility function; in 73\% of test cases the EU-optimal action dominates, and the rest are cases in which the utility weights decide among non-dominated options. Figure~\ref{fig:tornado-sensitivity} shows the one-way sensitivity of net expected utility to each input over its plausible range: ICH probability and time to treatment dominate, and ICH probability is the only input that reverses the decision.
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.85\textwidth]{figures/tornado_sensitivity.pdf}
+\includegraphics[width=0.8\textwidth]{figures/tornado_sensitivity.pdf}
 \caption{Tornado diagram showing one-way sensitivity of net expected utility (treat vs.\ conservative) to clinical input parameters. Each bar represents the EU range when that parameter is varied from its low to high clinically plausible bound while all other parameters are held at baseline. ICH probability is the dominant driver and the only parameter that reverses the treatment decision (crosses EU = 0).}
 \label{fig:tornado-sensitivity}
 \end{figure}
 
-\textbf{Dominance.} An action $a$ first-order stochastically dominates action $b$ if the cumulative distribution function of $a$ is everywhere above that of $b$: $\sum_{j=0}^{k} P(\text{mRS} = j \mid a) \geq \sum_{j=0}^{k} P(\text{mRS} = j \mid b)$ for all $k$. Dominance is a stronger property than EU superiority; a dominated action is inferior regardless of the utility function. The framework checks whether the optimal action dominates all alternatives, flagging cases where EU and dominance disagree.
-
 \subsection{Value of Information}
 \label{sec:8.16.4}
 
-Clinical decisions often proceed under uncertainty: the large vessel occlusion status is unknown without CTA, the precise onset time is ambiguous for wake-up strokes, and tissue viability is unclear without perfusion imaging. Value of information (VOI) analysis quantifies the expected benefit of resolving these uncertainties before committing to a treatment.
-
-Expected value of perfect information (EVPI) for parameter $\theta$ is:
+Decisions are often taken with LVO status unknown without CTA, onset time unknown for wake-up stroke, or tissue viability unknown without perfusion imaging. The expected value of perfect information for a parameter $\theta$,
 \begin{equation}
-\text{EVPI}(\theta) = \mathbb{E}_{\theta}\!\left[\max_a \text{EU}(a \mid \theta)\right] - \max_a \mathbb{E}_{\theta}\!\left[\text{EU}(a \mid \theta)\right]
+\text{EVPI}(\theta) = \mathbb{E}_{\theta}\!\left[\max_a \text{EU}(a \mid \theta)\right] - \max_a \mathbb{E}_{\theta}\!\left[\text{EU}(a \mid \theta)\right],
 \label{eq:evpi}
 \end{equation}
-The first term is the expected utility if $\theta$ were known before deciding (decide after observing); the second term is the expected utility under current uncertainty (decide now). EVPI is always non-negative.
-
-\textbf{CTA for LVO detection.} A patient with high NIHSS but unknown LVO status has uncertain EVT eligibility. If LVO probability is 0.6 (prior), CTA resolves this to 0.0 (no LVO) or 1.0 (LVO confirmed) with probabilities 0.4 and 0.6. EVPI quantifies the expected benefit of performing CTA before deciding treatment. High EVPI justifies the time cost and resource use of obtaining the test; low EVPI suggests proceeding with the current best action.
-
-\textbf{MRI DWI-FLAIR for wake-up stroke.} Patients with unknown onset beyond 4.5 hours are tPA-ineligible by default. MRI showing DWI-FLAIR mismatch permits thrombolysis \citep{Thomalla2018}. EVPI for onset timing reflects the probability that imaging would render the patient eligible and the conditional benefit if eligible.
-
-\textbf{CT perfusion for extended-window EVT.} Patients presenting 6--24 hours after onset require perfusion imaging to assess salvageable tissue \citep{Nogueira2018, Albers2018}. EVPI for tissue status quantifies the value of obtaining perfusion imaging versus empirically withholding EVT.
-
-VOI analysis provides a principled method for sequencing clinical tests. Tests are prioritised by EVPI; when multiple tests have high EVPI, the least costly or fastest test is performed first.
+is the gain from deciding after observing $\theta$ rather than now, and is never negative. Applied to CTA it quantifies whether resolving an LVO prior of 0.6 to 0 or 1 is worth the delay; applied to MRI it values the chance that DWI--FLAIR mismatch renders a wake-up patient thrombolysis-eligible \citep{Thomalla2018}; applied to perfusion imaging it values selection for extended-window EVT \citep{Nogueira2018,Albers2018}. Tests are sequenced by EVPI, the fastest or cheapest first when several are high.
 
 \subsection{Cost-Effectiveness Analysis}
 \label{sec:8.16.5}
 
-Expected utility maximisation assumes the decision-maker's objective is to maximise health outcomes without budget constraints. In resource-limited settings, cost-effectiveness analysis extends the framework to account for treatment costs.
-
-\textbf{Treatment costs.} South African costs (ZAR, 2024 estimates) are derived from National Department of Health Uniform Patient Fee Schedule (UPFS) tariffs and published health economics literature \citep{Maredza2015}: tPA (approximately R30{,}000 for a 70 kg patient at current unit pricing), EVT procedure (approximately R150{,}000 including consumables and theatre time), bridging (approximately R170{,}000), conservative management (approximately R5{,}000 for acute admission). Transfer costs include a base dispatch fee (approximately R3{,}000) plus distance-dependent cost (approximately R15/km). Inpatient costs depend on the mRS outcome: ICU days (approximately R15{,}000/day) and ward days (approximately R3{,}000/day) are weighted by outcome-specific length of stay distributions. All costs are approximate and should be updated with institution-specific tariffs before deployment.
-
-\textbf{QALYs.} Quality-adjusted life years combine mRS utilities with remaining life expectancy. For a patient aged $a$ with outcome distribution $P(\text{mRS} = k)$ and life expectancy $L(a)$ (from Statistics South Africa tables), undiscounted QALYs are:
+In a budget-constrained system the objective is not health alone. The framework attaches South African costs (2024 estimates from Uniform Patient Fee Schedule tariffs and \citealp{Maredza2015}: about R30{,}000 for tPA, R150{,}000 for EVT, R170{,}000 for bridging, R5{,}000 for conservative admission, a R3{,}000 dispatch fee plus R15/km for transfer, and outcome-weighted ICU and ward days at R15{,}000 and R3{,}000 per day; all to be replaced by institutional tariffs before deployment), computes discounted quality-adjusted life years from the mRS utilities and Statistics South Africa life expectancy at a 3\% annual rate,
 \begin{equation}
-\text{QALY}_{\text{undiscounted}} = \sum_{k=0}^{6} P(\text{mRS} = k) \cdot U(\text{mRS} = k) \cdot L(a)
+\text{QALY} = \sum_{k=0}^{6} P(\text{mRS} = k)\, U(\text{mRS} = k)\, \frac{1 - (1.03)^{-L(a)}}{0.03},
 \label{eq:qaly}
 \end{equation}
-Standard economic evaluation applies a 3\% annual discount rate, giving:
-\begin{equation}
-\text{QALY}_{\text{discounted}} = \sum_{k=0}^{6} P(\text{mRS} = k) \cdot U(\text{mRS} = k) \cdot \frac{1 - (1.03)^{-L(a)}}{0.03}
-\label{eq:qaly-discounted}
-\end{equation}
-
-\textbf{ICER.} The incremental cost-effectiveness ratio compares two strategies:
-\begin{equation}
-\text{ICER} = \frac{\text{Cost}_A - \text{Cost}_B}{\text{QALY}_A - \text{QALY}_B}
-\label{eq:icer}
-\end{equation}
-ICER is interpreted against willingness-to-pay (WTP) thresholds. WHO guidelines suggest 1--3 times GDP per capita as a reasonable range. For South Africa (GDP per capita approximately R130,000), thresholds of R70,000/QALY (conservative), R130,000/QALY (standard), and R210,000/QALY (generous) are used. A strategy is cost-effective if its ICER versus the next cheaper alternative falls below the WTP threshold.
-
-\textbf{Cost-effectiveness frontier.} For $n$ treatment strategies, the frontier consists of non-dominated options ordered by increasing cost. A strategy is dominated if another exists with both lower cost and higher QALYs. Extended dominance eliminates strategies with inconsistent ICERs (a more expensive strategy has worse cost-effectiveness than a still more expensive alternative). The frontier enables graphical comparison and identifies the optimal strategy at any WTP threshold.
-
-In South African clinical practice, cost-effectiveness analysis is essential. Provincial health departments allocate fixed budgets across competing priorities; EVT, which costs R150,000 per procedure, must be justified against alternative uses of the same funds. The framework supports these decisions by computing ICERs and net monetary benefit for each patient. Figure~\ref{fig:cost-effectiveness} illustrates the cost-effectiveness frontier for the treatment strategies modelled by this system.
+and compares strategies by incremental cost-effectiveness ratio $\text{ICER} = (\text{Cost}_A - \text{Cost}_B)/(\text{QALY}_A - \text{QALY}_B)$ against willingness-to-pay thresholds of one to three times GDP per capita (about R70{,}000, R130{,}000 and R210{,}000 per QALY). Dominated and extended-dominated strategies are removed to form the cost-effectiveness frontier of Figure~\ref{fig:cost-effectiveness}, on which the AI-assisted triage strategy reaches near-optimal effectiveness at substantially lower cost than direct-transfer pathways.
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.8\textwidth]{figures/cost_effectiveness_frontier.pdf}
-\caption{Cost-effectiveness frontier for stroke treatment strategies in the South African context. Filled markers indicate non-dominated strategies on the efficiency frontier; hollow markers indicate dominated strategies. The dashed line represents the WHO willingness-to-pay threshold at 1$\times$ GDP per capita (approximately R130{,}000/QALY). Strategies below and to the right of the frontier are cost-effective at the given threshold; the AI-assisted triage strategy achieves near-optimal effectiveness at substantially lower cost than direct transfer pathways.}
+\includegraphics[width=0.75\textwidth]{figures/cost_effectiveness_frontier.pdf}
+\caption{Cost-effectiveness frontier for stroke treatment strategies in the South African context. Filled markers indicate non-dominated strategies on the efficiency frontier; hollow markers indicate dominated strategies. The dashed line represents the WHO willingness-to-pay threshold at 1$\times$ GDP per capita (approximately R130{,}000/QALY).}
 \label{fig:cost-effectiveness}
 \end{figure}
 
-\subsection{Markov Decision Process Formulation}
+\subsection{Sequential Decisions as a Markov Decision Process}
 \label{sec:8.16.6}
 
-Expected utility maximisation treats treatment as a single-shot decision: choose tPA, EVT, bridging, or conservative, and observe the outcome. Clinical reality involves sequential decisions: perform CT, obtain CTA if LVO suspected, administer tPA if eligible, transfer for EVT if indicated, observe response, adjust management. A Markov decision process (MDP) extends the framework to capture this sequential structure.
-
-\textbf{State space.} An MDP state encodes all decision-relevant information. For stroke treatment, the state includes:
-\begin{itemize}
-\item Severity: NIHSS band (mild, moderate, severe, very severe)
-\item Time: onset band (ultra-early < 90 min, early 90--180 min, standard 180--270 min, late 270--360 min, extended 360--1440 min)
-\item Facility: level (district: CT only; regional: CT + tPA; tertiary: CT + CTA + tPA + EVT)
-\item Imaging: status (none, CT done, CTA done, MRI done)
-\item Treatment: status (untreated, tPA given, EVT done, bridging done, terminal)
-\end{itemize}
-The discrete state space has approximately 1,500 states (4 severity $\times$ 5 time $\times$ 3 facility $\times$ 4 imaging $\times$ 5 treatment).
-
-\textbf{Actions.} Available actions depend on the current state. At a district hospital without imaging, the only actions are \textit{perform CT} or \textit{transfer}. At a tertiary centre with CT and CTA complete, actions include \textit{tPA}, \textit{EVT}, \textit{bridging}, or \textit{conservative}. The action space has 8 possible actions: \textit{treat\_tpa}, \textit{treat\_evt}, \textit{treat\_bridging}, \textit{conservative}, \textit{transfer}, \textit{image\_ct}, \textit{image\_cta}, \textit{wait}.
-
-\textbf{Transitions.} Taking action $a$ in state $s$ produces a distribution over next states $s'$ with probabilities $P(s' \mid s, a)$. Deterministic actions (imaging, transfer) produce a single next state with probability 1.0. Treatment actions produce stochastic outcomes: the next state is a terminal state with a particular mRS level, drawn from the treatment's outcome distribution. Time advances with each action: imaging takes 15--30 minutes, transfer takes 45 minutes, treatment takes 30--90 minutes.
-
-\textbf{Rewards.} Each transition $(s, a, s')$ yields an immediate reward $R(s, a, s')$. Terminal states (treatment delivered, mRS outcome realised) receive the mRS utility. Intermediate states receive small negative rewards reflecting time costs ($-0.001$ per minute) and resource use (imaging: $-0.05$ for CT, $-0.10$ for CTA; transfer: $-0.02$ for risk). These penalties incentivise prompt action.
-
-\textbf{Policy and value function.} A policy $\pi(s)$ specifies the action to take in each state. The value of state $s$ under policy $\pi$ is:
+Expected utility treats treatment as a single-shot choice, whereas care is sequential: image, obtain CTA if LVO is suspected, thrombolyse if eligible, transfer if indicated. A Markov decision process captures this. The state encodes NIHSS band (4 levels), onset band (5), facility level (district with CT only, regional with CT and tPA, tertiary with CTA and EVT), imaging status (4) and treatment status (5), about 1{,}500 states; the eight actions are the four treatments, transfer, CT, CTA and wait, with availability depending on the state; imaging and transfer transitions are deterministic and advance time (15--30 minutes for imaging, 45 for transfer), while treatment transitions draw a terminal mRS from the treatment's outcome distribution; terminal states are rewarded with the mRS utility and intermediate steps carry small penalties for time ($-0.001$ per minute), imaging ($-0.05$ CT, $-0.10$ CTA) and transfer risk ($-0.02$). Value iteration on the Bellman optimality equation,
 \begin{equation}
-V^\pi(s) = \mathbb{E}\!\left[\sum_{t=0}^{\infty} \gamma^t R(s_t, a_t, s_{t+1}) \mid s_0 = s, \pi\right]
-\label{eq:value-function}
-\end{equation}
-where $\gamma \in [0, 1]$ is a discount factor (typically 0.99, reflecting near-term horizon). The optimal policy $\pi^*$ maximises value:
-\begin{equation}
-\pi^*(s) = \argmax_a \left[R(s, a, s') + \gamma \sum_{s'} P(s' \mid s, a) V^*(s')\right]
+V^{(k+1)}(s) = \max_a \Bigl[R(s,a,s') + \gamma \sum_{s'} P(s' \mid s, a)\, V^{(k)}(s')\Bigr], \qquad \gamma = 0.99,
 \label{eq:bellman}
 \end{equation}
-This is the Bellman optimality equation. Value iteration solves it: initialise $V(s) = 0$ for all states, then iterate:
-\begin{equation}
-V^{(k+1)}(s) = \max_a \left[R(s, a, s') + \gamma \sum_{s'} P(s' \mid s, a) V^{(k)}(s')\right]
-\label{eq:value-iteration}
-\end{equation}
-until convergence ($\max_s |V^{(k+1)}(s) - V^{(k)}(s)| < \epsilon$).
+yields the optimal policy. The difference from EU is lookahead: for a patient with unknown LVO status at a tertiary centre, EU recommends tPA under current uncertainty, while the MDP recommends CTA first and then bridging or tPA according to the result, trading the 20--30 minute delay against the value of informed selection.
 
-\textbf{MDP versus EU.} The key difference is that MDP captures lookahead: ``perform CTA now, then decide treatment based on the result'' versus EU's immediate commitment. When uncertainty is high and tests are available, MDP recommends information-gathering actions; EU recommends the best treatment under current uncertainty. For a patient with unknown LVO status at a tertiary centre, EU might recommend tPA (safe but limited benefit); MDP recommends CTA first, then bridging if LVO confirmed or tPA if no LVO. The MDP solution explicitly trades off the time cost of testing (20--30 min delay) against the benefit of informed treatment selection.
-
-\subsection{Formal Properties}
+\subsection{Formal Properties, Parameter Sensitivity and Decision Curves}
 \label{sec:8.16.7}
-
-The decision-theoretic framework satisfies several desirable formal properties. This subsection documents which properties hold empirically and which have known counterexamples.
-
-\textbf{Monotonicity.} Three monotonicity properties are clinically expected: (1) increasing NIHSS should lead to non-decreasing treatment intensity (conservative $<$ tPA $\leq$ EVT $\leq$ bridging); (2) increasing time from onset should lead to non-increasing treatment benefit; (3) increasing LVO probability should lead to non-decreasing preference for EVT or bridging. Empirical verification on 100 random test cases confirms properties (2) and (3) hold without violations. Property (1) has occasional counterexamples: for patients near the 4.5-hour tPA cutoff, increasing NIHSS from 12 to 18 can shift the recommendation from bridging (eligible for both tPA and EVT) to EVT alone (tPA window expired during workup), a decrease in treatment intensity. This is an artifact of discrete time windows, not a flaw in the EU framework.
-
-\textbf{Stochastic dominance.} An action that first-order stochastically dominates all alternatives should always be selected by EU maximisation, regardless of the utility function. The framework checks dominance for each decision. In 73\% of test cases, the EU-optimal action satisfies dominance; the remaining 27\% involve non-dominated alternatives where EU discriminates based on the specific utility weights. This is expected: dominance is a sufficient but not necessary condition for optimality.
-
-\textbf{Independence of irrelevant alternatives (IIA).} If action $a$ is preferred to $b$ when $c$ is available, removing $c$ should not reverse the preference. EU maximisation satisfies IIA by construction: each action is evaluated independently, and the comparison between $a$ and $b$ does not depend on $c$. Empirical verification on 100 cases with bridging removed (eliminating one action from the choice set) shows IIA holds in 100\% of cases.
-
-\subsection{Sensitivity Analysis}
 \label{sec:8.16.8}
-
-Model parameters (mRS utilities, treatment odds ratios, SICH rates, time decay constants) derive from published meta-analyses but carry uncertainty. Sensitivity analysis varies each parameter $\pm 20\%$ and records the change in expected utility and recommended action.
-
-\textbf{Tornado diagrams.} For a given patient case, the swing in EU when each parameter is perturbed $\pm 20\%$ identifies the most influential parameters. Sorted by swing magnitude, this produces a tornado diagram. Across a set of test cases, the tPA odds ratio at 0--90 minutes (Emberson 2014) and the EVT common OR (HERMES) consistently show the largest swings. mRS utility weights have moderate influence; SICH rates have small influence except for elderly patients (age $> 80$), where the increased SICH risk for tPA shifts recommendations toward EVT or conservative.
-
-\textbf{Threshold identification.} For each parameter, the critical threshold at which the recommended action changes is found by binary search. For a patient with time = 220 min, NIHSS = 15, age = 70, LVO probability = 0.8, the recommendation transitions from bridging to EVT alone when the tPA time window threshold is reduced from 270 min to 240 min. These thresholds identify which parameters the decision is most sensitive to, guiding which measurements should be obtained with highest precision.
-
-\subsection{Decision Curve Analysis}
 \label{sec:8.16.9}
 
-Decision curve analysis \citep{Vickers2006} evaluates a prediction model or decision rule by computing net benefit across a range of threshold probabilities. For a stroke treatment model, net benefit at threshold $p_t$ is:
-\begin{equation}
-\text{NB}(p_t) = \frac{\text{TP}}{N} - \frac{\text{FP}}{N} \cdot \frac{p_t}{1 - p_t}
-\label{eq:net-benefit}
-\end{equation}
-where TP is true positives (treatment given, patient benefits), FP is false positives (treatment given, patient harmed), and $N$ is the cohort size. The term $p_t / (1 - p_t)$ converts the threshold probability to odds, weighting false positives by the harm-to-benefit ratio implied by the threshold.
-
-Net benefit is compared against two reference strategies: treat all (NB = prevalence $- (1 - \text{prevalence}) \cdot p_t / (1 - p_t)$) and treat none (NB = 0). A decision model is clinically useful if its net benefit curve lies above both references over a clinically relevant threshold range. For stroke treatment, thresholds of 0.10--0.50 (10--50\% probability of benefit) are plausible; below 0.10, clinicians would treat most patients regardless of risk stratification; above 0.50, treatment withholding dominates.
-
-The formal decision-theoretic framework produces a net benefit curve by evaluating a cohort of cases, classifying each as ``treatment beneficial'' if $\text{EU}(\text{treatment}) > \text{EU}(\text{conservative})$, then computing NB at each threshold. The curve lies substantially above treat-all and treat-none for thresholds 0.15--0.40, confirming clinical utility. The model crosses the treat-all line at $p_t \approx 0.45$, indicating that at very high benefit thresholds empirical treatment of all patients performs comparably to selective treatment, consistent with the high efficacy of reperfusion therapy in appropriately selected patients.
-
+Three properties were checked on 100 random cases. Treatment benefit is non-increasing in time from onset and preference for EVT or bridging is non-decreasing in LVO probability, without violation; treatment intensity is non-decreasing in NIHSS except near the 4.5-hour tPA cutoff, where a higher NIHSS can shift bridging to EVT alone because the tPA window expires during the longer workup, an artefact of discrete windows rather than of the framework. Independence of irrelevant alternatives holds by construction and in 100\% of cases when bridging is removed from the choice set. Perturbing each parameter by $\pm 20\%$ shows the 0--90 minute tPA odds ratio and the HERMES odds ratio to have the largest swings, the utility weights moderate influence and the SICH rates little except above age 80, and binary search locates the parameter values at which the recommendation changes (for a case at 220 minutes, NIHSS 15, age 70, LVO 0.8, bridging becomes EVT alone when the tPA window is shortened from 270 to 240 minutes). Decision-curve analysis \citep{Vickers2006} evaluates net benefit $\text{NB}(p_t) = \text{TP}/N - (\text{FP}/N)\,p_t/(1-p_t)$ across threshold probabilities against treat-all and treat-none; classifying each case as treatment-beneficial when $\text{EU}(\text{treatment}) > \text{EU}(\text{conservative})$, the model's curve lies clearly above both references for thresholds of 0.15--0.40 and meets treat-all near 0.45, consistent with the high efficacy of reperfusion in well-selected patients.
 
 \section{Uncertainty-Aware Decision Support}
 \label{sec:8.17}
@@ -1426,7 +977,7 @@ The stability score drives two downstream decisions. For abstention, the engine 
 \section{Summary}
 \label{sec:8.18}
 
-This chapter presented the six clinical decision support engines and their evaluation. The standard engine implements a ten-step pipeline covering contraindication screening, tPA and EVT eligibility assessment, benefit calculation, and uncertainty quantification. The prehospital triage engine supports three stroke scales (RACE, LAMS, FAST) with LVO probability estimation and destination routing, implemented in both Python and JavaScript for offline capability. The transfer engine models time-dependent EVT benefit decay, parameterised for South African transfer distances. The screening engine computes four validated clinical risk scores (CHA$_2$DS$_2$-VASc, ABCD$^2$, ESRS, Framingham) for stroke risk stratification and prevention. The follow-up engine tracks post-stroke functional recovery via mRS trajectory, screens for depression, cognitive impairment, and falls risk, monitors secondary prevention compliance, and incorporates four validated outcome prediction scores (ASTRAL, DRAGON, THRIVE, PLAN) with ML-based extensions trained on the International Stroke Trial dataset. The CHW screening engine extends decision support to community health workers via a four-tier FAST-based referral protocol with stroke mimic detection and consent tracking.
+This chapter presented the six clinical decision support engines and their evaluation. The standard engine implements a ten-step pipeline covering contraindication screening, tPA and EVT eligibility assessment, benefit calculation, and uncertainty quantification. The prehospital triage engine supports three stroke scales (RACE, LAMS, FAST) with LVO probability estimation and destination routing, implemented in both Python and JavaScript for offline capability. The transfer engine models time-dependent EVT benefit decay, parameterised for South African transfer distances, and compares drip-and-ship with mothership routing. The screening engine combines five established clinical risk scores with a machine-learning risk classifier for prevention. The follow-up engine tracks post-stroke recovery via mRS trajectory, screens for depression, cognitive impairment and falls risk, monitors secondary-prevention compliance, and carries an outcome-prediction model trained on the International Stroke Trial that outperforms reimplemented PLAN and iScore on the same patients. The CHW screening engine extends decision support to community health workers via a four-tier FAST-based referral protocol with stroke-mimic flags and consent tracking. Section~\ref{sec:8.12} set out why the architecture pairs a rule-based core with advisory machine-learning inputs, expected utility and hybrid deployment.
 
 Section~\ref{sec:8.16} presented a formal decision-theoretic alternative to the threshold-based engines. The framework uses mRS-based utility weights from \citet{HongSaver2009}, evidence-based transition probabilities from RCT meta-analyses (Emberson 2014 for tPA, HERMES for EVT), and expected utility maximisation to select treatments. Value of information analysis identifies which diagnostic tests (CTA, MRI, perfusion imaging) provide the greatest decision-relevant information. Cost-effectiveness analysis computes ICERs and cost-effectiveness frontiers using South African treatment costs and QALY calculations. The Markov decision process formulation extends the framework to sequential decisions, trading off immediate action against information-gathering delays. Formal properties (monotonicity, stochastic dominance, independence of irrelevant alternatives) and sensitivity analysis (tornado diagrams, threshold identification) provide rigorous validation. Decision curve analysis confirms clinical utility over threshold ranges 0.15--0.40. Section~\ref{sec:8.17} extended this framework by propagating ICH model uncertainty through the engine via Monte Carlo sampling, producing stability-based confidence tiers that route cases to auto-triage, clinician review, or specialist referral.
 
