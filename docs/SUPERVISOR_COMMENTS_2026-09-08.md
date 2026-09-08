@@ -42,7 +42,7 @@ Highlighted: Estimates of annual incident events range from approximately 75,000
 
 Highlighted: An opportunity exists on the mobile side to bring the decision- making that these treatments require closer to the patient. Smartphone penetration reaches 82.5% nationally (DataReportal 2025, GSMA 2024), 3G population coverage is 99.5%, and 4G population coverage is approximately 78% (International Telecommunication Union 2024). Progressive web applications can deliver offline-capable clinical tools on mid-range Android devices without app-store distribution (MDN Web Docs 2025), and previous deployments in African primary care demonstrate feasibility for triage-style workflows (Mohammed et al. 2022, Community Health Toolkit 2025).
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [3] p.1 — Citation  
@@ -62,7 +62,7 @@ Highlighted: are unknown.
 
 Near: Intravenous thrombolysis and endovascular thrombectomy are among the most effective acute treatments in medicine, and their benefit decays with every minute of delay (Emberson et al. 2014, Saver et al
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [5] p.1 — Other  
@@ -72,7 +72,7 @@ Near: Intravenous thrombolysis and endovascular thrombectomy are among the most 
 
 Near: Chapter 1
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [6] p.2 — Abbreviation  
@@ -142,7 +142,7 @@ Highlighted: Brainomix and Viz.ai
 
 Highlighted: Transfer-blind treatment logic.
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [13] p.3 — Clarity  
@@ -152,7 +152,7 @@ Highlighted: Transfer-blind treatment logic.
 
 Highlighted: Tools that assume infrastructure the setting lacks.
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [14] p.3 — Clarity  
@@ -162,7 +162,7 @@ Highlighted: Tools that assume infrastructure the setting lacks.
 
 Highlighted: An outdated national guideline and no validated local decision logic. The 2011 South African guideline predates thrombectomy, and no auditable, documented encoding of current guideline logic exists for local use.
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [15] p.3 — Long sentence  
@@ -192,7 +192,7 @@ Highlighted: Implement rule- based tPA/EVT, triage, transfer, screening and foll
 
 Highlighted: RQ5.
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [18] p.5 — Long sentence  
@@ -226,7 +226,7 @@ Highlighted: Chapter 1 framed the problem as one of access: the treatments exist
 
 Highlighted: This chapter assembles the background for both.
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [21] p.10 — Long sentence  
@@ -266,7 +266,7 @@ Near: input CT slice 224 × 224 × 3 convolution + ReLU pooling convolution + Re
 
 Near: EfficientNet (Tan & Le 2019) applies compound scaling to depth, width, and resolution simul- taneously: depth : d = αφ, width : w = β φ, resolution : r = γφ (2.2) subject to α · β 2 · γ2 ≈2, with φ a 
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [25] p.12 — Expand ML fundamentals  
@@ -276,7 +276,7 @@ Near: EfficientNet (Tan & Le 2019) applies compound scaling to depth, width, and
 
 Highlighted: Training Deep Networks
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [26] p.13 — Expand ML fundamentals  
@@ -286,7 +286,7 @@ Highlighted: Training Deep Networks
 
 Highlighted: Optimisers
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [27] p.14 — Expand ML fundamentals  
@@ -296,7 +296,7 @@ Highlighted: Optimisers
 
 Highlighted: ral-network training.
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [28] p.14 — Expand ML fundamentals  
@@ -306,7 +306,7 @@ Highlighted: ral-network training.
 
 Highlighted: Data Augmentation
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [29] p.14 — Expand ML fundamentals  
@@ -316,7 +316,7 @@ Highlighted: Data Augmentation
 
 Highlighted: Regularisation and Early Stopping
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [30] p.14 — Expand ML fundamentals  
@@ -326,7 +326,7 @@ Highlighted: Regularisation and Early Stopping
 
 Highlighted: classifiers
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [31] p.18 — Long sentence  
@@ -336,7 +336,7 @@ Highlighted: classifiers
 
 Highlighted: Acute blood (+50 to +70 HU) is denser than brain parenchyma (+20 to +40 HU) and far less dense than bone (+500 to +1000 HU), so haemorrhage appears as a bright region on NCCT; the margin over grey matter is only 10–40 HU, however, and small bleeds can be hidden by partial-volume effects, beam hardening near the skull base or the lower attenuation of anaemic blood.
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [32] p.18 — Clarity  
@@ -346,7 +346,7 @@ Highlighted: Acute blood (+50 to +70 HU) is denser than brain parenchyma (+20 to
 
 Highlighted: Three settings are standard in neuroradiology.
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [33] p.18 — Structure  
@@ -356,7 +356,7 @@ Highlighted: Three settings are standard in neuroradiology.
 
 Highlighted: 2.2.1 Computed Tomography for Stroke Imaging
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [34] p.21 — Condense clinical  
@@ -366,7 +366,7 @@ Highlighted: 2.2.1 Computed Tomography for Stroke Imaging
 
 Highlighted: Reperfusion Therap
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [35] p.22 — Condense clinical  
@@ -376,7 +376,7 @@ Highlighted: Reperfusion Therap
 
 Highlighted: Stroke Care in South Africa
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [36] p.24 — Citation  
@@ -386,7 +386,7 @@ Highlighted: Stroke Care in South Africa
 
 Near: p (Spoke A) District Hospital (Spoke B) p (Spoke C) Ambulance arrival Ambulance arrival Bypass spoke tPA administered Suspected LVO Figure 2.2: Hub-and-spoke telestroke architecture showing the two do
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [37] p.24 — Condense clinical  
@@ -396,7 +396,7 @@ Near: p (Spoke A) District Hospital (Spoke B) p (Spoke C) Ambulance arrival Ambu
 
 Highlighted: Telestroke Systems and Remote Consultation
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [38] p.25 — Condense clinical  
@@ -406,7 +406,7 @@ Highlighted: Telestroke Systems and Remote Consultation
 
 Near: that selected patients in the extended-window trials (Nogueira et al. 2018, Albers et al. 2018). All three assume hospital-based CT angiography or perfusion imaging and continuous cloud connectivity. 
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [39] p.26 — Condense clinical  
@@ -416,7 +416,7 @@ Near: that selected patients in the extended-window trials (Nogueira et al. 2018
 
 Near: p ( )i , p y, motor, leg motor, gaze deviation and aphasia or agnosia, on a 0–9 range, with a cutoff of ≥5 for probable LVO; in its original validation it achieved sensitivity 0.85, specificity 0.68 a
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [40] p.27 — Condense clinical  
@@ -426,7 +426,7 @@ Near: p ( )i , p y, motor, leg motor, gaze deviation and aphasia or agnosia, on 
 
 Near: y g g g unknown. South African transfers are among the longest anywhere with a functioning health system: rural Limpopo to Johannesburg is an estimated 3–5 hours by road ambulance, rural Eastern Cape 
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [41] p.28 — Condense clinical  
@@ -436,7 +436,7 @@ Near: y g g g unknown. South African transfers are among the longest anywhere wi
 
 Highlighted: 2.4.5 Machine Learning for Stroke Imaging
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [42] p.30 — Abbreviation  
@@ -456,7 +456,7 @@ Highlighted: AI
 
 Highlighted: 2.4.6 Clinical Decision Support Software Regulation
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [44] p.36 — Condense clinical  
@@ -466,7 +466,7 @@ Highlighted: 2.4.6 Clinical Decision Support Software Regulation
 
 Highlighted: The FDA’s 2026 clinical decision support guidance (U.S. Food and Drug Administration 2026) excludes
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [45] p.38 — Condense clinical  
@@ -476,7 +476,7 @@ Highlighted: The FDA’s 2026 clinical decision support guidance (U.S. Food and 
 
 Highlighted: How This Thesis Addresses the Gaps
 
-- [ ] actioned
+- [x] actioned
 
 
 
@@ -490,7 +490,7 @@ Highlighted: How This Thesis Addresses the Gaps
 
 Highlighted: ML Training Pipeline
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [47] p.41 — Clarity  
@@ -500,7 +500,7 @@ Highlighted: ML Training Pipeline
 
 Near: Three classical baselines (SVM, Logistic Regression, Random Forest) were trained using scikit- learn with grid-search hyperparameter tuning over 5-fold cross-validation, optimising AUROC to account fo
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [48] p.41 — Clarity  
@@ -510,7 +510,7 @@ Near: Three classical baselines (SVM, Logistic Regression, Random Forest) were t
 
 Highlighted: Training Procedure
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [49] p.42 — Structure  
@@ -520,7 +520,7 @@ Highlighted: Training Procedure
 
 Highlighted: The RSNA 2019 Intracranial Haemorrhage Detection Challenge dataset (Flanders et al. 2020) provided the primary training and evaluation corpus. The full dataset contains 18,938 unique CT studies comprising 752,803 individual axial slices, annotated for six haemorrhage subtypes: epidural, intraparenchymal, intraventricular, subarachnoid, subdural, and any haemorrhage (a binary label indicating the presence of at least one subtype).
 
-- [ ] actioned
+- [x] actioned
 
 
 
@@ -534,7 +534,7 @@ Highlighted: The RSNA 2019 Intracranial Haemorrhage Detection Challenge dataset 
 
 Highlighted: 3 (DWI × ADC product): The element-wise product of the normalised DWI and ADC values, included empirically as an additional contrast signal. No prior work specifically validates this combination; ablation of input channels was not performed.
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [51] p.81 — Structure  
@@ -544,7 +544,7 @@ Highlighted: 3 (DWI × ADC product): The element-wise product of the normalised 
 
 Highlighted: 4.4 Results
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [52] p.84 — Structure  
@@ -554,7 +554,7 @@ Highlighted: 4.4 Results
 
 Highlighted: 4.4.4 Figures
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [53] p.84 — Structure  
@@ -564,7 +564,7 @@ Highlighted: 4.4.4 Figures
 
 Highlighted: 4.5 Analysis and Lessons Learned
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [54] p.92 — Structure  
@@ -574,7 +574,7 @@ Highlighted: 4.5 Analysis and Lessons Learned
 
 Near: healthcare environment.
 
-- [ ] actioned
+- [x] actioned
 
 
 
@@ -588,4 +588,4 @@ Near: healthcare environment.
 
 Highlighted: South African Deployment Considerations
 
-- [ ] actioned
+- [x] actioned
