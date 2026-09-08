@@ -1,7 +1,7 @@
 \chapter{Fundamentals and Related Work}
 \label{ch:fundamentals}
 
-Chapter~\ref{ch:introduction} framed the problem as one of access: the treatments exist, but the specialists, scanners and specialist-read imaging needed to select patients for them are concentrated in a few tertiary centres, while most South African stroke patients first present to a district hospital staffed by generalists. Two technical ideas run through the response developed in this thesis. The first is that a deep network trained on public benchmark data can read a non-contrast CT or diffusion-weighted MRI for the presence of haemorrhage or infarct well enough to serve as an advisory second reader where no radiologist is on site, provided that its behaviour under domain shift and its uncertainty are characterised rather than assumed. The second is that guideline logic, transfer-time modelling and specialist consultation can be delivered as software that runs on the devices and networks the setting actually has. This chapter assembles the background for both. Section~\ref{ch:deep-learning} covers the deep-learning primitives the imaging models rely on; Section~\ref{ch:brain-imaging} the imaging modalities and preprocessing they consume; Section~\ref{ch:stroke-sa} the clinical minimum needed to follow the decision logic, and the South African context; and Section~\ref{ch:related-work} the related work on telestroke, prehospital scales, transfer decisions, mobile health, machine learning for stroke imaging and regulation, closing with the research gaps this thesis addresses. Section~\ref{sec:5.8} summarises the chapter.
+Chapter~\ref{ch:introduction} framed the problem as one of access: the treatments exist, but the specialists, scanners and specialist-read imaging needed to select patients for them are concentrated in a few tertiary centres, while most South African stroke patients first present to a district hospital staffed by generalists. Two technical ideas run through the response developed in this thesis. The first is that a deep network trained on public benchmark data can read a non-contrast CT or diffusion-weighted MRI for the presence of haemorrhage or infarct well enough to serve as an advisory second reader where no radiologist is on site, provided that its behaviour under domain shift and its uncertainty are characterised rather than assumed. The second is that guideline logic, transfer-time modelling and specialist consultation can be delivered as software that runs on the devices and networks the setting actually has. This chapter assembles the background for both ideas: the imaging models in Sections~\ref{ch:deep-learning} and~\ref{ch:brain-imaging}, and the clinical and delivery context in Sections~\ref{ch:stroke-sa} and~\ref{ch:related-work}. Section~\ref{ch:deep-learning} covers the deep-learning primitives the imaging models rely on; Section~\ref{ch:brain-imaging} the imaging modalities and preprocessing they consume; Section~\ref{ch:stroke-sa} the clinical minimum needed to follow the decision logic, and the South African context; and Section~\ref{ch:related-work} the related work on telestroke, prehospital scales, transfer decisions, mobile health, machine learning for stroke imaging and regulation, closing with the research gaps this thesis addresses. Section~\ref{sec:5.8} summarises the chapter.
 
 % ---- from 02-deep-learning.tex ----
 \section{Foundations of Deep Learning}
@@ -91,10 +91,26 @@ EfficientNet \citep{tan2019efficientnet} applies \textbf{compound scaling} to de
 \text{depth}: d = \alpha^\phi, \quad \text{width}: w = \beta^\phi, \quad \text{resolution}: r = \gamma^\phi
 \label{eq:efficientnet}
 \end{equation}
-subject to $\alpha \cdot \beta^2 \cdot \gamma^2 \approx 2$, with $\phi$ a compound coefficient that controls overall model size. EfficientNet-B3 uses mobile inverted bottleneck convolution blocks with squeeze-and-excitation attention and achieves parameter efficiency through neural-architecture-search-derived block configurations.
+where $\alpha$, $\beta$ and $\gamma$ are the base scaling factors for depth, width and resolution respectively, found once by grid search on a small baseline network, and $\phi$ is a compound coefficient that controls overall model size. The constraint $\alpha \cdot \beta^2 \cdot \gamma^2 \approx 2$ holds the computational cost of the scaled network to roughly $2^\phi$ times the baseline, because doubling width or resolution quadruples the cost while doubling depth only doubles it. EfficientNet-B3 uses mobile inverted bottleneck convolution blocks with squeeze-and-excitation attention and achieves parameter efficiency through neural-architecture-search-derived block configurations.
 
 \subsection{Training Deep Networks}
 \label{sec:2.3}
+
+\subsubsection{How a Network Is Trained}
+\label{sec:2.3.0}
+
+Training is the process of finding weights that make the network's predictions match the labels on a set of examples. It proceeds in a loop. In the \emph{forward pass}, an image passes through the layers and the network emits a prediction. A \emph{loss function} then quantifies how far that prediction is from the true label. \emph{Backpropagation} applies the chain rule to compute the gradient of the loss with respect to every weight in the network, that is, the direction in which each weight would have to move to increase the error. \emph{Gradient descent} moves each weight the opposite way:
+\begin{equation}
+w_{t+1} = w_t - \eta \nabla_w \mathcal{L}(w_t)
+\label{eq:sgd}
+\end{equation}
+where $\eta$ is the learning rate, which sets the size of the step.
+
+Images are not presented one at a time. The training set is shuffled and divided into mini-batches, typically 16 to 64 images, and one weight update is made per batch. A complete pass over the training set is an \emph{epoch}, and training runs for many epochs. Preprocessing and augmentation are applied to each batch as it is loaded, so the network rarely sees exactly the same input twice. A held-out validation set is evaluated after each epoch to measure performance on data the network has not trained on; the test set is touched only once, at the end.
+
+Every specific choice in the rest of this section modifies one part of that loop: which loss is minimised (Section~\ref{sec:2.3.2}), how the gradient becomes an update (Section~\ref{sec:2.3.3}), how large the step is and how it changes over time (Section~\ref{sec:2.3.4}), what data the network sees (Section~\ref{sec:2.3.5}), and what prevents it from memorising that data (Section~\ref{sec:2.3.6}).
+
+Training a network from scratch in this way requires a very large labelled dataset. ImageNet has 1.2 million images; medical-imaging datasets rarely reach a hundredth of that. The standard response is to start from a network already trained on such a corpus and adapt it, which is the subject of the next section.
 
 \subsubsection{Transfer Learning and Fine-Tuning}
 \label{sec:2.3.1}
@@ -125,12 +141,14 @@ where $p_t = \hat{y}_i$ if $y_i = 1$ and $p_t = 1 - \hat{y}_i$ otherwise, $\alph
 \subsubsection{Optimisers}
 \label{sec:2.3.3}
 
+An optimiser is the rule that turns a gradient into a weight update. Plain gradient descent, Equation~\ref{eq:sgd}, applies the same fixed learning rate to every parameter and steps directly against the gradient. Two difficulties follow. A single step size must suit parameters whose gradients differ by orders of magnitude, and the path to a minimum oscillates across narrow valleys in the loss surface. \textbf{Momentum} addresses the second by accumulating a running average of past gradients, so consistent directions build speed and oscillations cancel. Adaptive methods address the first by giving each parameter its own effective step size, scaled by the recent magnitude of its gradients.
+
 Stochastic gradient descent with momentum remains a strong baseline. Adaptive-learning-rate methods are more common in medical imaging. \textbf{Adam} \citep{Kingma2015} maintains per-parameter running averages of the first and second moments of the gradient, adapting the learning rate per parameter. \textbf{AdamW} \citep{loshchilov2019decoupled} decouples weight decay from the adaptive update, fixing a subtle interaction in Adam's weight-decay implementation that causes regularisation strength to vary with the adaptive learning rate. AdamW with weight decay $\lambda = 0.01$ is the default optimiser for the experiments in this thesis.
 
 \subsubsection{Learning-Rate Scheduling}
 \label{sec:2.3.4}
 
-The learning rate is among the most consequential hyperparameters in neural-network training. \textbf{Cosine annealing} decreases the learning rate from $\eta_{\max}$ to $\eta_{\min}$ along a cosine curve:
+The learning rate sets how far each update moves the weights, which makes it the most consequential hyperparameter in training. Too large a value and the loss oscillates or diverges; too small and training stalls in a poor minimum or takes impractically long. The useful value also changes as training proceeds: large steps early cover ground quickly, while small steps late settle into a minimum rather than bouncing around it. A schedule varies the rate over time instead of fixing it. \textbf{Cosine annealing} decreases the learning rate from $\eta_{\max}$ to $\eta_{\min}$ along a cosine curve:
 \begin{equation}
 \eta_t = \eta_{\min} + \frac{1}{2}(\eta_{\max} - \eta_{\min})\left(1 + \cos\frac{t\pi}{T}\right)
 \label{eq:cosine}
@@ -139,6 +157,8 @@ with $t$ the current epoch and $T$ the total number of epochs. \textbf{ReduceLRO
 
 \subsubsection{Data Augmentation}
 \label{sec:2.3.5}
+
+Augmentation matters because a network with millions of parameters and a few thousand training images can simply memorise them. Presenting each image slightly transformed on every epoch forces the network to learn features that survive the transformation, which is what generalisation means in this setting. It is applied to the training set only, never to validation or test data, since the point is to vary what the network learns from and not what it is measured on. Every transformation must also preserve the label: a rotated haemorrhage is still a haemorrhage, but a transformation that moved or erased the lesion would not be.
 
 Data augmentation expands the training set by applying random transformations during training: horizontal flipping, rotation ($\pm 15^\circ$), affine translation ($\pm 10\%$), and intensity scaling ($\pm 10\%$). Vertical flipping is avoided for brain CT because it produces anatomically implausible images (the brain is bilaterally symmetric about the midline but not vertically) \citep{litjens2017survey}.
 
@@ -152,12 +172,14 @@ with $\lambda \sim \text{Beta}(\alpha, \alpha)$, typically $\alpha = 0.2$. MixUp
 \subsubsection{Regularisation and Early Stopping}
 \label{sec:2.3.6}
 
-\textbf{Dropout} randomly zeroes a fraction $p$ of activations during training; applied before the classification head with $p = 0.3$--$0.5$ it reduces overfitting. \textbf{Weight decay} ($L_2$ regularisation) adds $\lambda \|w\|^2$ to the loss. \textbf{Early stopping} terminates training when a validation metric fails to improve for a specified patience and retains the best checkpoint, preventing overfitting on small datasets.
+Regularisation is needed because minimising training loss is not the objective. The objective is low error on patients the network has never seen. A network with sufficient capacity can drive training loss towards zero by memorising its training set, at which point validation loss begins to rise while training loss continues to fall. Regularisation constrains the network so that this route is harder to take.
+
+\textbf{Dropout} randomly zeroes a fraction $p$ of activations during training; applied before the classification head with $p = 0.3$--$0.5$ it reduces overfitting. \textbf{Weight decay} ($L_2$ regularisation) adds $\lambda \|w\|^2$ to the loss. \textbf{Early stopping} makes that divergence the stopping criterion. Training halts when a validation metric fails to improve for a set number of epochs, called the patience, and the checkpoint with the best validation score is restored rather than the final one. On small datasets this is often the single most effective control on overfitting.
 
 \subsection{Evaluation of Medical Image Classifiers}
 \label{sec:2.4}
 
-Evaluation of medical image classifiers requires metrics that handle class imbalance, quantify statistical uncertainty, support rigorous model comparison, and account for the slice-to-patient aggregation inherent to volumetric imaging.
+The metrics below apply to any model that outputs a probability of disease for an image, whether a convolutional network or a classical classifier such as a support vector machine or random forest. Both families are trained and compared in Chapter~\ref{ch:haemorrhagic}, so the evaluation must be common to them. It requires metrics that handle class imbalance, quantify statistical uncertainty, support rigorous model comparison, and account for the slice-to-patient aggregation inherent to volumetric imaging.
 
 \subsubsection{Discrimination}
 \label{sec:2.4.1}
@@ -263,7 +285,7 @@ Windowing maps a chosen HU interval to the display grey scale. A window is set b
 \text{pixel}_{\text{display}} = \text{clamp}\!\left(\frac{\text{HU} - (L - W/2)}{W},\; 0,\; 1\right).
 \label{eq:windowing}
 \end{equation}
-Three settings are standard in neuroradiology. The \emph{brain window} (W80/L40) spans 0--80~HU and maximises grey--white--CSF contrast, so parenchymal haemorrhage stands out against brain. The \emph{subdural window} (W200/L80) spans $-20$ to $+180$~HU and reveals thin extra-axial collections against the inner table of the skull that the brain window compresses into the skull's brightness. The \emph{bone window} (W2800/L600) spans $-800$ to $+2000$~HU and shows fractures and calcification while rendering the brain uniformly grey. A radiologist reads at least the brain and subdural windows for haemorrhage, because a subarachnoid bleed in the basal cisterns and a thin convexity subdural haematoma are each visible on only one of them. That complementarity motivates the multi-window input described next.
+In neuroradiology three window settings are used routinely: the brain window, the subdural window and the bone window. The \emph{brain window} (W80/L40) spans 0--80~HU and maximises grey--white--CSF contrast, so parenchymal haemorrhage stands out against brain. The \emph{subdural window} (W200/L80) spans $-20$ to $+180$~HU and reveals thin extra-axial collections against the inner table of the skull that the brain window compresses into the skull's brightness. The \emph{bone window} (W2800/L600) spans $-800$ to $+2000$~HU and shows fractures and calcification while rendering the brain uniformly grey. A radiologist reads at least the brain and subdural windows for haemorrhage, because a subarachnoid bleed in the basal cisterns and a thin convexity subdural haematoma are each visible on only one of them. That complementarity motivates the multi-window input described next.
 
 \subsection{Multi-Window CT Preprocessing}
 \label{sec:3.3}

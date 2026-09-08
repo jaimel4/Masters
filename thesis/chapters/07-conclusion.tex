@@ -113,7 +113,9 @@ The five questions of Chapter~\ref{ch:introduction} map onto the objectives and 
 
 \paragraph{RQ4 (objective iv).} RACE and LAMS both produce step transitions consistent with their validations, at cutoffs of 5 and 4; RACE is the more practical choice for South African EMS on discrimination, granularity and gaze assessment, FAST serves as a binary recognition fallback, and both LVO scales miss mild presentations, so neither substitutes for imaging.
 
-\paragraph{RQ5 (objective ii).} DenseNet-121 reaches 0.975 in-distribution and 0.832 externally with classical models at chance; CORAL recovers +1.0~pp without labels while DANN, SHOT, TENT and CoTTA do not; federated training matches centralised performance under non-IID partitions; ensembles and MC Dropout supply usable uncertainty for selective deferral; and the ischaemic classifier reaches 0.811 at patient level. Conformal prediction is implemented but not evaluated.
+\paragraph{RQ5 (objective ii).} Detection accuracy is high in-distribution and degrades substantially across sites. DenseNet-121 reaches 0.975 AUROC on the RSNA held-out set against classical baselines at chance, and 0.832 on CQ500, a relative loss of 14.7\%. The ischaemic classifier reaches 0.811 at patient level on ISLES 2022. Accuracy measured on a single benchmark therefore overstates what an unseen site would see.
+
+\paragraph{RQ6 (objective ii).} Only partially, and unevenly. Deep CORAL recovers +1.0~pp of the cross-site gap without target labels, while DANN, SHOT, TENT and CoTTA do not improve on the unadapted model; federated training matches centralised performance under non-IID hospital partitions. Uncertainty estimates are the more useful result: ensembles and MC Dropout separate confident from unreliable cases well enough to support selective deferral, which is how the imaging models are used in the platform. Conformal prediction is implemented but not experimentally evaluated.
 
 \section{Future Work}
 \label{sec:11.9}
