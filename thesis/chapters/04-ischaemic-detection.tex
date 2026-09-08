@@ -180,11 +180,6 @@ At the slice level, the model correctly identifies 314 of 496 ischaemic slices (
 
 At the patient level, the confusion matrix shows 9 false negatives out of 31 ischaemic patients: patients with confirmed stroke whose mean slice-level probability fell below the 0.614 threshold. Only 1 of 7 normal patients was incorrectly classified as ischaemic. The pattern of errors (high specificity, moderate sensitivity) indicates a conservative model that reliably identifies normal cases but misses a substantial proportion of stroke patients, particularly those with small lesions.
 
-\subsection{Figures}
-\label{sec:7.4.4}
-
-Figure~\ref{fig:7.1} shows the ROC curve for both slice-level and patient-level evaluation. Figure~\ref{fig:7.2} presents the confusion matrix heatmap. Figure~\ref{fig:7.3} shows the dataset class distribution and slice-per-volume characteristics. Figure~\ref{fig:7.4} shows the calibration reliability diagram. Figure~\ref{fig:7.5} illustrates representative failure cases.
-
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.62\textwidth]{isles_roc.pdf}

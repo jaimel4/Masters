@@ -13,11 +13,6 @@ This chapter presents the pipeline for automated ICH detection from non-contrast
 
 This section describes the training methodology for intracranial haemorrhage (ICH) detection, comparing classical machine learning baselines against deep learning architectures on the RSNA 2019 dataset.
 
-\subsection{Dataset Loading and Preprocessing}
-\label{sec:6.1.1}
-
-DICOM slices from the RSNA 2019 Intracranial Hemorrhage Detection Challenge \citep{flanders2020construction} were loaded and preprocessed differently for classical and deep learning pipelines. For classical ML, brain windowing (centre 40~HU, width 80~HU) was applied, normalised to $[0,1]$, and replicated across three channels. For deep learning models, multi-window preprocessing mapped brain (40/80~HU), subdural (80/200~HU), and bone (600/2800~HU) windows to three input channels following \citet{kuo2019expert}, providing the network with three complementary tissue-contrast views simultaneously. Labels are multi-label binary vectors indicating presence of any haemorrhage plus five subtypes. Splitting at the patient level prevents data leakage from within-patient slice similarity.
-
 \subsection{Feature Extraction for Classical ML}
 \label{sec:6.1.2}
 
@@ -54,7 +49,7 @@ The ML component of this system includes an optional, advisory ICH detection mod
 \subsection{Dataset and Experimental Setup}
 \label{sec:6.5.1}
 
-The RSNA 2019 Intracranial Haemorrhage Detection Challenge dataset \citep{flanders2020construction} provided the primary training and evaluation corpus. The full dataset contains 18{,}938 unique CT studies comprising 752{,}803 individual axial slices, annotated for six haemorrhage subtypes: epidural, intraparenchymal, intraventricular, subarachnoid, subdural, and any haemorrhage (a binary label indicating the presence of at least one subtype).
+The RSNA 2019 Intracranial Haemorrhage Detection Challenge dataset \citep{flanders2020construction} provided the primary training and evaluation corpus. It contains 18{,}938 unique CT studies comprising 752{,}803 axial slices, annotated for six haemorrhage subtypes: epidural, intraparenchymal, intraventricular, subarachnoid, subdural, and any haemorrhage. Slices were read from DICOM and windowed differently for the two model families. The classical pipeline used a single brain window (centre 40~HU, width 80~HU), normalised to $[0,1]$ and replicated across three channels. The deep-learning pipeline mapped brain (40/80~HU), subdural (80/200~HU) and bone (600/2800~HU) windows to the three input channels following \citet{kuo2019expert}, giving the network three complementary tissue-contrast views at once. Labels are multi-label binary vectors. Splitting is at patient level throughout, which prevents leakage from within-patient slice similarity.
 
 Patient-level stratified splits, enforcing that all slices from a given patient appear in exactly one partition, were applied to prevent data leakage that would artificially inflate performance metrics. The dataset was divided into 70\% training ($\sim$13,257 patients), 15\% validation ($\sim$2,841 patients), and 15\% test (2,843 patients), with stratification on the any-ICH label to preserve class balance across partitions.
 
