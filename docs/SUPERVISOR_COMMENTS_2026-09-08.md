@@ -32,7 +32,7 @@ then have a critical reader proof it, then he does a final run before discussion
 
 Highlighted: Estimates of annual incident events range from approximately 75,000 in administrative sources (van Niekerk et al. 2021) to more than 150,000 when the rural incidence of 244 per 100,000 person-years observed in the Agincourt surveillance system (Maredza et al. 2015) is extrapolated to the national population.
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [2] p.1 — Other  
@@ -52,7 +52,7 @@ Highlighted: An opportunity exists on the mobile side to bring the decision- mak
 
 Highlighted: are unknown.
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [4] p.1 — Other  
@@ -82,7 +82,7 @@ Near: Chapter 1
 
 Highlighted: CT,
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [7] p.2 — Abbreviation  
@@ -92,7 +92,7 @@ Highlighted: CT,
 
 Highlighted: MRI
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [8] p.2 — Long sentence  
@@ -102,7 +102,7 @@ Highlighted: MRI
 
 Highlighted: A patient who reaches a district hospital is therefore assessed by a generalist without imaging or specialist support, and the only decision available is whether to transfer by road ambulance, a journey that ranges from under an hour in metropolitan areas to eight hours or more in remote districts.
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [9] p.2 — Citation  
@@ -112,7 +112,7 @@ Highlighted: A patient who reaches a district hospital is therefore assessed by 
 
 Highlighted: The reason lies in how acute stroke care is currently delivered.
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [10] p.2 — Abbreviation  
@@ -122,7 +122,7 @@ Highlighted: The reason lies in how acute stroke care is currently delivered.
 
 Highlighted: AI
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [11] p.2 — Citation  
@@ -132,7 +132,7 @@ Highlighted: AI
 
 Highlighted: Brainomix and Viz.ai
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [12] p.2 — Clarity  
@@ -172,7 +172,7 @@ Highlighted: An outdated national guideline and no validated local decision logi
 
 Highlighted: The aim of this work is the design, implementation, and characterisation of a three-mode stroke decision-support platform for the South African public health system, comprising a standard engine for tertiary-hospital decisions, a prehospital triage engine delivered as an offline-capable progressive web application, and a telestroke module for hub-and-spoke consultation between district hospitals and specialist centres.
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [16] p.3 — Long sentence  
@@ -182,7 +182,7 @@ Highlighted: The aim of this work is the design, implementation, and characteris
 
 Highlighted: Implement rule- based tPA/EVT, triage, transfer, screening and follow-up engines that encode AHA/ASA 2019 logic, with selected elements of the 2026 update where applicable to the resource- constrained context, each recommendation carrying a complete audit trail. The con- servative 2019 thresholds are retained as defaults because the 2026 expansions require perfusion-imaging selection unavailable at most district hospitals.
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [17] p.4 — Clarity  
@@ -202,7 +202,7 @@ Highlighted: RQ5.
 
 Near: tection pipeline trained on the RSNA 2019 benchmark, compared against classical machine- learning baselines and three CNN architectures, and externally validated on CQ500 (322 stud- ies, India), estab
 
-- [ ] actioned
+- [x] actioned
 
 
 
@@ -216,7 +216,7 @@ Near: tection pipeline trained on the RSNA 2019 benchmark, compared against clas
 
 Highlighted: Chapter 1 framed the problem as one of access: the treatments exist, but the specialists, scanners and specialist-read imaging needed to select patients for them are concentrated in a few tertiary centres, while most South African stroke patients first present to a district hospital staffed by generalists. Tw
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [20] p.9 — Clarity  
@@ -236,7 +236,7 @@ Highlighted: This chapter assembles the background for both.
 
 Highlighted: Convolutional layers with learned filters and pool- ing were combined into an end-to-end trainable network by LeCun et al. (1998), whose LeNet-5 read handwritten digits at scale, but the approach remained a niche until GPU training on the 1.2-million-image ImageNet benchmark (Russakovsky et al. 2015) allowed Krizhevsky et al. (2012) to train an eight-layer network (AlexNet) that halved the previous error rate.
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [22] p.10 — Citation  
@@ -246,7 +246,7 @@ Highlighted: Convolutional layers with learned filters and pool- ing were combin
 
 Highlighted: Net- works pretrained on ImageNet transfer well to radiology despite the domain gap, which is what makes training on a few thousand CT slices practical.
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [23] p.10 — Citation  
@@ -256,7 +256,7 @@ Highlighted: Net- works pretrained on ImageNet transfer well to radiology despit
 
 Near: input CT slice 224 × 224 × 3 convolution + ReLU pooling convolution + ReLU pooling fully connected ˆp sigmoid output
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [24] p.12 — Clarity  
@@ -446,7 +446,7 @@ Highlighted: 2.4.5 Machine Learning for Stroke Imaging
 
 Highlighted: AI
 
-- [ ] actioned
+- [x] actioned
 
 
 ### [43] p.36 — Condense clinical  
