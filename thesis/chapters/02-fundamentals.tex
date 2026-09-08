@@ -96,6 +96,8 @@ where $\alpha$, $\beta$ and $\gamma$ are the base scaling factors for depth, wid
 \subsection{Training Deep Networks}
 \label{sec:2.3}
 
+The architectures above describe what a network computes. This subsection covers how its weights are found: first the training loop itself, then each of the choices that modify it.
+
 \subsubsection{How a Network Is Trained}
 \label{sec:2.3.0}
 
@@ -299,6 +301,8 @@ MRI offers far better soft-tissue contrast than CT and is the reference standard
 
 \subsection{Medical Image Data Formats}
 \label{sec:3.5}
+
+The two experimental chapters read their data from different formats. CT studies arrive as DICOM and the ISLES MRI volumes as NIfTI, and the preprocessing pipelines of Section~\ref{sec:3.6} begin by parsing one or the other.
 
 \subsubsection{DICOM}
 \label{sec:3.5.1}
@@ -568,6 +572,8 @@ The evaluation of such software has its own literature, and it shapes Chapter~\r
 
 \subsection{Summary of Findings and Research Gaps}
 \label{sec:5.7}
+
+This subsection draws the survey together. It first states what the evidence collectively supports, then names the gaps that remain, which are the gaps the rest of the thesis addresses.
 
 \subsubsection{Synthesis of the Evidence Base}
 \label{sec:5.7.1}

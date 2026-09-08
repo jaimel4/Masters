@@ -88,6 +88,8 @@ When the specialist's recommendation differs from the engine's recommendation, t
 \subsection{Real-Time Communication}
 \label{sec:9.4}
 
+Hub and spoke must see the same session state without either polling the other. This subsection covers the WebSocket layer that provides it, and then what happens to that layer when the connection drops, which on a rural link it will.
+
 \subsubsection{WebSocket Architecture}
 \label{sec:9.4.1}
 
@@ -519,6 +521,8 @@ Cross-field logic is enforced through \texttt{@model\_validator(mode='after')} m
 
 \subsection{Database and Cloud Deployment}
 \label{sec:10.8}
+
+Deployment turns development-time choices into production constraints. This subsection covers the four that mattered: migrating the database from SQLite to PostgreSQL, authentication, containerisation and the hosting configuration.
 
 \subsubsection{PostgreSQL Migration}
 \label{sec:10.8.1}
