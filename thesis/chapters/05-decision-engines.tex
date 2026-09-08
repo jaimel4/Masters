@@ -7,6 +7,8 @@ This chapter presents the six clinical decision support engines that form the co
 \section{Standard Decision Engine}
 \label{sec:8.1}
 
+The standard decision engine is the reference implementation of the guideline logic, and the other engines are reductions of it for settings with less information. It is implemented in \texttt{decision/engine.py}, accepting a validated \texttt{StrokeCase} and returning a \texttt{DecisionResult}, and its algorithm is hierarchical: check absolute contraindications, assess tPA eligibility, assess EVT eligibility, estimate benefit, recommend. This section sets out its design (Section~\ref{sec:8.1.0}), then the two eligibility assessments, for thrombolysis (Section~\ref{sec:8.1.1}) and thrombectomy (Section~\ref{sec:8.1.2}). It closes with the benefit calculation that ranks the eligible options (Section~\ref{sec:8.1.3}) and the decision logic that turns that ranking into a recommendation (Section~\ref{sec:8.1.4}).
+
 \subsection{Design Overview}
 \label{sec:8.1.0}
 
@@ -46,11 +48,6 @@ NIHSS minimum & $\geq$ 6 & EVT & HERMES & Class IIa, Level B-R \\
 \end{table}
 
 
-\subsection{Implementation}
-\label{sec:8.1.5}
-
-The standard decision engine is implemented in \texttt{decision/engine.py}. It accepts a validated \texttt{StrokeCase} and returns a \texttt{DecisionResult}. The algorithm follows a hierarchical structure: check absolute contraindications, assess tPA eligibility, assess EVT eligibility, calculate benefit estimates, and produce a recommendation. The following subsections detail each component.
-
 \subsection{tPA Eligibility Assessment}
 \label{sec:8.1.1}
 
@@ -80,6 +77,8 @@ The top-level \texttt{make\_decision()} function composes the preceding routines
 
 \section{Prehospital Triage Engine}
 \label{sec:8.2}
+
+The prehospital triage engine answers a narrower question than the standard engine, under much weaker inputs: not which treatment to give, but how urgently the patient must move and where they should go. This section covers its design (Section~\ref{sec:8.2.0}), the scales it evaluates and the order in which it prefers them (Section~\ref{sec:8.2.1}), how it estimates LVO probability (Section~\ref{sec:8.2.2}) and how it converts that into urgency and a destination (Section~\ref{sec:8.2.3}). It then covers what the engine does when inputs are missing (Section~\ref{sec:8.2.4}), and the dual Python and JavaScript implementation that offline delivery requires, together with the parity testing that keeps the two in agreement (Sections~\ref{sec:8.2.5}--\ref{sec:8.2.9}).
 
 \subsection{Design Overview}
 \label{sec:8.2.0}
@@ -134,11 +133,6 @@ The engine generates a structured pre-notification message for the receiving hos
 
 The triage engine exists in two identical implementations: a Python server-side version and a JavaScript client-side version. Both implementations use the same configuration values, the same LVO probability curves, the same urgency determination logic, and the same confidence calculation. This dual implementation enables the progressive web application to evaluate triage cases entirely offline using the JavaScript engine, while the server-side Python engine processes cases during online evaluation and batch synchronisation. The requirement for logic parity between the two implementations was a deliberate design decision: any modification to the Python triage engine must be mirrored in the JavaScript version so that offline and online evaluations produce identical results for the same input.
 
-
-\subsection{Implementation}
-\label{sec:8.2.6}
-
-The following subsections detail the Python backend, JavaScript client, and parity testing approach.
 
 \subsection{Python Triage Implementation}
 \label{sec:8.2.7}
@@ -352,6 +346,8 @@ The remainder of this chapter presents the evaluation of the decision engines. T
 \section{Synthetic Case Set}
 \label{sec:8.6}
 
+Every result in the remainder of this chapter is computed on one case set, so how that set was built determines what the results can support. This section gives the rationale for using synthetic cases (Section~\ref{sec:8.6.0}), the composition of the 223-case set (Section~\ref{sec:8.6.1a}) and the scenario categories it spans (Sections~\ref{sec:8.6.2a}--\ref{sec:8.6.3a}). It closes with a power analysis (Section~\ref{sec:8.6.4a}), which establishes what the set can and cannot detect and therefore how the later findings should be read.
+
 \subsection{Design Rationale}
 \label{sec:8.6.0}
 
@@ -432,6 +428,8 @@ Pooled (all) & 133 & 0.48 & 0.55 & 0.83 & 1.00 \\
 \section{Ablation Studies}
 \label{sec:8.7}
 
+The engine's recommendation is produced by several components acting together, and the aggregate accuracy figures do not say which of them matters. Ablation answers that by disabling one component at a time and measuring how many recommendations change. This section gives the method (Section~\ref{sec:8.7.0}) and the aggregate results (Section~\ref{sec:8.7.2}), then examines each of the three ablations in turn (Sections~\ref{sec:8.7.3}--\ref{sec:8.7.5}).
+
 \subsection{Method}
 \label{sec:8.7.0}
 
@@ -510,6 +508,8 @@ Figure~\ref{fig:8.1} presents the agreement rates as a grouped bar chart. Figure
 
 \section{Sensitivity Analysis}
 \label{sec:8.8}
+
+Ablation shows which components matter; sensitivity analysis shows where within each input the engine changes its mind. Sweeping one parameter at a time exposes the transition points, which can then be checked against the thresholds the guidelines specify. This section gives the method (Section~\ref{sec:8.8.1}) and then one sweep per input: time since onset, NIHSS, systolic blood pressure, LVO probability, ASPECTS, transfer time, and the RACE and LAMS triage scales (Sections~\ref{sec:8.8.2}--\ref{sec:8.8.8}).
 
 \subsection{Method}
 \label{sec:8.8.1}
@@ -654,6 +654,8 @@ Both metrics sit below the original RACE validation (sensitivity 0.85, specifici
 \section{Offline Capability Assessment}
 \label{sec:8.10}
 
+Offline operation is a requirement of the setting rather than a convenience, so it needs its own assessment. This section is more limited than the preceding ones: it states what was and was not tested (Section~\ref{sec:8.10.0}), sets out the device-testing methodology that would establish the claim (Section~\ref{sec:8.10.1a}), and reports the architectural and automated-test evidence that is available in its place (Section~\ref{sec:8.10.2a}).
+
 \subsection{Scope and Status}
 \label{sec:8.10.0}
 
@@ -679,6 +681,8 @@ The PWA architecture described in the system design provides the technical found
 
 \section{Comparison with Existing Systems}
 \label{sec:8.11}
+
+The preceding sections measure the system against its own specification. This one places it against what already exists. The comparison is of feature coverage rather than clinical performance, for reasons set out in Section~\ref{sec:8.11.1}; Section~\ref{sec:8.11.2} gives the feature table and Section~\ref{sec:8.11.3} the capabilities that distinguish this system from the commercial platforms.
 
 \subsection{Approach}
 \label{sec:8.11.1}
