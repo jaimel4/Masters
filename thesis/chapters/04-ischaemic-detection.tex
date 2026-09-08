@@ -25,8 +25,13 @@ Central axial slices were extracted from each volume (16 slices per patient, cen
 \begin{enumerate}
 \item \textbf{Channel 1} (DWI trace): The primary diagnostic sequence, showing hyperintense signal in regions of restricted diffusion (acute ischaemia).
 \item \textbf{Channel 2} (ADC map): The quantitative diffusion map, showing hypointense signal in true restricted diffusion and normal/elevated signal in T2 shine-through.
-\item \textbf{Channel 3} (DWI $\times$ ADC product): The element-wise product of the normalised DWI and ADC values, included empirically as an additional contrast signal. No prior work specifically validates this combination; ablation of input channels was not performed.
+\item \textbf{Channel 3} (DWI $\times$ ADC product): The element-wise product of the normalised DWI and ADC values.
 \end{enumerate}
+
+The third channel encodes the radiological criterion itself. Acute ischaemia is not diagnosed from DWI alone: a lesion counts as true restricted diffusion only when it is bright on DWI \emph{and} dark on ADC, whereas T2 shine-through is bright on DWI with normal or elevated ADC (Section~\ref{ch:brain-imaging}). That criterion is a joint condition on the two channels, not a property of either. A network given only channels 1 and 2 must learn the interaction across channels from 175 training patients; supplying the product makes the DWI/ADC mismatch directly available at the input, where it separates true restriction from shine-through and from normal tissue in a single scalar. The construction is therefore a form of domain-specific feature engineering, motivated by how the sequences are read clinically rather than by an established preprocessing convention.
+
+Two qualifications apply. The product is a hand-chosen interaction term, and no prior work validates this particular combination for ischaemic lesion classification. More importantly, no channel ablation was run, so the contribution of the third channel to the reported performance is not measured; a two-channel model might do as well. Given the overfitting documented in Section~\ref{sec:7.5.1}, the added channel is as likely to have supplied redundant capacity as useful signal. A channel ablation is listed among the priorities for future work (Section~\ref{sec:11.9}).
+
 
 Intensity normalisation followed a per-slice z-score approach (zero mean, unit variance) with clipping to $[-5, 5]$ standard deviations to remove outlier voxels. This approach accommodates the inter-scanner variability inherent in multi-centre MRI data, where absolute intensity values are not standardised across institutions.
 
@@ -79,6 +84,8 @@ The final model used the following configuration:
 
 \section{Results}
 \label{sec:7.4}
+
+This section reports what the classifier achieved on the held-out ISLES 2022 partition. Performance is given first at slice level and then at patient level, since a clinician reads a study rather than a slice and the two figures differ substantially. The results are then placed against the ISLES 2022 challenge leaderboard, which is a segmentation benchmark rather than a classification one and so provides context rather than a like-for-like comparison, and finally examined through confusion matrices at the selected operating point. The headline figure is a patient-level AUROC of 0.811, well below the haemorrhage detector of Chapter~\ref{ch:haemorrhagic}; Section~\ref{sec:7.5} accounts for the difference.
 
 \subsection{Quantitative Performance}
 \label{sec:7.4.1}
@@ -217,6 +224,8 @@ At the patient level, the confusion matrix shows 9 false negatives out of 31 isc
 
 \section{Analysis and Lessons Learned}
 \label{sec:7.5}
+
+The results of Section~\ref{sec:7.4} are modest, and the reasons are more instructive than the numbers. This section examines why. It first traces the overfitting dynamics that capped performance within a single epoch, then compares the pipeline against the haemorrhage detector of Chapter~\ref{ch:haemorrhagic} to separate what is attributable to the data from what is attributable to the problem, draws out the methodological implications for training on medical datasets of this size, and closes with a Grad-CAM analysis of what the model actually attended to. The conclusion drawn throughout is that 175 training patients is the binding constraint, and that no amount of architectural or regularisation effort compensates for it.
 
 \subsection{Overfitting Dynamics}
 \label{sec:7.5.1}

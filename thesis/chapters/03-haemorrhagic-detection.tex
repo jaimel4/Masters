@@ -11,7 +11,54 @@ This chapter presents the pipeline for automated ICH detection from non-contrast
 \section{ML Training Pipeline}
 \label{sec:6.1}
 
-This section describes the training methodology for intracranial haemorrhage (ICH) detection, comparing classical machine learning baselines against deep learning architectures on the RSNA 2019 dataset.
+This section describes the training methodology for intracranial haemorrhage (ICH) detection, comparing classical machine learning baselines against deep learning architectures on the RSNA 2019 dataset. Figure~\ref{fig:ich-pipeline} shows the pipeline as a whole.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  x=1cm, y=1cm, font=\footnotesize,
+  box/.style={draw, thick, rounded corners=2pt, align=center, anchor=center,
+              minimum height=16mm, text width=30mm, inner sep=1mm},
+  data/.style={box, fill=gray!12},
+  proc/.style={box, fill=blue!8},
+  head/.style={box, fill=orange!12},
+  eval/.style={box, fill=green!10, text width=72mm, minimum height=11mm},
+  arr/.style={-{Stealth[length=2mm]}, thick},
+  lane/.style={font=\footnotesize\itshape, align=center}
+]
+% --- shared preprocessing ---
+\node[data, minimum height=13mm] (dicom) at (0,0)   {RSNA 2019 DICOM\\18{,}938 studies};
+\node[proc, minimum height=13mm] (win)   at (3.9,0) {rescale to HU,\\three-window stack\\(brain, subdural,\\bone)};
+\node[proc, minimum height=13mm] (res)   at (7.8,0) {resize to\\$224\times224\times3$};
+
+% --- two branches ---
+\node[proc] (feat) at (2.1,-3.0) {56-D handcrafted\\features (first-order,\\GLCM, spatial)};
+\node[proc] (cnn)  at (6.9,-3.0) {ImageNet-pretrained backbone\\(ResNet-50, DenseNet-121, EfficientNet-B3)};
+\node[head] (clf)  at (2.1,-5.6) {standardise;\\grid search over 5-fold CV};
+\node[head] (ft)   at (6.9,-5.6) {replace head with\\Dropout $\rightarrow$ Linear($\cdot$,\,6);\\fine-tune end to end};
+
+\node[lane, anchor=east] at (1.95,-1.6) {classical branch};
+\node[lane, anchor=west] at (7.05,-1.6) {deep-learning branch};
+
+% --- shared evaluation ---
+\node[eval] (ev)  at (4.5,-8.0) {Evaluation: AUROC with bootstrap CIs, calibration,\\DeLong and McNemar tests, Grad-CAM};
+\node[eval] (ext) at (4.5,-9.6) {External validation: CQ500 (322 studies, India)};
+
+\draw[arr] (dicom) -- (win);
+\draw[arr] (win) -- (res);
+\draw[arr] (res.south) -- (7.8,-1.1) -- (2.1,-1.1) -- (feat.north);
+\draw[arr] (7.8,-1.1) -- (6.9,-1.1) -- (cnn.north);
+\draw[arr] (feat) -- (clf);
+\draw[arr] (cnn) -- (ft);
+\draw[arr] (clf.south) -- (2.1,-7.0) -- (4.5,-7.0) -- (ev.north);
+\draw[arr] (ft.south) -- (6.9,-7.0) -- (4.5,-7.0);
+\draw[arr] (ev) -- (ext);
+\end{tikzpicture}
+\caption{The intracranial-haemorrhage training pipeline. Preprocessing is shared: DICOM slices are converted to Hounsfield units, rendered at three clinical window settings and stacked as the three input channels. The pipeline then splits into a classical branch, which reduces each slice to a 56-dimensional handcrafted feature vector, and a deep-learning branch, which fine-tunes an ImageNet-pretrained backbone on the same images. Both branches are scored by the same evaluation protocol and the deep models are carried forward to external validation on CQ500.}
+\label{fig:ich-pipeline}
+\end{figure}
+
+Two design decisions in the figure are worth stating before the detail that follows. The first is that both branches consume identical inputs. The handcrafted features and the CNNs see the same windowed, resized slices, so the performance gap reported in Section~\ref{sec:6.5} is attributable to the representation rather than to differences in preprocessing. The second is that the three-window stack replaces the RGB channels of the pretrained backbone. A natural-image network expects three correlated colour channels; here it receives the same anatomy rendered at three contrast settings, which is the arrangement introduced by \citet{kuo2019expert} and is what allows an ImageNet initialisation to be used on single-channel CT without discarding the pretrained input stem.
 
 \subsection{Feature Extraction for Classical ML}
 \label{sec:6.1.2}
@@ -23,10 +70,14 @@ Classical ML baselines operate on a 56-dimensional handcrafted feature vector co
 
 Three classical baselines (SVM, Logistic Regression, Random Forest) were trained using scikit-learn with grid-search hyperparameter tuning over 5-fold cross-validation, optimising AUROC to account for class imbalance (approximately 15\% positive rate at slice level).
 
-Three deep learning architectures were evaluated: ResNet-50 \citep{He2016}, DenseNet-121 \citep{Huang2017}, and EfficientNet-B3 \citep{tan2019efficientnet}. Each initialises from ImageNet pretraining \citep{raghu2019transfusion}, which provides transferable low-level feature detectors despite the domain shift to medical imaging \citep{tajbakhsh2016convolutional}. The final classification layer is replaced with a 6-unit sigmoid output for multi-label binary classification.
+Three deep learning architectures were evaluated: ResNet-50 \citep{He2016}, DenseNet-121 \citep{Huang2017}, and EfficientNet-B3 \citep{tan2019efficientnet}. Each initialises from ImageNet pretraining \citep{raghu2019transfusion}, which provides transferable low-level feature detectors despite the domain shift to medical imaging \citep{tajbakhsh2016convolutional}.
+
+Each backbone was modified in two respects, and left otherwise intact. The input stem was not altered: rather than adapting the network to single-channel CT, the three clinical window settings are stacked into the three channels the pretrained stem already expects, so the ImageNet convolution weights at the first layer are used as trained rather than averaged or reinitialised. What was replaced is the classification head. The original 1000-way ImageNet classifier is discarded and a dropout layer ($p = 0.5$) followed by a single linear layer to six outputs is substituted, the six corresponding to the five haemorrhage subtypes plus the \emph{any}-haemorrhage label. The linear layer therefore maps 2048 features for ResNet-50, 1024 for DenseNet-121 and 1536 for EfficientNet-B3. No sigmoid is applied inside the network; the logits are passed to a binary cross-entropy loss with logits, which treats the six labels as independent binary problems rather than a single mutually exclusive choice. This is the substantive departure from the original designs, which assume one label per image. All layers are trainable throughout; no layers are frozen, so ImageNet pretraining acts as an initialisation rather than a fixed feature extractor.
 
 \subsection{Training Procedure}
 \label{sec:6.1.4}
+
+The two branches were trained separately. For the classical baselines, the 56-dimensional feature vectors were standardised to zero mean and unit variance, with the scaler fitted on the training partition only and applied unchanged to the test partition. Each model was then tuned by exhaustive grid search under 5-fold cross-validation on the training set, scored by AUROC rather than accuracy because of the class imbalance. The grids were: for the support vector machine, an RBF kernel with $C \in \{0.1, 1, 10, 100\}$ and $\gamma \in \{\text{scale}, \text{auto}\}$; for logistic regression, an L2 penalty with $C \in \{0.01, 0.1, 1, 10\}$ under the L-BFGS solver; and for the random forest, 100, 300 or 500 trees with maximum depth in $\{10, 20, 30, \text{unlimited}\}$ and a minimum split size of 2 or 5. The configuration with the highest mean cross-validated AUROC was refitted on the full training partition and evaluated once on the held-out test set. Because the classical models are single-label, they were trained on the binary \emph{any}-haemorrhage target rather than the six-way multi-label target used for the CNNs.
 
 Deep learning models were trained with AdamW optimisation ($\text{lr} = 10^{-4}$, weight decay 0.01) and cosine annealing. Model checkpointing retained the epoch with highest validation AUROC. Data augmentation (random horizontal flips, rotations up to 10\textdegree) increased effective training diversity and robustness to patient positioning variation. Inputs were normalised to zero mean and unit variance.
 
