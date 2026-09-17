@@ -5,7 +5,7 @@
 \section{The Telestroke Platform}
 \label{ch:telestroke}
 
-No public-sector telestroke network linking district hospitals to specialist centres is documented in South Africa; a 2025 global census names no South African network \citep{Tunkl2025}. This chapter describes a telestroke platform that implements the hub-and-spoke consultation model introduced in Section~\ref{sec:8.5}. It shows how such a network could integrate algorithmic decision support with real-time clinical collaboration.
+A 2025 global census lists South Africa among countries with telestroke services but names no South African network \citep{Tunkl2025}, and no public-sector network linking district hospitals to specialist centres was found in the literature reviewed for this thesis. This chapter describes a telestroke platform that implements the hub-and-spoke consultation model introduced in Section~\ref{sec:8.5}. It shows how such a network could integrate algorithmic decision support with real-time clinical collaboration.
 
 \subsection{Platform Overview}
 \label{sec:9.1}
@@ -182,7 +182,7 @@ The client-side tier estimate uses a conservative algorithm that over-refers: an
 \subsubsection{Regulatory Classification}
 \label{sec:9.8.4}
 
-Under the SAHPRA classification framework \citep{SAHPRA2025}, which follows the IMDRF risk-based classification \citep{IMDRF2014}, the CHW screening tool is a software-only medical device that provides screening recommendations based on clinical inputs. It does not directly control treatment, measure physiological parameters, or interface with imaging hardware. Under SAHPRA's Class A--D risk classification (SAHPGL-MD-04), the tool would likely classify as \textbf{Class C} (moderate-high risk): it provides clinical decision support that influences patient management without autonomously initiating treatment. This corresponds to IMDRF SaMD Category II (``drive clinical management'') and is broadly equivalent to EU MDR Class IIa or US FDA Class II. Deployment beyond research use would require SAHPRA registration, clinical validation, and post-market surveillance as specified in the IMDRF Software as a Medical Device guidance.
+Under SAHPRA's rule-based classification \citep{SAHPRA2025}, and separately under the IMDRF software risk framework \citep{IMDRF2014}, the CHW screening tool is a software-only medical device that provides screening recommendations based on clinical inputs. It does not directly control treatment, measure physiological parameters, or interface with imaging hardware. Under SAHPRA's Class A--D risk classification (SAHPGL-MD-04), the tool would likely classify as \textbf{Class C} (moderate-high risk): it provides clinical decision support that influences patient management without autonomously initiating treatment. This corresponds to IMDRF SaMD Category II (``drive clinical management'') and is broadly equivalent to EU MDR Class IIa or US FDA Class II. Deployment beyond research use would require SAHPRA registration, clinical validation, and post-market surveillance as specified in the IMDRF Software as a Medical Device guidance.
 
 \subsection{Platform Evaluation}
 \label{sec:9.9}
@@ -251,7 +251,7 @@ This chapter describes the architecture, infrastructure, and deployment of the s
 \subsection{System Architecture}
 \label{sec:10.1}
 
-The literature review in Sections~\ref{ch:stroke-sa} and~\ref{ch:related-work} identified several structural barriers to effective stroke care in South Africa. Thrombolysis rates remain at effectively zero percent in published studies \cite{Khalema2018,Bryer2010}. Approximately eighty percent of stroke patients present beyond the treatment window \cite{Khalema2018}. No public-sector telestroke network is documented in the country \cite{Tunkl2025}. Inter-hospital transfers by road ambulance range from thirty minutes in urban settings to over eight hours in remote rural areas \cite{OMeara2024}. Connectivity is intermittent. Most mobile connections are broadband \cite{DataReportal2025}, but rural coverage has gaps and electricity supply is unreliable \cite{GSMA2024}.
+The literature review in Sections~\ref{ch:stroke-sa} and~\ref{ch:related-work} identified several structural barriers to effective stroke care in South Africa. In two published South African hospital audits, no patient received thrombolysis \cite{Khalema2018,Smit2023}. In a Johannesburg tertiary emergency department, 81\% of stroke patients presented after the 4.5-hour window \cite{Khalema2018}. The 2025 global telestroke census names no South African network \cite{Tunkl2025}. Even in an urban Cape Town district, the median time from ambulance call to hospital arrival was 1~hour 31~minutes, and 2~hours 27~minutes for patients transferred from surrounding clinics \cite{OMeara2024}. Connectivity is intermittent. Most mobile connections are broadband \cite{DataReportal2025}, but rural coverage has gaps and electricity supply is unreliable \cite{GSMA2024}.
 These findings define five design requirements. First, the system supports three operating modes: standard hospital-based evaluation, prehospital triage, and telestroke consultation, each tailored to the personnel, equipment, and connectivity available at different tiers of the South African health system. Second, the prehospital triage mode functions fully offline, so that emergency medical services and primary health clinic staff can use it in areas without reliable connectivity. Third, all clinical thresholds are evidence-based, externally configurable, and traceable to published guidelines, particularly the AHA/ASA 2019 and 2026 guidelines \cite{Powers2019,AHA2026}. Fourth, every engine handles degraded inputs and still produces useful output when clinical data is incomplete. Incomplete data is common at South African district hospitals, where laboratory services and advanced imaging may be unavailable. Fifth, the system maintains a complete audit trail of all decisions, including specialist overrides, to support regulatory traceability and clinical governance.
 Table~\ref{tab:operating-modes} summarises the three operating modes, their intended contexts, input requirements, outputs, and connectivity assumptions.
 \begin{table}[htbp]
@@ -324,11 +324,11 @@ Table~\ref{tab:clinical-config} shows representative entries from the clinical c
 Parameter & Value & Source & Evidence Level \\
 \midrule
 tPA time window & 4.5 hours & ECASS III \cite{Hacke2008}; AHA/ASA 2019 & Class I, Level B-R \\
-SICH base rate & 6.2\% & \cite{NINDS1995}; \cite{Wahlgren2007} & Class I, Level A \\
-EVT benefit decay & 0.005/min & \cite{Saver2016} (HERMES) & Class I, Level A \\
-RACE LVO cutoff & $\geq$ 5 & \cite{PerezdelaOssa2014,Duvekot2021} & Class IIa, Level B-R \\
-DIDO overhead & 60 min & \cite{Holodinsky2018} &, \\
-Tenecteplase dose & 0.25 mg/kg bolus & AHA/ASA 2026; AcT \cite{Menon2022} &, \\
+SICH base rate & 6.2\% & Author's approximation of the 6.4\% in \cite{NINDS1995} & Modelling assumption \\
+EVT benefit decay & 0.005/min & Assumption informed by \cite{Saver2016} (HERMES) & Modelling assumption \\
+RACE LVO cutoff & $\geq$ 5 & \cite{PerezdelaOssa2014} & Derivation study \\
+DIDO overhead & 60 min & Assumption between the 50- and 120-min scenarios of \cite{Holodinsky2018} & Modelling assumption \\
+Tenecteplase dose & 0.25 mg/kg bolus & AHA/ASA 2026; AcT \cite{Menon2022} & Class I (AHA/ASA 2026) \\
 \bottomrule
 \end{tabularx}
 \caption{Representative entries from the clinical configuration file, showing the mandatory source and evidence level fields.}
@@ -588,7 +588,7 @@ GitHub Actions runs the full test suite with coverage reporting, Ruff linting, B
 \subsection{South African Deployment Considerations}
 \label{sec:10.10}
 
-Moving from research prototype to clinical tool raises constraints beyond the architecture. The regulatory frame is set out in Section~\ref{sec:5.6}; in short, a system that recommends thrombolysis and thrombectomy eligibility drives clinical management in a critical situation, which places it in IMDRF Category~III and the moderate-to-high tier of SAHPRA's classification \citep{IMDRF2014,SAHPRA2025}. Registration would be required before any clinical use, supported by the software validation evidence of Section~\ref{sec:10.9}, a quality management system and post-market surveillance. The system has not undergone regulatory review and no clinical validation study has been conducted.
+Moving from research prototype to clinical tool raises constraints beyond the architecture. The regulatory frame is set out in Section~\ref{sec:5.6}; in short, a system that recommends thrombolysis and thrombectomy eligibility drives clinical management in a critical situation, which places it in IMDRF Category~III \citep{IMDRF2014}. Its SAHPRA class would be set by the rule-based classification \citep{SAHPRA2025}; the author's assessment is the moderate-to-high tier. Registration would be required before any clinical use, supported by the software validation evidence of Section~\ref{sec:10.9}, a quality management system and post-market surveillance. The system has not undergone regulatory review and no clinical validation study has been conducted.
 
 Infrastructure shaped the architecture directly. Load shedding and intermittent rural connectivity are the reason the triage engine runs client-side: the service worker and IndexedDB let a spoke clinician complete an assessment with neither power nor network, and synchronise afterwards. Because rural coverage in the region has gaps \citep{GSMA2024}, so the application bundle is kept under 500~KB compressed, API responses are paginated, and machine-learning inference stays server-side rather than transferring DICOM to the client. Deploying inference to local servers at regional hospitals would remove the remaining network dependency, and is a natural extension of the graceful-degradation design of Section~\ref{sec:10.3}. District facilities run mid-range Android tablets and modest desktops, which is why the interface is responsive from a five-inch screen upward and the client does no heavy computation; testing on representative hardware has not been done.
 
