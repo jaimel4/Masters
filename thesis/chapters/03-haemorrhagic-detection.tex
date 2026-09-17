@@ -312,10 +312,9 @@ Table~\ref{tab:5.12} contextualises the experimental results against key publish
 \toprule
 Source & Model & AUROC (any ICH) & Dataset & CQ500 AUROC \\
 \midrule
-Chilamkurthy et al.\ \citep{Chilamkurthy2018} & Multi-model ensemble & 0.94 & Qure.ai (India) & 0.940 \\
+Chilamkurthy et al.\ \citep{Chilamkurthy2018} & ResNet18 + random forest & 0.919 & Qure25k (India) & 0.940 \\
 \citet{Arbabshirani2018} & 3D CNN & 0.846 & Private (US) & N/A \\
 Kuo et al.\ \citep{kuo2019expert} & PatchFCN$^\dagger$ & 0.991 & UCSF CT & N/A \\
-RSNA 2019 top-5 & Ensembles & >0.970 & RSNA 2019 (full) & N/A \\
 \textbf{This work} & \textbf{ResNet-50 +TTA} & \textbf{0.900}$^\ddagger$ & \textbf{RSNA 2019 (full)} & \textbf{0.856} \\
 \textbf{This work} & \textbf{DenseNet-121} & \textbf{0.975}$^\ddagger$ & \textbf{RSNA 2019 (full)} & \textbf{0.832} \\
 \textbf{This work} & \textbf{EfficientNet-B3} & \textbf{0.974}$^\ddagger$ & \textbf{RSNA 2019 (full)} & \textbf{0.833} \\
@@ -323,7 +322,7 @@ RSNA 2019 top-5 & Ensembles & >0.970 & RSNA 2019 (full) & N/A \\
 \end{tabularx}
 \end{table}
 
-DenseNet-121 and EfficientNet-B3 achieved RSNA any-ICH AUROCs of 0.975 and 0.974 (slice-level), approaching the top-5 RSNA competition ensemble range (>0.970) despite using single models. ResNet-50 achieved 0.900 (slice-level), above the classical baselines but below the higher-capacity architectures. Kuo et al.\ \citep{kuo2019expert} reported an AUROC of 0.991 with a patch-based fully convolutional network on an independent UCSF dataset; with a different architecture and test set, this figure is a reference point rather than a dataset-level comparison.
+DenseNet-121 and EfficientNet-B3 achieved RSNA any-ICH AUROCs of 0.975 and 0.974 (slice-level) as single models. ResNet-50 achieved 0.900 (slice-level), above the classical baselines but below the higher-capacity architectures. Kuo et al.\ \citep{kuo2019expert} reported an AUROC of 0.991 with a patch-based fully convolutional network on an independent UCSF dataset; with a different architecture and test set, this figure is a reference point rather than a dataset-level comparison.
 
 The CQ500 AUROCs (ResNet-50: 0.856; DenseNet-121: 0.832; EfficientNet-B3: 0.833) fall below the 0.94 reported by Chilamkurthy et al.\ \citep{Chilamkurthy2018}, but their model was developed on scans from other Indian centres, so its CQ500 evaluation was same-country rather than cross-continental. These values are better framed as cross-domain transfer results: US-trained single models achieve 0.832--0.856 AUROC on Indian CT data without any adaptation, which is meaningful out-of-distribution generalisation. The inverted ordering, where ResNet-50 outperforms DenseNet-121 and EfficientNet-B3 on CQ500 despite lower RSNA performance, is consistent with the finding that better in-distribution performance does not guarantee better cross-domain transfer.
 
