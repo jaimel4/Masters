@@ -1,5 +1,5 @@
 """
-Post-hoc power analysis for 208 synthetic decision engine test cases.
+Post-hoc power analysis for 133 synthetic decision engine test cases.
 
 Computes the statistical power to detect treatment effect differences
 across 10 clinical scenario categories given the observed sample sizes.
@@ -48,78 +48,21 @@ def cohens_h(p1: float, p2: float) -> float:
     return 2 * (math.asin(math.sqrt(p1)) - math.asin(math.sqrt(p2)))
 
 
-def power_two_proportions(n: int, p1: float, p2: float, alpha: float = 0.05) -> float:
-    """
-    Statistical power for two-sample proportion test (two-sided).
-
-    Uses normal approximation to binomial with pooled variance under H0.
-
-    Args:
-        n: Sample size per group
-        p1: Proportion in group 1
-        p2: Proportion in group 2
-        alpha: Significance level (default 0.05)
-
-    Returns:
-        Statistical power (probability of detecting effect if it exists)
-    """
-    # Critical value for two-sided test
+def power_cohens_h(h: float, n: int, alpha: float = 0.05) -> float:
+    """Two-sided power for Cohen's h with n cases per group (arcsine normal approximation)."""
     z_alpha = stats.norm.ppf(1 - alpha / 2)
-
-    # Standard error under H1
-    se_h1 = math.sqrt((p1 * (1 - p1) + p2 * (1 - p2)) / n)
-
-    # Non-centrality parameter
-    delta = abs(p1 - p2) / se_h1
-
-    # Power via normal approximation
-    power = 1 - stats.norm.cdf(z_alpha - delta) + stats.norm.cdf(-z_alpha - delta)
-
-    return max(0.0, min(1.0, power))
+    shift = h * math.sqrt(n / 2)
+    return float(stats.norm.cdf(shift - z_alpha) + stats.norm.cdf(-shift - z_alpha))
 
 
-def minimum_detectable_effect(
-    n: int, power: float = 0.80, alpha: float = 0.05, p_baseline: float = 0.5
-) -> float:
+def minimum_detectable_effect(n: int, power: float = 0.80, alpha: float = 0.05) -> float:
     """
-    Minimum detectable Cohen's h effect size for given sample size and power.
+    Minimum detectable Cohen's h for n cases per group at the target power.
 
-    Uses iterative search to find effect size yielding target power.
-
-    Args:
-        n: Sample size per group
-        power: Target power (default 0.80)
-        alpha: Significance level (default 0.05)
-        p_baseline: Baseline proportion (default 0.5 for max variance)
-
-    Returns:
-        Minimum detectable Cohen's h effect size
+    Closed form of the arcsine approximation: h = (z_{1-alpha/2} + z_power) / sqrt(n/2).
+    Values above pi exceed the largest possible h and mean no effect is detectable.
     """
-    # Binary search for minimum detectable effect
-    h_low, h_high = 0.0, 3.0
-    tolerance = 0.001
-
-    for _ in range(100):  # Max iterations
-        h_mid = (h_low + h_high) / 2
-
-        # Convert Cohen's h to proportion difference
-        # h = 2 * (arcsin(sqrt(p1)) - arcsin(sqrt(p2)))
-        # Solve for p2 given p1 = p_baseline and h = h_mid
-        arcsin_p1 = math.asin(math.sqrt(p_baseline))
-        arcsin_p2 = arcsin_p1 - h_mid / 2
-        p2 = math.sin(arcsin_p2) ** 2 if arcsin_p2 >= 0 else 0.0
-
-        # Compute power for this effect size
-        pow_mid = power_two_proportions(n, p_baseline, p2, alpha)
-
-        if abs(pow_mid - power) < tolerance:
-            return h_mid
-        elif pow_mid < power:
-            h_low = h_mid
-        else:
-            h_high = h_mid
-
-    return h_mid
+    return float((stats.norm.ppf(1 - alpha / 2) + stats.norm.ppf(power)) / math.sqrt(n / 2))
 
 
 def analyze_category(category: str, n_cases: int) -> PowerResult:
@@ -140,28 +83,10 @@ def analyze_category(category: str, n_cases: int) -> PowerResult:
     mde_80 = minimum_detectable_effect(n_per_group, power=0.80, alpha=0.05)
     mde_90 = minimum_detectable_effect(n_per_group, power=0.90, alpha=0.05)
 
-    # Power for standard effect sizes (Cohen, 1988)
-    # Small: h = 0.2, Medium: h = 0.5, Large: h = 0.8
-    # Convert h to proportion differences (p1=0.5 baseline)
-    p_baseline = 0.5
-
-    # Small effect (h = 0.2)
-    h_small = 0.2
-    arcsin_p2_small = math.asin(math.sqrt(p_baseline)) - h_small / 2
-    p2_small = math.sin(arcsin_p2_small) ** 2
-    power_small = power_two_proportions(n_per_group, p_baseline, p2_small)
-
-    # Medium effect (h = 0.5)
-    h_medium = 0.5
-    arcsin_p2_medium = math.asin(math.sqrt(p_baseline)) - h_medium / 2
-    p2_medium = math.sin(arcsin_p2_medium) ** 2
-    power_medium = power_two_proportions(n_per_group, p_baseline, p2_medium)
-
-    # Large effect (h = 0.8)
-    h_large = 0.8
-    arcsin_p2_large = math.asin(math.sqrt(p_baseline)) - h_large / 2
-    p2_large = math.sin(arcsin_p2_large) ** 2
-    power_large = power_two_proportions(n_per_group, p_baseline, p2_large)
+    # Power for standard effect sizes (Cohen, 1988): small 0.2, medium 0.5, large 0.8
+    power_small = power_cohens_h(0.2, n_per_group)
+    power_medium = power_cohens_h(0.5, n_per_group)
+    power_large = power_cohens_h(0.8, n_per_group)
 
     return PowerResult(
         category=category,
@@ -176,14 +101,14 @@ def analyze_category(category: str, n_cases: int) -> PowerResult:
 
 def run_power_analysis() -> dict[str, PowerResult]:
     """
-    Run power analysis for all 10 decision engine scenario categories.
+    Run power analysis for all 12 decision engine scenario categories.
 
-    Sample sizes from Table 8.1 in thesis/chapters/08-decision-engines.tex.
+    Sample sizes from the case-set table in thesis/chapters/05-decision-engines.tex.
 
     Returns:
         Dictionary mapping category names to PowerResult objects
     """
-    # Case counts from synthetic case set (Ch8, Table 8.1)
+    # Case counts from the synthetic case set (thesis Chapter 5)
     categories = {
         "Time window": 15,
         "Contraindications": 16,
@@ -195,6 +120,8 @@ def run_power_analysis() -> dict[str, PowerResult]:
         "Missing data": 8,
         "Demographics": 13,
         "Target outcomes": 14,
+        "eGFR/contrast safety": 5,
+        "Posterior circulation": 5,
     }
 
     results = {}
@@ -207,7 +134,7 @@ def run_power_analysis() -> dict[str, PowerResult]:
 def print_power_table(results: dict[str, PowerResult]) -> None:
     """Print power analysis results as a formatted table."""
     print("\n" + "=" * 90)
-    print("POST-HOC POWER ANALYSIS: 208 SYNTHETIC DECISION ENGINE CASES")
+    print("POST-HOC POWER ANALYSIS: 133 SYNTHETIC DECISION ENGINE CASES")
     print("=" * 90)
     print(
         f"{'Category':<25} {'N':<5} {'MDE 80%':<10} {'MDE 90%':<10} "
@@ -245,7 +172,7 @@ def generate_latex_table(results: dict[str, PowerResult]) -> str:
     lines = [
         r"\begin{table}[htbp]",
         r"\centering",
-        r"\caption{Post-hoc power analysis for 208 synthetic decision engine cases. MDE: minimum detectable Cohen's $h$ effect size for target power at $\alpha=0.05$ (two-sided). Power computed for standard effect sizes: small ($h=0.2$), medium ($h=0.5$), large ($h=0.8$).}",
+        r"\caption{Post-hoc power analysis for 133 synthetic decision engine cases. MDE: minimum detectable Cohen's $h$ effect size for target power at $\alpha=0.05$ (two-sided). Power computed for standard effect sizes: small ($h=0.2$), medium ($h=0.5$), large ($h=0.8$).}",
         r"\label{tab:power-analysis}",
         r"\small",
         r"\begin{tabular}{lrrrrr}",
