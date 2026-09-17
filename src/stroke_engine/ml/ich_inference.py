@@ -28,7 +28,7 @@ for ICH probability; the 3D model remains available for volumetric tasks.
 
 Evidence basis:
     - DeepBleed (Sharrock et al., 2020): 3D U-Net, DSC 0.84
-    - Kuo et al. (2019): Multi-window CT technique
+    - Chilamkurthy et al. (2018): multi-window CT channel stacking
     - He et al. (2016): ResNet-50 for transfer learning
     - Flanders et al. (2020): RSNA 2019 benchmark dataset
     - ABC/2 method: Standard clinical volume estimation

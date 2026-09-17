@@ -2,12 +2,12 @@
 Dataset classes for RSNA 2019 ICH Detection and CQ500 external validation.
 
 Provides PyTorch Dataset implementations that load DICOM slices, apply
-multi-window CT preprocessing (Kuo et al. 2019), and support patient-level
+multi-window CT preprocessing (Chilamkurthy et al. 2018), and support patient-level
 stratified splitting to prevent data leakage.
 
 References:
     - Flanders et al. (2020): RSNA 2019 dataset paper
-    - Kuo et al. (2019): Multi-window CT technique
+    - Chilamkurthy et al. (2018): multi-window CT channel stacking
     - Chilamkurthy et al. (2018): CQ500 dataset
 
 Usage:
@@ -31,7 +31,7 @@ from torchvision import transforms
 
 logger = logging.getLogger(__name__)
 
-# CT windowing parameters (Kuo et al. 2019)
+# CT windowing parameters (brain, subdural, bone), chosen for this work
 CT_WINDOWS = {
     "brain": (40, 80),  # center, width — gray/white matter
     "subdural": (80, 200),  # subdural haemorrhage
@@ -81,7 +81,7 @@ def multi_window_image(
     """Apply 3 CT windows and stack as RGB channels.
 
     Each window produces one channel, enabling ImageNet-pretrained CNNs
-    to process CT data directly (Kuo et al. 2019).
+    to process CT data directly (Chilamkurthy et al. 2018).
 
     Args:
         image: 2D array of Hounsfield units (H, W).
@@ -678,7 +678,7 @@ def mri_to_3channel(
 ) -> np.ndarray:
     """Stack DWI, ADC, and FLAIR/derived channel as a 3-channel image.
 
-    Mirrors the multi-window CT approach (Kuo et al. 2019) but for MRI:
+    Mirrors the multi-window CT approach (Chilamkurthy et al. 2018) but for MRI:
     three clinically complementary sequences are stacked as pseudo-RGB
     channels, enabling use of ImageNet-pretrained CNNs.
 
@@ -731,7 +731,7 @@ class ISLESDataset(Dataset):
 
     References:
         Hernandez Petzsche et al. (2022): ISLES 2022, Scientific Data.
-        Kuo et al. (2019): Multi-window CT, Radiology.
+        Chilamkurthy et al. (2018): multi-window CT channel stacking, Lancet.
     """
 
     def __init__(

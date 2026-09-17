@@ -274,7 +274,8 @@ class TransferEngine:
         # Baseline benefit at time 0 (derived from HERMES: NNT 2.6 → ~38% benefit)
         baseline_benefit = 0.38
 
-        # Decay rate: ~1% per minute of delay (Saver et al., 2016)
+        # Decay rate from config (0.005/min): a modelling assumption calibrated
+        # to the HERMES time-to-treatment analysis (Saver et al., 2016)
         decay = self._benefit_decay_per_minute * minutes_since_onset
         benefit = baseline_benefit * math.exp(-decay)
 

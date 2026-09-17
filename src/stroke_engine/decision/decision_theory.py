@@ -141,24 +141,26 @@ class TransitionModel:
     }
 
     # tPA treatment effect as odds ratio for good outcome (mRS 0-1),
-    # by time from onset. Source: Emberson et al. 2014, Figure 2.
+    # by time from onset. Source: Hacke et al. 2004 (pooled ATLANTIS, ECASS
+    # and NINDS trials), adjusted odds ratios by onset-to-treatment band.
     TPA_OR_BY_TIME: list[tuple[float, float]] = [
         # (max_minutes, OR for good outcome mRS 0-1)
         (90, 2.81),  # 0-90 min
         (180, 1.55),  # 91-180 min
         (270, 1.40),  # 181-270 min (4.5h)
-        (360, 1.15),  # 271-360 min (extrapolated, minimal benefit)
+        (360, 1.15),  # 271-360 min (not statistically significant)
     ]
 
-    # tPA SICH rate. Source: NINDS 1995, SITS-MOST (Wahlgren 2007).
+    # tPA SICH rate. Approximates the 6.4% reported by NINDS 1995; SITS-MOST
+    # (Wahlgren 2007) reported 1.7% or 7.3% depending on the definition.
     TPA_SICH_RATE: float = 0.062
 
     # EVT treatment effect. Source: Goyal et al. 2016 (HERMES).
     # Adjusted common OR for functional improvement: 2.49 (95% CI 1.76-3.53).
     EVT_COMMON_OR: float = 2.49
 
-    # EVT benefit decay. Source: Saver et al. 2016.
-    # Exponential decay with half-life of ~120 min (benefit halves every 2h).
+    # EVT benefit decay: a modelling assumption informed by Saver et al. 2016
+    # (HERMES time-to-treatment). Exponential decay, half-life ~120 min.
     # At 6h: ~12.5% of initial benefit remains. At 24h: near zero.
     EVT_DECAY_HALF_LIFE_MINUTES: float = 120.0
 

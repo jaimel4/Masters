@@ -13,7 +13,7 @@ service loads this model; otherwise it falls back to the existing 3D U-Net.
 
 References:
     - He et al. (2016): Deep Residual Learning, CVPR
-    - Kuo et al. (2019): Multi-window CT technique, Radiology
+    - Chilamkurthy et al. (2018): multi-window CT channel stacking, Lancet
 """
 
 from pathlib import Path
@@ -154,7 +154,7 @@ class MultiWindowICHDetector(nn.Module):
     Trained on the RSNA 2019 Intracranial Hemorrhage Detection dataset.
     Input: 3-channel image where each channel is a different CT window
     (brain W:80/L:40, subdural W:200/L:80, bone W:2800/L:600), following
-    the technique from Kuo et al. (2019).
+    the window-stacking approach of Chilamkurthy et al. (2018).
 
     When used for inference via ICHInferenceService, the model provides:
     - ICH probability (sigmoid of the "any" logit)

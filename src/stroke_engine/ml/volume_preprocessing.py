@@ -79,7 +79,7 @@ def multi_window_ct(
 
     Each window produces one channel, enabling the model to see
     different tissue contrasts simultaneously. This is a common
-    technique in hemorrhage detection (Kuo et al., 2019).
+    technique in hemorrhage detection (Chilamkurthy et al., 2018).
 
     Args:
         volume: 3D array of Hounsfield units (D, H, W).

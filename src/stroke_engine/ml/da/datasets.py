@@ -28,7 +28,7 @@ from torch.utils.data import Dataset
 logger = logging.getLogger(__name__)
 
 
-# CT windowing parameters (Kuo et al. 2019)
+# CT windowing parameters (brain, subdural, bone), chosen for this work
 CT_WINDOWS = {
     "brain": (40, 80),
     "subdural": (80, 200),

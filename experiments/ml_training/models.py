@@ -1,7 +1,7 @@
 """
 Deep learning models for ICH detection: ResNet-50, EfficientNet-B3/B4, DenseNet-121, Ensemble.
 
-Implements CNN architectures with multi-window CT input (Kuo et al. 2019) for
+Implements CNN architectures with multi-window CT input (Chilamkurthy et al. 2018) for
 6-class multi-label slice-level ICH classification on the RSNA 2019 dataset.
 
 Architectures:
@@ -18,7 +18,7 @@ All models share:
 
 References:
     - He et al. (2016): Deep Residual Learning, CVPR
-    - Kuo et al. (2019): Multi-window CT technique, Radiology
+    - Chilamkurthy et al. (2018): multi-window CT channel stacking, Lancet
     - Flanders et al. (2020): RSNA 2019 dataset paper
     - Tan & Le (2019): EfficientNet, ICML
     - Huang et al. (2017): Densely Connected CNNs, CVPR
@@ -52,7 +52,7 @@ class MultiWindowResNet50(nn.Module):
 
     Uses a pretrained ImageNet ResNet-50 backbone. The 3-channel input
     corresponds to 3 CT windows (brain, subdural, bone) stacked as RGB,
-    following the technique from Kuo et al. (2019).
+    following the window-stacking approach of Chilamkurthy et al. (2018).
 
     The final FC layer is replaced with:
         Dropout → Linear(2048, num_classes)
@@ -446,7 +446,7 @@ class IschemicStrokeResNet50(nn.Module):
     """ResNet-50 binary classifier for ischemic stroke detection from MRI.
 
     Input: 3-channel image constructed from DWI, ADC, and FLAIR (or derived
-    channel) following the multi-window stacking approach of Kuo et al. (2019)
+    channel) following the multi-window stacking approach of Chilamkurthy et al. (2018)
     adapted for MRI instead of CT.
 
     Ischemia is characterised by DWI hyperintensity and ADC hypointensity.
@@ -467,7 +467,7 @@ class IschemicStrokeResNet50(nn.Module):
     References:
         He et al. (2016): Deep Residual Learning, CVPR.
         Hernandez Petzsche et al. (2022): ISLES 2022, Scientific Data.
-        Kuo et al. (2019): Multi-window CT, Radiology.
+        Chilamkurthy et al. (2018): multi-window CT channel stacking, Lancet.
     """
 
     VERSION = "1.0"

@@ -28,7 +28,7 @@ Usage:
 References:
     Hernandez Petzsche et al. (2022): ISLES 2022, Scientific Data.
     He et al. (2016): Deep Residual Learning, CVPR.
-    Kuo et al. (2019): Multi-window CT, Radiology.
+    Chilamkurthy et al. (2018): multi-window CT channel stacking, Lancet.
     Lin et al. (2017): Focal Loss, ICCV.
 """
 
