@@ -89,7 +89,7 @@ Discriminative performance is reported as AUROC with bootstrap 95\% confidence i
 \subsection{Interpretability}
 \label{sec:6.1.6}
 
-Grad-CAM \citep{selvaraju2017gradcam} produces spatial heatmaps indicating which image regions contribute most to the predicted class probability. These heatmaps support clinical face-validity assessment by showing whether models attend to anatomically plausible regions (e.g., basal ganglia for intraparenchymal haemorrhage, subarachnoid spaces for subarachnoid haemorrhage).
+Grad-CAM \citep{Selvaraju2017} produces spatial heatmaps indicating which image regions contribute most to the predicted class probability. These heatmaps support clinical face-validity assessment by showing whether models attend to anatomically plausible regions (e.g., basal ganglia for intraparenchymal haemorrhage, subarachnoid spaces for subarachnoid haemorrhage).
 
 
 \section{Haemorrhage Detection Model Evaluation}
@@ -169,7 +169,7 @@ At the Youden's J optimal threshold, the model achieved sensitivity 0.687 and sp
 \subsection{Patient-Level versus Slice-Level Evaluation}
 \label{sec:6.5.4}
 
-Clinical decisions are made at the study level: a radiologist classifies a CT scan as ICH-positive or negative rather than classifying individual slices. Following standard practice in haemorrhage detection \citep{Chilamkurthy2018, kuo2019expert}, patient-level predictions were derived by taking the maximum predicted probability across all slices in each study (max-pooling aggregation), then evaluating against the patient-level ground-truth label.
+Clinical decisions are made at the study level: a radiologist classifies a CT scan as ICH-positive or negative rather than classifying individual slices. Following standard practice in haemorrhage detection \citep{Chilamkurthy2018,kuo2019expert}, patient-level predictions were derived by taking the maximum predicted probability across all slices in each study (max-pooling aggregation), then evaluating against the patient-level ground-truth label.
 
 Table~\ref{tab:5.8} compares slice-level and patient-level performance for ResNet-50 +TTA on the RSNA test set.
 
@@ -330,7 +330,7 @@ The CQ500 AUROCs (ResNet-50: 0.856; DenseNet-121: 0.832; EfficientNet-B3: 0.833)
 \subsection{Interpretability Analysis}
 \label{sec:6.5.10}
 
-Gradient-weighted Class Activation Mapping (Grad-CAM) \citep{selvaraju2017gradcam} was applied to the final convolutional layer (layer4) of the ResNet-50 model to identify CT image regions driving positive ICH predictions. A structured sample of 20 cases, 5 true positives, 5 true negatives, 5 false positives, and 5 false negatives, was selected from the RSNA test set for qualitative inspection.
+Gradient-weighted Class Activation Mapping (Grad-CAM) \citep{Selvaraju2017} was applied to the final convolutional layer (layer4) of the ResNet-50 model to identify CT image regions driving positive ICH predictions. A structured sample of 20 cases, 5 true positives, 5 true negatives, 5 false positives, and 5 false negatives, was selected from the RSNA test set for qualitative inspection.
 
 For true-positive cases, Grad-CAM heatmaps consistently highlighted hyperdense regions at the annotated haemorrhage location: intraventricular activations centred on the lateral ventricles, subdural activations along the inner calvarium, and intraparenchymal activations over the haematoma core. This spatial correspondence provides qualitative evidence that the model learned radiologically meaningful feature representations rather than spurious correlations with scanner metadata or patient position.
 

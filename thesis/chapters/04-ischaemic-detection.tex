@@ -259,7 +259,7 @@ These iterations yield several methodological implications for medical imaging w
 \subsection{Interpretability Analysis}
 \label{sec:7.5.4}
 
-To assess whether the model attends to clinically relevant regions, Gradient-weighted Class Activation Mapping (Grad-CAM) \citep{selvaraju2017gradcam} was applied to the final convolutional layer (\texttt{layer4}) of the ResNet-50 backbone. The resulting heatmaps were compared against the expert-annotated segmentation masks provided in the ISLES 2022 dataset using three metrics: Intersection over Union (IoU), pointing game accuracy \citep{zhang2018excitation}, and inside/outside activation ratio.
+To assess whether the model attends to clinically relevant regions, Gradient-weighted Class Activation Mapping (Grad-CAM) \citep{Selvaraju2017} was applied to the final convolutional layer (\texttt{layer4}) of the ResNet-50 backbone. The resulting heatmaps were compared against the expert-annotated segmentation masks provided in the ISLES 2022 dataset using three metrics: Intersection over Union (IoU), pointing game accuracy \citep{zhang2018excitation}, and inside/outside activation ratio.
 
 Table~\ref{tab:7.3} summarises the localisation results across 209 true-positive test slices, slices correctly classified as ischaemic that also contained ground truth lesion masks.
 
