@@ -121,28 +121,28 @@ class ClinicalConfig:
                 },
                 "sbp_max_mmhg": {
                     "value": 185,
-                    "source": "AHA/ASA 2019 Guidelines, Table 6",
+                    "source": "AHA/ASA 2019 Guidelines, Table 8",
                     "evidence_level": "Class I, Level B-NR",
                 },
                 "dbp_max_mmhg": {
                     "value": 110,
-                    "source": "AHA/ASA 2019 Guidelines, Table 6",
+                    "source": "AHA/ASA 2019 Guidelines, Table 8",
                     "evidence_level": "Class I, Level B-NR",
                 },
                 "inr_max": {
                     "value": 1.7,
-                    "source": "AHA/ASA 2019 Guidelines, Table 6",
-                    "evidence_level": "Class III, Level C-EO",
+                    "source": "AHA/ASA 2019 Guidelines, Table 8",
+                    "evidence_level": "Class III: Harm, Level C-EO",
                 },
                 "platelet_min": {
                     "value": 100,
-                    "source": "AHA/ASA 2019 Guidelines",
-                    "evidence_level": "Class III, Level C-EO",
+                    "source": "AHA/ASA 2019 Guidelines, Table 8",
+                    "evidence_level": "Class III: Harm, Level C-EO",
                 },
                 "glucose_min_mmol": {
                     "value": 2.8,
-                    "source": "AHA/ASA 2019 Guidelines (hypoglycemia exclusion)",
-                    "evidence_level": "Class III, Level C-EO",
+                    "source": "AHA/ASA 2019 Guidelines, Table 8 (glucose >50 mg/dL)",
+                    "evidence_level": "Class I, Level A",
                 },
                 "glucose_max_mmol": {
                     "value": 22.2,
@@ -158,35 +158,35 @@ class ClinicalConfig:
                 },
                 "time_window_hours_extended": {
                     "value": 24,
-                    "source": "DAWN, DEFUSE 3 Trials",
-                    "evidence_level": "Class I, Level A",
+                    "source": "DAWN, DEFUSE 3 Trials; AHA/ASA 2019 Guidelines",
+                    "evidence_level": "Class I, Level A (6-16 h); Class IIa, Level B-R (16-24 h)",
                 },
                 "aspects_min": {
                     "value": 6,
-                    "source": "HERMES meta-analysis",
+                    "source": "AHA/ASA 2019 Guidelines (0-6 h criteria)",
                     "evidence_level": "Class I, Level A",
                 },
                 "nihss_min": {
                     "value": 6,
-                    "source": "HERMES meta-analysis",
-                    "evidence_level": "Class IIa, Level B-R",
+                    "source": "AHA/ASA 2019 Guidelines (0-6 h criteria)",
+                    "evidence_level": "Class I, Level A",
                 },
             },
             "risk_calculations": {
                 "sich_base_rate": {
                     "value": 0.062,
-                    "source": "NINDS tPA Trial; SITS-MOST Registry",
+                    "source": "Author's approximation; NINDS tPA Trial reported 6.4%",
                     "notes": "Symptomatic ICH rate with tPA",
                 },
                 "benefit_decay_half_life_minutes": {
                     "value": 90,
-                    "source": "Emberson et al. Lancet 2014 meta-analysis",
+                    "source": "Modelling assumption informed by Emberson et al. Lancet 2014",
                     "notes": "Time to 50% benefit reduction for tPA",
                 },
                 "evt_benefit_loss_per_minute": {
                     "value": 0.01,
-                    "source": "Saver et al. JAMA 2016",
-                    "notes": "~1% relative reduction per minute delay",
+                    "source": "Modelling assumption; not reported by Saver et al. JAMA 2016",
+                    "notes": "Assumed relative reduction per minute delay",
                 },
             },
             "utility_weights": {

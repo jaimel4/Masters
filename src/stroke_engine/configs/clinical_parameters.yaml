@@ -24,47 +24,47 @@ tpa_eligibility:
 
   sbp_max_mmhg:
     value: 185
-    source: "AHA/ASA 2019 Guidelines, Table 6"
+    source: "AHA/ASA 2019 Guidelines, Table 8"
     evidence_level: "Class I, Level B-NR"
     notes: "Must be <185 before and during tPA infusion"
 
   dbp_max_mmhg:
     value: 110
-    source: "AHA/ASA 2019 Guidelines, Table 6"
+    source: "AHA/ASA 2019 Guidelines, Table 8"
     evidence_level: "Class I, Level B-NR"
     notes: "Must be <110 before and during tPA infusion"
 
   inr_max:
     value: 1.7
-    source: "AHA/ASA 2019 Guidelines, Table 6"
-    evidence_level: "Class III, Level C-EO"
+    source: "AHA/ASA 2019 Guidelines, Table 8"
+    evidence_level: "Class III: Harm, Level C-EO"
     notes: "For patients on warfarin"
 
   platelet_min:
     value: 100
     unit: "×10^9/L"
-    source: "AHA/ASA 2019 Guidelines"
-    evidence_level: "Class III, Level C-EO"
+    source: "AHA/ASA 2019 Guidelines, Table 8"
+    evidence_level: "Class III: Harm, Level C-EO"
     notes: "Thrombocytopenia is contraindication"
 
   glucose_min_mmol:
     value: 2.8
-    source: "AHA/ASA 2019 Guidelines"
-    evidence_level: "Class III, Level C-EO"
-    notes: "Hypoglycemia can mimic stroke"
+    source: "AHA/ASA 2019 Guidelines, Table 8"
+    evidence_level: "Class I, Level A"
+    notes: "Alteplase is recommended in otherwise eligible patients with initial glucose >50 mg/dL (2.8 mmol/L); hypoglycaemia can mimic stroke"
 
   glucose_max_mmol:
     value: 22.2
-    source: "AHA/ASA 2019 Guidelines"
+    source: "AHA/ASA 2019 Guidelines, Table 8"
     evidence_level: "Class IIb, Level C-LD"
-    notes: "Relative contraindication, not absolute"
+    notes: "Alteplase may be reasonable if glucose <50 or >400 mg/dL is subsequently normalised"
 
   # DOAC-specific parameters
   doac_safe_hours:
     value: 48
-    source: "AHA/ASA 2019 Guidelines; Seiffge et al. Stroke 2017"
-    evidence_level: "Class IIb, Level C-LD"
-    notes: "tPA may be considered if last DOAC dose >48h and normal renal function"
+    source: "AHA/ASA 2019 Guidelines, Table 8"
+    evidence_level: "Class III: Harm, Level C-EO"
+    notes: "Alteplase should not be given to patients taking DOACs unless relevant laboratory tests are normal or the last dose was >48h ago (assuming normal renal function)"
 
   doac_types:
     value: ["apixaban", "rivaroxaban", "dabigatran", "edoxaban"]
@@ -86,15 +86,15 @@ tpa_eligibility:
 evt_eligibility:
   time_window_hours_standard:
     value: 6
-    source: "MR CLEAN (Berkhemer et al. NEJM 2015); HERMES meta-analysis"
+    source: "AHA/ASA 2019 Guidelines (0-6 h criteria); HERMES meta-analysis (Goyal et al. Lancet 2016)"
     evidence_level: "Class I, Level A"
     notes: "Original EVT trials"
 
   time_window_hours_extended:
     value: 24
     source: "DAWN Trial (Nogueira et al. NEJM 2018); DEFUSE 3 (Albers et al. NEJM 2018)"
-    evidence_level: "Class I, Level A"
-    notes: "Requires favorable perfusion imaging (mismatch)"
+    evidence_level: "Class I, Level A (6-16 h); Class IIa, Level B-R (16-24 h) per AHA/ASA 2019"
+    notes: "Requires DAWN (clinical-core mismatch) or DEFUSE 3 (perfusion mismatch) imaging criteria; 16-24 h only under DAWN criteria"
 
   posterior_circulation_window_hours:
     value: 24
@@ -104,15 +104,15 @@ evt_eligibility:
 
   aspects_min:
     value: 6
-    source: "HERMES meta-analysis (Goyal et al. Lancet 2016)"
+    source: "AHA/ASA 2019 Guidelines (0-6 h criteria)"
     evidence_level: "Class I, Level A"
-    notes: "Benefit demonstrated primarily for ASPECTS ≥6"
+    notes: "ASPECTS ≥6 is one of the Class I, Level A criteria for EVT within 6 h"
 
   nihss_min:
     value: 6
-    source: "HERMES meta-analysis"
-    evidence_level: "Class IIa, Level B-R"
-    notes: "Benefit demonstrated for NIHSS ≥6"
+    source: "AHA/ASA 2019 Guidelines (0-6 h criteria)"
+    evidence_level: "Class I, Level A"
+    notes: "NIHSS ≥6 is one of the Class I, Level A criteria for EVT within 6 h"
 
 # --- Imaging Safety Parameters ---
 
@@ -127,22 +127,22 @@ imaging_safety:
 risk_calculations:
   sich_base_rate:
     value: 0.062
-    source: "NINDS tPA Trial (1995); SITS-MOST Registry (Wahlgren et al. Lancet 2007)"
-    notes: "~6.2% symptomatic ICH rate with IV tPA"
+    source: "Author's approximation; NINDS tPA Trial (1995) reported 6.4%; SITS-MOST (Wahlgren et al. Lancet 2007) reported 1.7% or 7.3% depending on definition"
+    notes: "Symptomatic ICH rate with IV tPA; not a directly reported figure"
 
   benefit_decay_half_life_minutes:
     value: 90
-    source: "Emberson et al. Lancet 2014 meta-analysis"
-    notes: "OR for good outcome decreases by half every ~90 min"
+    source: "Modelling assumption informed by Emberson et al. Lancet 2014 meta-analysis"
+    notes: "Captures the direction of the time-dependent decline in tPA effect, not its magnitude"
 
   evt_benefit_loss_per_minute:
     value: 0.01
-    source: "Saver et al. JAMA 2016"
-    notes: "~1% relative reduction in good outcome per minute delay"
+    source: "Modelling assumption; not a figure reported by Saver et al. JAMA 2016"
+    notes: "Assumed relative reduction in good outcome per minute of delay"
 
 utility_weights:
-  # mRS-based utility weights from Hong & Saver (2009), Stroke 40:3828-3833.
-  # WHO Global Burden of Disease disability weights mapped to mRS.
+  # Utility-weighted mRS from Chaisinanunkul et al. (2015), Stroke 46:2238-2243,
+  # which averages time-tradeoff utilities with the WHO GBD disability weights of Hong & Saver (2009).
   mrs_0: 1.00    # No symptoms
   mrs_1: 0.91    # No significant disability
   mrs_2: 0.76    # Slight disability
@@ -198,14 +198,14 @@ triage_scales:
 transfer_logic:
   evt_benefit_decay_per_minute:
     value: 0.005
-    source: "Saver et al. JAMA 2016 (HERMES time-to-treatment analysis)"
-    evidence_level: "Class I, Level A"
-    notes: "Exponential decay constant calibrated to HERMES data: benefit persists up to ~7.3h, NNT 2.6 at baseline"
+    source: "Modelling assumption informed by Saver et al. JAMA 2016 (HERMES time-to-treatment analysis)"
+    evidence_level: "Modelling assumption (not a guideline recommendation)"
+    notes: "Chosen by the author; declines faster than the HERMES curve, in which EVT benefit remained significant to ~7.3h. Baseline 0.38 = 1/NNT 2.6 (Goyal et al. 2016)"
 
   max_useful_transfer_minutes:
     value: 180
-    source: "HERMES meta-analysis; Holodinsky et al. JAMA Neurology 2018"
-    notes: "Beyond ~3h transfer, EVT benefit may fall below clinically meaningful thresholds"
+    source: "Design choice; time-dependence of EVT benefit per Saver et al. JAMA 2016"
+    notes: "Beyond ~3h transfer, modelled EVT benefit falls below the configured minimum"
 
   min_evt_benefit_for_transfer:
     value: 0.10
@@ -214,7 +214,7 @@ transfer_logic:
 
   drip_and_ship_door_overhead_minutes:
     value: 60
-    source: "Holodinsky et al. 2018; Psychogios et al. JNIS 2025"
+    source: "Assumption between the 50-min (optimal) and 120-min (slow) DIDO scenarios of Holodinsky et al. 2018; Psychogios et al. JNIS 2025"
     notes: "Estimated door-in-door-out time at spoke before transfer"
 
   mothership_door_to_needle_minutes:
@@ -253,8 +253,9 @@ telestroke:
   recommended_thrombolytic:
     value: "tenecteplase"
     dose: "0.25 mg/kg IV bolus (max 25 mg)"
-    source: "AHA/ASA 2026 Guidelines; AcT (Menon et al. Lancet 2023)"
-    notes: "Single bolus preferred in resource-constrained and drip-and-ship settings"
+    source: "AHA/ASA 2026 Guidelines; AcT (Menon et al. Lancet 2022)"
+    evidence_level: "Class I (AHA/ASA 2026: tenecteplase or alteplase within 4.5 h)"
+    notes: "Single bolus avoids the 60-minute alteplase infusion, which suits drip-and-ship transfer"
 
   alteplase_dose:
     value: "0.9 mg/kg IV (10% bolus, 90% over 60 min, max 90 mg)"
