@@ -200,7 +200,7 @@ transfer_logic:
     value: 0.005
     source: "Modelling assumption informed by Saver et al. JAMA 2016 (HERMES time-to-treatment analysis)"
     evidence_level: "Modelling assumption (not a guideline recommendation)"
-    notes: "Chosen by the author; declines faster than the HERMES curve, in which EVT benefit remained significant to ~7.3h. Baseline 0.38 = 1/NNT 2.6 (Goyal et al. 2016)"
+    notes: "Chosen by the author; declines faster than the HERMES curve, in which EVT benefit remained significant to ~7.3h. Baseline 0.38 = 1/NNT 2.6 (Goyal et al. 2016). Equivalent to a 138.6-minute half-life; ExpectedUtilityCalculator.EVT_DECAY_HALF_LIFE_MINUTES must be kept equal to it"
 
   max_useful_transfer_minutes:
     value: 180

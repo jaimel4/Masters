@@ -160,9 +160,13 @@ class TransitionModel:
     EVT_COMMON_OR: float = 2.49
 
     # EVT benefit decay: a modelling assumption informed by Saver et al. 2016
-    # (HERMES time-to-treatment). Exponential decay, half-life ~120 min.
-    # At 6h: ~12.5% of initial benefit remains. At 24h: near zero.
-    EVT_DECAY_HALF_LIFE_MINUTES: float = 120.0
+    # (HERMES time-to-treatment). Exponential decay, half-life 138.6 min,
+    # equivalent to the 0.005/min rate used by the transfer engine
+    # (transfer_logic.evt_benefit_decay_per_minute); the two must agree.
+    # Both decline faster than the HERMES curve, which reported a common OR
+    # of 2.79 at 3h and 1.98 at 6h (a ~207 min half-life). See the limitation
+    # noted in the thesis, Section 8.3.
+    EVT_DECAY_HALF_LIFE_MINUTES: float = 138.6
 
     # EVT procedural complication rate (~5% SICH).
     EVT_SICH_RATE: float = 0.05
