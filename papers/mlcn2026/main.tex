@@ -1,0 +1,185 @@
+\documentclass[runningheads]{llncs}
+
+\usepackage{lmodern}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+
+\begin{document}
+
+\title{Multi-Window CT Preprocessing and Architecture Selection\\for Robust Intracranial Haemorrhage Detection}
+
+\titlerunning{Multi-Window CT for Robust ICH Detection}
+
+\author{Anonymous Authors}
+
+\authorrunning{Anonymous}
+
+\institute{Anonymous Institution}
+
+\maketitle
+
+\begin{abstract}
+Automated intracranial haemorrhage (ICH) detection from non-contrast CT is sensitive to both preprocessing choices and cross-scanner deployment conditions. We present a systematic evaluation of two factors that determine real-world ICH detection performance: CT window preprocessing and model architecture. A window ablation study across three configurations (brain-only, brain+subdural, and brain+subdural+bone) on the RSNA 2019 dataset (752,803 slices, 18,938 patients) demonstrates that multi-window preprocessing is essential: the three-window input achieves 0.973 macro-averaged AUROC compared to 0.808 for brain-only, a 16.5-percentage-point improvement driven by subdural and epidural subtypes that are invisible on narrow brain windows. An architecture comparison across ResNet-50, DenseNet-121, and EfficientNet-B3 shows that DenseNet-121 (0.973 macro) and EfficientNet-B3 (0.970) achieve comparable performance, both substantially outperforming ResNet-50 (0.880). External validation on CQ500 (322 studies from Indian radiology centres) reveals a consistent cross-scanner performance drop: DenseNet-121 falls from 0.975 (any-ICH) to 0.832 AUROC on CQ500 (14.7\% relative degradation), with a proxy $\mathcal{A}$-distance of 1.90 confirming substantial domain divergence. These results establish multi-window preprocessing as a necessary condition for ICH detection across all subtypes and quantify the cross-scanner generalisation gap that deployment in heterogeneous clinical networks must address.
+
+\keywords{Intracranial haemorrhage \and CT preprocessing \and Window ablation \and Domain shift \and Deep learning}
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Automated detection of intracranial haemorrhage (ICH) from non-contrast CT (NCCT) is a widely studied medical imaging task, with deep learning models achieving near-expert performance on curated benchmarks~\cite{Chilamkurthy2018,Flanders2020}. However, two practical factors that determine real-world deployment performance receive comparatively little systematic attention: the CT windowing scheme used during preprocessing, and the performance degradation when models trained on one scanner population are deployed on another.
+
+Neuroradiologists routinely examine CT scans under multiple window settings to detect different pathologies~\cite{Kuo2019}. Brain windows (centre 40~HU, width 80~HU) optimise parenchymal contrast; subdural windows (80/200~HU) reveal extra-axial collections; bone windows (600/2800~HU) expose calvarial fractures and epidural haematomas. Most deep learning studies either use a single brain window or adopt multi-window input without ablating the contribution of each window~\cite{Lee2019}. The absence of systematic ablation studies leaves practitioners without evidence-based guidance on whether multi-window preprocessing is a convenience or a necessity.
+
+Cross-scanner generalisation is a separate challenge. Models trained on datasets from one geographic region and scanner fleet exhibit degraded performance when deployed elsewhere~\cite{Zech2018}. This is particularly relevant for low- and middle-income settings such as sub-Saharan Africa, where ICH detection models trained on North American or European datasets must operate on diverse, often older scanner hardware with limited specialist oversight~\cite{Ogbole2018}. Quantifying the cross-scanner gap is a prerequisite for developing mitigation strategies and ensuring safe deployment in these settings.
+
+This paper makes three contributions: (1)~a systematic window ablation study demonstrating that multi-window preprocessing yields a 16.5-percentage-point improvement in macro-averaged AUROC over brain-only input, driven by subtypes invisible on narrow windows; (2)~an architecture comparison showing that DenseNet-121 and EfficientNet-B3 achieve near-identical performance, both substantially outperforming ResNet-50; (3)~a quantitative characterisation of the cross-scanner domain shift between RSNA (North American) and CQ500 (Indian) CT datasets using proxy $\mathcal{A}$-distance, KL divergence, and Wasserstein distance.
+
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{ICH detection.} Deep learning for ICH detection has been extensively studied on RSNA 2019~\cite{Flanders2020} and CQ500~\cite{Chilamkurthy2018}. Arbabshirani et al.~\cite{Arbabshirani2018} deployed a CNN-based ICH detector across 75 clinical sites and reported sensitivity above 90\%, but used a single brain window and did not ablate preprocessing choices. Kuo et al.~\cite{Kuo2019} introduced multi-window CT preprocessing, mapping brain, subdural, and bone windows to three input channels. Lee et al.~\cite{Lee2019} developed an explainable ICH detection algorithm from small datasets. Ye et al.~\cite{Ye2019} showed that optimising window width and level jointly with the model improves detection. Voter et al.~\cite{Voter2021} identified failure modes under distribution shift. More recent work has applied foundation models~\cite{Saab2024}. However, no study has systematically ablated window combinations to quantify the per-window contribution across all ICH subtypes.
+
+\paragraph{Domain shift.} Cross-site performance degradation is a well-documented challenge in medical imaging~\cite{Guan2022}. Zech et al.~\cite{Zech2018} demonstrated that chest X-ray classifiers trained on one hospital system fail to generalise, with site-specific confounders explaining the gap. Pooch et al.~\cite{Pooch2020} showed similar effects in thoracic imaging across datasets. For ICH detection, the impact of cross-scanner shift between international populations — particularly between high-income training datasets and low-resource deployment settings — has not been systematically characterised. We use proxy $\mathcal{A}$-distance~\cite{BenDavid2010} to quantify this gap.
+
+\section{Methods}
+\label{sec:methods}
+
+\subsection{Dataset and Preprocessing}
+
+\paragraph{RSNA 2019.} The primary dataset comprises 752,803 axial NCCT slices from 18,938 patients, annotated for five ICH subtypes (epidural, intraparenchymal, intraventricular, subarachnoid, subdural) plus a composite ``any ICH'' label~\cite{Flanders2020}. Patient-stratified splits allocated 70\% to training (13,256 patients), 15\% to validation (2,841), and 15\% to testing (2,841). The slice-level ICH prevalence was approximately 15\%.
+
+\paragraph{CQ500.} External validation used the CQ500 dataset~\cite{Chilamkurthy2018} from five radiology centres in India. Of 491 original studies, 322 non-contrast head CT studies (134 ICH-positive, 188 normal) remained after excluding contrast-enhanced, post-operative, and incomplete series. Models were applied directly without fine-tuning.
+
+\paragraph{Window preprocessing.} Each DICOM slice was converted to a multi-channel image by applying CT windowing functions. Three configurations were evaluated:
+\begin{enumerate}
+\item \textbf{Brain only}: brain window (centre 40~HU, width 80~HU) replicated across three channels.
+\item \textbf{Brain + subdural}: brain window (40/80~HU) and subdural window (80/200~HU), with the brain window replicated to fill the third channel.
+\item \textbf{All windows}: brain (40/80~HU), subdural (80/200~HU), and bone (600/2800~HU) windows mapped to channels 1--3, following~\cite{Kuo2019}.
+\end{enumerate}
+All images were resized to $224 \times 224$ and normalised using ImageNet channel statistics.
+
+\subsection{Model Architectures}
+
+Three ImageNet-pretrained architectures were evaluated with identical training procedures: ResNet-50~\cite{He2016}, DenseNet-121~\cite{Huang2017}, and EfficientNet-B3~\cite{Tan2019}. Each architecture was modified with a 6-unit sigmoid output for multi-label binary classification across the five subtypes plus the ``any'' label. For the three-channel window input, the pretrained first convolutional layer (designed for RGB) was retained without modification, as the three CT windows occupy the same channel positions and the ImageNet-learned low-level filters (edge detectors, contrast filters) transfer effectively to windowed CT intensities.
+
+\subsection{Training Configuration}
+
+All models were trained with AdamW ($\text{lr} = 10^{-4}$, weight decay $10^{-4}$), cosine annealing with 5\% linear warmup, gradient clipping (max norm 1.0), batch size 32, and binary cross-entropy loss for up to 20 epochs with early stopping (patience~5). ImageNet pretraining provided strong initial features; training converged by epoch~5 for all architectures, with validation AUROC plateauing after epoch~3 (DenseNet-121: 0.972/0.973/0.973 at epochs 3/4/5; ResNet-50 and EfficientNet-B3 showed analogous plateaus). Data augmentation comprised random horizontal flips, rotations up to 10\textdegree, and brightness/contrast jitter ($\pm$10\%). Training used NVIDIA V100 GPUs (32~GB). The window ablation study used DenseNet-121 throughout; the architecture comparison used the all-windows configuration.
+
+\subsection{Domain Shift Characterisation}
+
+To quantify the distributional distance between RSNA and CQ500, we computed three metrics on the penultimate-layer feature representations (1,024-dimensional DenseNet-121 embeddings, using 5,000 randomly sampled RSNA slices and all 15,616 CQ500 slices):
+
+\paragraph{Proxy $\mathcal{A}$-distance~\cite{BenDavid2010}.} A logistic regression domain classifier was trained to discriminate RSNA from CQ500 features; $\mathcal{A} = 2(1 - 2\epsilon)$ where $\epsilon$ is the classification error. Higher values indicate greater domain divergence.
+
+\paragraph{KL divergence and Wasserstein distance.} Computed on the marginal HU intensity distributions of the two datasets, providing a modality-level measure of acquisition differences independent of learned features.
+
+\subsection{Evaluation}
+
+Performance was evaluated using AUROC with bootstrap 95\% confidence intervals (1,000 stratified resamples). Patient-level predictions on CQ500 used max-pooling across slices. Macro-averaged AUROC was computed across the five subtypes (excluding ``any'' to avoid double-counting, as ``any'' is a union of the five subtypes). The ``any'' AUROC is reported separately where noted.
+
+\section{Results}
+\label{sec:results}
+
+\subsection{Window Ablation}
+
+Table~\ref{tab:ablation} presents the window ablation results using DenseNet-121.
+
+\begin{table}[t]
+\centering
+\caption{Window ablation study (DenseNet-121, RSNA 2019 test set). Multi-window input yields a 16.5-pp macro AUROC improvement over brain-only. Macro AUROC is computed from unrounded per-subtype values before rounding to 3~d.p. Bootstrap 95\% CIs shown for the ``any'' composite label; per-subtype CIs are narrow ($\pm$0.001--0.019).}
+\label{tab:ablation}
+\small
+\begin{tabular}{lccccccc}
+\toprule
+Configuration & Epidural & IPH & IVH & SAH & SDH & Macro & Any [95\% CI] \\
+\midrule
+Brain only & 0.649 & 0.925 & 0.974 & 0.807 & 0.687 & 0.808 & 0.808 [.804, .811] \\
+Brain + sub. & 0.783 & 0.893 & 0.942 & 0.860 & 0.817 & 0.859 & 0.857 [.854, .860] \\
+All windows & \textbf{0.957} & \textbf{0.984} & \textbf{0.993} & \textbf{0.965} & \textbf{0.962} & \textbf{0.973} & \textbf{0.975} [.974, .976] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The all-windows configuration achieves 0.973 macro AUROC, compared to 0.808 for brain-only (absolute improvement: +16.5~pp) and 0.859 for brain+subdural (+11.4~pp). The improvement is driven by subtypes whose pathology extends beyond the brain parenchyma:
+
+\paragraph{Epidural haemorrhage} shows the largest gain: 0.649 (brain-only) $\rightarrow$ 0.957 (all windows), a +30.8~pp improvement. Epidural haematomas are biconvex extra-axial collections bounded by the inner table of the skull; they are frequently isodense to brain on narrow brain windows but clearly visible against bone on the bone window.
+
+\paragraph{Subdural haemorrhage} improves by +27.5~pp (0.687 $\rightarrow$ 0.962). Subdural collections spread along the inner dural surface and are optimally visualised on subdural windows, which widen the HU range to capture the crescent-shaped hyperdensity against the calvarium.
+
+\paragraph{Subarachnoid haemorrhage} improves by +15.8~pp (0.807 $\rightarrow$ 0.965). SAH occupies the subarachnoid space and presents as thin hyperintensity along sulci; the wider HU range of subdural and bone windows captures this subtle contrast.
+
+\paragraph{Intra-axial subtypes.} Intraparenchymal (+5.9~pp) and intraventricular (+1.9~pp) subtypes show smaller gains, as they are already visible on brain windows. Notably, the intermediate brain+subdural configuration \emph{decreases} IPH (0.925~$\rightarrow$~0.893) and IVH (0.974~$\rightarrow$~0.942) relative to brain-only. We hypothesise this may reflect the replicated brain channel in the two-window setup introducing redundancy without adding diagnostic information for intra-axial pathology; the full three-window configuration resolves this by providing a distinct bone window in the third channel. Figure~\ref{fig:ablation} visualises the per-subtype results.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/window_ablation.pdf}
+\caption{Per-subtype AUROC across three window configurations. Extra-axial subtypes (epidural, subdural) show the largest improvements with multi-window input.}
+\label{fig:ablation}
+\end{figure}
+
+\subsection{Architecture Comparison}
+
+Table~\ref{tab:architecture} compares the three architectures using the all-windows configuration.
+
+\begin{table}[t]
+\centering
+\caption{Architecture comparison and cross-scanner generalisation (all-windows configuration). Bootstrap 95\% CIs in brackets. CQ500 evaluated at study level with max-pooling.}
+\label{tab:architecture}
+\small
+\begin{tabular}{lccccc}
+\toprule
+Architecture & Any RSNA & Macro & CQ500 (Any) & Rel.\ drop \\
+\midrule
+ResNet-50 & 0.900 [.897, .902] & 0.880 & 0.856 [.800, .907] & 4.9\% \\
+DenseNet-121 & \textbf{0.975} [.974, .976] & \textbf{0.973} & 0.832 [.782, .881] & 14.7\% \\
+EfficientNet-B3 & 0.974 [.973, .975] & 0.970 & 0.833 [.781, .881] & 14.5\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+DenseNet-121 and EfficientNet-B3 achieve near-identical performance (0.973 vs.\ 0.970 macro, overlapping CIs on ``any''), both substantially outperforming ResNet-50 (0.880 macro, 9.3~pp gap; non-overlapping bootstrap CIs suggest a meaningful difference, though a formal pairwise test was not performed). The performance gap is concentrated in epidural detection (0.771 vs.\ 0.957), suggesting that ResNet-50's residual connections provide insufficient feature reuse for the subtle contrast patterns of extra-axial collections, whereas DenseNet's dense connectivity propagates low-level window-specific features to deeper layers.
+
+\subsection{Cross-Scanner Generalisation}
+
+All three architectures exhibit a cross-scanner performance drop on CQ500 (Table~\ref{tab:architecture}, right columns). ResNet-50 shows the smallest relative degradation (4.9\%), while DenseNet-121 and EfficientNet-B3 degrade by 14.5--14.7\%. The higher-capacity models show larger relative drops, consistent with overfitting to source-domain acquisition characteristics~\cite{Zech2018}. On CQ500, all three models converge to a narrow band (0.832--0.856) with overlapping CIs, as shown in Figure~\ref{fig:cross_scanner}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.75\textwidth]{figures/cross_scanner.pdf}
+\caption{Cross-scanner performance degradation from RSNA 2019 to CQ500. Higher-capacity models show larger relative drops despite superior source performance.}
+\label{fig:cross_scanner}
+\end{figure}
+
+\subsection{Domain Shift Quantification}
+
+The proxy $\mathcal{A}$-distance between RSNA and CQ500 feature distributions is 1.90 (maximum 2.0), with a domain classifier accuracy of 97.6\%, indicating near-perfect domain separability in the learned feature space. This confirms that DenseNet-121 features encode scanner-specific characteristics alongside diagnostic information. At the HU level, mean intensities are similar (25.4 vs.\ 26.5~HU), but RSNA exhibits higher variance (std 48.2 vs.\ 37.4), with Wasserstein-1 distance of 8.06 and KL divergences of 0.043 (RSNA$\|$CQ500) and 0.038 (CQ500$\|$RSNA), likely reflecting differences in reconstruction kernels between North American and Indian acquisition sites.
+
+\section{Discussion}
+\label{sec:discussion}
+
+\paragraph{Multi-window preprocessing is necessary, not optional.} Extra-axial haemorrhages are effectively invisible on brain-only windows (epidural 0.649, subdural 0.687 AUROC), making multi-window input essential rather than optional. Studies reporting single-window results may substantially overestimate performance by excelling on intra-axial subtypes while failing on extra-axial pathology. This finding reinforces the approach of Kuo et al.~\cite{Kuo2019} while providing the first controlled ablation across all subtypes.
+
+\paragraph{Architecture selection plateaus above a capacity threshold.} The near-identical performance of DenseNet-121 and EfficientNet-B3 suggests that ICH detection saturates beyond a minimum model capacity, with the 9.3-pp gap to ResNet-50 marking that threshold. For resource-constrained deployment, DenseNet-121 offers a favourable trade-off without the complexity of compound scaling. Vision transformers~\cite{Dosovitskiy2021} may further improve performance but require larger datasets or extensive pretraining.
+
+\paragraph{Cross-scanner shift demands explicit mitigation.} The convergence of all architectures to a narrow CQ500 performance band (0.832--0.856) confirms that the generalisation ceiling is determined by domain shift rather than model capacity. This gap is particularly concerning for deployment in sub-Saharan Africa, where models trained on North American data must operate on diverse scanner hardware. Domain adaptation (Deep CORAL~\cite{Sun2016}, DANN~\cite{Ganin2016}) or test-time adaptation (TENT~\cite{Wang2021TENT}) are necessary; our shift metrics provide a baseline for evaluating such strategies.
+
+\paragraph{Deployment in resource-constrained settings.} These findings have direct implications for adopting ICH detection in low- and middle-income clinical networks. First, multi-window preprocessing is a hard requirement, not an optimisation — any deployment pipeline must implement the three-window scheme, which adds negligible computational cost but is critical for detecting extra-axial subtypes that are common in trauma presentations~\cite{Arbabshirani2018}. Second, the architecture plateau suggests that DenseNet-121 is sufficient; larger or more complex models do not justify their additional computational requirements in settings where GPU hardware may be limited. Third, the 14.7\% cross-scanner degradation quantifies the gap that must be closed before models trained on North American data can safely support clinical decisions in African hospitals, where scanner hardware, acquisition protocols, and patient demographics differ substantially~\cite{Ogbole2018}. Domain adaptation is not optional — it is a prerequisite for responsible deployment.
+
+\paragraph{Limitations.} The ablation uses DenseNet-121 only; other architectures may respond differently to window configurations. CQ500 is a single external dataset; multi-site evaluation would strengthen claims. The $\mathcal{A}$-distance is computed on ICH classifier features, which may conflate diagnostic and domain information. Training convergence curves are not shown; all architectures converged by epoch~5 with early stopping, as reported in Section~\ref{sec:methods}.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+Multi-window CT preprocessing is a necessary condition for ICH detection across all subtypes, yielding a 16.5-pp improvement over brain-only input. DenseNet-121 and EfficientNet-B3 achieve comparable performance (0.973 and 0.970 macro AUROC), both substantially outperforming ResNet-50 (0.880). Cross-scanner evaluation reveals a 14.7\% relative AUROC degradation from RSNA to CQ500, with an $\mathcal{A}$-distance of 1.90 confirming near-complete domain separability in the feature space. These results establish preprocessing and cross-scanner shift as critical factors for deploying ICH detection in heterogeneous clinical networks.
+
+\paragraph{Ethics and Data Availability.} This study uses two publicly available, de-identified datasets: RSNA 2019 ICH~\cite{Flanders2020} (Kaggle competition) and CQ500~\cite{Chilamkurthy2018}. No additional ethics approval was required. Code is available at [code available upon acceptance].
+
+\bibliographystyle{splncs04}
+\bibliography{references}
+
+\end{document}

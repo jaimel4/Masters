@@ -1,0 +1,191 @@
+\documentclass[runningheads]{llncs}
+
+\usepackage{lmodern}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+
+\begin{document}
+
+\title{A Telestroke Decision Support System\\for Resource-Constrained Settings}
+
+\titlerunning{Telestroke Decision Support for Resource-Constrained Settings}
+
+\author{Anonymous Authors}
+
+\authorrunning{Anonymous}
+
+\institute{Anonymous Institution}
+
+\maketitle
+
+\begin{abstract}
+Stroke is a leading neurological cause of disability-adjusted life years lost in sub-Saharan Africa, yet no telestroke network currently operates in the region. We present a telestroke decision support system designed for resource-constrained clinical environments. The system implements five clinical decision engines (acute treatment with tPA/EVT eligibility, prehospital triage, inter-hospital transfer, stroke risk screening, and post-stroke follow-up) aligned with AHA/ASA 2019 guidelines, integrated into a hub-and-spoke web platform with real-time WebSocket communication. A progressive web application (PWA) enables offline prehospital triage with client-side JavaScript decision logic, storing cases in IndexedDB for background synchronisation when connectivity resumes. The system handles degraded inputs: the triage engine operates with a single stroke scale assessment and onset time, while the transfer engine models time-dependent EVT benefit decay to determine whether inter-hospital transfer is clinically justified. Evaluation of the acute treatment and triage engines with 35 synthetic cases across 7 clinical scenarios demonstrates guideline-concordant recommendations, with sensitivity analysis confirming appropriate threshold behaviour across time, NIHSS, blood pressure, LVO probability, and ASPECTS parameters. The system is a research prototype and has not been validated for clinical deployment. The platform is validated by ${\sim}$2,000 automated tests covering decision logic, API endpoints, parity between Python and JavaScript engines, and end-to-end workflows.
+
+\keywords{Telestroke \and Decision support \and Resource-constrained \and Progressive web application \and Clinical decision engines}
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Sub-Saharan Africa bears a disproportionate stroke burden: haemorrhagic stroke represents a higher proportion of presentations than in high-income settings, striking at younger ages due to uncontrolled hypertension~\cite{Connor2007,Feigin2021}. Sub-Saharan African countries have as few as one radiologist per 73,000 people in the public sector~\cite{Ogbole2018}, and no established telestroke network operates in the region~\cite{Tunkl2025}. District hospitals lack neurological expertise, yet time-critical treatment decisions (thrombolysis, thrombectomy, inter-hospital transfer) must be made within hours of symptom onset.
+
+We present a telestroke decision support system designed for this context. The system makes three contributions: (1)~five clinical decision engines implementing AHA/ASA guideline logic for the complete stroke care pathway, from prehospital triage through acute treatment to follow-up; (2)~an offline-capable progressive web application (PWA) with client-side decision logic for prehospital settings with no connectivity; (3)~a hub-and-spoke architecture with degraded-input handling, enabling decision support when clinical data is incomplete.
+
+\section{Previous Work}
+\label{sec:previous}
+
+Telestroke platforms in high-income countries (REACH, STRokE DOC) focus on video consultation and protocol checklists but do not embed computational decision logic~\cite{Schwamm2009}. These systems assume stable broadband, desktop workstations, and radiologist availability --- conditions rarely met in sub-Saharan African public hospitals. Clinical decision support systems for stroke exist~\cite{Kepplinger2016} but target well-resourced settings and do not address offline operation, degraded inputs, or community-level screening. No existing system combines algorithmic benefit calculation, transfer modelling, and prehospital triage with offline capability for resource-constrained deployment.
+
+\section{Methodology}
+\label{sec:architecture}
+
+\subsection{System Architecture}
+
+Figure~\ref{fig:architecture} presents the system architecture.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/architecture.pdf}
+\caption{System architecture. Spoke and hub communicate via WebSocket. The PWA triage engine runs offline with JavaScript parity to the server-side Python engine. CHW screening tools synchronise via background sync.}
+\label{fig:architecture}
+\end{figure}
+
+\subsection{Hub-and-Spoke Model}
+
+The platform implements a two-tier architecture: spoke interfaces at district hospitals (blue colour scheme) and a hub interface at tertiary centres (navy colour scheme). Spoke clinicians enter clinical data and request consultation; hub specialists review data, view imaging, and issue recommendations via WebSocket-connected sessions. The hub dashboard displays an urgency-sorted queue colour-coded by clinical urgency: red for emergent cases (suspected LVO within the treatment window), amber for urgent cases (stroke suspected, within window), and green for routine cases. This enables case prioritisation by clinical severity rather than arrival order when multiple spoke sites request consultation simultaneously.
+
+The server is built with FastAPI (Python) using server-rendered Jinja2 templates with vanilla JavaScript for client-side interactivity, avoiding heavy framework dependencies (React, Vue) that would increase bundle size and degrade performance on mid-range Android devices common in sub-Saharan African clinical settings. Data persistence uses PostgreSQL via SQLAlchemy ORM with Alembic migrations. The spoke session page provides a structured workflow: the clinician enters clinical data (NIHSS, blood pressure, glucose, imaging findings, anticoagulation status) in a form layout optimised for mobile devices with large touch targets. Data is transmitted to the hub in real time via WebSocket as it is entered.
+
+\subsection{Real-Time Communication and Video}
+
+Real-time communication uses WebSocket connections with per-session channels and a hub-feed broadcast channel. The client implements automatic reconnection with exponential backoff (1--30 seconds) and falls back to HTTP polling when WebSocket connectivity is unavailable. Video consultation for remote neurological examination uses Jitsi Meet (open-source, self-hostable, adaptive bitrate with audio-only fallback). A canvas-based CT viewer renders slices with brain (W80/L40), subdural (W200/L80), and bone (W2800/L600) window presets.
+
+\subsection{Progressive Web Application}
+
+The PWA provides offline triage capability for prehospital and primary care settings. A paramedic or clinic nurse performs a RACE, LAMS, or FAST stroke assessment and enters results alongside basic clinical data (age, onset time, blood pressure). The client-side JavaScript triage engine evaluates the case immediately, producing an urgency level, destination recommendation, and pre-notification message. Cases are stored in IndexedDB; background synchronisation uploads pending cases when connectivity resumes. Clinical logic, LVO probability curves, and urgency thresholds are embedded in the JavaScript at build time from the same \texttt{clinical\_parameters.yaml} source used by the server-side Python engine, ensuring behavioural parity between online and offline evaluations.
+
+\subsection{Community Health Worker Interface}
+
+A dedicated CHW screening tool uses a six-step wizard with large touch targets and plain-language instructions, accessible at a separate URL. It supports four local languages, uses a four-digit PIN authentication, and stores screenings in IndexedDB for batch synchronisation. The client-side tier estimate uses a conservative over-referral algorithm: any FAST-positive case is classified as immediate or urgent regardless of onset timing.
+
+\section{Clinical Decision Engines}
+\label{sec:engines}
+
+Five engines address the complete stroke care pathway (Figure~\ref{fig:flowchart}). All engines load thresholds from a centralised clinical parameters configuration aligned with the AHA/ASA 2019 guidelines~\cite{Powers2019}, ensuring that threshold changes require only configuration updates rather than code modifications.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/decision_flowchart.pdf}
+\caption{Clinical decision pipeline. Screening feeds into triage; the tPA and EVT eligibility decisions trigger benefit calculation and transfer optimisation. Time constraints from AHA/ASA guidelines govern each branch.}
+\label{fig:flowchart}
+\end{figure}
+
+\subsection{Standard Decision Engine (tPA/EVT)}
+
+The standard engine evaluates eligibility for intravenous thrombolysis (tPA) and endovascular thrombectomy (EVT) via a multi-step pipeline. Key steps: (1)~absolute contraindication check (ICH detected $\rightarrow$ immediate conservative recommendation); (2)~tPA eligibility (onset $\leq$4.5\,h, SBP $\leq$185, INR $\leq$1.7, platelet count $\geq$100$\times$10\textsuperscript{9}/L, DOAC pathway evaluation); (3)~EVT eligibility (LVO detected, ASPECTS $\geq$6, onset $\leq$6\,h standard, 6--16\,h per DEFUSE-3~\cite{Albers2018}, or 6--24\,h per DAWN~\cite{Nogueira2018}, with favourable perfusion imaging); (4)~benefit calculation using exponential time-decay models calibrated to meta-analysis data; (5)~recommendation selection by maximum expected utility.
+
+The standard engine uses an expected-utility framework: for each treatment option, it estimates the probability of mRS improvement via time-dependent transition models calibrated to Emberson~\cite{Emberson2014} (tPA) and HERMES~\cite{Goyal2016} (EVT) data. The engine selects the treatment with highest expected utility, recommending bridging therapy when both tPA and EVT are eligible.
+
+The DOAC anticoagulation pathway evaluates four direct oral anticoagulants (apixaban, rivaroxaban, dabigatran, edoxaban) through a three-branch decision: tPA is permitted if a reversal agent has been administered, if the DOAC level is confirmed subtherapeutic, or if the last dose was $\geq$48~hours ago. This pathway is critical in clinical settings where DOAC use is increasing and guideline-compliant assessment requires structured decision support.
+
+The engine generates a composite confidence score that penalises missing data and borderline values (within 10\% of clinical thresholds) while rewarding data completeness. In the standard engine, confidence maps to high ($\geq$0.8), medium (0.5--0.8), or low ($<$0.5); the triage engine uses adapted thresholds (high $\geq$0.7, medium $\geq$0.4), communicated to both spoke and hub clinicians alongside the recommendation.
+
+\subsection{Prehospital Triage Engine}
+
+The triage engine accepts minimal input (a single stroke scale assessment and onset time) and produces urgency classification, destination recommendation, LVO probability estimate, and a structured pre-notification message. It supports three scales in priority order: RACE (AUROC 0.81 for LVO~\cite{PerezdelaOssa2014}), LAMS (AUROC 0.80~\cite{Nazliel2008}), and FAST (screening only). Rather than binary cutoffs, each scale score maps to a continuous LVO probability using empirical curves derived from validation studies. Four urgency levels are defined: emergent (LVO suspected, within treatment window), urgent (stroke suspected, within window), routine (outside window), and observe (no stroke suspected).
+
+The engine exists in two identical implementations: Python (server-side) and JavaScript (client-side for PWA offline use). Behavioural parity is verified by automated tests that run identical synthetic cases through both implementations and compare outputs to within 0.001 tolerance.
+
+\subsection{Transfer Decision Engine}
+
+The transfer engine determines whether inter-hospital transfer for EVT is clinically justified given the time cost of transport. The transfer engine uses a time-dependent EVT benefit estimate: $p_{\text{EVT}}(t) = 0.38 \times e^{-0.005 \times t}$ where $t$ is minutes since onset. The baseline (0.38) is derived from the HERMES NNT of ${\sim}$2.6~\cite{Goyal2016}; the decay constant approximates the reported ${\sim}$0.5\% per minute benefit decline. The engine sums four time components: current time since onset, door-in-door-out overhead at the spoke (default 60\,min, configurable), transport duration, and door-to-puncture time at the receiving hub (default 45\,min, configurable). These defaults approximate median values from the transfer literature and are adjustable per site. Transfer is recommended when post-transfer benefit exceeds a minimum threshold (0.10).
+
+Table~\ref{tab:transfer} illustrates how the recommendation varies with onset time and transport duration, parameterised for sub-Saharan African transport distances.
+
+\begin{table}[t]
+\centering
+\caption{Transfer decision matrix. ``T\&T'' = treat and transfer (administer tPA at spoke, transfer for EVT). ``NI'' = not indicated (post-transfer EVT benefit below threshold).}
+\label{tab:transfer}
+\small
+\begin{tabular}{lcccc}
+\toprule
+Onset time & 30\,min & 90\,min & 180\,min & 300\,min \\
+\midrule
+1\,h & T\&T & T\&T & NI & NI \\
+2\,h & T\&T & NI & NI & NI \\
+3\,h & NI & NI & NI & NI \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+When direct transport to an EVT-capable hub is feasible, the engine additionally performs a mothership-versus-drip-and-ship route comparison. The drip-and-ship utility sums immediate tPA benefit (at current onset time) and delayed EVT benefit (after spoke processing, transport, and hub door-to-puncture). The mothership utility sums delayed tPA and faster EVT benefit (bypassing the spoke). Neither strategy is universally superior: drip-and-ship is preferred when the spoke is close but the hub is distant (early tPA outweighs delayed EVT), while mothership is preferred when direct hub access minimises onset-to-puncture time.
+
+\subsection{Screening and Follow-Up Engines}
+
+The screening engine combines five established clinical scoring tools (CHA\textsubscript{2}DS\textsubscript{2}-VASc~\cite{Lip2010}, ABCD\textsuperscript{2}~\cite{Johnston2007}, Essen Stroke Risk Score~\cite{Weimar2009}, Framingham Stroke Risk Profile~\cite{Wolf1991}, and INTERSTROKE risk factors~\cite{ODonnell2010}) for primary and secondary stroke prevention. The follow-up engine generates structured 90-day post-stroke care plans with milestone tracking.
+
+\section{Results}
+\label{sec:results}
+
+\subsection{Synthetic Case Validation}
+
+We evaluated the standard decision engine with 35 synthetic cases across 7 clinical scenarios: true positive EVT recommendations (LVO detected, within window), true negative (no LVO, tPA only), false positive analysis (high RACE but no LVO on imaging), false negative analysis (low RACE but LVO confirmed), borderline cases (RACE 4--5, values near thresholds), contraindicated cases (high SBP, ICH detected), and late-window cases (6--24\,h with perfusion imaging).
+
+Table~\ref{tab:agreement} summarises the agreement between the triage engine and the standard decision engine across the 35 cases.
+
+\begin{table}[t]
+\centering
+\caption{Agreement between triage and standard decision engines across 35 synthetic cases. EVT agreement reflects whether the two engines agree on EVT recommendation given their different input completeness.}
+\label{tab:agreement}
+\small
+\begin{tabular}{lcc}
+\toprule
+Category & Cases & EVT Agreement \\
+\midrule
+True positive (LVO, within window) & 7 & 6/7 (85.7\%) \\
+True negative (no LVO) & 6 & 6/6 (100\%) \\
+False positive (high RACE, no LVO) & 4 & 0/4 (expected) \\
+False negative (low RACE, LVO confirmed) & 5 & 0/5 (expected) \\
+Borderline (near thresholds) & 5 & 3/5 (60\%) \\
+Contraindicated (ICH, high SBP) & 4 & 4/4 (100\%) \\
+Late window (6--24h) & 4 & 3/4 (75\%) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The engines agree on 22 of 35 cases (62.9\% overall). Excluding the 9 cases where disagreement is by design (false positive and false negative categories, where the triage engine lacks imaging confirmation), agreement rises to 22/26 (84.6\%). The triage engine uses prehospital scale scores (RACE/LAMS) to estimate LVO probability, while the standard engine uses confirmed imaging findings. False positive triage cases (high RACE but no LVO) are a design feature: the triage engine intentionally over-refers to avoid missed LVO cases in the prehospital setting, and the standard engine correctly downgrades to tPA-only when imaging excludes LVO.
+
+\subsection{Sensitivity Analysis}
+
+Five clinical parameters were swept across their full ranges (holding others at baseline) to verify monotonic threshold behaviour. All transitions occurred at the expected AHA/ASA guideline values: tPA eligibility expires at 4.5\,h (ECASS III~\cite{Hacke2008}), SBP contraindication activates at 185\,mmHg, EVT requires LVO probability $\geq$0.5 and ASPECTS $\geq$6, and transfer benefit decays below the 0.10 threshold as transport time increases. No discontinuities or non-monotonic behaviours were observed.
+
+\subsection{Software Quality}
+
+The platform is supported by ${\sim}$2,000 automated tests: unit tests (44 modules), integration tests (13 modules), clinical guideline verification (3 modules), end-to-end workflows (2 modules), and formal property tests (3 modules) verifying cross-engine invariants (monotonicity, severity-recommendation alignment). Code coverage is 90\% across the decision engine module. All decision engines use deterministic guideline logic (no ML inference); compute requirements are minimal (single-core CPU, $<$512\,MB RAM). End-to-end inference time for a complete tPA/EVT eligibility assessment is $<$50\,ms on commodity hardware.
+
+\section{Discussion}
+\label{sec:discussion}
+
+\paragraph{Limitations.} The system has not been deployed clinically; all evaluation uses synthetic cases and software testing. No user study has been conducted with clinicians or paramedics. The decision engines implement guideline logic deterministically and do not learn from outcomes. Performance metrics (latency, door-to-decision time) have not been measured in a real network. The benefit decay models assume population-level treatment effects; individual outcomes may vary substantially.
+
+\paragraph{Regulatory considerations.} The decision support components would likely classify as moderate-to-high-risk medical devices, requiring registration and clinical validation before deployment beyond research use. All recommendations require clinician confirmation before action.
+
+\section{Impact in Resource-Constrained Settings}
+\label{sec:impact}
+
+\paragraph{Offline-first design.} The PWA with client-side decision logic provides immediate triage recommendations without network dependency. In sub-Saharan African prehospital settings where mobile network coverage is intermittent, IndexedDB storage and background synchronisation ensure that no clinical data is lost during offline operation.
+
+\paragraph{Degraded-input handling.} The triage engine requires only a single stroke scale assessment and onset time, enabling use by paramedics and clinic nurses without access to laboratory results or imaging. The standard engine handles missing data by reducing confidence and flagging gaps rather than refusing to produce a recommendation, matching the clinical reality where data arrives incrementally. The multilingual CHW screening tool extends the system beyond hospital settings into community-based stroke screening~\cite{Connor2007}.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+We presented a telestroke decision support system for resource-constrained settings, implementing five clinical decision engines aligned with AHA/ASA guidelines in a hub-and-spoke web platform with offline PWA capability. The system demonstrates that comprehensive stroke decision support can be delivered through lightweight web technologies with deterministic guideline logic that operates correctly with incomplete clinical data, validated by ${\sim}$2,000 automated tests and guideline-concordant recommendations across 35 synthetic cases. Future work will focus on clinician usability evaluation, integration of automated CT interpretation, and pilot deployment at a district hospital site.
+
+\bibliographystyle{splncs04}
+\bibliography{references}
+
+\end{document}
