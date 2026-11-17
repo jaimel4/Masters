@@ -125,14 +125,11 @@ cd thesis && latexmk -pdf main.tex                      # Compile thesis
 
 ## 12. AI assistant setup
 
-This repo has:
-- `CLAUDE.md` — instructions for Claude Code (project-level)
-- `CONTEXT.md` — accumulated knowledge base (gotchas, results, preferences)
-- `.claude/agents/` — 13 specialist agents
-- `.cursorrules` — instructions for Cursor
-- `AGENTS.md` — instructions for Codex/other agents
+This repo has `CLAUDE.md` — instructions for Claude Code (project-level).
 
-All point to `docs/MASTER_STATUS.md` as the single source of truth.
+The Masters-era assistant files (`CONTEXT.md`, `AGENTS.md`, `.cursorrules`,
+`.claude/agents/`, `docs/MASTER_STATUS.md`) were removed after submission; read them
+from the `masters-submission` tag if needed.
 
 ### Claude Code global setup
 
@@ -171,11 +168,3 @@ via the `using-superpowers` meta-skill on session start.
 - Ask before destructive actions (git push, db changes)
 ```
 
-### Cursor setup
-
-The `.cursorrules` file is already in the repo root — Cursor reads it automatically.
-
-### Codex / Copilot / other
-
-The `AGENTS.md` file in the repo root is the standard for non-Claude tools.
-`CONTEXT.md` provides the accumulated project knowledge any AI needs.
